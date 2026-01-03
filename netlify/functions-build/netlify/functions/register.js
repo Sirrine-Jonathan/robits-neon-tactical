@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { users } from "../../db/schema.js";
+import * as schema from "../../db/schema.js";
 import { or, eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
@@ -43,8 +43,8 @@ export const handler = async (event) => {
         // Check if user already exists
         const existingUser = await db
             .select()
-            .from(users)
-            .where(or(eq(users.email, email), eq(users.username, username)))
+            .from(schema.users)
+            .where(or(eq(schema.users.email, email), eq(schema.users.username, username)))
             .limit(1);
         if (existingUser.length > 0) {
             return {
@@ -63,7 +63,7 @@ export const handler = async (event) => {
             .toString("hex");
         const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
         // Create the new user
-        await db.insert(users).values({
+        await db.insert(schema.users).values({
             username,
             email,
             passwordHash,

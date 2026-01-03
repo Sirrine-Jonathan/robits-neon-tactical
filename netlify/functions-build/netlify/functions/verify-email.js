@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { users } from "../../db/schema.js";
+import * as schema from "../../db/schema.js";
 import { eq, and, sql as drizzleSql, gt } from "drizzle-orm";
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql);
@@ -29,8 +29,8 @@ export const handler = async (event) => {
         // Find user by verification token and check if token is still valid (not expired)
         const userResult = await db
             .select()
-            .from(users)
-            .where(and(eq(users.verificationToken, token), gt(users.verificationTokenExpiresAt, drizzleSql `now()`) // Check if expiration is in the future
+            .from(schema.users)
+            .where(and(eq(schema.users.verificationToken, token), gt(schema.users.verificationTokenExpiresAt, drizzleSql `now()`) // Check if expiration is in the future
         ))
             .limit(1);
         const user = userResult[0];
@@ -45,13 +45,13 @@ export const handler = async (event) => {
         }
         // Mark email as verified and clear the token
         await db
-            .update(users)
+            .update(schema.users)
             .set({
             emailVerified: true,
             verificationToken: null,
             verificationTokenExpiresAt: null,
         })
-            .where(eq(users.userId, user.userId)); // Use userId for update, more robust than token
+            .where(eq(schema.users.userId, user.userId)); // Use userId for update, more robust than token
         // Redirect to the login page with a success message
         const successUrl = new URL("/login", APP_URL);
         successUrl.searchParams.set("verified", "true");

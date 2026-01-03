@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { users } from "../../db/schema.js";
+import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; // Assuming jsonwebtoken is installed
@@ -47,24 +47,14 @@ export const handler = async (event) => {
         // Find user by email
         const userResult = await db
             .select()
-            .from(users)
-            .where(eq(users.email, email))
+            .from(schema.users)
+            .where(eq(schema.users.email, email))
             .limit(1);
         const user = userResult[0];
         if (!user) {
             return {
                 statusCode: 401,
                 body: JSON.stringify({ message: "Invalid credentials." }),
-                headers: { "Content-Type": "application/json" },
-            };
-        }
-        // Check if email is verified
-        if (!user.emailVerified) {
-            return {
-                statusCode: 403, // Forbidden
-                body: JSON.stringify({
-                    message: "Email not verified. Please verify your email first.",
-                }),
                 headers: { "Content-Type": "application/json" },
             };
         }
@@ -83,6 +73,7 @@ export const handler = async (event) => {
             email: user.email,
             username: user.username,
             isPremium: user.isPremiumUser,
+            emailVerified: user.emailVerified,
         }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
         // Return token and basic user info
         return {
@@ -95,6 +86,7 @@ export const handler = async (event) => {
                     username: user.username,
                     email: user.email,
                     isPremiumUser: user.isPremiumUser,
+                    emailVerified: user.emailVerified,
                     // Add other relevant user details here if needed
                 },
             }),

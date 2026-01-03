@@ -71,17 +71,6 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // Check if email is verified
-    if (!user.emailVerified) {
-      return {
-        statusCode: 403, // Forbidden
-        body: JSON.stringify({
-          message: "Email not verified. Please verify your email first.",
-        }),
-        headers: { "Content-Type": "application/json" },
-      };
-    }
-
     // Compare passwords
     const passwordMatch = await bcrypt.compare(password, user.passwordHash);
 
@@ -100,6 +89,7 @@ export const handler: Handler = async (event) => {
         email: user.email,
         username: user.username,
         isPremium: user.isPremiumUser,
+        emailVerified: user.emailVerified,
       },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
@@ -116,6 +106,7 @@ export const handler: Handler = async (event) => {
           username: user.username,
           email: user.email,
           isPremiumUser: user.isPremiumUser,
+          emailVerified: user.emailVerified,
           // Add other relevant user details here if needed
         },
       }),

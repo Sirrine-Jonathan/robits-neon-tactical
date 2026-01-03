@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { users } from "../../db/schema.js";
+import * as schema from "../../db/schema.js";
 import { eq, and, sql as drizzleSql, gt } from "drizzle-orm";
 import bcrypt from "bcrypt";
 // --- Database Connection ---
@@ -50,8 +50,8 @@ export const handler = async (event) => {
         // Find user by reset token and check if token is still valid (not expired)
         const userResult = await db
             .select()
-            .from(users)
-            .where(and(eq(users.resetToken, token), gt(users.resetTokenExpiresAt, drizzleSql `now()`) // Check if expiration is in the future
+            .from(schema.users)
+            .where(and(eq(schema.users.resetToken, token), gt(schema.users.resetTokenExpiresAt, drizzleSql `now()`) // Check if expiration is in the future
         ))
             .limit(1);
         const user = userResult[0];
@@ -68,13 +68,13 @@ export const handler = async (event) => {
         const newPasswordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
         // Update the user's password and clear the reset token
         await db
-            .update(users)
+            .update(schema.users)
             .set({
             passwordHash: newPasswordHash,
             resetToken: null,
             resetTokenExpiresAt: null,
         })
-            .where(eq(users.userId, user.userId)); // Use userId for update
+            .where(eq(schema.users.userId, user.userId)); // Use userId for update
         // Optional: Log out any active sessions for this user by invalidating JWTs or sessions.
         // This would require a mechanism to manage active sessions/tokens, which is beyond this function.
         return {

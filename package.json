@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build-functions": "tsc --project tsconfig.functions.json",
-    "db:push": "drizzle-kit push:pg"
+    "db:push": "drizzle-kit push"
   },
   "dependencies": {
     "@google/genai": "^1.34.0",
@@ -33,7 +33,7 @@
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
     "dotenv": "^16.4.5",
-    "drizzle-kit": "^0.23.2",
+    "drizzle-kit": "^0.31.8",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

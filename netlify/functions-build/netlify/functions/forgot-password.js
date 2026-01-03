@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { users } from "../../db/schema.js";
+import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import crypto from "crypto"; // For generating tokens
 import { sendPasswordResetEmail } from "./emailService.js"; // Assuming email service is in a separate file
@@ -30,8 +30,8 @@ export const handler = async (event) => {
         // Find user by email
         const userResult = await db
             .select()
-            .from(users)
-            .where(eq(users.email, email))
+            .from(schema.users)
+            .where(eq(schema.users.email, email))
             .limit(1);
         const user = userResult[0];
         if (!user) {
@@ -50,12 +50,12 @@ export const handler = async (event) => {
         const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
         // Update user with token and expiry
         await db
-            .update(users)
+            .update(schema.users)
             .set({
             resetToken: resetToken,
             resetTokenExpiresAt: expiresAt,
         })
-            .where(eq(users.userId, user.userId));
+            .where(eq(schema.users.userId, user.userId));
         // Send the password reset email
         // TODO: Replace with actual email sending logic
         const emailSent = await sendPasswordResetEmail(email, resetToken);
