@@ -45,7 +45,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
       headers: {
         Location: FAILURE_REDIRECT_URL,
         "Content-Type": "application/json", // Although redirecting, setting content type
-      },
+      } as { [header: string]: string | number | boolean },
     };
   }
 
@@ -72,7 +72,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         headers: {
           Location: FAILURE_REDIRECT_URL,
           "Content-Type": "application/json",
-        },
+        } as { [header: string]: string | number | boolean },
       };
     }
 
@@ -92,7 +92,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
       headers: {
         Location: SUCCESS_REDIRECT_URL,
         "Content-Type": "application/json",
-      },
+      } as { [header: string]: string | number | boolean },
     };
   } catch (error: any) {
     console.error("Email verification error:", error);
@@ -102,7 +102,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
       headers: {
         Location: FAILURE_REDIRECT_URL,
         "Content-Type": "application/json",
-      },
+      } as { [header: string]: string | number | boolean },
     };
   }
 };

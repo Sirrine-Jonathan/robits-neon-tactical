@@ -105,7 +105,7 @@ export const handler: Handler = async (event) => {
       headers: {
         Location: SUCCESS_REDIRECT_URL,
         "Content-Type": "application/json",
-      },
+      } as { [header: string]: string | number | boolean },
     };
   } catch (error: any) {
     console.error("Password reset error:", error);
@@ -115,7 +115,7 @@ export const handler: Handler = async (event) => {
       headers: {
         Location: FAILURE_REDIRECT_URL,
         "Content-Type": "application/json",
-      },
+      } as { [header: string]: string | number | boolean },
     };
   }
 };

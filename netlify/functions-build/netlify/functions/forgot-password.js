@@ -1,15 +1,21 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
+import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
 import { eq } from "drizzle-orm";
 import crypto from "crypto"; // For generating tokens
-import { sendPasswordResetEmail } from "./emailService.js"; // Assuming email service is in a separate file
+import { sendPasswordResetEmail } from "./emailService.js"; // Import the email service
 // --- Database Connection ---
+if (!process.env.NETLIFY_DATABASE_URL) {
+    throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
+}
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql);
-// --- Constants ---
-const RESET_TOKEN_LENGTH = 32; // Length of the reset token in bytes
-const RESET_TOKEN_EXPIRY_HOURS = 1; // Token validity period
+// --- Configuration ---
+const PASSWORD_RESET_TOKEN_EXPIRY_HOURS = 1; // Token validity period for password reset
+// --- Helper to generate a secure random token ---
+const generateToken = (length = 32) => {
+    return crypto.randomBytes(length).toString("hex");
+};
 export const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -20,6 +26,7 @@ export const handler = async (event) => {
     }
     try {
         const { email } = JSON.parse(event.body || "{}");
+        // Basic validation
         if (!email) {
             return {
                 statusCode: 400,
@@ -35,45 +42,39 @@ export const handler = async (event) => {
             .limit(1);
         const user = userResult[0];
         if (!user) {
-            // It's generally better to not reveal if an email exists or not for security.
-            // Return a generic success message to avoid exposing user information.
+            // If user doesn't exist, still return success to avoid leaking information
+            // but don't send an email. Or return a "not found" message if preferred.
+            // For security, we often return a generic success message.
+            console.warn(`Password reset requested for non-existent email: ${email}`);
             return {
-                statusCode: 200,
-                body: JSON.stringify({
-                    message: "If an account with that email exists, a password reset email has been sent.",
-                }),
+                statusCode: 200, // Still a success to avoid information leakage
+                body: JSON.stringify({ message: "If an account with that email exists, a password reset link has been sent." }),
                 headers: { "Content-Type": "application/json" },
             };
         }
-        // Generate a secure random token
-        const resetToken = crypto.randomBytes(RESET_TOKEN_LENGTH).toString("hex");
-        const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
-        // Update user with token and expiry
+        // Generate reset token and expiry
+        const resetToken = generateToken();
+        const resetTokenExpiresAt = new Date();
+        resetTokenExpiresAt.setHours(resetTokenExpiresAt.getHours() + PASSWORD_RESET_TOKEN_EXPIRY_HOURS);
+        // Update user with reset token and expiry
         await db
             .update(schema.users)
             .set({
-            resetToken: resetToken,
-            resetTokenExpiresAt: expiresAt,
+            resetToken,
+            resetTokenExpiresAt,
         })
-            .where(eq(schema.users.userId, user.userId));
-        // Send the password reset email
-        // TODO: Replace with actual email sending logic
+            .where(eq(schema.users.userId, user.userId)); // Use userId for safety
+        // Send password reset email
         const emailSent = await sendPasswordResetEmail(email, resetToken);
         if (!emailSent) {
-            console.error("Failed to send password reset email.");
-            // Consider logging this failure more robustly
-            return {
-                statusCode: 503, // Service Unavailable (for email service)
-                body: JSON.stringify({
-                    message: "Failed to send password reset email. Please try again later.",
-                }),
-                headers: { "Content-Type": "application/json" },
-            };
+            console.warn(`Password reset email failed to send for user ${user.username} (${email}).`);
+            // User is still technically processed, but email sending failed.
+            // We can return a success message here.
         }
         return {
             statusCode: 200,
             body: JSON.stringify({
-                message: "If an account with that email exists, a password reset email has been sent.",
+                message: "If an account with that email exists, a password reset link has been sent.",
             }),
             headers: { "Content-Type": "application/json" },
         };
@@ -83,7 +84,7 @@ export const handler = async (event) => {
         return {
             statusCode: 500,
             body: JSON.stringify({
-                message: "Internal Server Error during password reset initiation.",
+                message: "Internal Server Error during password reset request.",
                 error: error.message,
             }),
             headers: { "Content-Type": "application/json" },
