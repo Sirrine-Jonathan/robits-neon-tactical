@@ -1,17 +1,31 @@
-// netlify/functions/auth/reset-password.ts
+// netlify/functions/reset-password.ts
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import { eq, and, sql as drizzleSql, gt } from "drizzle-orm";
+import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
+import { eq, and, sql as sqlDrizzle } from "drizzle-orm";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"; // Assuming jsonwebtoken is installed
 
 // --- Database Connection ---
-const sql = neon(process.env.NETLIFY_DATABASE_URL!);
+if (!process.env.NETLIFY_DATABASE_URL) {
+  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
+}
+const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql);
 
-// --- Constants ---
-const SALT_ROUNDS = 10; // For password hashing
+// --- Configuration ---
+const PASSWORD_HASH_ROUNDS = 10; // Number of bcrypt rounds
+const PASSWORD_RESET_TOKEN_EXPIRY_HOURS = 1; // Should match expiry set in forgot-password.ts
+
+// --- Redirect URLs ---
+const SUCCESS_REDIRECT_URL = process.env.NEXT_PUBLIC_APP_URL
+  ? `${process.env.NEXT_PUBLIC_APP_URL}/login?reset=true`
+  : "/login?reset=true"; // Fallback for local development
+
+const FAILURE_REDIRECT_URL = process.env.NEXT_PUBLIC_APP_URL
+  ? `${process.env.NEXT_PUBLIC_APP_URL}/login?reset_failed=true`
+  : "/login?reset_failed=true"; // Fallback for local development
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -23,51 +37,39 @@ export const handler: Handler = async (event) => {
   }
 
   try {
-    const { token, newPassword, confirmPassword } = JSON.parse(
-      event.body || "{}"
-    );
+    const { token, newPassword } = JSON.parse(event.body || "{}");
 
     // Basic validation
-    if (!token || !newPassword || !confirmPassword) {
+    if (!token || !newPassword) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ message: "Token and new password are required." }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
+
+    // Validate password complexity (best practices as discussed)
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!passwordRegex.test(newPassword)) {
       return {
         statusCode: 400,
         body: JSON.stringify({
-          message:
-            "Token, new password, and confirmation password are required.",
+          message: "Password must be at least 8 characters long and contain an uppercase letter, a lowercase letter, a number, and a special character.",
         }),
         headers: { "Content-Type": "application/json" },
       };
     }
 
-    if (newPassword !== confirmPassword) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({
-          message: "New password and confirmation password do not match.",
-        }),
-        headers: { "Content-Type": "application/json" },
-      };
-    }
+    const now = new Date();
 
-    // Basic password strength check (can be expanded)
-    if (newPassword.length < 8) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({
-          message: "Password must be at least 8 characters long.",
-        }),
-        headers: { "Content-Type": "application/json" },
-      };
-    }
-
-    // Find user by reset token and check if token is still valid (not expired)
+    // Find user by reset token and ensure it's not expired
     const userResult = await db
       .select()
       .from(schema.users)
       .where(
         and(
           eq(schema.users.resetToken, token),
-          gt(schema.users.resetTokenExpiresAt, drizzleSql`now()`) // Check if expiration is in the future
+          sqlDrizzle`reset_token_expires_at > ${now}` // Ensure token is not expired
         )
       )
       .limit(1);
@@ -75,19 +77,19 @@ export const handler: Handler = async (event) => {
     const user = userResult[0];
 
     if (!user) {
+      // Token not found or expired
       return {
-        statusCode: 400, // Bad Request or Invalid Token
-        body: JSON.stringify({
-          message: "Invalid or expired password reset token.",
-        }),
+        statusCode: 400, // Bad Request, token is invalid or expired
+        body: JSON.stringify({ message: "Invalid or expired password reset token." }),
         headers: { "Content-Type": "application/json" },
       };
     }
 
     // Hash the new password
-    const newPasswordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    const saltRounds = PASSWORD_HASH_ROUNDS;
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
-    // Update the user's password and clear the reset token
+    // Update user's password and clear reset token fields
     await db
       .update(schema.users)
       .set({
@@ -95,28 +97,25 @@ export const handler: Handler = async (event) => {
         resetToken: null,
         resetTokenExpiresAt: null,
       })
-      .where(eq(schema.users.userId, user.userId)); // Use userId for update
+      .where(eq(schema.users.userId, user.userId)); // Use userId for safety
 
-    // Optional: Log out any active sessions for this user by invalidating JWTs or sessions.
-    // This would require a mechanism to manage active sessions/tokens, which is beyond this function.
-
+    // Redirect to a success page (e.g., login with a success message)
     return {
-      statusCode: 200,
-      body: JSON.stringify({
-        message:
-          "Password reset successfully. You can now log in with your new password.",
-      }),
-      headers: { "Content-Type": "application/json" },
+      statusCode: 302, // Found (Redirect)
+      headers: {
+        Location: SUCCESS_REDIRECT_URL,
+        "Content-Type": "application/json",
+      },
     };
   } catch (error: any) {
-    console.error("Reset password error:", error);
+    console.error("Password reset error:", error);
+    // Redirect to failure page on any error
     return {
-      statusCode: 500,
-      body: JSON.stringify({
-        message: "Internal Server Error during password reset.",
-        error: error.message,
-      }),
-      headers: { "Content-Type": "application/json" },
+      statusCode: 302,
+      headers: {
+        Location: FAILURE_REDIRECT_URL,
+        "Content-Type": "application/json",
+      },
     };
   }
 };

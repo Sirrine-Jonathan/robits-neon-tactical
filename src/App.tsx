@@ -15,29 +15,13 @@ import ForgotPasswordForm from "./components/Auth/ForgotPasswordForm";
 import ResetPasswordForm from "./components/Auth/ResetPasswordForm";
 import VerifyEmailPage from "./components/Auth/VerifyEmailPage";
 import ProtectedRoute from "./components/ProtectedRoute"; // Import the ProtectedRoute component
-import Main from "./components/MainMenu";
+import GameManager from "./components/GameManager"; // Import the GameManager component
 
 // --- Context ---
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 // --- Game Components ---
-// NOTE: Ensure this path is correct for your game's main component.
-const GameArena: React.FC = () => {
-  // This component renders your game UI.
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white p-4">
-      <h1 className="text-4xl font-orbitron text-cyan-400 mb-4">
-        ROBITS ARENA
-      </h1>
-      <p className="text-xl text-slate-300 mb-8">
-        Your game dashboard or arena view goes here.
-      </p>
-      <div className="w-full max-w-7xl h-[60vh] bg-slate-900/30 border border-slate-800 rounded-lg shadow-xl backdrop-blur-sm flex items-center justify-center">
-        <p className="text-slate-500">Game Arena Content Area</p>
-      </div>
-    </div>
-  );
-};
+import GameArena from "./components/GameArena"; // Import the GameArena component
 
 // --- Root Router Component ---
 // This component sets up all the routes and uses AuthProvider for global auth state.
@@ -71,8 +55,11 @@ const AppRoutes: React.FC = () => {
           {/* Add other protected routes here */}
         </Route>
 
-        {/* Root Route Handling */}
-        <Route path="/" element={<Main isAuthenticated={isAuthenticated} />} />
+        {/* Root Route Handling - Render GameManager for the root path */}
+        <Route
+          path="/"
+          element={<GameManager isAuthenticated={isAuthenticated} />}
+        />
       </Routes>
     </Router>
   );
