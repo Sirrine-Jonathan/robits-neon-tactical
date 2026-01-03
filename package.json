@@ -1,22 +1,39 @@
 {
-  "name": "robits:-neon-tactical",
+  "name": "robits-neon-tactical",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "run": "netlify dev",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build-functions": "tsc --project tsconfig.functions.json",
+    "db:push": "drizzle-kit push:pg"
   },
   "dependencies": {
+    "@google/genai": "^1.34.0",
+    "@neondatabase/serverless": "^1.0.2",
+    "@netlify/functions": "^2.8.1",
+    "aws-lambda": "^1.0.7",
+    "bcrypt": "^6.0.0",
+    "drizzle-orm": "^0.45.1",
+    "jsonwebtoken": "^9.0.3",
+    "lucide-react": "^0.562.0",
+    "node-fetch": "^3.3.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "lucide-react": "^0.562.0",
-    "@google/genai": "^1.34.0"
+    "react-router-dom": "^7.11.0"
   },
   "devDependencies": {
+    "@netlify/vite-plugin": "^2.7.19",
+    "@types/aws-lambda": "^8.10.142",
+    "@types/bcrypt": "^5.0.2",
+    "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "dotenv": "^16.4.5",
+    "drizzle-kit": "^0.23.2",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }
