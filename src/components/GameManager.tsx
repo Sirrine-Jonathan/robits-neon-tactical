@@ -98,6 +98,12 @@ export const MainMenuUI: React.FC<{
       >
         <Play size={24} fill="currentColor" /> ENTER ARENA
       </a>
+      <a
+        href="/about"
+        className="group relative flex items-center justify-center gap-3 bg-slate-800 hover:bg-slate-700 text-cyan-400 font-orbitron font-bold py-3 px-10 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 border border-slate-700 hover:border-cyan-500"
+      >
+        <Cpu size={20} /> ABOUT / HOW TO PLAY
+      </a>
     </div>
   </div>
 );

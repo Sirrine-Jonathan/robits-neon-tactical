@@ -22,6 +22,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 // --- Game Components ---
 import GameArena from "./components/GameArena"; // Import the GameArena component
+import AboutPage from "./components/AboutPage"; // Import the AboutPage component
 
 // --- Root Router Component ---
 // This component sets up all the routes and uses AuthProvider for global auth state.
@@ -46,6 +47,9 @@ const AppRoutes: React.FC = () => {
         <Route path="/forgot-password" element={<ForgotPasswordForm />} />
         <Route path="/reset-password" element={<ResetPasswordForm />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        
+        {/* Public Info Routes */}
+        <Route path="/about" element={<AboutPage />} />
 
         {/* Protected Game Routes */}
         <Route element={<ProtectedRoute />}>
