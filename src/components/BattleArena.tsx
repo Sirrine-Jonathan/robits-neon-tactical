@@ -61,8 +61,18 @@ const BattleArena: React.FC<{
   isMultiplayer?: boolean;
   gameId?: string;
   executionLog?: any[];
-}> = ({ onQuit, initialBattleState, isMultiplayer, gameId, executionLog }) => {
-  const { token, logout } = useAuth();
+  gameStatus?: string;
+  onStartGame?: () => void;
+}> = ({ 
+  onQuit, 
+  initialBattleState, 
+  isMultiplayer, 
+  gameId, 
+  executionLog, 
+  gameStatus, 
+  onStartGame 
+}) => {
+  const { token, logout, user } = useAuth();
   const navigate = useNavigate();
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
@@ -865,7 +875,52 @@ const BattleArena: React.FC<{
   };
 
   return (
-    <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden">
+    <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
+      
+      {/* Waiting for Start Overlay */}
+      {isMultiplayer && gameStatus === 'waiting' && (
+          <div className="absolute inset-0 z-[60] bg-[#020617]/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+              <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+                  <div className="animate-pulse">
+                      <h2 className="text-2xl font-orbitron font-black text-cyan-400 uppercase tracking-widest text-center">Tactical Link Established</h2>
+                      <p className="text-slate-500 text-xs uppercase tracking-[0.3em] mt-1 text-center">Waiting for Command Initialization</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 py-4">
+                      {[battle.playerRobot, ...battle.enemies].map((p, i) => p && (
+                          <div key={i} className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800/50 text-left">
+                              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }}></div>
+                              <span className="text-[10px] font-bold text-slate-300 truncate">{p.name}</span>
+                          </div>
+                      ))}
+                  </div>
+
+                  {battle.playerRobot.userId === user?.userId && (
+                      <button 
+                        onClick={onStartGame}
+                        className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all transform hover:scale-105"
+                      >
+                        START BATTLE
+                      </button>
+                  )}
+
+                  <p className="text-[10px] text-slate-600 uppercase font-bold tracking-widest italic text-center">
+                      {battle.playerRobot.userId === user?.userId ? "You are the host. Initialize when ready." : "Waiting for host to initialize battle sequence..."}
+                  </p>
+                  
+                  <button 
+                    onClick={() => {
+                        // This allows them to "close" the overlay to look at the map/program moves
+                        // We'll rely on gameStatus to show it, but maybe we need a local "minimized" state.
+                    }}
+                    className="text-cyan-500 hover:text-cyan-400 text-[10px] font-black uppercase tracking-widest border-b border-cyan-500/30"
+                  >
+                    {/* Placeholder for "Close" if we wanted one */}
+                  </button>
+              </div>
+          </div>
+      )}
+
       {/* Top Section: Information & Map */}
       <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
         {/* Center: Scoreboard & Map */}

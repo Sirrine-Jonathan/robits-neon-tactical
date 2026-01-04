@@ -2,7 +2,7 @@ import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq, count } from "drizzle-orm";
+import { eq, count, or } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
@@ -37,13 +37,15 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
+  let userId: number;
 
   try {
     if (!JWT_SECRET) {
         console.error("JWT_SECRET is not defined in the environment.");
         throw new Error("JWT Secret missing");
     }
-    jwt.verify(token, JWT_SECRET); // Just verify token validity
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    userId = decoded.userId;
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", {
       error: error.message,
@@ -64,21 +66,35 @@ export const handler: Handler = async (event) => {
         status: schema.games.status,
         currentTurn: schema.games.currentTurn,
         createdAt: schema.games.createdAt,
-        playersCount: count(schema.gamePlayers.id), // Count players per game
+        playersCount: count(schema.gamePlayers.id),
       })
       .from(schema.games)
       .leftJoin(schema.gamePlayers, eq(schema.games.gameId, schema.gamePlayers.gameId))
-      .where(eq(schema.games.status, 'waiting')) // Only list games waiting for players
+      .where(or(eq(schema.games.status, 'waiting'), eq(schema.games.status, 'active')))
       .groupBy(schema.games.gameId, schema.games.status, schema.games.currentTurn, schema.games.createdAt);
 
-    // Filter out games that are full (e.g., max 2 players for now)
-    const availableGames = gamesWithPlayers.filter(game => game.playersCount < 2); // Assuming 2 players max
+    // 3. Get games where current user is a participant
+    const userGames = await db
+        .select({ gameId: schema.gamePlayers.gameId })
+        .from(schema.gamePlayers)
+        .where(eq(schema.gamePlayers.userId, userId));
+    
+    const userGameIds = new Set(userGames.map(g => g.gameId));
+
+    const availableGames = gamesWithPlayers.filter(game => 
+        game.status === 'waiting' && 
+        game.playersCount < 4 && 
+        !userGameIds.has(game.gameId)
+    );
+
+    const myGames = gamesWithPlayers.filter(game => userGameIds.has(game.gameId));
 
     return {
       statusCode: 200,
       body: JSON.stringify({
-        message: "Available games fetched successfully.",
-        games: availableGames,
+        message: "Games fetched successfully.",
+        availableGames,
+        myGames
       }),
       headers: { "Content-Type": "application/json" },
     };

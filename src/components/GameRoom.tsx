@@ -13,6 +13,7 @@ const GameRoom: React.FC = () => {
   const [gameState, setGameState] = useState<BattleState | null>(null);
   const [gameStatus, setGameStatus] = useState<string>('waiting');
   const [executionLog, setExecutionLog] = useState<any[] | null>(null);
+  const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,7 +122,7 @@ const GameRoom: React.FC = () => {
     );
   }
 
-  if (gameStatus === 'waiting') {
+  if (gameStatus === 'waiting' && !enteredArenaEarly) {
     const isHost = gameState?.playerRobot.userId === useAuth().user?.userId;
     const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
 
@@ -149,19 +150,28 @@ const GameRoom: React.FC = () => {
             ))}
           </div>
 
-          {isHost ? (
+          <div className="flex flex-col gap-3">
             <button
-              onClick={handleStartGame}
-              disabled={allPlayers.length < 2}
-              className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded transition-all neon-glow-cyan disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={() => setEnteredArenaEarly(true)}
+              className="w-full bg-slate-800 hover:bg-slate-700 text-cyan-400 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
             >
-              INITIALIZE BATTLE
+              Enter Tactical Interface
             </button>
-          ) : (
-            <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse">
-              Waiting for host to initialize...
-            </div>
-          )}
+
+            {isHost ? (
+              <button
+                onClick={handleStartGame}
+                disabled={allPlayers.length < 2}
+                className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded transition-all neon-glow-cyan disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                INITIALIZE BATTLE
+              </button>
+            ) : (
+              <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
+                Waiting for host to initialize...
+              </div>
+            )}
+          </div>
           
           <button onClick={handleQuitGame} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
             Leave Room
@@ -186,6 +196,8 @@ const GameRoom: React.FC = () => {
         isMultiplayer={true} 
         gameId={gameId} 
         executionLog={executionLog || undefined}
+        gameStatus={gameStatus}
+        onStartGame={handleStartGame}
     />
   );
 };

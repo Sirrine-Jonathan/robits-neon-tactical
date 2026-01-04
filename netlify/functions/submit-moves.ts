@@ -76,13 +76,21 @@ export const handler: Handler = async (event) => {
 
     // 4. Verify game state and turn
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game || game.status !== 'active') {
+    if (!game) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ message: "Game is not active or does not exist." }),
-        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Game does not exist." }),
       };
     }
+
+    // Allow moves for turn 1 while waiting, otherwise must be active
+    if (game.status !== 'active' && !(game.status === 'waiting' && turnNumber === 1)) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ message: `Game is not active (Status: ${game.status}).` }),
+      };
+    }
+
     if (game.currentTurn !== turnNumber) {
       return {
         statusCode: 400,
