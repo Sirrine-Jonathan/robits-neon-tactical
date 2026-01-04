@@ -1,8 +1,6 @@
 import {
-  BattleState,
   RobotState,
   Direction,
-  Team,
   Hazard,
   Position,
   CommandType,
@@ -41,9 +39,6 @@ export async function executeMultiplayerTurn(
       (a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime()
     );
 
-  // Players who timed out (no move record) should still be in the 'robots' list
-  // but won't be in the executionOrder list.
-
   const executionLog: any[] = [];
 
   // Helper to push a snapshot to the log
@@ -65,7 +60,6 @@ export async function executeMultiplayerTurn(
   pushSnapshot("INITIAL");
 
   // 3. Execution Logic
-  // One player's moves at a time
   for (const moveData of executionOrder) {
     const robot = robots.find((r) => (r as any).dbId === moveData.playerId);
     if (!robot) continue;

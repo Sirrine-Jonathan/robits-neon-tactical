@@ -13,6 +13,8 @@ export const handler = async (event) => {
         };
     }
     const dbUrl = process.env.NETLIFY_DATABASE_URL;
+    const JWT_SECRET = process.env.JWT_SECRET;
+    const JWT_EXPIRES_IN = "1h"; // Token expiration time
     if (!dbUrl) {
         console.error("NETLIFY_DATABASE_URL is not set.");
         return {

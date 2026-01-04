@@ -22,8 +22,6 @@ export async function executeMultiplayerTurn(game, players, moves) {
     const executionOrder = moves
         .filter((m) => m.lockedAt) // Ensure they have a lock time
         .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
-    // Players who timed out (no move record) should still be in the 'robots' list
-    // but won't be in the executionOrder list.
     const executionLog = [];
     // Helper to push a snapshot to the log
     const pushSnapshot = (reason) => {
@@ -42,7 +40,6 @@ export async function executeMultiplayerTurn(game, players, moves) {
     // Initial State
     pushSnapshot("INITIAL");
     // 3. Execution Logic
-    // One player's moves at a time
     for (const moveData of executionOrder) {
         const robot = robots.find((r) => r.dbId === moveData.playerId);
         if (!robot)
