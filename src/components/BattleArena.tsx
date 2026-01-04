@@ -258,20 +258,24 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         if (!occupied(pos)) {
           // Weighted random selection for filler hazards
           const rand = Math.random();
-          if (rand < 0.35) { // Increased probability for Pusher
+          if (rand < 0.35) {
+            // Increased probability for Pusher
             hazards.push({
               type: "PUSHER",
               pos,
               dir: Math.floor(Math.random() * 4) as Direction,
             });
-          } else if (rand < 0.55) { // Increased probability for Rotator
+          } else if (rand < 0.55) {
+            // Increased probability for Rotator
             hazards.push({
               type: Math.random() > 0.5 ? "ROTATOR_CW" : "ROTATOR_CCW",
               pos,
             });
-          } else if (rand < 0.7) { // Slick remains
+          } else if (rand < 0.7) {
+            // Slick remains
             hazards.push({ type: "SLICK", pos });
-          } else { // Scrambler absorbs SHOCK
+          } else {
+            // Scrambler absorbs SHOCK
             hazards.push({ type: "SCRAMBLER", pos });
           }
         }
@@ -360,7 +364,10 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     playerRobot: RobotState,
     enemies: RobotState[]
   ) => {
-    if (isSamePos(pos, playerRobot.position) && playerRobot.id !== currentRobotId) {
+    if (
+      isSamePos(pos, playerRobot.position) &&
+      playerRobot.id !== currentRobotId
+    ) {
       return true;
     }
     for (const enemy of enemies) {
@@ -535,19 +542,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     allHazards: Hazard[],
     hazardTypesToApply: Hazard["type"][]
   ) => {
-    let updatedRobots = robots.map(r => ({ ...r }));
+    let updatedRobots = robots.map((r) => ({ ...r }));
     let updatedCoins = [...currentCoins];
 
     // Iterate over the specific hazard types
-    hazardTypesToApply.forEach(type => {
+    hazardTypesToApply.forEach((type) => {
       // Find all hazards of the current type
-      const relevantHazards = allHazards.filter(h => h.type === type);
+      const relevantHazards = allHazards.filter((h) => h.type === type);
 
       // Apply these hazards to each robot
-      updatedRobots = updatedRobots.map(robot => {
-        const hazardOnRobot = relevantHazards.find(h => isSamePos(h.pos, robot.position));
+      updatedRobots = updatedRobots.map((robot) => {
+        const hazardOnRobot = relevantHazards.find((h) =>
+          isSamePos(h.pos, robot.position)
+        );
         if (hazardOnRobot) {
-          const result = applyHazardsToRobot(robot, updatedCoins, [hazardOnRobot]); // Pass only the relevant hazard
+          const result = applyHazardsToRobot(robot, updatedCoins, [
+            hazardOnRobot,
+          ]); // Pass only the relevant hazard
           updatedCoins = result.coins;
           return result.robot;
         }
@@ -716,24 +727,26 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     const isRight = x >= GRID_SIZE - 3; // Right 3 columns, align right
 
     let containerClass = `absolute z-50 bg-slate-900/95 border border-cyan-500/50 text-cyan-100 text-xs font-bold p-2 rounded shadow-[0_0_10px_rgba(0,0,0,0.8)] w-32 text-center pointer-events-none backdrop-blur-md`;
-    
+
     // Vertical
-    containerClass += isTop ? ' top-full mt-2' : ' bottom-full mb-2';
-    
+    containerClass += isTop ? " top-full mt-2" : " bottom-full mb-2";
+
     // Horizontal
-    if (isLeft) containerClass += ' left-0';
-    else if (isRight) containerClass += ' right-0';
-    else containerClass += ' left-1/2 -translate-x-1/2';
+    if (isLeft) containerClass += " left-0";
+    else if (isRight) containerClass += " right-0";
+    else containerClass += " left-1/2 -translate-x-1/2";
 
     let arrowClass = `absolute w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent`;
-    
+
     // Vertical Arrow (opposite of container placement)
-    arrowClass += isTop ? ' bottom-full border-b-[6px] border-b-cyan-500/50' : ' top-full border-t-[6px] border-t-cyan-500/50';
+    arrowClass += isTop
+      ? " bottom-full border-b-[6px] border-b-cyan-500/50"
+      : " top-full border-t-[6px] border-t-cyan-500/50";
 
     // Horizontal Arrow
-    if (isLeft) arrowClass += ' left-4';
-    else if (isRight) arrowClass += ' right-4';
-    else arrowClass += ' left-1/2 -translate-x-1/2';
+    if (isLeft) arrowClass += " left-4";
+    else if (isRight) arrowClass += " right-4";
+    else arrowClass += " left-1/2 -translate-x-1/2";
 
     return { containerClass, arrowClass };
   };
@@ -1036,9 +1049,9 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}{" "}
                               {isPlayer && (
                                 <div
-                                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
-                                    transform: `rotate(${
+                                    transform: `translate(-50%, -50%) rotate(${
                                       battle.playerRobot.facing * 90
                                     }deg)`,
                                   }}
@@ -1068,9 +1081,9 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}
                               {enemyRobot && (
                                 <div
-                                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
-                                    transform: `rotate(${
+                                    transform: `translate(-50%, -50%) rotate(${
                                       enemyRobot.facing * 90
                                     }deg)`,
                                   }}
@@ -1108,17 +1121,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                                   </div>
                                 </div>
                               )}
-                              {activeTile && isSamePos(activeTile, pos) && (
+                              {activeTile &&
+                                isSamePos(activeTile, pos) &&
                                 (() => {
-                                    const { containerClass, arrowClass } = getTooltipPosition(x, y);
-                                    return (
-                                        <div className={containerClass}>
-                                            {getTileDescription(pos, isWall, isCoin, hazard)}
-                                            <div className={arrowClass} />
-                                        </div>
-                                    );
-                                })()
-                              )}
+                                  const { containerClass, arrowClass } =
+                                    getTooltipPosition(x, y);
+                                  return (
+                                    <div className={containerClass}>
+                                      {getTileDescription(
+                                        pos,
+                                        isWall,
+                                        isCoin,
+                                        hazard
+                                      )}
+                                      <div className={arrowClass} />
+                                    </div>
+                                  );
+                                })()}
                             </div>
                           );
                         }
