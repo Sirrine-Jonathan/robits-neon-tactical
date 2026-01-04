@@ -186,62 +186,96 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       hazards.some((h) => isSamePos(h.pos, p)) ||
       robotStarts.some((rs) => isSamePos(rs, p));
 
+    // Helper to add hazards without overlapping occupied spots
+    const addHazard = (type: Hazard["type"], pos: Position, extraProps?: Partial<Hazard>) => {
+      if (!occupied(pos)) {
+        hazards.push({ type, pos, ...(extraProps || {}) });
+        return true;
+      }
+      return false;
+    };
+
+    // Helper to generate a random position
+    const getRandomPos = () => ({
+      x: Math.floor(Math.random() * GRID_SIZE),
+      y: Math.floor(Math.random() * GRID_SIZE),
+    });
+
     // 1. Walls (Minimal)
     for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
-      // Reduced wall density
-      const pos = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      if (!occupied(pos)) walls.push(pos);
+      const pos = getRandomPos();
+      addHazard("WALL" as any, pos); // "WALL" is not a HazardType, but `addHazard` is generic
     }
 
-    // 2. Initial Coins (Reduced)
-    while (coins.length < 12) {
-      // Started with fewer coins
-      const pos = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
+    // 2. Initial Coins (Increased Frequency)
+    while (coins.length < 25) { // Increased from 12 to 25
+      const pos = getRandomPos();
       if (!occupied(pos)) coins.push(pos);
     }
 
-    // 3. Forced Hazards (Specific Types)
-    const addHazards = (
-      type: Hazard["type"],
-      count: number,
-      extraPropsFactory: () => Partial<Hazard>
-    ) => {
-      let added = 0;
+    // 3. Conveyor Chains (Prioritized)
+    const addConveyorChain = (length: number) => {
+      let startPos = getRandomPos();
       let attempts = 0;
-      while (added < count && attempts < 200) {
-        const pos = {
-          x: Math.floor(Math.random() * GRID_SIZE),
-          y: Math.floor(Math.random() * GRID_SIZE),
-        };
-        if (!occupied(pos)) {
-          hazards.push({ type, pos, ...extraPropsFactory() });
-          added++;
-        }
+      while (occupied(startPos) && attempts < 100) {
+        startPos = getRandomPos();
         attempts++;
+      }
+      if (attempts === 100) return; // Could not find a starting spot
+
+      let currentPos = { ...startPos };
+      let currentDir = Math.floor(Math.random() * 4) as Direction;
+      let chainCount = 0;
+
+      for (let i = 0; i < length; i++) {
+        if (addHazard("CONVEYOR", currentPos, { dir: currentDir })) {
+          chainCount++;
+        }
+
+        // Try to move forward
+        let nextPos = {
+          x: currentPos.x + DIRECTIONS[currentDir].dx,
+          y: currentPos.y + DIRECTIONS[currentDir].dy,
+        };
+
+        // If next position is occupied or out of bounds, try turning
+        if (occupied(nextPos) || nextPos.x < 0 || nextPos.x >= GRID_SIZE || nextPos.y < 0 || nextPos.y >= GRID_SIZE) {
+          const turnOptions = [-1, 1]; // -1 for left, 1 for right
+          let turned = false;
+          for (const turn of turnOptions) {
+            const newDir = (currentDir + turn + 4) % 4 as Direction;
+            nextPos = {
+              x: currentPos.x + DIRECTIONS[newDir].dx,
+              y: currentPos.y + DIRECTIONS[newDir].dy,
+            };
+            if (!occupied(nextPos) && nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE) {
+              currentDir = newDir;
+              turned = true;
+              break;
+            }
+          }
+          if (!turned) break; // Cannot extend chain
+        }
+        currentPos = nextPos;
       }
     };
 
-    // Coin Spawners
-    addHazards("COIN_SPAWNER", 12, () => ({
-      interval: Math.random() > 0.5 ? 2 : 3,
-    }));
+    // Generate several conveyor chains
+    const numChains = 3; // Number of chains
+    for (let i = 0; i < numChains; i++) {
+      addConveyorChain(Math.floor(Math.random() * 5) + 3); // Length 3-7
+    }
 
-    // Immediate Conveyors (formerly Express Conveyors)
-    addHazards("CONVEYOR", 8, () => ({
-      dir: Math.floor(Math.random() * 4) as Direction,
+    // 4. Other Forced Hazards (Specific Types)
+    // Coin Spawners (Decreased Frequency)
+    addHazards("COIN_SPAWNER", 5, () => ({ // Decreased from 12 to 5
+      interval: Math.random() > 0.5 ? 5 : 7, // Changed from 2/3 to 5/7
     }));
 
     // Rotators
     addHazards("ROTATOR_CW", 4, () => ({}));
     addHazards("ROTATOR_CCW", 4, () => ({}));
 
-    // Standard Hazards
     addHazards("PUSHER", 6, () => ({
       dir: Math.floor(Math.random() * 4) as Direction,
     }));
@@ -252,45 +286,31 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
 
     // Warps
     for (let i = 0; i < 3; i++) {
-      const p1 = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      const p2 = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
+      const p1 = getRandomPos();
+      const p2 = getRandomPos();
       if (!occupied(p1) && !occupied(p2)) {
         hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
         hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
       }
     }
 
-    // 4. Fill ALL remaining empty spots with random hazards
+    // 5. Fill ALL remaining empty spots with random hazards
     for (let x = 0; x < GRID_SIZE; x++) {
       for (let y = 0; y < GRID_SIZE; y++) {
         const pos = { x, y };
         if (!occupied(pos)) {
-          // Weighted random selection for filler hazards
           const rand = Math.random();
-                    if (rand < 0.25) { // Adjusted probability for Pusher
-                      hazards.push({
-                        type: "PUSHER",
-                        pos,
-                        dir: Math.floor(Math.random() * 4) as Direction,
-                      });
-                    } else if (rand < 0.45) { // Adjusted probability for Rotator
-                      hazards.push({
-                        type: Math.random() > 0.5 ? "ROTATOR_CW" : "ROTATOR_CCW",
-                        pos,
-                      });
-                    } else if (rand < 0.6) { // Slick remains
-                      hazards.push({ type: "SLICK", pos });
-                    } else if (rand < 0.8) { // Scrambler
-                      hazards.push({ type: "SCRAMBLER", pos });
-                    } else { // SHOCK
-                      hazards.push({ type: "SHOCK", pos });
-                    }
+          if (rand < 0.20) { // Pusher
+            addHazard("PUSHER", pos, { dir: Math.floor(Math.random() * 4) as Direction });
+          } else if (rand < 0.40) { // Rotator
+            addHazard(Math.random() > 0.5 ? "ROTATOR_CW" : "ROTATOR_CCW", pos);
+          } else if (rand < 0.55) { // Slick
+            addHazard("SLICK", pos);
+          } else if (rand < 0.75) { // Scrambler
+            addHazard("SCRAMBLER", pos);
+          } else { // SHOCK
+            addHazard("SHOCK", pos);
+          }
         }
       }
     }
