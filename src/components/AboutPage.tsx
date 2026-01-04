@@ -169,6 +169,18 @@ const AboutPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
+
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
+                  <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
+                    <Zap size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">Shock</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      A high-voltage field that removes the next command from the robot's program queue instantly on contact.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -192,24 +204,12 @@ const AboutPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-purple-400/50 transition-colors">
-                  <div className="p-3 bg-purple-900/20 rounded-md text-purple-400 flex-shrink-0">
-                    <Magnet size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">2. Magnet</h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
-                    </p>
-                  </div>
-                </div>
-
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
                   <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
                     <RefreshCw size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">3. Rotator CW</h4>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">2. Rotator CW</h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
                       Rotates any robot standing on it 90 degrees clockwise at the end of the turn.
                     </p>
@@ -221,7 +221,7 @@ const AboutPage: React.FC = () => {
                     <RefreshCcw size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">4. Rotator CCW</h4>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">3. Rotator CCW</h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
                       Rotates any robot standing on it 90 degrees counter-clockwise at the end of the turn.
                     </p>
@@ -233,21 +233,21 @@ const AboutPage: React.FC = () => {
                     <Shuffle size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">5. Scrambler</h4>
+                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">4. Scrambler</h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
                       A chaotic field that randomizes your robot's facing direction at the end of the turn.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
-                  <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
-                    <Zap size={24} />
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-purple-400/50 transition-colors">
+                  <div className="p-3 bg-purple-900/20 rounded-md text-purple-400 flex-shrink-0">
+                    <Magnet size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">6. Shock</h4>
+                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">5. Magnet</h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      A high-voltage field that removes the next command from the robot's program queue.
+                      A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
                     </p>
                   </div>
                 </div>

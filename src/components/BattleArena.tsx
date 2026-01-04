@@ -118,6 +118,12 @@ const HazardIntelContent: React.FC = () => (
           <strong>OIL SLICK:</strong> Causes robot to slide on contact.
         </span>
       </li>
+      <li className="flex gap-2 items-center">
+        <Zap size={14} className="text-yellow-300 flex-shrink-0" />
+        <span>
+          <strong>SHOCK:</strong> Removes next command from queue.
+        </span>
+      </li>
     </ul>
 
     <p className="text-white font-bold mb-1 mt-3">END-OF-TURN HAZARDS (Execution Order)</p>
@@ -129,33 +135,27 @@ const HazardIntelContent: React.FC = () => (
         </span>
       </li>
       <li className="flex gap-2 items-center">
-        <Magnet size={14} className="text-purple-400 flex-shrink-0" />
-        <span>
-          <strong>2. MAGNET:</strong> Pulls adjacent robots.
-        </span>
-      </li>
-      <li className="flex gap-2 items-center">
         <RefreshCw size={14} className="text-fuchsia-500 flex-shrink-0" />
         <span>
-          <strong>3. ROTATOR CW:</strong> 90&deg; clockwise spin.
+          <strong>2. ROTATOR CW:</strong> 90&deg; clockwise spin.
         </span>
       </li>
       <li className="flex gap-2 items-center">
         <RefreshCcw size={14} className="text-fuchsia-500 flex-shrink-0" />
         <span>
-          <strong>4. ROTATOR CCW:</strong> 90&deg; counter-clockwise spin.
+          <strong>3. ROTATOR CCW:</strong> 90&deg; counter-clockwise spin.
         </span>
       </li>
       <li className="flex gap-2 items-center">
         <Shuffle size={14} className="text-orange-400 flex-shrink-0" />
         <span>
-          <strong>5. SCRAMBLER:</strong> Randomizes robot facing.
+          <strong>4. SCRAMBLER:</strong> Randomizes robot facing.
         </span>
       </li>
       <li className="flex gap-2 items-center">
-        <Zap size={14} className="text-yellow-300 flex-shrink-0" />
+        <Magnet size={14} className="text-purple-400 flex-shrink-0" />
         <span>
-          <strong>6. SHOCK:</strong> Removes next command.
+          <strong>5. MAGNET:</strong> Pulls adjacent robots.
         </span>
       </li>
     </ul>
@@ -319,6 +319,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         currentHp: 100,
         maxHp: 100,
         color: "cyan",
+        skipCommandFlag: false,
       },
       enemies: [
         {
@@ -331,6 +332,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           currentHp: 100,
           maxHp: 100,
           color: "fuchsia",
+          skipCommandFlag: false,
         },
         {
           id: "bot-2",
@@ -342,6 +344,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           currentHp: 100,
           maxHp: 100,
           color: "orange",
+          skipCommandFlag: false,
         },
         {
           id: "bot-3",
@@ -353,6 +356,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           currentHp: 100,
           maxHp: 100,
           color: "purple",
+          skipCommandFlag: false,
         },
       ],
     };
@@ -470,6 +474,13 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       collected = 1;
       coinsOnBoard.splice(coinIdx, 1);
     }
+
+    // SHOCK HAZARD INSTANT EFFECT
+    const shockHazard = hazards.find((h) => isSamePos(h.pos, currentPos) && h.type === "SHOCK");
+    if (shockHazard) {
+      robot.skipCommandFlag = true;
+    }
+
     return { pos: currentPos, collected, coinsOnBoard };
   };
 
@@ -477,13 +488,12 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     robot: RobotState,
     currentCoins: Position[],
     hazards: Hazard[]
-  ): { robot: RobotState; coins: Position[]; skipNextCommand: boolean } => {
+  ): { robot: RobotState; coins: Position[]; } => {
     const hazard = hazards.find((h) => isSamePos(h.pos, robot.position));
-    if (!hazard) return { robot, coins: currentCoins, skipNextCommand: false };
+    if (!hazard) return { robot, coins: currentCoins };
 
     let nextPos = { ...robot.position };
     let nextFacing = robot.facing;
-    let skipNextCommand = false;
 
     // Hazard Execution Order:
     // 1. WARP
@@ -492,7 +502,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     // 4. SCRAMBLER
     // 5. MAGNET
     // 6. SLICK
-    // 7. SHOCK (sets skipNextCommand)
 
     switch (hazard.type) {
       case "WARP":
@@ -537,9 +546,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           y: robot.position.y + slickDelta.dy,
         };
         break;
-      case "SHOCK":
-        skipNextCommand = true;
-        break;
     }
 
     const result = handleRobotMove(robot, nextPos, currentCoins, hazards);
@@ -551,7 +557,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         coins: robot.coins + result.collected,
       },
       coins: result.coinsOnBoard,
-      skipNextCommand,
     };
   };
 
@@ -560,10 +565,9 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     currentCoins: Position[],
     allHazards: Hazard[],
     hazardTypesToApply: Hazard["type"][]
-  ): { robots: RobotState[]; coins: Position[]; skippedCommandsByRobotId: { [id: string]: boolean } } => {
+  ): { robots: RobotState[]; coins: Position[]; } => {
     let updatedRobots = robots.map((r) => ({ ...r }));
     let updatedCoins = [...currentCoins];
-    let skippedCommandsByRobotId: { [id: string]: boolean } = {};
 
     // Iterate over the specific hazard types
     hazardTypesToApply.forEach((type) => {
@@ -580,16 +584,13 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
             hazardOnRobot,
           ]); // Pass only the relevant hazard
           updatedCoins = result.coins;
-          if (result.skipNextCommand) {
-            skippedCommandsByRobotId[robot.id] = true;
-          }
           return result.robot;
         }
         return robot;
       });
     });
 
-    return { robots: updatedRobots, coins: updatedCoins, skippedCommandsByRobotId };
+    return { robots: updatedRobots, coins: updatedCoins };
   };
 
   const executeTurn = async () => {
@@ -600,7 +601,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     let enemies = [...battle.enemies];
     let currentCoins = [...battle.coins];
     let currentHazards = [...battle.hazards];
-    let skippedCommandsForBots: { [id: string]: boolean } = {}; // Track skipped commands
 
     setBattle((p) => ({ ...p, isThinking: true }));
     const aiSequences: Record<string, CommandType[]> = {};
@@ -618,8 +618,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       // Player Robot Command
       const pCmd = commandQueue[m];
       if (pCmd) {
-        if (skippedCommandsForBots[pRobot.id]) {
-          skippedCommandsForBots[pRobot.id] = false; // Reset flag after skipping
+        if (pRobot.skipCommandFlag) {
+          pRobot.skipCommandFlag = false; // Reset flag after skipping
           // Do nothing, command is skipped
         } else if (pCmd.type === CommandType.TURN_LEFT)
           pRobot.facing = (pRobot.facing + 3) % 4;
@@ -653,8 +653,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           const enemy = enemies[eIdx];
           const eCmdType = aiSequences[enemy.id]?.[m];
           if (eCmdType) {
-            if (skippedCommandsForBots[enemy.id]) {
-              skippedCommandsForBots[enemy.id] = false; // Reset flag after skipping
+            if (enemy.skipCommandFlag) {
+              enemy.skipCommandFlag = false; // Reset flag after skipping
               // Do nothing, command is skipped
             } else if (eCmdType === CommandType.TURN_LEFT)
               enemy.facing = (enemy.facing + 3) % 4;
@@ -708,18 +708,16 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
 
     // End-of-Turn Hazard Execution Order:
     // 1. PUSHER
-    // 2. MAGNET
-    // 3. ROTATOR_CW
-    // 4. ROTATOR_CCW
-    // 5. SCRAMBLER
-    // 6. SHOCK
+    // 2. ROTATOR_CW
+    // 3. ROTATOR_CCW
+    // 4. SCRAMBLER
+    // 5. MAGNET
     const hazardOrder: Hazard["type"][] = [
       "PUSHER",
-      "MAGNET",
       "ROTATOR_CW",
       "ROTATOR_CCW",
       "SCRAMBLER",
-      "SHOCK",
+      "MAGNET",
     ];
 
     for (const hazardType of hazardOrder) {
@@ -731,8 +729,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       );
       allRobots = result.robots;
       currentCoins = result.coins;
-      // Merge skipped commands from this hazard type application
-      skippedCommandsForBots = { ...skippedCommandsForBots, ...result.skippedCommandsByRobotId };
     }
 
     pRobot = allRobots[0];
@@ -816,7 +812,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         case "SCRAMBLER":
           return "SCRAMBLER: Randomizes robot facing at turn end.";
         case "SHOCK":
-          return "SHOCK: Removes next command from queue.";
+          return "SHOCK: Removes next command instantly on contact.";
         case "MAGNET":
           return "MAGNET: Pulls adjacent robots at turn end.";
         default:

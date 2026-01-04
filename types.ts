@@ -43,6 +43,7 @@ export interface RobotState {
   currentHp: number;
   coins: number;
   color: string;
+  skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 
 export type HazardType = 'CONVEYOR' | 'ROTATOR_CW' | 'ROTATOR_CCW' | 'WARP' | 'PUSHER' | 'SLICK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'SHOCK';
