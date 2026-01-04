@@ -361,34 +361,69 @@ const BattleArena: React.FC<{
     allHazards: Hazard[],
     hazardTypesToApply: Hazard["type"][]
   ): { robots: RobotState[]; coins: Position[] } => {
-    let updatedRobots = robots.map((r) => ({ ...r }));
-    let updatedCoins = [...currentCoins];
+    let currentRobotStates = robots.map((r) => ({ ...r }));
+    // Safely initialize currentCoinsState to an empty array if currentCoins is not an array
+    let currentCoinsState = Array.isArray(currentCoins)
+      ? [...currentCoins]
+      : [];
 
-    // Iterate over the specific hazard types
+    // --- Phase 1: Global MAGNET Pulls ---
+    if (hazardTypesToApply.includes("MAGNET")) {
+      const magnetHazards = allHazards.filter((h) => h.type === "MAGNET");
+      const pulls: { robotId: string; targetPos: Position }[] = [];
+
+      magnetHazards.forEach((magnetHazard) => {
+        const magnetPos = magnetHazard.pos;
+        robots.forEach((robot) => {
+          const dx = magnetPos.x - robot.position.x;
+          const dy = magnetPos.y - robot.position.y;
+          if (
+            Math.abs(dx) <= 1 &&
+            Math.abs(dy) <= 1 &&
+            (dx !== 0 || dy !== 0) &&
+            !isSamePos(robot.position, magnetPos)
+          ) {
+            pulls.push({ robotId: robot.id, targetPos: magnetPos });
+          }
+        });
+      });
+
+      pulls.forEach(({ robotId, targetPos }) => {
+        const robotToUpdate = currentRobotStates.find((r) => r.id === robotId);
+        if (robotToUpdate) {
+          robotToUpdate.position = targetPos;
+        }
+      });
+    }
+
+    // --- Phase 2: Other Hazards Processing ---
     hazardTypesToApply.forEach((type) => {
-      // Find all hazards of the current type
+      if (type === "MAGNET") return;
+
       const relevantHazards = allHazards.filter((h) => h.type === type);
 
-      // Apply these hazards to each robot
-      updatedRobots = updatedRobots.map((robot) => {
-        const hazardOnRobot = relevantHazards.find((h) =>
+      currentRobotStates.forEach((robot, index) => {
+        const hazardsOnThisRobot = relevantHazards.filter((h) =>
           isSamePos(h.pos, robot.position)
         );
-        if (hazardOnRobot) {
-          const result = applyHazardsToRobot(
-            robot,
-            updatedCoins,
-            [hazardOnRobot],
-            updatedRobots
-          ); // Pass allRobots here
-          updatedCoins = result.coins;
-          return result.robot;
+
+        if (hazardsOnThisRobot.length > 0) {
+          hazardsOnThisRobot.forEach((hazardOnRobot) => {
+            const robotToProcess = currentRobotStates[index];
+            const result = applyHazardsToRobot(
+              robotToProcess,
+              currentCoinsState, // This is now safely an array
+              [hazardOnRobot],
+              currentRobotStates
+            );
+            currentRobotStates[index] = result.robot;
+            currentCoinsState = result.coins; // This assignment should now be safe if result.coinsOnBoard is an array
+          });
         }
-        return robot;
       });
     });
 
-    return { robots: updatedRobots, coins: updatedCoins };
+    return { robots: currentRobotStates, coins: currentCoinsState };
   };
 
   const checkGameOver = (currentBattleState: BattleState) => {
@@ -409,7 +444,8 @@ const BattleArena: React.FC<{
 
     let pRobot = { ...battle.playerRobot };
     let enemies = [...battle.enemies];
-    let currentCoins = [...battle.coins];
+    // Safely initialize currentCoins to an empty array if battle.coins is not an array
+    let currentCoins = Array.isArray(battle.coins) ? [...battle.coins] : [];
     let currentHazards = [...battle.hazards];
 
     setBattle((p) => ({ ...p, isThinking: true }));
@@ -633,13 +669,22 @@ const BattleArena: React.FC<{
     pos: Position,
     isWall: boolean,
     isCoin: boolean,
-    hazard?: Hazard
+    hazard?: Hazard,
+    turnCount?: number // Added turnCount
   ) => {
     if (isWall) return "WALL: Blocks movement.";
     if (hazard) {
       switch (hazard.type) {
         case "COIN_SPAWNER":
-          return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
+          const interval = hazard.interval;
+          // Calculate turns left until next spawn: (interval - (turnCount % interval)) % interval
+          const turnsLeft = interval && turnCount !== undefined ? (interval - (turnCount % interval)) % interval : undefined;
+          let spawnInfo = '';
+          // Only add parentheses and value if turnsLeft and interval are valid numbers
+          if (turnsLeft !== undefined && interval !== undefined) {
+              spawnInfo = `(${turnsLeft}/${interval})`;
+          }
+          return `SPAWNER: Spawns coin every ${interval} turns. ${spawnInfo}`;
         case "CONVEYOR":
           return "CONVEYOR: Moves when occupied.";
         case "ROTATOR_CW":
@@ -674,12 +719,8 @@ const BattleArena: React.FC<{
     }
   };
 
-  const getHazardIcon = (
-    type: Hazard["type"],
-    dir?: Direction,
-    extra?: any
-  ) => {
-    // Adjusted base size to split the difference (~60%)
+  const getHazardIcon = (type: Hazard["type"], dir?: Direction, extra?: any, turnCount?: number) => {
+    // Base size to split the difference (~60%)
     const size = "60%";
 
     switch (type) {
@@ -695,12 +736,18 @@ const BattleArena: React.FC<{
           </div>
         );
       case "COIN_SPAWNER":
+        const interval = extra?.interval;
+        // Calculate turns left until next spawn: (interval - (turnCount % interval)) % interval
+        const turnsLeft = interval && turnCount !== undefined ? (interval - (turnCount % interval)) % interval : undefined;
         return (
           <div className="flex items-center justify-center relative w-full h-full">
             <Circle size="75%" className="text-yellow-600/50" />
-            <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
-              {extra?.interval}
-            </span>
+            {/* Display turns left / interval if available */}
+            {interval !== undefined && turnsLeft !== undefined && (
+              <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
+                {turnsLeft}/{interval}
+              </span>
+            )}
           </div>
         );
       case "ROTATOR_CW":
@@ -868,9 +915,7 @@ const BattleArena: React.FC<{
                               )}
                               {hazard && (
                                 <div className="opacity-70 flex items-center justify-center w-full h-full">
-                                  {getHazardIcon(hazard.type, hazard.dir, {
-                                    interval: hazard.interval,
-                                  })}
+                                  {getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, }, battle.turnCount)}
                                 </div>
                               )}{" "}
                               {isPlayer && (
