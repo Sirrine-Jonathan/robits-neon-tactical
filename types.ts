@@ -1,26 +1,26 @@
 export enum GameState {
-  MENU = 'MENU',
-  BATTLE = 'BATTLE',
-  GAMEOVER = 'GAMEOVER'
+  MENU = "MENU",
+  BATTLE = "BATTLE",
+  GAMEOVER = "GAMEOVER",
 }
 
 export enum Team {
-  PLAYER = 'PLAYER',
-  ENEMY = 'ENEMY'
+  PLAYER = "PLAYER",
+  ENEMY = "ENEMY",
 }
 
 export enum Direction {
   NORTH = 0,
   EAST = 1,
   SOUTH = 2,
-  WEST = 3
+  WEST = 3,
 }
 
 export enum CommandType {
-  MOVE_FORWARD = 'MOVE_FORWARD',
-  TURN_LEFT = 'TURN_LEFT',
-  TURN_RIGHT = 'TURN_RIGHT',
-  STAY = 'STAY'
+  MOVE_FORWARD = "MOVE_FORWARD",
+  TURN_LEFT = "TURN_LEFT",
+  TURN_RIGHT = "TURN_RIGHT",
+  STAY = "STAY",
 }
 
 export interface Command {
@@ -44,23 +44,33 @@ export interface RobotState {
   coins: number;
   color: string;
   userId?: number; // Optional: Link to user in multiplayer
+  skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 
-export type HazardType = 'CONVEYOR' | 'ROTATOR' | 'WARP' | 'PUSHER' | 'SLICK' | 'SHOCK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'EXPRESS_CONVEYOR';
+export type HazardType =
+  | "CONVEYOR"
+  | "ROTATOR_CW"
+  | "ROTATOR_CCW"
+  | "WARP"
+  | "PUSHER"
+  | "SLICK"
+  | "SCRAMBLER"
+  | "MAGNET"
+  | "COIN_SPAWNER"
+  | "SHOCK";
 
 export interface Hazard {
   type: HazardType;
   pos: Position;
-  dir?: Direction;
-  clockwise?: boolean;
-  targetPos?: Position;
+  dir?: Direction; // For CONVEYOR, PUSHER
+  targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
 }
 
 export interface BattleState {
   gridSize: number;
   turn: Team;
-  phase: 'PROGRAMMING' | 'EXECUTION' | 'ENVIRONMENT';
+  phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT";
   isThinking: boolean;
   playerRobot: RobotState;
   enemies: RobotState[];

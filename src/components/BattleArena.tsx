@@ -1,6 +1,5 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import {
-  GameState,
   Team,
   Direction,
   CommandType,
@@ -20,13 +19,8 @@ import {
 } from "../../constants.ts";
 import { getEnemyMove } from "../../services/geminiService";
 import {
-  Play,
-  RotateCcw,
-  ArrowUp,
-  RotateCw,
   Coins,
   BrickWall,
-  Bot,
   User,
   Waypoints,
   MoveRight,
@@ -39,121 +33,23 @@ import {
   Circle,
   Shuffle,
   Magnet,
-  ChevronDown,
-  ChevronUp,
   ZoomIn,
   ZoomOut,
   Maximize,
   Info,
-  LogOut,
+  Logs,
   X,
+  LogOut,
 } from "lucide-react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import ScoreDisplay from "./ScoreDisplay";
+import { Log } from "./Log";
+import { ProgramCommands } from "./ProgramCommands";
+import { FieldStatus } from "./FieldStatus";
+import { BattleStatus } from "./BattleStatus";
+import { Accordion } from "./Accordion";
+import { HazardIntelContent } from "./HazardIntelContent";
 import { generateBoardElements } from "../game/boardGenerator";
-
-// --- Utility Components (Accordion) ---
-const Accordion: React.FC<{
-  title: string;
-  children: React.ReactNode;
-  defaultOpen?: boolean;
-}> = ({ title, children, defaultOpen = false }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
-  return (
-    <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/30">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-2 text-xs font-black text-slate-400 uppercase tracking-widest hover:bg-slate-800/50 transition-colors" // Increased font size
-      >
-        <span className="flex items-center gap-2">
-          <Cpu size={14} /> {title}
-        </span>
-        {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-      </button>
-      {isOpen && (
-        <div className="p-2 border-t border-slate-800/50">{children}</div>
-      )}
-    </div>
-  );
-};
-
-// --- Hazard Intel Content Component (Reusable) ---
-
-const HazardIntelContent: React.FC = () => (
-  <ul className="text-xs space-y-2 text-slate-400">
-    <li className="flex gap-2 items-center">
-      <BrickWall size={14} className="text-slate-600 flex-shrink-0" />
-
-      <span>
-        <strong>WALL:</strong> Blocks movement.
-      </span>
-    </li>
-
-    <li className="flex gap-2 items-center">
-      <Circle size={14} className="text-yellow-600 flex-shrink-0" />
-
-      <span>
-        <strong>SPAWNER:</strong> Spawns coin every N turns.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <div className="flex text-emerald-400 flex-shrink-0">
-        <Triangle size={10} fill="currentColor" />
-        <Triangle size={10} fill="currentColor" className="-ml-1" />
-      </div>
-      <span>
-        <strong>EXPRESS:</strong> Moves when occupied.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Triangle size={14} fill="#06b6d4" className="rotate-0 flex-shrink-0" />
-      <span>
-        <strong>CONVEYOR:</strong> Moves at turn end.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <RefreshCw size={14} className="text-fuchsia-500 flex-shrink-0" />
-      <span>
-        <strong>ROTATOR:</strong> 90&deg; spin.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <MoveRight size={14} className="text-rose-500 flex-shrink-0" />
-      <span>
-        <strong>PUSHER:</strong> Displacement.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Waypoints size={14} className="text-indigo-500 flex-shrink-0" />
-      <span>
-        <strong>WARP:</strong> Teleport.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Droplets size={14} className="text-blue-400 flex-shrink-0" />
-      <span>
-        <strong>OIL SLICK:</strong> Moves when occupied.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Zap size={14} className="text-yellow-300 flex-shrink-0" />
-      <span>
-        <strong>SHOCK PAD:</strong> Scramble.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Shuffle size={14} className="text-orange-400 flex-shrink-0" />
-      <span>
-        <strong>SCRAMBLER:</strong> Chaos spin.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Magnet size={14} className="text-purple-400 flex-shrink-0" />
-      <span>
-        <strong>MAGNET:</strong> Central pull.
-      </span>
-    </li>
-  </ul>
-);
 
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
@@ -184,6 +80,7 @@ const BattleArena: React.FC<{
         currentHp: 100,
         maxHp: 100,
         color: "cyan",
+        skipCommandFlag: false,
       },
       enemies: [
         {
@@ -196,6 +93,7 @@ const BattleArena: React.FC<{
           currentHp: 100,
           maxHp: 100,
           color: "fuchsia",
+          skipCommandFlag: false,
         },
         {
           id: "bot-2",
@@ -207,6 +105,7 @@ const BattleArena: React.FC<{
           currentHp: 100,
           maxHp: 100,
           color: "orange",
+          skipCommandFlag: false,
         },
         {
           id: "bot-3",
@@ -218,6 +117,7 @@ const BattleArena: React.FC<{
           currentHp: 100,
           maxHp: 100,
           color: "purple",
+          skipCommandFlag: false,
         },
       ],
     };
@@ -238,41 +138,91 @@ const BattleArena: React.FC<{
     }
   };
 
+  const isTileOccupiedByAnotherRobot = (
+    pos: Position,
+    currentRobotId: string,
+    playerRobot: RobotState,
+    enemies: RobotState[]
+  ) => {
+    if (
+      isSamePos(pos, playerRobot.position) &&
+      playerRobot.id !== currentRobotId
+    ) {
+      return true;
+    }
+    for (const enemy of enemies) {
+      if (isSamePos(pos, enemy.position) && enemy.id !== currentRobotId) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleRobotMove = (
     robot: RobotState,
     targetPos: Position,
     coinsOnBoard: Position[],
-    hazards: Hazard[]
+    hazards: Hazard[],
+    allRobots: RobotState[] // Added allRobots parameter
   ) => {
     let currentPos = robot.position;
     let nextPos = targetPos;
 
-    // Check Initial Wall/Bounds
+    // Check Initial Wall/Bounds and other robots
     const isWall = battle.walls.some((w) => isSamePos(w, nextPos));
+    const isOccupied = isTileOccupiedByAnotherRobot(
+      nextPos,
+      robot.id,
+      allRobots[0], // Player robot is always first
+      allRobots.slice(1) // Enemies are the rest
+    );
     const inBounds =
       nextPos.x >= 0 &&
       nextPos.x < GRID_SIZE &&
       nextPos.y >= 0 &&
       nextPos.y < GRID_SIZE;
 
-    if (!inBounds || isWall) {
+    if (!inBounds || isWall || isOccupied) {
       return { pos: currentPos, collected: 0, coinsOnBoard };
     }
 
     // Move is valid, update position
     currentPos = nextPos;
 
-    // HAZARD INSTANT EFFECTS (Express Conveyor & Oil Slick)
+    // HAZARD INSTANT EFFECTS (Conveyor & Oil Slick)
     let loopCount = 0;
     while (loopCount < GRID_SIZE * 2) {
       // Safety break
       const hazard = hazards.find((h) => isSamePos(h.pos, currentPos));
       let slideDir: Direction | undefined;
 
-      if (hazard?.type === "EXPRESS_CONVEYOR") {
+      if (hazard?.type === "CONVEYOR") {
         slideDir = hazard.dir;
       } else if (hazard?.type === "SLICK") {
         slideDir = robot.facing; // Maintain momentum
+      } else if (hazard?.type === "WARP") {
+        // Handle WARP as an instant hazard here
+        // Find all other unoccupied warp tiles
+        const availableWarps = hazards.filter(
+          (h) =>
+            h.type === "WARP" &&
+            !isSamePos(h.pos, currentPos) && // Cannot warp to self
+            !allRobots.some((r) => isSamePos(r.position, h.pos)) // Cannot warp to occupied
+        );
+
+        if (availableWarps.length > 0) {
+          const randomWarp =
+            availableWarps[Math.floor(Math.random() * availableWarps.length)];
+          currentPos = { ...randomWarp.pos };
+          // After warping, the robot should not immediately re-warp from the new tile in the same instant cycle
+          // The while loop will naturally re-check currentPos, but we need to ensure the warp effect is 'consumed'
+          // by moving it to the new position and re-evaluating for other instant hazards there.
+          // Reset loopCount to prevent infinite loops if warps chain too much, or if a chain of hazards leads back.
+          loopCount = 0;
+        } else {
+          // No available warp destinations, or only self is available.
+          break;
+        }
       }
 
       if (slideDir !== undefined) {
@@ -282,19 +232,25 @@ const BattleArena: React.FC<{
           y: currentPos.y + delta.dy,
         };
 
-        // Check if slide is valid (not wall, in bounds)
+        // Check if slide is valid (not wall, in bounds or occupied)
         const slideIsWall = battle.walls.some((w) => isSamePos(w, slidePos));
+        const slideIsOccupied = isTileOccupiedByAnotherRobot(
+          slidePos,
+          robot.id,
+          allRobots[0],
+          allRobots.slice(1)
+        );
         const slideInBounds =
           slidePos.x >= 0 &&
           slidePos.x < GRID_SIZE &&
           slidePos.y >= 0 &&
           slidePos.y < GRID_SIZE;
 
-        if (slideInBounds && !slideIsWall) {
+        if (slideInBounds && !slideIsWall && !slideIsOccupied) {
           currentPos = slidePos;
           // Continue loop to check if we landed on another instant hazard
         } else {
-          // Hit a wall or edge, stop here
+          // Hit a wall, occupied tile, or edge, stop here
           break;
         }
       } else {
@@ -311,34 +267,43 @@ const BattleArena: React.FC<{
       collected = 1;
       coinsOnBoard.splice(coinIdx, 1);
     }
+
+    // SHOCK HAZARD INSTANT EFFECT
+    const shockHazard = hazards.find(
+      (h) => isSamePos(h.pos, currentPos) && h.type === "SHOCK"
+    );
+    if (shockHazard) {
+      robot.skipCommandFlag = true;
+    }
+
     return { pos: currentPos, collected, coinsOnBoard };
   };
 
   const applyHazardsToRobot = (
     robot: RobotState,
     currentCoins: Position[],
-    hazards: Hazard[]
-  ) => {
+    hazards: Hazard[],
+    allRobots: RobotState[] // Added allRobots parameter
+  ): { robot: RobotState; coins: Position[] } => {
     const hazard = hazards.find((h) => isSamePos(h.pos, robot.position));
     if (!hazard) return { robot, coins: currentCoins };
 
     let nextPos = { ...robot.position };
     let nextFacing = robot.facing;
 
+    // Hazard Execution Order for End-of-Turn Hazards (WARP, CONVEYOR, SLICK are instant)
+    // 1. PUSHER
+    // 2. ROTATOR_CW
+    // 3. ROTATOR_CCW
+    // 4. SCRAMBLER
+    // 5. MAGNET
+
     switch (hazard.type) {
-      case "CONVEYOR":
-        if (hazard.dir !== undefined) {
-          const delta = DIRECTIONS[hazard.dir];
-          nextPos = {
-            x: robot.position.x + delta.dx,
-            y: robot.position.y + delta.dy,
-          };
-        }
+      case "ROTATOR_CW":
+        nextFacing = (robot.facing + 1) % 4; // 90 degrees clockwise
         break;
-      case "ROTATOR":
-        nextFacing = hazard.clockwise
-          ? (robot.facing + 1) % 4
-          : (robot.facing + 3) % 4;
+      case "ROTATOR_CCW":
+        nextFacing = (robot.facing + 3) % 4; // 90 degrees counter-clockwise
         break;
       case "PUSHER":
         if (hazard.dir !== undefined) {
@@ -349,32 +314,36 @@ const BattleArena: React.FC<{
           };
         }
         break;
-      case "WARP":
-        if (hazard.targetPos) nextPos = { ...hazard.targetPos };
+      case "SCRAMBLER":
+        nextFacing = Math.floor(Math.random() * 4) as Direction; // Full random facing
         break;
-      case "SLICK":
+      case "MAGNET":
+        // Pull adjacent players to the magnet's position
+        const magnetPos = hazard.pos;
+        const dx = magnetPos.x - robot.position.x;
+        const dy = magnetPos.y - robot.position.y;
+
+        // Check if robot is adjacent to the magnet
+        if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
+          nextPos = { x: magnetPos.x, y: magnetPos.y };
+        }
+        break;
+      case "SLICK": // SLICK is primarily an instant hazard, but can also apply if robot ends turn on it.
         const slickDelta = DIRECTIONS[robot.facing];
         nextPos = {
           x: robot.position.x + slickDelta.dx,
           y: robot.position.y + slickDelta.dy,
         };
         break;
-      case "SHOCK":
-        nextFacing = Math.floor(Math.random() * 4) as Direction;
-        break;
-      case "SCRAMBLER":
-        nextFacing = (nextFacing + Math.floor(Math.random() * 4)) % 4;
-        break;
-      case "MAGNET":
-        const centerX = Math.floor(GRID_SIZE / 2);
-        const centerY = Math.floor(GRID_SIZE / 2);
-        const dx = Math.sign(centerX - robot.position.x);
-        const dy = Math.sign(centerY - robot.position.y);
-        nextPos = { x: robot.position.x + dx, y: robot.position.y + dy };
-        break;
     }
 
-    const result = handleRobotMove(robot, nextPos, currentCoins, hazards);
+    const result = handleRobotMove(
+      robot,
+      nextPos,
+      currentCoins,
+      hazards,
+      allRobots
+    );
     return {
       robot: {
         ...robot,
@@ -384,6 +353,54 @@ const BattleArena: React.FC<{
       },
       coins: result.coinsOnBoard,
     };
+  };
+
+  const applyHazardOfTypeToRobots = (
+    robots: RobotState[],
+    currentCoins: Position[],
+    allHazards: Hazard[],
+    hazardTypesToApply: Hazard["type"][]
+  ): { robots: RobotState[]; coins: Position[] } => {
+    let updatedRobots = robots.map((r) => ({ ...r }));
+    let updatedCoins = [...currentCoins];
+
+    // Iterate over the specific hazard types
+    hazardTypesToApply.forEach((type) => {
+      // Find all hazards of the current type
+      const relevantHazards = allHazards.filter((h) => h.type === type);
+
+      // Apply these hazards to each robot
+      updatedRobots = updatedRobots.map((robot) => {
+        const hazardOnRobot = relevantHazards.find((h) =>
+          isSamePos(h.pos, robot.position)
+        );
+        if (hazardOnRobot) {
+          const result = applyHazardsToRobot(
+            robot,
+            updatedCoins,
+            [hazardOnRobot],
+            updatedRobots
+          ); // Pass allRobots here
+          updatedCoins = result.coins;
+          return result.robot;
+        }
+        return robot;
+      });
+    });
+
+    return { robots: updatedRobots, coins: updatedCoins };
+  };
+
+  const checkGameOver = (currentBattleState: BattleState) => {
+    const winner = [
+      currentBattleState.playerRobot,
+      ...currentBattleState.enemies,
+    ].find((r) => r.coins >= COINS_TO_WIN);
+    if (winner) {
+      setBattle((prev) => ({ ...prev, phase: "GAMEOVER" }));
+      return true;
+    }
+    return false;
   };
 
   const executeTurn = async () => {
@@ -408,9 +425,13 @@ const BattleArena: React.FC<{
     setBattle((p) => ({ ...p, isThinking: false }));
 
     for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
+      // Player Robot Command
       const pCmd = commandQueue[m];
       if (pCmd) {
-        if (pCmd.type === CommandType.TURN_LEFT)
+        if (pRobot.skipCommandFlag) {
+          pRobot.skipCommandFlag = false; // Reset flag after skipping
+          // Do nothing, command is skipped
+        } else if (pCmd.type === CommandType.TURN_LEFT)
           pRobot.facing = (pRobot.facing + 3) % 4;
         else if (pCmd.type === CommandType.TURN_RIGHT)
           pRobot.facing = (pRobot.facing + 1) % 4;
@@ -423,7 +444,8 @@ const BattleArena: React.FC<{
               y: pRobot.position.y + delta.dy,
             },
             currentCoins,
-            currentHazards
+            currentHazards,
+            [pRobot, ...enemies] // Pass all robots
           );
           pRobot.position = res.pos;
           pRobot.coins += res.collected;
@@ -435,6 +457,16 @@ const BattleArena: React.FC<{
         playerRobot: { ...pRobot },
         coins: [...currentCoins],
       }));
+      if (
+        checkGameOver({
+          ...battle,
+          playerRobot: pRobot,
+          enemies,
+          coins: currentCoins,
+          hazards: currentHazards,
+        })
+      )
+        return;
       await new Promise((r) => setTimeout(r, 150));
 
       if (m < BOT_MAX_COMMANDS) {
@@ -442,7 +474,10 @@ const BattleArena: React.FC<{
           const enemy = enemies[eIdx];
           const eCmdType = aiSequences[enemy.id]?.[m];
           if (eCmdType) {
-            if (eCmdType === CommandType.TURN_LEFT)
+            if (enemy.skipCommandFlag) {
+              enemy.skipCommandFlag = false; // Reset flag after skipping
+              // Do nothing, command is skipped
+            } else if (eCmdType === CommandType.TURN_LEFT)
               enemy.facing = (enemy.facing + 3) % 4;
             else if (eCmdType === CommandType.TURN_RIGHT)
               enemy.facing = (enemy.facing + 1) % 4;
@@ -455,7 +490,8 @@ const BattleArena: React.FC<{
                   y: enemy.position.y + delta.dy,
                 },
                 currentCoins,
-                currentHazards
+                currentHazards,
+                [pRobot, ...enemies] // Pass all robots
               );
               enemy.position = res.pos;
               enemy.coins += res.collected;
@@ -467,6 +503,16 @@ const BattleArena: React.FC<{
             newEnemies[eIdx] = { ...enemy };
             return { ...prev, enemies: newEnemies, coins: [...currentCoins] };
           });
+          if (
+            checkGameOver({
+              ...battle,
+              playerRobot: pRobot,
+              enemies,
+              coins: currentCoins,
+              hazards: currentHazards,
+            })
+          )
+            return;
           await new Promise((r) => setTimeout(r, 150));
         }
       }
@@ -474,6 +520,17 @@ const BattleArena: React.FC<{
 
     setBattle((p) => ({ ...p, phase: "ENVIRONMENT" }));
     await new Promise((r) => setTimeout(r, 500));
+
+    if (
+      checkGameOver({
+        ...battle,
+        playerRobot: pRobot,
+        enemies,
+        coins: currentCoins,
+        hazards: currentHazards,
+      })
+    )
+      return;
 
     // Increment Turn Count
     const newTurnCount = battle.turnCount + 1;
@@ -490,19 +547,35 @@ const BattleArena: React.FC<{
       }
     });
 
-    const pEnvRes = applyHazardsToRobot(pRobot, currentCoins, battle.hazards);
-    pRobot = pEnvRes.robot;
-    currentCoins = pEnvRes.coins;
+    let allRobots: RobotState[] = [pRobot, ...enemies];
 
-    for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
-      const eEnvRes = applyHazardsToRobot(
-        enemies[eIdx],
+    // End-of-Turn Hazard Execution Order:
+    // 1. PUSHER
+    // 2. ROTATOR_CW
+    // 3. ROTATOR_CCW
+    // 4. SCRAMBLER
+    // 5. MAGNET
+    const hazardOrder: Hazard["type"][] = [
+      "PUSHER",
+      "ROTATOR_CW",
+      "ROTATOR_CCW",
+      "SCRAMBLER",
+      "MAGNET",
+    ];
+
+    for (const hazardType of hazardOrder) {
+      const result = applyHazardOfTypeToRobots(
+        allRobots,
         currentCoins,
-        battle.hazards
+        battle.hazards,
+        [hazardType]
       );
-      enemies[eIdx] = eEnvRes.robot;
-      currentCoins = eEnvRes.coins;
+      allRobots = result.robots;
+      currentCoins = result.coins;
     }
+
+    pRobot = allRobots[0];
+    enemies = allRobots.slice(1);
 
     setCommandQueue([]);
     setBattle((prev) => ({
@@ -567,24 +640,24 @@ const BattleArena: React.FC<{
       switch (hazard.type) {
         case "COIN_SPAWNER":
           return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
-        case "EXPRESS_CONVEYOR":
-          return "EXPRESS: Moves when occupied.";
         case "CONVEYOR":
-          return "CONVEYOR: Moves at turn end.";
-        case "ROTATOR":
-          return "ROTATOR: 90\u00B0 spin.";
+          return "CONVEYOR: Moves when occupied.";
+        case "ROTATOR_CW":
+          return "ROTATOR CW: 90\u00B0 clockwise spin.";
+        case "ROTATOR_CCW":
+          return "ROTATOR CCW: 90\u00B0 counter-clockwise spin.";
         case "PUSHER":
-          return "PUSHER: Displacement.";
+          return "PUSHER: Displacement at turn end.";
         case "WARP":
           return "WARP: Teleport.";
         case "SLICK":
-          return "OIL SLICK: Slide.";
-        case "SHOCK":
-          return "SHOCK PAD: Scramble.";
+          return "OIL SLICK: Slide on contact.";
         case "SCRAMBLER":
-          return "SCRAMBLER: Chaos spin.";
+          return "SCRAMBLER: Randomizes robot facing at turn end.";
+        case "SHOCK":
+          return "SHOCK: Removes next command instantly on contact.";
         case "MAGNET":
-          return "MAGNET: Central pull.";
+          return "MAGNET: Pulls adjacent robots at turn end.";
         default:
           return "HAZARD: Be careful.";
       }
@@ -610,17 +683,7 @@ const BattleArena: React.FC<{
     const size = "60%";
 
     switch (type) {
-      case "CONVEYOR":
-        return (
-          <div
-            className="text-cyan-500 flex flex-col items-center w-full h-full justify-center"
-            style={{ transform: `rotate(${dir! * 90}deg)` }}
-          >
-            <Triangle size="35%" fill="currentColor" />
-            <Triangle size="35%" fill="currentColor" />
-          </div>
-        );
-      case "EXPRESS_CONVEYOR":
+      case "CONVEYOR": // Now represents the immediate conveyor
         return (
           <div
             className="text-emerald-400 flex flex-col items-center w-full h-full justify-center"
@@ -640,8 +703,10 @@ const BattleArena: React.FC<{
             </span>
           </div>
         );
-      case "ROTATOR":
+      case "ROTATOR_CW":
         return <RefreshCw size={size} className="text-fuchsia-500" />;
+      case "ROTATOR_CCW":
+        return <RefreshCcw size={size} className="text-fuchsia-500" />;
       case "PUSHER":
         return (
           <MoveRight
@@ -654,10 +719,10 @@ const BattleArena: React.FC<{
         return <Waypoints size={size} className="text-indigo-500" />;
       case "SLICK":
         return <Droplets size={size} className="text-blue-400" />;
-      case "SHOCK":
-        return <Zap size={size} className="text-yellow-300" />;
       case "SCRAMBLER":
         return <Shuffle size={size} className="text-orange-400" />;
+      case "SHOCK":
+        return <Zap size={size} className="text-yellow-300" />;
       case "MAGNET":
         return <Magnet size={size} className="text-purple-400" />;
       default:
@@ -669,67 +734,11 @@ const BattleArena: React.FC<{
     <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden">
       {/* Top Section: Information & Map */}
       <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-start overflow-hidden">
-        {/* Top-Left: Hazards */}
-        <div className="hidden lg:block space-y-2">
-          <Accordion title="Hazard Intel" defaultOpen={true}>
-            <HazardIntelContent />
-          </Accordion>
-        </div>
-
         {/* Center: Scoreboard & Map */}
-        <div className="lg:col-span-2 flex flex-col gap-1.5 h-full">
-          <div className="grid grid-cols-4 gap-1 flex-shrink-0">
-            <div className="bg-slate-900 border-b-2 border-cyan-500 p-1 rounded-t-md text-center">
-              <div className="text-[12px] text-cyan-400 font-bold tracking-tighter uppercase leading-none mb-1">
-                <span className="font-orbitron text-[13px] mr-1">α</span>
-                {battle.playerRobot.name}
-              </div>
-              <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
-                <Coins size={12} /> {battle.playerRobot.coins}{" "}
-                {/* Increased icon size */}
-              </div>
-            </div>
-            {battle.enemies.map((enemy) => (
-              <div
-                key={enemy.id}
-                className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center`}
-                style={{
-                  borderBottomColor:
-                    enemy.color === "fuchsia"
-                      ? "#e879f9"
-                      : enemy.color === "orange"
-                      ? "#fb923c"
-                      : "#a855f7",
-                }}
-              >
-                <div
-                  className={`text-[12px] font-bold tracking-tighter uppercase leading-none mb-1`} // Increased font size
-                  style={{
-                    color:
-                      enemy.color === "fuchsia"
-                        ? "#e879f9"
-                        : enemy.color === "orange"
-                        ? "#fb923c"
-                        : "#a855f7",
-                  }}
-                >
-                  <span className="font-orbitron text-[13px] mr-1">
-                    {enemy.name === "SIGMA"
-                      ? "Σ"
-                      : enemy.name === "OMEGA"
-                      ? "Ω"
-                      : "Δ"}
-                  </span>
-                  {enemy.name}
-                </div>
-                <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
-                  <Coins size={12} /> {enemy.coins} {/* Increased icon size */}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex items-center justify-center overflow-hidden">
+        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full">
+          <ScoreDisplay battle={battle} />
+          <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex flex-col items-center justify-center overflow-hidden">
+            <BattleStatus battle={battle} />
             <TransformWrapper
               initialScale={1}
               minScale={0.5}
@@ -739,8 +748,8 @@ const BattleArena: React.FC<{
             >
               {(utils) => (
                 <>
-                  <div className="absolute z-40 pointer-events-none bottom-4 left-1/2 -translate-x-1/2 flex flex-row gap-2">
-                    <div className="pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm flex-row">
+                  <div className="absolute z-40 pointer-events-none bottom-4 md:top-4 md:right-4 md:left-auto md:-translate-x-0 md:flex-col flex flex-row gap-2">
+                    <div className="md:flex-col pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm flex-row">
                       <button
                         onClick={() => utils.zoomIn()}
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
@@ -847,8 +856,8 @@ const BattleArena: React.FC<{
                             >
                               {isWall && (
                                 <BrickWall
-                                  size="55%"
-                                  className="text-slate-600 fill-slate-800/50"
+                                  size="70%"
+                                  className="text-slate-400 fill-slate-800/50"
                                 />
                               )}
                               {isCoin && (
@@ -866,9 +875,9 @@ const BattleArena: React.FC<{
                               )}{" "}
                               {isPlayer && (
                                 <div
-                                  className="z-10 w-full h-full p-0.5 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
-                                    transform: `rotate(${
+                                    transform: `translate(-50%, -50%) rotate(${
                                       battle.playerRobot.facing * 90
                                     }deg)`,
                                   }}
@@ -898,9 +907,9 @@ const BattleArena: React.FC<{
                               )}
                               {enemyRobot && (
                                 <div
-                                  className="z-10 w-full h-full p-0.5 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
-                                    transform: `rotate(${
+                                    transform: `translate(-50%, -50%) rotate(${
                                       enemyRobot.facing * 90
                                     }deg)`,
                                   }}
@@ -965,7 +974,7 @@ const BattleArena: React.FC<{
               )}
             </TransformWrapper>
             {isGameOver && (
-              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm">
+              <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm transition:all duration-300">
                 <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">
                   {winningRobot.name} WINS!
                 </h2>
@@ -978,205 +987,38 @@ const BattleArena: React.FC<{
               </div>
             )}
           </div>
-          <div className="flex justify-between items-center px-1 flex-shrink-0">
-            <div
-              className={`text-[9px] font-bold tracking-widest ${
-                // Increased font size
-                battle.phase === "ENVIRONMENT"
-                  ? "text-fuchsia-400 animate-pulse"
-                  : "text-slate-500"
-              }`}
-            >
-              PHASE: {battle.phase}
-            </div>
-            {battle.isThinking && (
-              <div className="text-[9px] text-fuchsia-400 font-bold uppercase tracking-widest animate-pulse">
-                {" "}
-                {/* Increased font size */}
-                Bots Syncing...
-              </div>
-            )}
-          </div>
         </div>
 
-        {/* Top-Right: Robot Status */}
         <div className="hidden lg:block space-y-2">
-          <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-md shadow-xl">
-            <h4 className="text-xs font-black text-slate-500 uppercase mb-1.5 tracking-widest flex items-center gap-2 leading-none">
-              {" "}
-              {/* Increased font size */}
-              <User size={12} /> FIELD STATUS {/* Increased icon size */}
-            </h4>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between border-b border-slate-800/50 pb-0.5">
-                <span className="text-xs font-bold text-cyan-400 leading-none">
-                  {" "}
-                  {/* Increased font size */}
-                  ALPHA
-                </span>
-                <span className="text-[10px] text-slate-500 leading-none">
-                  {" "}
-                  {/* Increased font size */}[{battle.playerRobot.position.x},
-                  {battle.playerRobot.position.y}]
-                </span>
-              </div>
-              {battle.enemies.map((e) => (
-                <div
-                  key={e.id}
-                  className="flex items-center justify-between border-b border-slate-800/50 pb-0.5"
-                >
-                  <span
-                    className="text-xs font-bold uppercase leading-none" // Increased font size
-                    style={{
-                      color:
-                        e.color === "fuchsia"
-                          ? "#e879f9"
-                          : e.color === "orange"
-                          ? "#fb923c"
-                          : "#a855f7",
-                    }}
-                  >
-                    {e.name}
-                  </span>
-                  <span className="text-[10px] text-slate-500 leading-none">
-                    {" "}
-                    {/* Increased font size */}[{e.position.x},{e.position.y}]
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-slate-900/20 p-2 rounded border border-slate-800/40">
-            <div className="text-xs text-slate-600 font-black uppercase tracking-widest mb-1">
-              {" "}
-              {/* Increased font size */}
-              LOG
-            </div>
-            <div className="text-xs text-slate-400 italic leading-tight">
-              {" "}
-              {/* Increased font size */}
-              Sector unstable. {battle.coins.length} coins detected.
-            </div>
-          </div>
+          <Accordion
+            title="Hazard Intel"
+            icon={<Cpu size={14} />}
+            defaultOpen={true}
+          >
+            <HazardIntelContent />
+          </Accordion>
+          <Accordion
+            title="Field Status"
+            icon={<User size={14} />}
+            defaultOpen={true}
+          >
+            <FieldStatus battle={battle} />
+          </Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}>
+            <Log battle={battle} />
+          </Accordion>
         </div>
       </div>
 
       {/* Bottom Dashboard: Programming Controls */}
-      <div className="w-full max-w-7xl mt-2 bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)]">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-center">
-          {/* Progress / Info */}
-          <div className="hidden lg:flex flex-col gap-1">
-            <div className="text-[14px] font-black text-fuchsia-500 tracking-tighter uppercase">
-              {" "}
-              {/* Increased font size */}
-              Command Buffer
-            </div>
-            <div className="text-[12px] text-slate-500 uppercase tracking-widest">
-              {" "}
-              {/* Increased font size */}
-              Protocol: 7-Step Sequence
-            </div>
-          </div>
-
-          {/* Current Queue */}
-          <div className="lg:col-span-2">
-            <div className="flex items-center justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[60px]">
-              {/* Increased min-height */}
-              {commandQueue.map((cmd) => (
-                <button
-                  key={cmd.id}
-                  onClick={() =>
-                    setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
-                  }
-                  className="h-12 w-12 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500 rounded-md flex items-center justify-center text-white transition-all transform active:scale-90 flex-1" // Increased button size
-                >
-                  {cmd.type === CommandType.MOVE_FORWARD && (
-                    <ArrowUp size={20} />
-                  )}
-                  {cmd.type === CommandType.TURN_LEFT && (
-                    <RotateCcw size={20} />
-                  )}
-                  {cmd.type === CommandType.TURN_RIGHT && (
-                    <RotateCw size={20} />
-                  )}
-                  {cmd.type === CommandType.STAY && <Circle size={20} />}{" "}
-                  {/* Increased icon size */}
-                </button>
-              ))}
-              {Array.from({
-                length: PLAYER_MAX_COMMANDS - commandQueue.length,
-              }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-12 w-12 bg-slate-900/20 border border-dashed border-slate-800 rounded-md" // Increased button size
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex gap-2">
-            <div className="grid grid-cols-4 gap-1 flex-grow">
-              <button
-                disabled={
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
-                  battle.phase !== "PROGRAMMING"
-                }
-                onClick={() => addToQueue(CommandType.TURN_LEFT)}
-                className="bg-slate-800 hover:bg-slate-700 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" // Increased font size
-              >
-                <RotateCcw size={18} /> {/* Increased icon size */}
-                LEFT
-              </button>
-              <button
-                disabled={
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
-                  battle.phase !== "PROGRAMMING"
-                }
-                onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
-                className="bg-slate-800 hover:bg-slate-700 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" // Increased font size
-              >
-                <ArrowUp size={18} /> {/* Increased icon size */}
-                MOVE
-              </button>
-              <button
-                disabled={
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
-                  battle.phase !== "PROGRAMMING"
-                }
-                onClick={() => addToQueue(CommandType.TURN_RIGHT)}
-                className="bg-slate-800 hover:bg-slate-700 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" // Increased font size
-              >
-                <RotateCw size={18} /> {/* Increased icon size */}
-                RIGHT
-              </button>
-              <button
-                disabled={
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
-                  battle.phase !== "PROGRAMMING"
-                }
-                onClick={() => addToQueue(CommandType.STAY)}
-                className="bg-slate-800 hover:bg-slate-700 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" // Increased font size
-              >
-                <Circle size={18} /> {/* Increased icon size */}
-                STAY
-              </button>
-            </div>
-            <button
-              onClick={executeTurn}
-              disabled={
-                commandQueue.length < PLAYER_MAX_COMMANDS ||
-                battle.phase !== "PROGRAMMING" ||
-                isGameOver
-              }
-              className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
-            >
-              EXECUTE
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProgramCommands
+        commandQueue={commandQueue}
+        setCommandQueue={setCommandQueue}
+        addToQueue={addToQueue}
+        executeTurn={executeTurn}
+        battle={battle}
+        isGameOver={isGameOver}
+      />
     </div>
   );
 };
