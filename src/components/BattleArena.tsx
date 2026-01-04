@@ -201,6 +201,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       y: Math.floor(Math.random() * GRID_SIZE),
     });
 
+    // Helper to add multiple hazards of a specific type
+    const addHazards = (
+      type: Hazard["type"],
+      count: number,
+      extraPropsFactory: () => Partial<Hazard>
+    ) => {
+      let added = 0;
+      let attempts = 0;
+      while (added < count && attempts < 200) {
+        const pos = getRandomPos();
+        if (addHazard(type, pos, extraPropsFactory())) {
+          added++;
+        }
+        attempts++;
+      }
+    };
+
     // 1. Walls (Minimal)
     for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
       const pos = getRandomPos();
