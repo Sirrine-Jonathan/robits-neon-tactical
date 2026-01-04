@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, boolean, timestamp, unique, } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, text, boolean, timestamp, unique, integer, } from "drizzle-orm/pg-core";
 /**
  * The `users` table stores all user account information, including credentials,
  * verification status, and subscription details.
@@ -35,3 +35,42 @@ export const users = pgTable("users", {
     uniqueEmail: unique("unique_email").on(table.email),
     uniqueUsername: unique("unique_username").on(table.username),
 }));
+/**
+ * The `games` table tracks the global state of a multiplayer match.
+ */
+export const games = pgTable("games", {
+    gameId: serial("game_id").primaryKey(),
+    // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
+    status: varchar("status", { length: 50 }).notNull().default("waiting"),
+    currentTurn: integer("current_turn").notNull().default(1),
+    // JSON string storing board configuration (walls, coins, hazards) and game rules
+    settings: text("settings").default("{}").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+/**
+ * The `game_players` table links users to games and stores their specific robot state.
+ */
+export const gamePlayers = pgTable("game_players", {
+    id: serial("id").primaryKey(),
+    gameId: integer("game_id").references(() => games.gameId).notNull(),
+    userId: integer("user_id").references(() => users.userId).notNull(),
+    // 'PLAYER' or 'ENEMY' (though mostly PLAYER for this table)
+    team: varchar("team", { length: 20 }).default("PLAYER").notNull(),
+    // JSON string: { position: {x,y}, facing: 0-3, hp: 100, coins: 0, color: '...' }
+    robotState: text("robot_state").notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+});
+/**
+ * The `game_moves` table records the planned commands for a specific turn.
+ * Once all players in a game have locked moves for the current turn, execution begins.
+ */
+export const gameMoves = pgTable("game_moves", {
+    id: serial("id").primaryKey(),
+    gameId: integer("game_id").references(() => games.gameId).notNull(),
+    playerId: integer("player_id").references(() => gamePlayers.id).notNull(),
+    turnNumber: integer("turn_number").notNull(),
+    // JSON string: Array of Command objects or CommandTypes
+    moves: text("moves").notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }).defaultNow().notNull(),
+});

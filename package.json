@@ -16,7 +16,7 @@
     "@neondatabase/serverless": "^1.0.2",
     "@netlify/functions": "^2.8.1",
     "aws-lambda": "^1.0.7",
-    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.562.0",
@@ -29,7 +29,7 @@
   "devDependencies": {
     "@netlify/vite-plugin": "^2.7.19",
     "@types/aws-lambda": "^8.10.142",
-    "@types/bcrypt": "^5.0.2",
+    "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",

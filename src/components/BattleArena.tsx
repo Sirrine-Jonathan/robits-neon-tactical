@@ -17,7 +17,7 @@ import {
   PLAYER_MAX_COMMANDS,
   BOT_MAX_COMMANDS,
   COINS_TO_WIN,
-} from "../../constants";
+} from "../../constants.ts";
 import { getEnemyMove } from "../../services/geminiService";
 import {
   Play,
@@ -44,11 +44,12 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize,
-  LogOut,
   Info,
+  LogOut,
   X,
 } from "lucide-react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import { generateBoardElements } from "../game/boardGenerator";
 
 // --- Utility Components (Accordion) ---
 const Accordion: React.FC<{
@@ -155,222 +156,12 @@ const HazardIntelContent: React.FC = () => (
 );
 
 // --- Battle Arena Component ---
-const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
+const BattleArena: React.FC<{
+  onQuit: () => void;
+  initialBattleState?: BattleState;
+}> = ({ onQuit, initialBattleState }) => {
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
-
-  // Helper to generate board elements and render them
-  const generateBoardElements = () => {
-    const walls: Position[] = [];
-    const coins: Position[] = [];
-    const hazards: Hazard[] = [];
-
-    const robotStarts: Position[] = [
-      { x: 0, y: 0 },
-      { x: GRID_SIZE - 1, y: 0 },
-      { x: 0, y: GRID_SIZE - 1 },
-      { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-    ];
-
-    const occupied = (p: Position) =>
-      walls.some((w) => isSamePos(w, p)) ||
-      coins.some((c) => isSamePos(c, p)) ||
-      hazards.some((h) => isSamePos(h.pos, p)) ||
-      robotStarts.some((rs) => isSamePos(rs, p));
-
-    // 1. Walls (Minimal)
-    for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
-      // Reduced wall density
-      const pos = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      if (!occupied(pos)) walls.push(pos);
-    }
-
-    // 2. Initial Coins (Reduced)
-    while (coins.length < 12) {
-      // Started with fewer coins
-      const pos = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      if (!occupied(pos)) coins.push(pos);
-    }
-
-    // 3. Forced Hazards (Specific Types)
-    const addHazards = (
-      type: Hazard["type"],
-      count: number,
-      extraPropsFactory: () => Partial<Hazard>
-    ) => {
-      let added = 0;
-      let attempts = 0;
-      while (added < count && attempts < 200) {
-        const pos = {
-          x: Math.floor(Math.random() * GRID_SIZE),
-          y: Math.floor(Math.random() * GRID_SIZE),
-        };
-        if (!occupied(pos)) {
-          hazards.push({ type, pos, ...extraPropsFactory() });
-          added++;
-        }
-        attempts++;
-      }
-    };
-
-    // Coin Spawners
-    addHazards("COIN_SPAWNER", 12, () => ({
-      interval: Math.random() > 0.5 ? 2 : 3,
-    }));
-
-    // Express Conveyors
-    addHazards("EXPRESS_CONVEYOR", 8, () => ({
-      dir: Math.floor(Math.random() * 4) as Direction,
-    }));
-
-    // Standard Hazards
-    addHazards("CONVEYOR", 10, () => ({
-      dir: Math.floor(Math.random() * 4) as Direction,
-    }));
-    addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));
-    addHazards("PUSHER", 6, () => ({
-      dir: Math.floor(Math.random() * 4) as Direction,
-    }));
-    addHazards("SLICK", 8, () => ({}));
-    addHazards("SHOCK", 6, () => ({}));
-    addHazards("SCRAMBLER", 6, () => ({}));
-    addHazards("MAGNET", 4, () => ({}));
-
-    // Warps
-    for (let i = 0; i < 3; i++) {
-      const p1 = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      const p2 = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
-      };
-      if (!occupied(p1) && !occupied(p2)) {
-        hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
-        hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
-      }
-    }
-
-    // 4. Fill ALL remaining empty spots with random hazards
-    for (let x = 0; x < GRID_SIZE; x++) {
-      for (let y = 0; y < GRID_SIZE; y++) {
-        const pos = { x, y };
-        if (!occupied(pos)) {
-          // Weighted random selection for filler hazards
-          const rand = Math.random();
-          if (rand < 0.3) {
-            // Anti-Collision Logic: Don't point at a neighbor that points at us
-            let validDirs = [
-              Direction.NORTH,
-              Direction.EAST,
-              Direction.SOUTH,
-              Direction.WEST,
-            ];
-            validDirs = validDirs.filter((d) => {
-              const neighborPos = {
-                x: pos.x + DIRECTIONS[d].dx,
-                y: pos.y + DIRECTIONS[d].dy,
-              };
-              const neighbor = hazards.find((h) =>
-                isSamePos(h.pos, neighborPos)
-              );
-              if (
-                neighbor &&
-                (neighbor.type === "CONVEYOR" ||
-                  neighbor.type === "EXPRESS_CONVEYOR") &&
-                neighbor.dir !== undefined
-              ) {
-                const neighborTarget = {
-                  x: neighborPos.x + DIRECTIONS[neighbor.dir].dx,
-                  y: neighborPos.y + DIRECTIONS[neighbor.dir].dy,
-                };
-                if (isSamePos(neighborTarget, pos)) return false;
-              }
-              return true;
-            });
-            const dir =
-              validDirs.length > 0
-                ? validDirs[Math.floor(Math.random() * validDirs.length)]
-                : (Math.floor(Math.random() * 4) as Direction);
-
-            hazards.push({
-              type: "CONVEYOR",
-              pos,
-              dir,
-            });
-          } else if (rand < 0.5) {
-            hazards.push({
-              type: "ROTATOR",
-              pos,
-              clockwise: Math.random() > 0.5,
-            });
-          } else if (rand < 0.6) {
-            hazards.push({ type: "SLICK", pos });
-          } else if (rand < 0.7) {
-            hazards.push({ type: "SHOCK", pos });
-          } else if (rand < 0.8) {
-            hazards.push({ type: "SCRAMBLER", pos });
-          } else if (rand < 0.9) {
-            // More express conveyors
-            // Anti-Collision Logic: Don't point at a neighbor that points at us
-            let validDirs = [
-              Direction.NORTH,
-              Direction.EAST,
-              Direction.SOUTH,
-              Direction.WEST,
-            ];
-            validDirs = validDirs.filter((d) => {
-              const neighborPos = {
-                x: pos.x + DIRECTIONS[d].dx,
-                y: pos.y + DIRECTIONS[d].dy,
-              };
-              const neighbor = hazards.find((h) =>
-                isSamePos(h.pos, neighborPos)
-              );
-              if (
-                neighbor &&
-                (neighbor.type === "CONVEYOR" ||
-                  neighbor.type === "EXPRESS_CONVEYOR") &&
-                neighbor.dir !== undefined
-              ) {
-                const neighborTarget = {
-                  x: neighborPos.x + DIRECTIONS[neighbor.dir].dx,
-                  y: neighborPos.y + DIRECTIONS[neighbor.dir].dy,
-                };
-                if (isSamePos(neighborTarget, pos)) return false;
-              }
-              return true;
-            });
-            const dir =
-              validDirs.length > 0
-                ? validDirs[Math.floor(Math.random() * validDirs.length)]
-                : (Math.floor(Math.random() * 4) as Direction);
-
-            hazards.push({
-              type: "EXPRESS_CONVEYOR",
-              pos,
-              dir,
-            });
-          } else {
-            hazards.push({
-              type: "PUSHER",
-              pos,
-              dir: Math.floor(Math.random() * 4) as Direction,
-            });
-          }
-        }
-      }
-    }
-
-    return { walls, coins, hazards };
-  };
 
   const initBattle = (): BattleState => {
     const { walls, coins, hazards } = generateBoardElements();
@@ -433,7 +224,9 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
   };
 
   // --- Helper functions and state from the original BattleArena component ---
-  const [battle, setBattle] = useState<BattleState>(initBattle());
+  const [battle, setBattle] = useState<BattleState>(
+    initialBattleState || initBattle()
+  );
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
 
   const addToQueue = (type: CommandType) => {
@@ -739,24 +532,26 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     const isRight = x >= GRID_SIZE - 3; // Right 3 columns, align right
 
     let containerClass = `absolute z-50 bg-slate-900/95 border border-cyan-500/50 text-cyan-100 text-xs font-bold p-2 rounded shadow-[0_0_10px_rgba(0,0,0,0.8)] w-32 text-center pointer-events-none backdrop-blur-md`;
-    
+
     // Vertical
-    containerClass += isTop ? ' top-full mt-2' : ' bottom-full mb-2';
-    
+    containerClass += isTop ? " top-full mt-2" : " bottom-full mb-2";
+
     // Horizontal
-    if (isLeft) containerClass += ' left-0';
-    else if (isRight) containerClass += ' right-0';
-    else containerClass += ' left-1/2 -translate-x-1/2';
+    if (isLeft) containerClass += " left-0";
+    else if (isRight) containerClass += " right-0";
+    else containerClass += " left-1/2 -translate-x-1/2";
 
     let arrowClass = `absolute w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent`;
-    
+
     // Vertical Arrow (opposite of container placement)
-    arrowClass += isTop ? ' bottom-full border-b-[6px] border-b-cyan-500/50' : ' top-full border-t-[6px] border-t-cyan-500/50';
+    arrowClass += isTop
+      ? " bottom-full border-b-[6px] border-b-cyan-500/50"
+      : " top-full border-t-[6px] border-t-cyan-500/50";
 
     // Horizontal Arrow
-    if (isLeft) arrowClass += ' left-4';
-    else if (isRight) arrowClass += ' right-4';
-    else arrowClass += ' left-1/2 -translate-x-1/2';
+    if (isLeft) arrowClass += " left-4";
+    else if (isRight) arrowClass += " right-4";
+    else arrowClass += " left-1/2 -translate-x-1/2";
 
     return { containerClass, arrowClass };
   };
@@ -1143,17 +938,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                                   </div>
                                 </div>
                               )}
-                              {activeTile && isSamePos(activeTile, pos) && (
+                              {activeTile &&
+                                isSamePos(activeTile, pos) &&
                                 (() => {
-                                    const { containerClass, arrowClass } = getTooltipPosition(x, y);
-                                    return (
-                                        <div className={containerClass}>
-                                            {getTileDescription(pos, isWall, isCoin, hazard)}
-                                            <div className={arrowClass} />
-                                        </div>
-                                    );
-                                })()
-                              )}
+                                  const { containerClass, arrowClass } =
+                                    getTooltipPosition(x, y);
+                                  return (
+                                    <div className={containerClass}>
+                                      {getTileDescription(
+                                        pos,
+                                        isWall,
+                                        isCoin,
+                                        hazard
+                                      )}
+                                      <div className={arrowClass} />
+                                    </div>
+                                  );
+                                })()}
                             </div>
                           );
                         }

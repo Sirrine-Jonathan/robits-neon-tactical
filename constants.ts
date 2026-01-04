@@ -1,4 +1,4 @@
-// src/constants.ts
+import { Position } from './types';
 
 // API Base URL for Netlify Functions
 // When using Netlify Dev, API calls should target /.netlify/functions/
@@ -10,6 +10,15 @@ export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
 export const BOT_MAX_COMMANDS = 7;
 export const COINS_TO_WIN = 50;
+
+export const DIRECTIONS = [
+  { name: 'NORTH', dx: 0, dy: -1 },
+  { name: 'EAST', dx: 1, dy: 0 },
+  { name: 'SOUTH', dx: 0, dy: 1 },
+  { name: 'WEST', dx: -1, dy: 0 },
+];
+
+export const isSamePos = (p1: Position, p2: Position) => p1.x === p2.x && p1.y === p2.y;
 
 // Authentication Constants
 export const AUTH_TOKEN_STORAGE_KEY = 'authToken';

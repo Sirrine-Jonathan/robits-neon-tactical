@@ -1,47 +1,6 @@
 import React, { useState, useCallback } from "react";
-import {
-  GameState,
-  Team,
-  Direction,
-  CommandType,
-  Command,
-  RobotState,
-  BattleState,
-  Position,
-  Hazard,
-} from "../../types"; // Assuming types.ts is correctly located at ../../types
-import {
-  GRID_SIZE,
-  DIRECTIONS,
-  isSamePos,
-  PLAYER_MAX_COMMANDS,
-  BOT_MAX_COMMANDS,
-  COINS_TO_WIN,
-} from "../../constants"; // Assuming constants.ts is correctly located at ../../constants
-import { getEnemyMove } from "../../services/geminiService"; // Assuming geminiService.ts is correctly located
-import {
-  Play,
-  RotateCcw,
-  ArrowUp,
-  RotateCw,
-  Coins,
-  BrickWall,
-  Bot,
-  User,
-  Waypoints,
-  MoveRight,
-  RefreshCw,
-  RefreshCcw,
-  Triangle,
-  Cpu,
-  Zap,
-  Droplets,
-  Circle,
-  Shuffle,
-  Magnet,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+import { GameState } from "../../types"; // Assuming types.ts is correctly located at ../../types
+import { Play, Cpu, ChevronDown, ChevronUp, Users } from "lucide-react";
 import BattleArena from "./BattleArena"; // <-- Added missing import
 
 // --- Utility Components ---
@@ -93,10 +52,11 @@ export const MainMenuUI: React.FC<{
         <Play size={24} fill="currentColor" /> SINGLE PLAYER
       </button>
       <a
-        href="/arena" // This link navigates to the arena route, which is handled by App.tsx
+        href={isAuthenticated ? "/lobby" : "/login"}
         className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-bold py-4 px-10 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
       >
-        <Play size={24} fill="currentColor" /> ENTER ARENA
+        <Users size={24} fill="currentColor" />{" "}
+        {isAuthenticated ? "MULTIPLAYER LOBBY" : "MULTIPLAYER LOGIN"}
       </a>
       <a
         href="/about"

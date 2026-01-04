@@ -4,9 +4,9 @@
     "noEmit": false,
     "outDir": "./netlify/functions-build",
     "rootDir": "./",
-    "module": "NodeNext",
+    "module": "ESNext",
     "target": "ES2020",
-    "moduleResolution": "NodeNext",
+    "moduleResolution": "node",
     "resolveJsonModule": true,
     "strict": true,
     "esModuleInterop": true,
@@ -14,6 +14,6 @@
     "allowSyntheticDefaultImports": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["netlify/functions/**/*.ts", "db/schema.ts"],
+  "include": ["netlify/functions/**/*.ts", "db/schema.ts", "src/game/**/*.ts", "types.ts", "src/constants.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,19 +1,15 @@
 // src/services/authService.ts
-import { API_BASE_URL } from "../constants"; // Assuming API_BASE_URL is defined in constants.ts
+import { API_BASE_URL } from "../../constants"; // Assuming API_BASE_URL is defined in constants.ts
 
 // --- API Endpoints ---
-// These should match your Netlify Function paths.
-// If Netlify Functions are deployed to the root, it might be '/.netlify/functions/auth/...'
-// Adjust base URL and paths as per your Netlify setup.
-const AUTH_API_BASE = `${API_BASE_URL}`; // Or your configured Netlify Function base path
+const AUTH_API_BASE = API_BASE_URL.replace(/\/$/, ""); // Ensure no trailing slash
 
 // --- Helper for fetch requests ---
 const fetchWithJson = async (url: string, options?: RequestInit) => {
   const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
-      // Add Authorization header if needed for protected routes
-      // 'Authorization': `Bearer ${localStorage.getItem('token')}`
+      ...(options?.headers || {}),
     },
     ...options,
   });
@@ -21,7 +17,13 @@ const fetchWithJson = async (url: string, options?: RequestInit) => {
   if (!response.ok) {
     let errorData;
     try {
-      errorData = await response.json();
+      const text = await response.text();
+      try {
+        errorData = JSON.parse(text);
+      } catch {
+        // If not JSON (e.g. 502 HTML page), use text or status
+        errorData = { message: text || response.statusText };
+      }
     } catch (e) {
       errorData = { message: response.statusText };
     }

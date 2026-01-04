@@ -1,7 +1,7 @@
 // src/contexts/AuthContext.tsx
 import React, { createContext, useState, useContext, useEffect, ReactNode, useMemo } from 'react';
 import { getUserInfo, getAuthToken, removeAuthToken, setAuthToken as setTokenInStorage } from '../services/authService';
-import { AUTH_TOKEN_STORAGE_KEY, API_BASE_URL } from '../constants';
+import { AUTH_TOKEN_STORAGE_KEY, API_BASE_URL } from '../../constants';
 
 interface User {
   userId: string;

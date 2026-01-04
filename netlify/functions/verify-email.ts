@@ -2,9 +2,9 @@
 import type { Handler, HandlerContext, HandlerEvent } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
+import * as schema from "../../db/schema"; // Adjust import path if schema.js is elsewhere
 import { eq, and, sql as sqlDrizzle } from "drizzle-orm"; // Import sql for timestamp comparison
-import { sendPasswordResetEmail } from "./emailService.js"; // Assuming this might be useful for later, but not for verification
+import { sendPasswordResetEmail } from "./emailService"; // Assuming this might be useful for later, but not for verification
 
 // --- Database Connection ---
 if (!process.env.NETLIFY_DATABASE_URL) {

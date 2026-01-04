@@ -1,0 +1,112 @@
+import type { Handler } from "@netlify/functions";
+import { drizzle } from "drizzle-orm/neon-http";
+import { neon } from "@neondatabase/serverless";
+import * as schema from "../../db/schema";
+import { eq } from "drizzle-orm";
+import jwt from "jsonwebtoken";
+import { generateBoardElements } from "../../src/game/boardGenerator";
+import { GRID_SIZE } from "../../src/constants";
+import { RobotState, Team, Direction } from "../../types";
+
+if (!process.env.NETLIFY_DATABASE_URL) {
+  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
+}
+const sql = neon(process.env.NETLIFY_DATABASE_URL);
+const db = drizzle(sql);
+
+const JWT_SECRET = process.env.JWT_SECRET;
+
+export const handler: Handler = async (event) => {
+  if (event.httpMethod !== "POST") {
+    return {
+      statusCode: 405,
+      body: JSON.stringify({ message: "Method Not Allowed" }),
+      headers: { "Content-Type": "application/json" },
+    };
+  }
+
+  // 1. Authentication
+  const authHeader = event.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return {
+      statusCode: 401,
+      body: JSON.stringify({ message: "Unauthorized. Missing token." }),
+      headers: { "Content-Type": "application/json" },
+    };
+  }
+
+  const token = authHeader.split(" ")[1];
+  let userId: number;
+
+  try {
+    if (!JWT_SECRET) throw new Error("JWT Secret missing");
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    userId = decoded.userId;
+  } catch (error) {
+    return {
+      statusCode: 401,
+      body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
+      headers: { "Content-Type": "application/json" },
+    };
+  }
+
+  try {
+    // 2. Generate Board
+    const { walls, coins, hazards } = generateBoardElements();
+    const boardSettings = {
+        gridSize: GRID_SIZE,
+        walls,
+        coins,
+        hazards
+    };
+
+    // 3. Create Game Record
+    const newGame = await db.insert(schema.games).values({
+        status: 'waiting',
+        currentTurn: 1,
+        settings: JSON.stringify(boardSettings)
+    }).returning({ gameId: schema.games.gameId });
+
+    const gameId = newGame[0].gameId;
+
+    // 4. Add Creator as Player 1
+    const initialRobotState: RobotState = {
+        id: `p-${userId}`,
+        team: Team.PLAYER, // In multiplayer logic, we might map this to specific slots later
+        name: "ALPHA", // Default name, can be customizable later
+        position: { x: 0, y: 0 }, // Player 1 start
+        facing: Direction.SOUTH,
+        maxHp: 100,
+        currentHp: 100,
+        coins: 0,
+        color: "cyan"
+    };
+
+    await db.insert(schema.gamePlayers).values({
+        gameId,
+        userId,
+        team: "PLAYER_1", // Use descriptive team IDs for multiplayer
+        robotState: JSON.stringify(initialRobotState)
+    });
+
+    return {
+      statusCode: 201,
+      body: JSON.stringify({
+        message: "Game created successfully.",
+        gameId: gameId,
+      }),
+      headers: { "Content-Type": "application/json" },
+    };
+
+  } catch (error: any) {
+    console.error("Create game error:", error);
+    return {
+      statusCode: 500,
+      body: JSON.stringify({
+        message: "Internal Server Error creating game.",
+        error: error.message,
+      }),
+      headers: { "Content-Type": "application/json" },
+    };
+  }
+};

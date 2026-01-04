@@ -1,8 +1,8 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
+import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken"; // Assuming jsonwebtoken is installed
 // --- Database Connection ---
 // Ensure NETLIFY_DATABASE_URL is set in your Netlify environment variables
