@@ -193,6 +193,17 @@ const AboutPage: React.FC = () => {
                 </p>
               </div>
             </div>
+            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
+              <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
+                <Zap size={24} />
+              </div>
+              <div>
+                <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">Shock</h4>
+                <p className="text-xs md:text-sm text-slate-400 mt-1">
+                  A high-voltage field that removes the next command from the robot's program queue.
+                </p>
+              </div>
+            </div>
             
             <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-orange-400/50 transition-colors">
               <div className="p-3 bg-orange-900/20 rounded-md text-orange-400 flex-shrink-0">

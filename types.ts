@@ -45,7 +45,7 @@ export interface RobotState {
   color: string;
 }
 
-export type HazardType = 'CONVEYOR' | 'ROTATOR_CW' | 'ROTATOR_CCW' | 'WARP' | 'PUSHER' | 'SLICK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER';
+export type HazardType = 'CONVEYOR' | 'ROTATOR_CW' | 'ROTATOR_CCW' | 'WARP' | 'PUSHER' | 'SLICK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'SHOCK';
 
 export interface Hazard {
   type: HazardType;
