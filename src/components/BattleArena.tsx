@@ -68,7 +68,69 @@ const BattleArena: React.FC<{
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
   const [isReplaying, setIsReplaying] = useState(false);
 
-  // ... (initBattle remains same)
+  const initBattle = (): BattleState => {
+    const { walls, coins, hazards } = generateBoardElements();
+    return {
+      gridSize: GRID_SIZE,
+      turn: Team.PLAYER,
+      phase: "PROGRAMMING",
+      isThinking: false,
+      walls,
+      coins,
+      hazards,
+      turnCount: 0,
+      playerRobot: {
+        id: "player",
+        team: Team.PLAYER,
+        name: "ALPHA",
+        position: { x: 0, y: 0 },
+        facing: Direction.SOUTH,
+        coins: 0,
+        currentHp: 100,
+        maxHp: 100,
+        color: "cyan",
+        skipCommandFlag: false,
+      },
+      enemies: [
+        {
+          id: "bot-1",
+          team: Team.ENEMY,
+          name: "SIGMA",
+          position: { x: GRID_SIZE - 1, y: 0 },
+          facing: Direction.SOUTH,
+          coins: 0,
+          currentHp: 100,
+          maxHp: 100,
+          color: "fuchsia",
+          skipCommandFlag: false,
+        },
+        {
+          id: "bot-2",
+          team: Team.ENEMY,
+          name: "OMEGA",
+          position: { x: 0, y: GRID_SIZE - 1 },
+          facing: Direction.NORTH,
+          coins: 0,
+          currentHp: 100,
+          maxHp: 100,
+          color: "orange",
+          skipCommandFlag: false,
+        },
+        {
+          id: "bot-3",
+          team: Team.ENEMY,
+          name: "DELTA",
+          position: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
+          facing: Direction.NORTH,
+          coins: 0,
+          currentHp: 100,
+          maxHp: 100,
+          color: "purple",
+          skipCommandFlag: false,
+        },
+      ],
+    };
+  };
 
   const [battle, setBattle] = useState<BattleState>(
     initialBattleState || initBattle()
