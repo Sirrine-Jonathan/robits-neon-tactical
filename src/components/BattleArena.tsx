@@ -100,13 +100,13 @@ const HazardIntelContent: React.FC = () => (
         <Triangle size={10} fill="currentColor" className="-ml-1" />
       </div>
       <span>
-        <strong>EXPRESS:</strong> Instant travel.
+        <strong>EXPRESS:</strong> Moves when occupied.
       </span>
     </li>
     <li className="flex gap-2 items-center">
       <Triangle size={14} fill="#06b6d4" className="rotate-0 flex-shrink-0" />
       <span>
-        <strong>CONVEYOR:</strong> Linear shift.
+        <strong>CONVEYOR:</strong> Moves at turn end.
       </span>
     </li>
     <li className="flex gap-2 items-center">
@@ -130,7 +130,7 @@ const HazardIntelContent: React.FC = () => (
     <li className="flex gap-2 items-center">
       <Droplets size={14} className="text-blue-400 flex-shrink-0" />
       <span>
-        <strong>OIL SLICK:</strong> Slide.
+        <strong>OIL SLICK:</strong> Moves when occupied.
       </span>
     </li>
     <li className="flex gap-2 items-center">
@@ -157,6 +157,7 @@ const HazardIntelContent: React.FC = () => (
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
+  const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
 
   // Helper to generate board elements and render them
   const generateBoardElements = () => {
@@ -468,15 +469,21 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     // Move is valid, update position
     currentPos = nextPos;
 
-    // EXPRESS CONVEYOR LOGIC (Instant Slide)
+    // HAZARD INSTANT EFFECTS (Express Conveyor & Oil Slick)
     let loopCount = 0;
     while (loopCount < GRID_SIZE * 2) {
       // Safety break
-      const express = hazards.find(
-        (h) => h.type === "EXPRESS_CONVEYOR" && isSamePos(h.pos, currentPos)
-      );
-      if (express && express.dir !== undefined) {
-        const delta = DIRECTIONS[express.dir];
+      const hazard = hazards.find((h) => isSamePos(h.pos, currentPos));
+      let slideDir: Direction | undefined;
+
+      if (hazard?.type === "EXPRESS_CONVEYOR") {
+        slideDir = hazard.dir;
+      } else if (hazard?.type === "SLICK") {
+        slideDir = robot.facing; // Maintain momentum
+      }
+
+      if (slideDir !== undefined) {
+        const delta = DIRECTIONS[slideDir];
         const slidePos = {
           x: currentPos.x + delta.dx,
           y: currentPos.y + delta.dy,
@@ -492,13 +499,13 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
 
         if (slideInBounds && !slideIsWall) {
           currentPos = slidePos;
-          // Continue loop to check if we landed on ANOTHER express conveyor
+          // Continue loop to check if we landed on another instant hazard
         } else {
           // Hit a wall or edge, stop here
           break;
         }
       } else {
-        // Not on an express conveyor, stop sliding
+        // Not on an instant hazard, stop sliding
         break;
       }
       loopCount++;
@@ -726,39 +733,114 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     setCommandQueue([]);
   };
 
+  const getTooltipPosition = (x: number, y: number) => {
+    const isTop = y < 3; // Top 3 rows, show below
+    const isLeft = x < 3; // Left 3 columns, align left
+    const isRight = x >= GRID_SIZE - 3; // Right 3 columns, align right
+
+    let containerClass = `absolute z-50 bg-slate-900/95 border border-cyan-500/50 text-cyan-100 text-xs font-bold p-2 rounded shadow-[0_0_10px_rgba(0,0,0,0.8)] w-32 text-center pointer-events-none backdrop-blur-md`;
+    
+    // Vertical
+    containerClass += isTop ? ' top-full mt-2' : ' bottom-full mb-2';
+    
+    // Horizontal
+    if (isLeft) containerClass += ' left-0';
+    else if (isRight) containerClass += ' right-0';
+    else containerClass += ' left-1/2 -translate-x-1/2';
+
+    let arrowClass = `absolute w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent`;
+    
+    // Vertical Arrow (opposite of container placement)
+    arrowClass += isTop ? ' bottom-full border-b-[6px] border-b-cyan-500/50' : ' top-full border-t-[6px] border-t-cyan-500/50';
+
+    // Horizontal Arrow
+    if (isLeft) arrowClass += ' left-4';
+    else if (isRight) arrowClass += ' right-4';
+    else arrowClass += ' left-1/2 -translate-x-1/2';
+
+    return { containerClass, arrowClass };
+  };
+
+  const getTileDescription = (
+    pos: Position,
+    isWall: boolean,
+    isCoin: boolean,
+    hazard?: Hazard
+  ) => {
+    if (isWall) return "WALL: Blocks movement.";
+    if (hazard) {
+      switch (hazard.type) {
+        case "COIN_SPAWNER":
+          return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
+        case "EXPRESS_CONVEYOR":
+          return "EXPRESS: Moves when occupied.";
+        case "CONVEYOR":
+          return "CONVEYOR: Moves at turn end.";
+        case "ROTATOR":
+          return "ROTATOR: 90\u00B0 spin.";
+        case "PUSHER":
+          return "PUSHER: Displacement.";
+        case "WARP":
+          return "WARP: Teleport.";
+        case "SLICK":
+          return "OIL SLICK: Slide.";
+        case "SHOCK":
+          return "SHOCK PAD: Scramble.";
+        case "SCRAMBLER":
+          return "SCRAMBLER: Chaos spin.";
+        case "MAGNET":
+          return "MAGNET: Central pull.";
+        default:
+          return "HAZARD: Be careful.";
+      }
+    }
+    if (isCoin) return "COIN: Collect for points.";
+    return "CLEAR: Safe to move.";
+  };
+
+  const handleTileClick = (pos: Position) => {
+    if (activeTile && isSamePos(activeTile, pos)) {
+      setActiveTile(null);
+    } else {
+      setActiveTile(pos);
+    }
+  };
+
   const getHazardIcon = (
     type: Hazard["type"],
     dir?: Direction,
     extra?: any
   ) => {
-    const size = 11;
+    // Adjusted base size to split the difference (~60%)
+    const size = "60%";
+
     switch (type) {
       case "CONVEYOR":
         return (
           <div
-            className="text-cyan-500 flex flex-col items-center"
+            className="text-cyan-500 flex flex-col items-center w-full h-full justify-center"
             style={{ transform: `rotate(${dir! * 90}deg)` }}
           >
-            <Triangle size={size - 5} fill="currentColor" />
-            <Triangle size={size - 5} fill="currentColor" />
+            <Triangle size="35%" fill="currentColor" />
+            <Triangle size="35%" fill="currentColor" />
           </div>
         );
       case "EXPRESS_CONVEYOR":
         return (
           <div
-            className="text-emerald-400 flex flex-col items-center"
+            className="text-emerald-400 flex flex-col items-center w-full h-full justify-center"
             style={{ transform: `rotate(${dir! * 90}deg)` }}
           >
-            <Triangle size={size - 4} fill="currentColor" />
-            <Triangle size={size - 4} fill="currentColor" />
-            <Triangle size={size - 4} fill="currentColor" />
+            <Triangle size="25%" fill="currentColor" />
+            <Triangle size="25%" fill="currentColor" />
+            <Triangle size="25%" fill="currentColor" />
           </div>
         );
       case "COIN_SPAWNER":
         return (
-          <div className="flex items-center justify-center relative">
-            <Circle size={size + 4} className="text-yellow-600/50" />
-            <span className="absolute text-[8px] font-bold text-yellow-500">
+          <div className="flex items-center justify-center relative w-full h-full">
+            <Circle size="75%" className="text-yellow-600/50" />
+            <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
               {extra?.interval}
             </span>
           </div>
@@ -965,22 +1047,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                           return (
                             <div
                               key={i}
-                              className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative overflow-hidden transition-all duration-300`}
+                              onClick={() => handleTileClick(pos)}
+                              className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative overflow-visible transition-all duration-300`}
                             >
                               {isWall && (
                                 <BrickWall
-                                  size={16}
+                                  size="55%"
                                   className="text-slate-600 fill-slate-800/50"
                                 />
                               )}
                               {isCoin && (
                                 <Coins
-                                  size={16}
+                                  size="50%"
                                   className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
                                 />
                               )}
                               {hazard && (
-                                <div className="opacity-70 flex items-center justify-center">
+                                <div className="opacity-70 flex items-center justify-center w-full h-full">
                                   {getHazardIcon(hazard.type, hazard.dir, {
                                     interval: hazard.interval,
                                   })}
@@ -1059,6 +1142,17 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                                     </span>
                                   </div>
                                 </div>
+                              )}
+                              {activeTile && isSamePos(activeTile, pos) && (
+                                (() => {
+                                    const { containerClass, arrowClass } = getTooltipPosition(x, y);
+                                    return (
+                                        <div className={containerClass}>
+                                            {getTileDescription(pos, isWall, isCoin, hazard)}
+                                            <div className={arrowClass} />
+                                        </div>
+                                    );
+                                })()
                               )}
                             </div>
                           );
