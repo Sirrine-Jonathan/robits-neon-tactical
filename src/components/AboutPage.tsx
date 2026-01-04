@@ -106,6 +106,34 @@ const AboutPage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
             
+            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-emerald-500/50 transition-colors">
+              <div className="p-3 bg-emerald-900/20 rounded-md text-emerald-400 flex-shrink-0 flex items-center justify-center">
+                 <div className="flex flex-col items-center">
+                    <Triangle size={12} fill="currentColor" />
+                    <Triangle size={12} fill="currentColor" className="-mt-1" />
+                    <Triangle size={12} fill="currentColor" className="-mt-1" />
+                 </div>
+              </div>
+              <div>
+                <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Express Conveyor</h4>
+                <p className="text-xs md:text-sm text-slate-400 mt-1">
+                  High-speed transit! Instantly moves a robot along its path until it hits a wall or normal ground.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-600/50 transition-colors">
+              <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-600 flex-shrink-0">
+                <Circle size={24} />
+              </div>
+              <div>
+                <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">Coin Spawner</h4>
+                <p className="text-xs md:text-sm text-slate-400 mt-1">
+                  Generates a new coin on its tile every N turns (indicated by the number). Camp here for riches!
+                </p>
+              </div>
+            </div>
+
             <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-cyan-500/50 transition-colors">
               <div className="p-3 bg-cyan-900/20 rounded-md text-cyan-400 flex-shrink-0">
                 <Triangle size={24} />

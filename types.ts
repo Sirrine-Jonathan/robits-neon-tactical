@@ -45,7 +45,7 @@ export interface RobotState {
   color: string;
 }
 
-export type HazardType = 'CONVEYOR' | 'ROTATOR' | 'WARP' | 'PUSHER' | 'SLICK' | 'SHOCK' | 'SCRAMBLER' | 'MAGNET';
+export type HazardType = 'CONVEYOR' | 'ROTATOR' | 'WARP' | 'PUSHER' | 'SLICK' | 'SHOCK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'EXPRESS_CONVEYOR';
 
 export interface Hazard {
   type: HazardType;
@@ -53,6 +53,7 @@ export interface Hazard {
   dir?: Direction;
   clockwise?: boolean;
   targetPos?: Position;
+  interval?: number; // For COIN_SPAWNER
 }
 
 export interface BattleState {
@@ -65,4 +66,5 @@ export interface BattleState {
   walls: Position[];
   coins: Position[];
   hazards: Hazard[];
+  turnCount: number;
 }

@@ -1,3 +1,8 @@
 [build]
   functions = "netlify/functions-build/netlify/functions"
   command = "npm run build-functions && npm run build"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

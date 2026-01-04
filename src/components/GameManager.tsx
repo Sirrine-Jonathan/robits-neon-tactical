@@ -42,7 +42,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import BattleArena from './BattleArena'; // <-- Added missing import
+import BattleArena from "./BattleArena"; // <-- Added missing import
 
 // --- Utility Components ---
 const Accordion: React.FC<{
@@ -63,7 +63,7 @@ const Accordion: React.FC<{
         {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button>
       {isOpen && (
-        <div className="p-2 pt-0 border-t border-slate-800/50">{children}</div>
+        <div className="p-2 border-t border-slate-800/50">{children}</div>
       )}
     </div>
   );
@@ -110,13 +110,17 @@ export const MainMenuUI: React.FC<{
 
 // --- GameManager Component ---
 // This component manages the game state (MENU, BATTLE) and renders the appropriate screen.
-const GameManager: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {
+const GameManager: React.FC<{ isAuthenticated: boolean }> = ({
+  isAuthenticated,
+}) => {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
 
   console.log("GameManager rendering. Current gameState:", gameState); // Debug log for state
 
   const startSinglePlayerBattle = useCallback(() => {
-    console.log("startSinglePlayerBattle called. Attempting to set gameState to BATTLE.");
+    console.log(
+      "startSinglePlayerBattle called. Attempting to set gameState to BATTLE."
+    );
     setGameState(GameState.BATTLE);
   }, []);
 
@@ -130,13 +134,13 @@ const GameManager: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }
       {gameState === GameState.MENU && (
         <MainMenuUI
           onStartSinglePlayer={startSinglePlayerBattle}
-          onEnterArena={() => { /* Navigation to /arena handled by the link itself */ }}
+          onEnterArena={() => {
+            /* Navigation to /arena handled by the link itself */
+          }}
           isAuthenticated={isAuthenticated}
         />
       )}
-      {gameState === GameState.BATTLE && (
-        <BattleArena onQuit={quitBattle} />
-      )}
+      {gameState === GameState.BATTLE && <BattleArena onQuit={quitBattle} />}
       {/* Optionally, add a GAMEOVER state */}
     </div>
   );
