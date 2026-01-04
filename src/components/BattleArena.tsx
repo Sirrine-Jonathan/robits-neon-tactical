@@ -233,7 +233,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     // 3. Conveyor Chains (Prioritized)
     const addConveyorChain = (length: number) => {
       let currentPos = getRandomPos();
-      let currentDir: Direction = Math.floor(Math.random() * 4) as Direction; // Direction the conveyor at currentPos would push
+      let currentDir: Direction = Math.floor(Math.random() * 4) as Direction; // Initial push direction
       let attempts = 0;
 
       // Find initial unoccupied spot
@@ -241,44 +241,57 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         currentPos = getRandomPos();
         attempts++;
       }
-      if (attempts === 100) return;
+      if (attempts === 100) return; // Could not find a starting spot
 
       for (let i = 0; i < length; i++) {
-        // Add conveyor at current position, pushing in currentDir
-        if (!addHazard("CONVEYOR", currentPos, { dir: currentDir })) {
-            break; // Failed to add conveyor, stop chain
-        }
+        let nextPosCandidate: Position | null = null;
+        let nextDirCandidate: Direction | null = null;
 
-        let nextPos: Position;
-        let foundNextStep = false;
-
-        // Try to move straight
-        nextPos = {
+        // Option 1: Try to move straight
+        let potentialNextPosStraight = {
           x: currentPos.x + DIRECTIONS[currentDir].dx,
           y: currentPos.y + DIRECTIONS[currentDir].dy,
         };
-        if (!occupied(nextPos) && nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE) {
-          foundNextStep = true;
-        } else {
-          // Try turning left or right
+        if (
+          potentialNextPosStraight.x >= 0 && potentialNextPosStraight.x < GRID_SIZE &&
+          potentialNextPosStraight.y >= 0 && potentialNextPosStraight.y < GRID_SIZE &&
+          !occupied(potentialNextPosStraight)
+        ) {
+          nextPosCandidate = potentialNextPosStraight;
+          nextDirCandidate = currentDir;
+        }
+
+        // Option 2 & 3: Try turning left or right if straight is not possible
+        if (!nextPosCandidate) {
           const turnOptions: Direction[] = [(currentDir + 3) % 4, (currentDir + 1) % 4]; // CCW, CW
           for (const turnDir of turnOptions) {
-            nextPos = {
+            const potentialNextPosTurn = {
               x: currentPos.x + DIRECTIONS[turnDir].dx,
               y: currentPos.y + DIRECTIONS[turnDir].dy,
             };
-            if (!occupied(nextPos) && nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE) {
-              currentDir = turnDir; // Update direction for the next segment
-              foundNextStep = true;
-              break;
+            if (
+              potentialNextPosTurn.x >= 0 && potentialNextPosTurn.x < GRID_SIZE &&
+              potentialNextPosTurn.y >= 0 && potentialNextPosTurn.y < GRID_SIZE &&
+              !occupied(potentialNextPosTurn)
+            ) {
+              nextPosCandidate = potentialNextPosTurn;
+              nextDirCandidate = turnDir;
+              break; // Found a valid turn
             }
           }
         }
 
-        if (!foundNextStep) {
-          break; // Cannot extend chain
+        if (!nextPosCandidate || nextDirCandidate === null) {
+          // Cannot extend chain, or this is the last tile
+          // Add conveyor at currentPos, pointing in currentDir (it's the end of the chain here)
+          addHazard("CONVEYOR", currentPos, { dir: currentDir });
+          break;
+        } else {
+          // Add conveyor at current position, pointing towards the chosen next step
+          addHazard("CONVEYOR", currentPos, { dir: currentDir });
+          currentPos = nextPosCandidate;
+          currentDir = nextDirCandidate;
         }
-        currentPos = nextPos;
       }
     };
 
