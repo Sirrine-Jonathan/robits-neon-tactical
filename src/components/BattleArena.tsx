@@ -865,13 +865,22 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     pos: Position,
     isWall: boolean,
     isCoin: boolean,
-    hazard?: Hazard
+    hazard?: Hazard,
+    turnCount?: number // Added turnCount
   ) => {
     if (isWall) return "WALL: Blocks movement.";
     if (hazard) {
       switch (hazard.type) {
         case "COIN_SPAWNER":
-          return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
+          const interval = hazard.interval;
+          // Calculate turns left until next spawn: (interval - (turnCount % interval)) % interval
+          const turnsLeft = interval && turnCount !== undefined ? (interval - (turnCount % interval)) % interval : undefined;
+          let spawnInfo = '';
+          // Only add parentheses and value if turnsLeft and interval are valid numbers
+          if (turnsLeft !== undefined && interval !== undefined) {
+              spawnInfo = `(${turnsLeft}/${interval})`;
+          }
+          return `SPAWNER: Spawns coin every ${interval} turns. ${spawnInfo}`;
         case "CONVEYOR":
           return "CONVEYOR: Moves when occupied.";
         case "ROTATOR_CW":
@@ -906,12 +915,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     }
   };
 
-  const getHazardIcon = (
-    type: Hazard["type"],
-    dir?: Direction,
-    extra?: any
-  ) => {
-    // Adjusted base size to split the difference (~60%)
+  const getHazardIcon = (type: Hazard["type"], dir?: Direction, extra?: any, turnCount?: number) => {
+    // Base size to split the difference (~60%)
     const size = "60%";
 
     switch (type) {
@@ -927,12 +932,18 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           </div>
         );
       case "COIN_SPAWNER":
+        const interval = extra?.interval;
+        // Calculate turns left until next spawn: (interval - (turnCount % interval)) % interval
+        const turnsLeft = interval && turnCount !== undefined ? (interval - (turnCount % interval)) % interval : undefined;
         return (
           <div className="flex items-center justify-center relative w-full h-full">
             <Circle size="75%" className="text-yellow-600/50" />
-            <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
-              {extra?.interval}
-            </span>
+            {/* Display turns left / interval if available */}
+            {interval !== undefined && turnsLeft !== undefined && (
+              <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
+                {turnsLeft}/{interval}
+              </span>
+            )}
           </div>
         );
       case "ROTATOR_CW":
@@ -1100,9 +1111,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}
                               {hazard && (
                                 <div className="opacity-70 flex items-center justify-center w-full h-full">
-                                  {getHazardIcon(hazard.type, hazard.dir, {
-                                    interval: hazard.interval,
-                                  })}
+                                  {getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, }, battle.turnCount)}
                                 </div>
                               )}{" "}
                               {isPlayer && (
