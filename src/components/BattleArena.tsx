@@ -354,6 +354,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     }
   };
 
+  const isTileOccupiedByAnotherRobot = (
+    pos: Position,
+    currentRobotId: string,
+    playerRobot: RobotState,
+    enemies: RobotState[]
+  ) => {
+    if (isSamePos(pos, playerRobot.position) && playerRobot.id !== currentRobotId) {
+      return true;
+    }
+    for (const enemy of enemies) {
+      if (isSamePos(pos, enemy.position) && enemy.id !== currentRobotId) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleRobotMove = (
     robot: RobotState,
     targetPos: Position,
@@ -363,15 +380,21 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     let currentPos = robot.position;
     let nextPos = targetPos;
 
-    // Check Initial Wall/Bounds
+    // Check Initial Wall/Bounds and other robots
     const isWall = battle.walls.some((w) => isSamePos(w, nextPos));
+    const isOccupied = isTileOccupiedByAnotherRobot(
+      nextPos,
+      robot.id,
+      battle.playerRobot,
+      battle.enemies
+    );
     const inBounds =
       nextPos.x >= 0 &&
       nextPos.x < GRID_SIZE &&
       nextPos.y >= 0 &&
       nextPos.y < GRID_SIZE;
 
-    if (!inBounds || isWall) {
+    if (!inBounds || isWall || isOccupied) {
       return { pos: currentPos, collected: 0, coinsOnBoard };
     }
 
@@ -1013,7 +1036,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}{" "}
                               {isPlayer && (
                                 <div
-                                  className="z-10 w-full h-full p-0.5 transition-all duration-200"
+                                  className="z-10 w-full h-full p-2 transition-all duration-200"
                                   style={{
                                     transform: `rotate(${
                                       battle.playerRobot.facing * 90
@@ -1045,7 +1068,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}
                               {enemyRobot && (
                                 <div
-                                  className="z-10 w-full h-full p-0.5 transition-all duration-200"
+                                  className="z-10 w-full h-full p-2 transition-all duration-200"
                                   style={{
                                     transform: `rotate(${
                                       enemyRobot.facing * 90
