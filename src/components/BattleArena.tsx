@@ -944,8 +944,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
             >
               {(utils) => (
                 <>
-                  <div className="absolute z-40 pointer-events-none bottom-4 left-1/2 -translate-x-1/2 flex flex-row gap-2">
-                    <div className="pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm flex-row">
+                  <div className="absolute z-40 pointer-events-none bottom-4 md:top-4 md:right-4 md:left-auto md:-translate-x-0 md:flex-col flex flex-row gap-2">
+                    <div className="md:flex-col pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm flex-row">
                       <button
                         onClick={() => utils.zoomIn()}
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
