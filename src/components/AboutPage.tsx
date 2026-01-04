@@ -105,130 +105,154 @@ const AboutPage: React.FC = () => {
             HAZARD DATABASE
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
-            
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-emerald-500/50 transition-colors">
-              <div className="p-3 bg-emerald-900/20 rounded-md text-emerald-400 flex-shrink-0 flex items-center justify-center">
-                 <div className="flex flex-col items-center">
-                    <Triangle size={12} fill="currentColor" />
-                    <Triangle size={12} fill="currentColor" className="-mt-1" />
-                    <Triangle size={12} fill="currentColor" className="-mt-1" />
-                 </div>
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Conveyor</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  High-speed transit! Instantly moves a robot along its path until it hits a wall or normal ground.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-600/50 transition-colors">
-              <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-600 flex-shrink-0">
-                <Circle size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">Coin Spawner</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Generates a new coin on its tile every N turns (indicated by the number). Camp here for riches!
-                </p>
+            <div className="lg:col-span-2 space-y-4">
+              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
+                STATIC ELEMENTS
+              </h3>
+              <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-slate-600/50 transition-colors">
+                <div className="p-3 bg-slate-800/20 rounded-md text-slate-600 flex-shrink-0">
+                  <Coins size={24} />
+                </div>
+                <div>
+                  <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">Coin Spawner</h4>
+                  <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    Generates a new coin on its tile every N turns (indicated by the number).
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
-              <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
-                <RefreshCw size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">Rotator CW</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Rotates any robot standing on it 90 degrees clockwise at the end of the turn.
-                </p>
+            <div className="lg:col-span-2 space-y-4">
+              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
+                INSTANT HAZARDS
+              </h3>
+              <p className="text-xs md:text-sm text-slate-400">
+                These hazards execute immediately when a robot moves onto their tile.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-emerald-500/50 transition-colors">
+                  <div className="p-3 bg-emerald-900/20 rounded-md text-emerald-400 flex-shrink-0 flex items-center justify-center">
+                    <div className="flex flex-col items-center">
+                      <Triangle size={12} fill="currentColor" />
+                      <Triangle size={12} fill="currentColor" className="-mt-1" />
+                      <Triangle size={12} fill="currentColor" className="-mt-1" />
+                    </div>
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Conveyor</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      High-speed transit! Instantly moves a robot along its path until it hits a wall or normal ground.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-indigo-500/50 transition-colors">
+                  <div className="p-3 bg-indigo-900/20 rounded-md text-indigo-500 flex-shrink-0">
+                    <Waypoints size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">Warp Point</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      Teleports a robot instantly to its linked partner warp point. Useful for crossing the map quickly.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-blue-400/50 transition-colors">
+                  <div className="p-3 bg-blue-900/20 rounded-md text-blue-400 flex-shrink-0">
+                    <Droplets size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">Oil Slick</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      Zero traction! Robots attempting to stop here will slide one extra tile in their current direction instantly.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
-              <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
-                <RefreshCcw size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">Rotator CCW</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Rotates any robot standing on it 90 degrees counter-clockwise at the end of the turn.
-                </p>
-              </div>
-            </div>
+            <div className="lg:col-span-2 space-y-4">
+              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
+                END-OF-TURN HAZARDS (Execution Order)
+              </h3>
+              <p className="text-xs md:text-sm text-slate-400">
+                These hazards activate at the end of each turn, in the order listed below:
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-rose-500/50 transition-colors">
+                  <div className="p-3 bg-rose-900/20 rounded-md text-rose-500 flex-shrink-0">
+                    <MoveRight size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">1. Pusher</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      Forcefully shoves a robot one tile in the indicated direction at the end of the turn.
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-rose-500/50 transition-colors">
-              <div className="p-3 bg-rose-900/20 rounded-md text-rose-500 flex-shrink-0">
-                <MoveRight size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">Pusher</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Forcefully shoves a robot one tile in the indicated direction at the end of the turn. If the target tile is blocked, the robot remains in place.
-                </p>
-              </div>
-            </div>
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-purple-400/50 transition-colors">
+                  <div className="p-3 bg-purple-900/20 rounded-md text-purple-400 flex-shrink-0">
+                    <Magnet size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">2. Magnet</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-indigo-500/50 transition-colors">
-              <div className="p-3 bg-indigo-900/20 rounded-md text-indigo-500 flex-shrink-0">
-                <Waypoints size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">Warp Point</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Teleports a robot instantly to its linked partner warp point. Useful for crossing the map quickly.
-                </p>
-              </div>
-            </div>
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
+                  <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
+                    <RefreshCw size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">3. Rotator CW</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      Rotates any robot standing on it 90 degrees clockwise at the end of the turn.
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-blue-400/50 transition-colors">
-              <div className="p-3 bg-blue-900/20 rounded-md text-blue-400 flex-shrink-0">
-                <Droplets size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">Oil Slick</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Zero traction! Robots attempting to stop here will slide one extra tile in their current direction instantly.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
-              <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
-                <Zap size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">Shock</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  A high-voltage field that removes the next command from the robot's program queue.
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-orange-400/50 transition-colors">
-              <div className="p-3 bg-orange-900/20 rounded-md text-orange-400 flex-shrink-0">
-                <Shuffle size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">Scrambler</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  A chaotic field that randomizes your robot's facing direction at the end of the turn.
-                </p>
-              </div>
-            </div>
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
+                  <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
+                    <RefreshCcw size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">4. Rotator CCW</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      Rotates any robot standing on it 90 degrees counter-clockwise at the end of the turn.
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-purple-400/50 transition-colors">
-              <div className="p-3 bg-purple-900/20 rounded-md text-purple-400 flex-shrink-0">
-                <Magnet size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">Magnet</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
-                </p>
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-orange-400/50 transition-colors">
+                  <div className="p-3 bg-orange-900/20 rounded-md text-orange-400 flex-shrink-0">
+                    <Shuffle size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">5. Scrambler</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      A chaotic field that randomizes your robot's facing direction at the end of the turn.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
+                  <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
+                    <Zap size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">6. Shock</h4>
+                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                      A high-voltage field that removes the next command from the robot's program queue.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
-
           </div>
         </section>
 
