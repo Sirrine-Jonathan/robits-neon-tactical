@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Play, Plus, RefreshCw, Users } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
+import Nav from './Nav';
 
 interface Game {
   gameId: number;
@@ -14,7 +15,7 @@ interface Game {
 }
 
 const Lobby: React.FC = () => {
-  const { user, token } = useAuth();
+  const { user, token, logout } = useAuth();
   const navigate = useNavigate();
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -29,6 +30,13 @@ const Lobby: React.FC = () => {
           'Authorization': `Bearer ${token}`
         }
       });
+      
+      if (response.status === 401) {
+          logout();
+          navigate('/login');
+          return;
+      }
+
       if (!response.ok) throw new Error('Failed to fetch games');
       const data = await response.json();
       setGames(data.games || []);
@@ -55,6 +63,12 @@ const Lobby: React.FC = () => {
         body: JSON.stringify({ userId: user?.userId })
       });
       
+      if (response.status === 401) {
+          logout();
+          navigate('/login');
+          return;
+      }
+
       if (!response.ok) {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to create game");
@@ -81,6 +95,12 @@ const Lobby: React.FC = () => {
               body: JSON.stringify({ gameId, userId: user?.userId })
           });
 
+          if (response.status === 401) {
+              logout();
+              navigate('/login');
+              return;
+          }
+
           if (!response.ok) {
                const errData = await response.json();
                throw new Error(errData.message || "Failed to join game");
@@ -95,6 +115,7 @@ const Lobby: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
+      <Nav />
       <div className="max-w-4xl w-full space-y-8">
         <div className="flex justify-between items-center border-b border-slate-800 pb-4">
           <div>

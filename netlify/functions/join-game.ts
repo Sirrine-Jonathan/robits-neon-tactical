@@ -15,8 +15,8 @@ const db = drizzle(sql, { schema });
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// Max players allowed in a game (for now)
-const MAX_PLAYERS = 2; 
+// Max players allowed in a game (increased to 4)
+const MAX_PLAYERS = 4;
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -28,7 +28,7 @@ export const handler: Handler = async (event) => {
   }
 
   // 1. Authentication
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
       statusCode: 401,
@@ -39,11 +39,13 @@ export const handler: Handler = async (event) => {
 
   const token = authHeader.split(" ")[1];
   let userId: number;
+  let username: string;
 
   try {
     if (!JWT_SECRET) throw new Error("JWT Secret missing");
     const decoded = jwt.verify(token, JWT_SECRET) as any;
     userId = decoded.userId;
+    username = decoded.username;
   } catch (error) {
     return {
       statusCode: 401,
@@ -64,7 +66,13 @@ export const handler: Handler = async (event) => {
     }
 
     // 2. Check game status and player count
-    const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    const game = (
+      await db
+        .select()
+        .from(schema.games)
+        .where(eq(schema.games.gameId, gameId))
+        .limit(1)
+    )[0];
     if (!game) {
       return {
         statusCode: 404,
@@ -72,15 +80,20 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
-    if (game.status !== 'waiting') {
+    if (game.status !== "waiting") {
       return {
         statusCode: 400,
-        body: JSON.stringify({ message: `Game is not in 'waiting' status. Current status: ${game.status}` }),
+        body: JSON.stringify({
+          message: `Game is not in 'waiting' status. Current status: ${game.status}`,
+        }),
         headers: { "Content-Type": "application/json" },
       };
     }
 
-    const playersInGame = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    const playersInGame = await db
+      .select()
+      .from(schema.gamePlayers)
+      .where(eq(schema.gamePlayers.gameId, gameId));
     if (playersInGame.length >= MAX_PLAYERS) {
       return {
         statusCode: 400,
@@ -88,38 +101,48 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
-    if (playersInGame.some(p => p.userId === userId)) {
-        return {
-            statusCode: 400,
-            body: JSON.stringify({ message: "You have already joined this game." }),
-            headers: { "Content-Type": "application/json" },
-        };
+    if (playersInGame.some((p) => p.userId === userId)) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ message: "You have already joined this game." }),
+        headers: { "Content-Type": "application/json" },
+      };
     }
 
     // 3. Add user as a player
+    // Define starting positions for up to 4 players
+    const startPositions = [
+        { x: 0, y: 0 },
+        { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
+        { x: GRID_SIZE - 1, y: 0 },
+        { x: 0, y: GRID_SIZE - 1 }
+    ];
+    const playerColors = ["cyan", "fuchsia", "orange", "purple"];
+    const playerFacings = [Direction.SOUTH, Direction.NORTH, Direction.SOUTH, Direction.NORTH];
+
+    const playerIndex = playersInGame.length;
     const initialRobotState: RobotState = {
-        id: `p-${userId}`,
-        team: Team.PLAYER, 
-        name: "BETA", // Default name for P2
-        position: { x: GRID_SIZE -1, y: GRID_SIZE - 1 }, // Player 2 start
-        facing: Direction.NORTH,
-        maxHp: 100,
-        currentHp: 100,
-        coins: 0,
-        color: "fuchsia" // Matching an existing enemy color, will adjust for actual player colors later
+      id: `p-${userId}`,
+      team: Team.PLAYER,
+      name: username, // Use username from token
+      position: startPositions[playerIndex],
+      facing: playerFacings[playerIndex],
+      maxHp: 100,
+      currentHp: 100,
+      coins: 0,
+      color: playerColors[playerIndex],
+      skipCommandFlag: false,
     };
 
     await db.insert(schema.gamePlayers).values({
-        gameId,
-        userId,
-        team: "PLAYER_2",
-        robotState: JSON.stringify(initialRobotState)
+      gameId,
+      userId,
+      team: `PLAYER_${playerIndex + 1}`,
+      robotState: JSON.stringify(initialRobotState),
     });
 
-    // 4. Update game status if full
-    if (playersInGame.length + 1 === MAX_PLAYERS) {
-        await db.update(schema.games).set({ status: 'active' }).where(eq(schema.games.gameId, gameId));
-    }
+    // 4. Note: Game status is no longer automatically set to 'active'.
+    // The host must start the game manually.
 
     return {
       statusCode: 200,
@@ -129,7 +152,6 @@ export const handler: Handler = async (event) => {
       }),
       headers: { "Content-Type": "application/json" },
     };
-
   } catch (error: any) {
     console.error("Join game error:", error);
     return {

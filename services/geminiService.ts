@@ -1,7 +1,12 @@
-import { BattleState, CommandType, Direction, Position, RobotState } from "../types";
+import { BattleState, CommandType } from "../types";
 import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../constants";
 
-const COMMANDS = [CommandType.MOVE_FORWARD, CommandType.TURN_LEFT, CommandType.TURN_RIGHT, CommandType.STAY];
+const COMMANDS = [
+  CommandType.MOVE_FORWARD,
+  CommandType.TURN_LEFT,
+  CommandType.TURN_RIGHT,
+  CommandType.STAY,
+];
 
 interface PathResult {
   commands: CommandType[];
@@ -13,11 +18,12 @@ interface PathResult {
  */
 export async function getEnemyMove(state: BattleState, robotId: string) {
   // Find the specific robot we are calculating for
-  const robot = state.enemies.find(e => e.id === robotId);
-  if (!robot) return { commands: Array(BOT_MAX_COMMANDS).fill(CommandType.MOVE_FORWARD) };
+  const robot = state.enemies.find((e) => e.id === robotId);
+  if (!robot)
+    return { commands: Array(BOT_MAX_COMMANDS).fill(CommandType.MOVE_FORWARD) };
 
   // Artificial delay for "thinking" feel
-  await new Promise(resolve => setTimeout(resolve, 300));
+  await new Promise((resolve) => setTimeout(resolve, 300));
 
   const initialPos = { ...robot.position };
   const initialFacing = robot.facing;
@@ -58,12 +64,16 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         const delta = DIRECTIONS[simFacing];
         const nextPos = { x: simPos.x + delta.dx, y: simPos.y + delta.dy };
 
-        const isWall = walls.some(w => isSamePos(w, nextPos));
-        const inBounds = nextPos.x >= 0 && nextPos.x < gridSize && nextPos.y >= 0 && nextPos.y < gridSize;
+        const isWall = walls.some((w) => isSamePos(w, nextPos));
+        const inBounds =
+          nextPos.x >= 0 &&
+          nextPos.x < gridSize &&
+          nextPos.y >= 0 &&
+          nextPos.y < gridSize;
 
         if (inBounds && !isWall) {
           simPos = nextPos;
-          const coinIdx = coinsLeft.findIndex(c => isSamePos(c, simPos));
+          const coinIdx = coinsLeft.findIndex((c) => isSamePos(c, simPos));
           if (coinIdx !== -1) {
             coinsCollected++;
             coinsLeft.splice(coinIdx, 1);
@@ -82,8 +92,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       minDist = 0;
     }
 
-    const stayPenalty = seq.filter(c => c === CommandType.STAY).length * 5;
-    const score = (coinsCollected * 1000) - minDist - stayPenalty;
+    const stayPenalty = seq.filter((c) => c === CommandType.STAY).length * 5;
+    const score = coinsCollected * 1000 - minDist - stayPenalty;
 
     if (!bestPath || score > bestPath.score) {
       bestPath = { commands: seq, score };
@@ -91,6 +101,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   }
 
   return {
-    commands: bestPath?.commands || Array(BOT_MAX_COMMANDS).fill(CommandType.MOVE_FORWARD)
+    commands:
+      bestPath?.commands ||
+      Array(BOT_MAX_COMMANDS).fill(CommandType.MOVE_FORWARD),
   };
 }

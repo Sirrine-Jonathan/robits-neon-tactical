@@ -25,6 +25,7 @@ import GameArena from "./components/GameArena"; // Import the GameArena componen
 import AboutPage from "./components/AboutPage"; // Import the AboutPage component
 import Lobby from "./components/Lobby"; // Import the Lobby component
 import GameRoom from "./components/GameRoom"; // Import the GameRoom component
+import ProfilePage from "./components/ProfilePage"; // Import the ProfilePage component
 
 // --- Root Router Component ---
 // This component sets up all the routes and uses AuthProvider for global auth state.
@@ -52,14 +53,15 @@ const AppRoutes: React.FC = () => {
         
         {/* Public Info Routes */}
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/arcade" element={<GameArena />} />
 
         {/* Protected Game Routes */}
         <Route element={<ProtectedRoute />}>
           {" "}
           {/* This element will render Outlet if authenticated */}
-          <Route path="/arena" element={<GameArena />} />
           <Route path="/lobby" element={<Lobby />} />
           <Route path="/game/:gameId" element={<GameRoom />} />
+          <Route path="/profile" element={<ProfilePage />} />
           {/* Add other protected routes here */}
         </Route>
 

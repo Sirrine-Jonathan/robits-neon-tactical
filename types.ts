@@ -49,6 +49,8 @@ export interface RobotState {
 
 export type HazardType =
   | "CONVEYOR"
+  | "EXPRESS_CONVEYOR"
+  | "ROTATOR"
   | "ROTATOR_CW"
   | "ROTATOR_CCW"
   | "WARP"
@@ -65,6 +67,8 @@ export interface Hazard {
   dir?: Direction; // For CONVEYOR, PUSHER
   targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
+  clockwise?: boolean; // For ROTATOR
+  isExpress?: boolean; // For CONVEYOR (legacy/alt)
 }
 
 export interface BattleState {

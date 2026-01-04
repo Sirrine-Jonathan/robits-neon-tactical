@@ -100,10 +100,18 @@ export function ProgramCommands({
             }
             className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
           >
-            EXECUTE
+            {battle.phase === "ENVIRONMENT" ? "LOCKED" : "EXECUTE"}
           </button>
         </div>
       </div>
+      {battle.phase === "ENVIRONMENT" && (
+          <div className="absolute top-0 left-0 w-full h-full bg-slate-900/90 flex items-center justify-center rounded-xl z-10 border border-fuchsia-500/30">
+              <div className="text-center animate-pulse">
+                  <div className="text-fuchsia-400 font-black tracking-widest uppercase text-sm mb-1">SIGNAL LOCKED</div>
+                  <div className="text-slate-500 text-[10px] uppercase">Waiting for other operators to transmit...</div>
+              </div>
+          </div>
+      )}
     </div>
   );
 }

@@ -20,8 +20,9 @@ export const handler = async (event) => {
         };
     }
     // 1. Authentication
-    const authHeader = event.headers.authorization;
+    const authHeader = event.headers.authorization || event.headers.Authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        console.warn("Authentication failed: Missing or malformed Authorization header.");
         return {
             statusCode: 401,
             body: JSON.stringify({ message: "Unauthorized. Missing token." }),
@@ -31,12 +32,16 @@ export const handler = async (event) => {
     const token = authHeader.split(" ")[1];
     let userId;
     try {
-        if (!JWT_SECRET)
+        if (!JWT_SECRET) {
+            console.error("JWT_SECRET is not defined in the environment.");
             throw new Error("JWT Secret missing");
+        }
         const decoded = jwt.verify(token, JWT_SECRET);
         userId = decoded.userId;
+        const username = decoded.username;
     }
     catch (error) {
+        console.warn("Authentication failed: Invalid token.", { error: error.message });
         return {
             statusCode: 401,
             body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -44,6 +49,10 @@ export const handler = async (event) => {
         };
     }
     try {
+        const authHeader = event.headers.authorization || event.headers.Authorization;
+        const token = authHeader.split(" ")[1];
+        const decoded = jwt.verify(token, JWT_SECRET);
+        const username = decoded.username;
         // 2. Generate Board
         const { walls, coins, hazards } = generateBoardElements();
         const boardSettings = {
@@ -63,13 +72,14 @@ export const handler = async (event) => {
         const initialRobotState = {
             id: `p-${userId}`,
             team: Team.PLAYER, // In multiplayer logic, we might map this to specific slots later
-            name: "ALPHA", // Default name, can be customizable later
+            name: username, // Use username from token
             position: { x: 0, y: 0 }, // Player 1 start
             facing: Direction.SOUTH,
             maxHp: 100,
             currentHp: 100,
             coins: 0,
-            color: "cyan"
+            color: "cyan",
+            skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({
             gameId,

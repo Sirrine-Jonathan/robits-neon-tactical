@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Team,
   Direction,
@@ -42,6 +43,8 @@ import {
   LogOut,
 } from "lucide-react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import { useAuth } from "../contexts/AuthContext";
+import { API_BASE_URL } from "../../constants";
 import ScoreDisplay from "./ScoreDisplay";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
@@ -55,7 +58,11 @@ import { generateBoardElements } from "../game/boardGenerator";
 const BattleArena: React.FC<{
   onQuit: () => void;
   initialBattleState?: BattleState;
-}> = ({ onQuit, initialBattleState }) => {
+  isMultiplayer?: boolean;
+  gameId?: string;
+}> = ({ onQuit, initialBattleState, isMultiplayer, gameId }) => {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
 
@@ -440,6 +447,49 @@ const BattleArena: React.FC<{
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
+
+    if (isMultiplayer) {
+      setBattle((p) => ({ ...p, phase: "EXECUTION" }));
+      try {
+        const response = await fetch(`${API_BASE_URL}/submit-moves`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            gameId: parseInt(gameId!),
+            turnNumber: battle.turnCount,
+            moves: commandQueue
+          })
+        });
+
+        if (response.status === 401) {
+          logout();
+          navigate('/login');
+          return;
+        }
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.message || "Failed to submit moves");
+        }
+
+        const data = await response.json();
+        if (data.turnExecuted) {
+           // State will be updated by GameRoom polling
+        } else {
+           // Still waiting for others
+           setBattle(p => ({ ...p, phase: "ENVIRONMENT" as any })); // Using a pseudo-phase for "Locked In"
+        }
+      } catch (err: any) {
+        console.error("Multiplayer execution error:", err);
+        setBattle((p) => ({ ...p, phase: "PROGRAMMING" }));
+        alert(err.message);
+      }
+      return;
+    }
+
     setBattle((p) => ({ ...p, phase: "EXECUTION" }));
 
     let pRobot = { ...battle.playerRobot };
@@ -780,9 +830,9 @@ const BattleArena: React.FC<{
   return (
     <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden">
       {/* Top Section: Information & Map */}
-      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-start overflow-hidden">
+      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
         {/* Center: Scoreboard & Map */}
-        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full">
+        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full overflow-hidden">
           <ScoreDisplay battle={battle} />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} />
@@ -1034,7 +1084,35 @@ const BattleArena: React.FC<{
           </div>
         </div>
 
-        <div className="hidden lg:block space-y-2">
+        <div className="hidden lg:flex flex-col space-y-2 h-full overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent">
+          {/* Navigation Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
+            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Command & Control</h3>
+            <div className="flex flex-col gap-2">
+              <button 
+                onClick={onQuit}
+                className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"
+              >
+                <div className="p-1.5 bg-slate-900 rounded text-cyan-400 group-hover:text-cyan-300 transition-colors">
+                  <LogOut size={14} />
+                </div>
+                {isMultiplayer ? "EXIT TO LOBBY" : "EXIT TO MENU"}
+              </button>
+              
+              <a 
+                href="/about"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
+              >
+                <div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors">
+                  <Info size={14} />
+                </div>
+                BATTLE MANUAL
+              </a>
+            </div>
+          </div>
+
           <Accordion
             title="Hazard Intel"
             icon={<Cpu size={14} />}

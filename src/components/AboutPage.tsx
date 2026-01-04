@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Triangle,
   RefreshCw,
+  RefreshCcw,
   MoveRight,
   Waypoints,
   Droplets,
@@ -39,9 +40,11 @@ const AboutPage: React.FC = () => {
             OBJECTIVE
           </h2>
           <p className="text-base md:text-lg text-slate-300 leading-relaxed">
-            Your goal is to collect <span className="text-yellow-400 font-bold">COINS</span> scattered across the arena. 
-            The first robot to reach the target score wins. You are competing against AI bots or other players. 
-            Plan your moves carefully—collisions and hazards can disrupt your path!
+            Your goal is to collect{" "}
+            <span className="text-yellow-400 font-bold">COINS</span> scattered
+            across the arena. The first robot to reach the target score wins.
+            You are competing against AI bots or other players. Plan your moves
+            carefully—collisions and hazards can disrupt your path!
           </p>
         </section>
 
@@ -57,8 +60,10 @@ const AboutPage: React.FC = () => {
                 1. Programming Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Each turn, you must program a sequence of <span className="font-bold text-white">5 commands</span> for your robot. 
-                Choose wisely, as you cannot change them once the execution phase begins.
+                Each turn, you must program a sequence of{" "}
+                <span className="font-bold text-white">5 commands</span> for
+                your robot. Choose wisely, as you cannot change them once the
+                execution phase begins.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
@@ -84,15 +89,17 @@ const AboutPage: React.FC = () => {
                 2. Execution Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Watch the chaos unfold! All robots execute their commands step-by-step. 
-                If multiple robots try to enter the same space, collisions may occur.
+                Watch the chaos unfold! All robots execute their commands
+                step-by-step. If multiple robots try to enter the same space,
+                collisions may occur.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                After all moves are complete, the arena's hazards activate. 
-                Conveyors move, rotators spin, and magnets pull. This can completely change your position for the next turn!
+                After all moves are complete, the arena's hazards activate.
+                Conveyors move, rotators spin, and magnets pull. This can
+                completely change your position for the next turn!
               </p>
             </div>
           </div>
@@ -114,9 +121,12 @@ const AboutPage: React.FC = () => {
                   <Coins size={24} />
                 </div>
                 <div>
-                  <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">Coin Spawner</h4>
+                  <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">
+                    Coin Spawner
+                  </h4>
                   <p className="text-xs md:text-sm text-slate-400 mt-1">
-                    Generates a new coin on its tile every N turns (indicated by the number).
+                    Generates a new coin on its tile every N turns (indicated by
+                    the number).
                   </p>
                 </div>
               </div>
@@ -127,21 +137,33 @@ const AboutPage: React.FC = () => {
                 INSTANT HAZARDS
               </h3>
               <p className="text-xs md:text-sm text-slate-400">
-                These hazards execute immediately when a robot moves onto their tile.
+                These hazards execute immediately when a robot moves onto their
+                tile.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-emerald-500/50 transition-colors">
                   <div className="p-3 bg-emerald-900/20 rounded-md text-emerald-400 flex-shrink-0 flex items-center justify-center">
                     <div className="flex flex-col items-center">
                       <Triangle size={12} fill="currentColor" />
-                      <Triangle size={12} fill="currentColor" className="-mt-1" />
-                      <Triangle size={12} fill="currentColor" className="-mt-1" />
+                      <Triangle
+                        size={12}
+                        fill="currentColor"
+                        className="-mt-1"
+                      />
+                      <Triangle
+                        size={12}
+                        fill="currentColor"
+                        className="-mt-1"
+                      />
                     </div>
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Conveyor</h4>
+                    <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">
+                      Conveyor
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      High-speed transit! Instantly moves a robot along its path until it hits a wall or normal ground.
+                      High-speed transit! Instantly moves a robot along its path
+                      until it hits a wall or normal ground.
                     </p>
                   </div>
                 </div>
@@ -151,9 +173,12 @@ const AboutPage: React.FC = () => {
                     <Waypoints size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">Warp Point</h4>
+                    <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">
+                      Warp Point
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Teleports a robot instantly to its linked partner warp point. Useful for crossing the map quickly.
+                      Teleports a robot instantly to its linked partner warp
+                      point. Useful for crossing the map quickly.
                     </p>
                   </div>
                 </div>
@@ -163,9 +188,12 @@ const AboutPage: React.FC = () => {
                     <Droplets size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">Oil Slick</h4>
+                    <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">
+                      Oil Slick
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Zero traction! Robots attempting to stop here will slide one extra tile in their current direction instantly.
+                      Zero traction! Robots attempting to stop here will slide
+                      one extra tile in their current direction instantly.
                     </p>
                   </div>
                 </div>
@@ -175,9 +203,12 @@ const AboutPage: React.FC = () => {
                     <Zap size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">Shock</h4>
+                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">
+                      Shock
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      A high-voltage field that removes the next command from the robot's program queue instantly on contact.
+                      A high-voltage field that removes the next command from
+                      the robot's program queue instantly on contact.
                     </p>
                   </div>
                 </div>
@@ -189,7 +220,8 @@ const AboutPage: React.FC = () => {
                 END-OF-TURN HAZARDS (Execution Order)
               </h3>
               <p className="text-xs md:text-sm text-slate-400">
-                These hazards activate at the end of each turn, in the order listed below:
+                These hazards activate at the end of each turn, in the order
+                listed below:
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-rose-500/50 transition-colors">
@@ -197,9 +229,12 @@ const AboutPage: React.FC = () => {
                     <MoveRight size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">1. Pusher</h4>
+                    <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">
+                      1. Pusher
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Forcefully shoves a robot one tile in the indicated direction at the end of the turn.
+                      Forcefully shoves a robot one tile in the indicated
+                      direction at the end of the turn.
                     </p>
                   </div>
                 </div>
@@ -209,9 +244,12 @@ const AboutPage: React.FC = () => {
                     <RefreshCw size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">2. Rotator CW</h4>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">
+                      2. Rotator CW
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Rotates any robot standing on it 90 degrees clockwise at the end of the turn.
+                      Rotates any robot standing on it 90 degrees clockwise at
+                      the end of the turn.
                     </p>
                   </div>
                 </div>
@@ -221,9 +259,12 @@ const AboutPage: React.FC = () => {
                     <RefreshCcw size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">3. Rotator CCW</h4>
+                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">
+                      3. Rotator CCW
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Rotates any robot standing on it 90 degrees counter-clockwise at the end of the turn.
+                      Rotates any robot standing on it 90 degrees
+                      counter-clockwise at the end of the turn.
                     </p>
                   </div>
                 </div>
@@ -233,9 +274,12 @@ const AboutPage: React.FC = () => {
                     <Shuffle size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">4. Scrambler</h4>
+                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">
+                      4. Scrambler
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      A chaotic field that randomizes your robot's facing direction at the end of the turn.
+                      A chaotic field that randomizes your robot's facing
+                      direction at the end of the turn.
                     </p>
                   </div>
                 </div>
@@ -245,9 +289,12 @@ const AboutPage: React.FC = () => {
                     <Magnet size={24} />
                   </div>
                   <div>
-                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">5. Magnet</h4>
+                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">
+                      5. Magnet
+                    </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
+                      A powerful industrial magnet that pulls any robot on an
+                      adjacent square onto itself at the end of the turn.
                     </p>
                   </div>
                 </div>

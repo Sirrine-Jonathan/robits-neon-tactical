@@ -9,8 +9,9 @@ import { API_BASE_URL } from '../../constants';
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, logout } = useAuth();
   const [gameState, setGameState] = useState<BattleState | null>(null);
+  const [gameStatus, setGameStatus] = useState<string>('waiting');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,6 +34,12 @@ const GameRoom: React.FC = () => {
           }
         });
 
+        if (response.status === 401) {
+            logout();
+            navigate('/login');
+            return;
+        }
+
         if (!response.ok) {
           const errorData = await response.json();
           throw new Error(errorData.message || `Failed to fetch game state: ${response.status}`);
@@ -40,6 +47,7 @@ const GameRoom: React.FC = () => {
 
         const data = await response.json();
         setGameState(data.gameState);
+        setGameStatus(data.gameStatus);
       } catch (err: any) {
         console.error("Error fetching game state:", err);
         setError(err.message || "An unknown error occurred while fetching game state.");
@@ -49,12 +57,45 @@ const GameRoom: React.FC = () => {
     };
 
     fetchGameState();
-  }, [gameId, isAuthenticated, navigate, token]);
+
+    // Polling while waiting
+    let interval: any;
+    if (gameStatus === 'waiting' || gameStatus === 'active') {
+        interval = setInterval(fetchGameState, gameStatus === 'active' ? 2000 : 3000);
+    }
+    
+    return () => {
+        if (interval) clearInterval(interval);
+    };
+  }, [gameId, isAuthenticated, navigate, token, gameStatus]);
 
   const handleQuitGame = () => {
     // In multiplayer, quitting might involve marking player as disconnected
     // For now, simply navigate back to lobby
     navigate('/lobby');
+  };
+
+  const handleStartGame = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/start-game`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ gameId })
+      });
+      if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.message || "Failed to start game");
+      }
+      setGameStatus('active');
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   if (isLoading) {
@@ -78,6 +119,56 @@ const GameRoom: React.FC = () => {
     );
   }
 
+  if (gameStatus === 'waiting') {
+    const isHost = gameState?.playerRobot.userId === useAuth().user?.userId;
+    const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
+
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
+          <div className="text-center">
+            <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
+            <p className="text-slate-400 tracking-widest uppercase text-sm">Waiting for Combatants...</p>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
+            {allPlayers.map((p, i) => p && (
+              <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
+                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                <span className="font-bold">{p.name}</span>
+                {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+              </div>
+            ))}
+            {Array.from({ length: 4 - allPlayers.length }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
+                <span>Waiting for signal...</span>
+              </div>
+            ))}
+          </div>
+
+          {isHost ? (
+            <button
+              onClick={handleStartGame}
+              disabled={allPlayers.length < 2}
+              className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded transition-all neon-glow-cyan disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              INITIALIZE BATTLE
+            </button>
+          ) : (
+            <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse">
+              Waiting for host to initialize...
+            </div>
+          )}
+          
+          <button onClick={handleQuitGame} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
+            Leave Room
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!gameState) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
@@ -87,7 +178,7 @@ const GameRoom: React.FC = () => {
   }
 
   return (
-    <BattleArena onQuit={handleQuitGame} initialBattleState={gameState} />
+    <BattleArena onQuit={handleQuitGame} initialBattleState={gameState} isMultiplayer={true} gameId={gameId} />
   );
 };
 

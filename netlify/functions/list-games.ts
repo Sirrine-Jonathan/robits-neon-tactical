@@ -23,8 +23,12 @@ export const handler: Handler = async (event) => {
   }
 
   // 1. Authentication
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    console.warn("Authentication failed: Missing or malformed Authorization header.", {
+      hasHeader: !!authHeader,
+      headerValue: authHeader ? "present" : "missing"
+    });
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Missing token." }),
@@ -35,9 +39,16 @@ export const handler: Handler = async (event) => {
   const token = authHeader.split(" ")[1];
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    jwt.verify(token, JWT_SECRET) as any; // Just verify token validity
-  } catch (error) {
+    if (!JWT_SECRET) {
+        console.error("JWT_SECRET is not defined in the environment.");
+        throw new Error("JWT Secret missing");
+    }
+    jwt.verify(token, JWT_SECRET); // Just verify token validity
+  } catch (error: any) {
+    console.warn("Authentication failed: Invalid token.", {
+      error: error.message,
+      tokenPreview: token ? `${token.substring(0, 10)}...` : "none"
+    });
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),

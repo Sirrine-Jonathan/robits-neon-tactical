@@ -1,107 +1,134 @@
-import React, { useState, useCallback } from "react";
-import { GameState } from "../../types"; // Assuming types.ts is correctly located at ../../types
-import { Play, Cpu, ChevronDown, ChevronUp, Users } from "lucide-react";
-import BattleArena from "./BattleArena"; // <-- Added missing import
+import React from "react";
+import { Cpu, Users, Zap, Shield, Target, Info } from "lucide-react";
+import Nav from "./Nav";
+import { useNavigate } from "react-router-dom";
 
 // --- Utility Components ---
-const Accordion: React.FC<{
-  title: string;
-  children: React.ReactNode;
-  defaultOpen?: boolean;
-}> = ({ title, children, defaultOpen = false }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+// ... (Accordion stays same)
+
+// --- MainMenu UI Component ---
+export const MainMenuUI: React.FC<{
+  isAuthenticated: boolean;
+}> = ({ isAuthenticated }) => {
+  const navigate = useNavigate();
+
   return (
-    <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/30">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:bg-slate-800/50 transition-colors"
-      >
-        <span className="flex items-center gap-2">
-          <Cpu size={12} /> {title}
-        </span>
-        {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button>
-      {isOpen && (
-        <div className="p-2 border-t border-slate-800/50">{children}</div>
-      )}
+    <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
+      <div className="scanline" />
+
+      {/* Hero Section */}
+      <div className="text-center mb-12">
+        <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
+          ROBITS
+        </h1>
+        <p className="text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
+          Tactical Programming Combat
+        </p>
+      </div>
+
+      {/* Game Description Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-12">
+        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
+          <div className="flex items-center gap-3 text-cyan-400">
+            <Target size={24} />
+            <h2 className="font-orbitron font-bold uppercase tracking-wider">
+              The Premise
+            </h2>
+          </div>
+          <p className="text-slate-400 text-sm leading-relaxed">
+            In the neon-drenched arenas of the future, Operators command
+            advanced <span className="text-cyan-300 font-bold">ROBITS</span>.
+            Success requires more than just firepower—you must{" "}
+            <span className="text-fuchsia-400 font-bold">program</span> your
+            machine's entire sequence of moves before seeing what your opponents
+            have planned.
+          </p>
+        </div>
+
+        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
+          <div className="flex items-center gap-3 text-fuchsia-400">
+            <Zap size={24} />
+            <h2 className="font-orbitron font-bold uppercase tracking-wider">
+              Core Gameplay
+            </h2>
+          </div>
+          <p className="text-slate-400 text-sm leading-relaxed">
+            Queue up 7 commands—Move, Turn, or Stay. Watch as the field
+            transforms! Navigate treacherous
+            <span className="text-slate-200 font-bold"> Hazards</span> like
+            Conveyors, Warps, and Scramblers. Be the first to collect 50 credits
+            to claim victory.
+          </p>
+        </div>
+      </div>
+
+      {/* Feature Cards */}
+      <div className="w-full space-y-4 mb-12">
+        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] text-center">
+          System Features
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
+            <Cpu className="text-cyan-500/50" size={20} />
+            <span className="text-xs font-bold text-slate-300 uppercase">
+              Arcade Mode
+            </span>
+            <p className="text-[10px] text-slate-500">
+              Test your programs against high-level AI bots.
+            </p>
+          </div>
+          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
+            <Users className="text-fuchsia-500/50" size={20} />
+            <span className="text-xs font-bold text-slate-300 uppercase">
+              Multiplayer
+            </span>
+            <p className="text-[10px] text-slate-500">
+              Battle up to 4 human operators in real-time matches.
+            </p>
+          </div>
+          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
+            <Shield className="text-emerald-500/50" size={20} />
+            <span className="text-xs font-bold text-slate-300 uppercase">
+              Async Turns
+            </span>
+            <p className="text-[10px] text-slate-500">
+              Lock in your moves when you're ready. 24h turn window.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Call to Action */}
+      <div className="flex flex-col items-center gap-6">
+        <button
+          onClick={() => navigate("/arcade")}
+          className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
+        >
+          INITIALIZE ARCADE MODE
+        </button>
+
+        <a
+          href="/about"
+          className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
+        >
+          <Info size={14} className="group-hover:animate-pulse" />
+          Access Tactical Manual
+        </a>
+      </div>
     </div>
   );
 };
 
-// --- MainMenu UI Component ---
-// This component is responsible for rendering the menu screen buttons.
-// It receives callbacks to handle user interactions.
-export const MainMenuUI: React.FC<{
-  onStartSinglePlayer: () => void;
-  onEnterArena: () => void;
-  isAuthenticated: boolean;
-}> = ({ onStartSinglePlayer, onEnterArena, isAuthenticated }) => (
-  <div className="flex flex-col items-center justify-center min-h-screen relative overflow-hidden bg-[#020617]">
-    <div className="scanline" />
-    <h1 className="text-7xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 mb-8 tracking-tighter drop-shadow-lg text-center px-4">
-      ROBITS
-    </h1>
-    <p className="text-xl text-cyan-200/60 font-medium mb-12 tracking-widest uppercase">
-      Turn based robot battle!
-    </p>
-    <div className="flex flex-col gap-2 mx-6 w-[80%] max-w-sm">
-      <button
-        onClick={onStartSinglePlayer} // Calls the function passed from GameManager
-        className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-bold py-4 px-10 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
-      >
-        <Play size={24} fill="currentColor" /> SINGLE PLAYER
-      </button>
-      <a
-        href={isAuthenticated ? "/lobby" : "/login"}
-        className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-bold py-4 px-10 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
-      >
-        <Users size={24} fill="currentColor" />{" "}
-        {isAuthenticated ? "MULTIPLAYER LOBBY" : "MULTIPLAYER LOGIN"}
-      </a>
-      <a
-        href="/about"
-        className="group relative flex items-center justify-center gap-3 bg-slate-800 hover:bg-slate-700 text-cyan-400 font-orbitron font-bold py-3 px-10 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 border border-slate-700 hover:border-cyan-500"
-      >
-        <Cpu size={20} /> ABOUT / HOW TO PLAY
-      </a>
-    </div>
-  </div>
-);
-
 // --- GameManager Component ---
-// This component manages the game state (MENU, BATTLE) and renders the appropriate screen.
 const GameManager: React.FC<{ isAuthenticated: boolean }> = ({
   isAuthenticated,
 }) => {
-  const [gameState, setGameState] = useState<GameState>(GameState.MENU);
-
-  console.log("GameManager rendering. Current gameState:", gameState); // Debug log for state
-
-  const startSinglePlayerBattle = useCallback(() => {
-    console.log(
-      "startSinglePlayerBattle called. Attempting to set gameState to BATTLE."
-    );
-    setGameState(GameState.BATTLE);
-  }, []);
-
-  const quitBattle = useCallback(() => {
-    console.log("quitBattle called. Setting gameState back to MENU.");
-    setGameState(GameState.MENU);
-  }, []);
-
   return (
     <div className="min-h-screen text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
-      {gameState === GameState.MENU && (
-        <MainMenuUI
-          onStartSinglePlayer={startSinglePlayerBattle}
-          onEnterArena={() => {
-            /* Navigation to /arena handled by the link itself */
-          }}
-          isAuthenticated={isAuthenticated}
-        />
-      )}
-      {gameState === GameState.BATTLE && <BattleArena onQuit={quitBattle} />}
-      {/* Optionally, add a GAMEOVER state */}
+      <div className="p-4 md:p-8 flex flex-col items-center">
+        <Nav />
+        <MainMenuUI isAuthenticated={isAuthenticated} />
+      </div>
     </div>
   );
 };

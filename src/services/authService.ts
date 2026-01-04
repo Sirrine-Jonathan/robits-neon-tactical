@@ -4,6 +4,23 @@ import { API_BASE_URL } from "../../constants"; // Assuming API_BASE_URL is defi
 // --- API Endpoints ---
 const AUTH_API_BASE = API_BASE_URL.replace(/\/$/, ""); // Ensure no trailing slash
 
+/**
+ * Checks if a JWT token is expired.
+ * @param {string} token - The JWT token to check.
+ * @returns {boolean} - True if expired or invalid, false otherwise.
+ */
+export const isTokenExpired = (token: string | null): boolean => {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (!payload.exp) return false; // If no exp claim, assume valid (or handle as needed)
+    const now = Math.floor(Date.now() / 1000);
+    return payload.exp < now;
+  } catch (e) {
+    return true; // Invalid token format
+  }
+};
+
 // --- Helper for fetch requests ---
 const fetchWithJson = async (url: string, options?: RequestInit) => {
   const response = await fetch(url, {
@@ -15,6 +32,10 @@ const fetchWithJson = async (url: string, options?: RequestInit) => {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      // Throw a specific error that components can catch to trigger logout
+      throw new Error("UNAUTHORIZED");
+    }
     let errorData;
     try {
       const text = await response.text();
@@ -130,13 +151,9 @@ export const removeAuthToken = () => {
 
 export const getUserInfo = (): any | null => {
   const token = getAuthToken();
-  if (!token) return null;
+  if (!token || isTokenExpired(token)) return null;
 
   try {
-    // In a real app, you'd decode the JWT on the client if it contains user info
-    // Or you might have a separate /me endpoint to fetch user details
-    // For simplicity, assuming user info is embedded or fetched separately
-    // Here's a placeholder assuming token is a JWT with payload
     const payload = JSON.parse(atob(token.split(".")[1])); // Decode JWT payload
     return {
       userId: payload.userId,
