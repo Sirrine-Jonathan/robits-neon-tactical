@@ -61,11 +61,12 @@ export const users = pgTable(
 export const games = pgTable("games", {
   gameId: serial("game_id").primaryKey(),
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
-  status: varchar("status", { length: 50 }).notNull().default("waiting"),
-  currentTurn: integer("current_turn").notNull().default(1),
-  
-  // JSON string storing board configuration (walls, coins, hazards) and game rules
+      status: varchar("status", { length: 50 }).notNull().default("waiting"),
+      currentTurn: integer("current_turn").notNull().default(1),
+      // JSON string storing board configuration (walls, coins, hazards) and game rules
       settings: text("settings").default("{}").notNull(),
+      // JSON string: Array of state snapshots for the last turn's execution
+      executionLog: text("execution_log"),
       lastTurnAt: timestamp("last_turn_at", { withTimezone: true }).defaultNow().notNull(),
       createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

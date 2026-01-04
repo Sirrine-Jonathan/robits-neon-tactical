@@ -6,20 +6,6 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken"; // Assuming jsonwebtoken is installed
 
-// --- Database Connection ---
-// Ensure NETLIFY_DATABASE_URL is set in your Netlify environment variables
-if (!process.env.NETLIFY_DATABASE_URL) {
-  // This will cause the function to fail safely and log the error
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql);
-
-// --- JWT Configuration ---
-// Ensure JWT_SECRET is set in your Netlify environment variables for security
-const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRES_IN = "1h"; // Token expiration time
-
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return {
@@ -29,20 +15,26 @@ export const handler: Handler = async (event) => {
     };
   }
 
-  if (!JWT_SECRET) {
-    console.error(
-      "JWT_SECRET is not set. Please configure it in environment variables."
-    );
+  const dbUrl = process.env.NETLIFY_DATABASE_URL;
+  if (!dbUrl) {
+    console.error("NETLIFY_DATABASE_URL is not set.");
     return {
       statusCode: 500,
-      body: JSON.stringify({
-        message: "Server configuration error. JWT secret not found.",
-      }),
-      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Server configuration error: Database URL missing." }),
+    };
+  }
+
+  if (!JWT_SECRET) {
+    console.error("JWT_SECRET is not set.");
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ message: "Server configuration error: JWT secret missing." }),
     };
   }
 
   try {
+    const sql = neon(dbUrl);
+    const db = drizzle(sql);
     const { email, password } = JSON.parse(event.body || "{}");
 
     // Basic validation

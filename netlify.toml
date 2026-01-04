@@ -1,6 +1,6 @@
 [build]
-  functions = "netlify/functions-build/netlify/functions"
-  command = "npm run build-functions && npm run build"
+  functions = "netlify/functions"
+  command = "npm run build"
 
 [[redirects]]
   from = "/*"

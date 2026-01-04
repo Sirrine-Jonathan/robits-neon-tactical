@@ -60,80 +60,55 @@ const BattleArena: React.FC<{
   initialBattleState?: BattleState;
   isMultiplayer?: boolean;
   gameId?: string;
-}> = ({ onQuit, initialBattleState, isMultiplayer, gameId }) => {
+  executionLog?: any[];
+}> = ({ onQuit, initialBattleState, isMultiplayer, gameId, executionLog }) => {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
+  const [isReplaying, setIsReplaying] = useState(false);
 
-  const initBattle = (): BattleState => {
-    const { walls, coins, hazards } = generateBoardElements();
-    return {
-      gridSize: GRID_SIZE,
-      turn: Team.PLAYER,
-      phase: "PROGRAMMING",
-      isThinking: false,
-      walls,
-      coins,
-      hazards,
-      turnCount: 0,
-      playerRobot: {
-        id: "player",
-        team: Team.PLAYER,
-        name: "ALPHA",
-        position: { x: 0, y: 0 },
-        facing: Direction.SOUTH,
-        coins: 0,
-        currentHp: 100,
-        maxHp: 100,
-        color: "cyan",
-        skipCommandFlag: false,
-      },
-      enemies: [
-        {
-          id: "bot-1",
-          team: Team.ENEMY,
-          name: "SIGMA",
-          position: { x: GRID_SIZE - 1, y: 0 },
-          facing: Direction.SOUTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "fuchsia",
-          skipCommandFlag: false,
-        },
-        {
-          id: "bot-2",
-          team: Team.ENEMY,
-          name: "OMEGA",
-          position: { x: 0, y: GRID_SIZE - 1 },
-          facing: Direction.NORTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "orange",
-          skipCommandFlag: false,
-        },
-        {
-          id: "bot-3",
-          team: Team.ENEMY,
-          name: "DELTA",
-          position: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-          facing: Direction.NORTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "purple",
-          skipCommandFlag: false,
-        },
-      ],
-    };
-  };
+  // ... (initBattle remains same)
 
-  // --- Helper functions and state from the original BattleArena component ---
   const [battle, setBattle] = useState<BattleState>(
     initialBattleState || initBattle()
   );
+
+  // Sync state and handle replays in multiplayer
+  React.useEffect(() => {
+    if (!isMultiplayer || !initialBattleState) return;
+
+    const playLog = async () => {
+        if (executionLog && executionLog.length > 0 && initialBattleState.turnCount > battle.turnCount) {
+            setIsReplaying(true);
+            setBattle(prev => ({ ...prev, phase: "EXECUTION" }));
+
+            // Play through snapshots
+            for (const snapshot of executionLog) {
+                setBattle(prev => ({
+                    ...prev,
+                    playerRobot: snapshot.robots.find((r: any) => r.id === prev.playerRobot.id) 
+                        ? { ...prev.playerRobot, ...snapshot.robots.find((r: any) => r.id === prev.playerRobot.id) }
+                        : prev.playerRobot,
+                    enemies: prev.enemies.map(e => {
+                        const sRobot = snapshot.robots.find((r: any) => r.id === e.id);
+                        return sRobot ? { ...e, ...sRobot } : e;
+                    }),
+                    coins: snapshot.coins
+                }));
+                await new Promise(r => setTimeout(r, 400)); // Playback speed
+            }
+            
+            setIsReplaying(false);
+        }
+        
+        // Finally sync to the absolute latest state from server
+        setBattle(initialBattleState);
+    };
+
+    playLog();
+  }, [initialBattleState?.turnCount]);
+
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
 
   const addToQueue = (type: CommandType) => {

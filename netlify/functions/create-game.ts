@@ -8,20 +8,21 @@ import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
 
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql);
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return {
       statusCode: 405,
       body: JSON.stringify({ message: "Method Not Allowed" }),
       headers: { "Content-Type": "application/json" },
+    };
+  }
+
+  const dbUrl = process.env.NETLIFY_DATABASE_URL;
+  if (!dbUrl) {
+    console.error("NETLIFY_DATABASE_URL is not set.");
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ message: "Server configuration error: Database URL missing." }),
     };
   }
 
@@ -38,6 +39,7 @@ export const handler: Handler = async (event) => {
 
   const token = authHeader.split(" ")[1];
   let userId: number;
+  let username: string;
 
   try {
     if (!JWT_SECRET) {
@@ -46,7 +48,7 @@ export const handler: Handler = async (event) => {
     }
     const decoded = jwt.verify(token, JWT_SECRET) as any;
     userId = decoded.userId;
-    const username = decoded.username;
+    username = decoded.username;
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", { error: error.message });
     return {
@@ -57,10 +59,8 @@ export const handler: Handler = async (event) => {
   }
 
   try {
-    const authHeader = event.headers.authorization || event.headers.Authorization;
-    const token = authHeader!.split(" ")[1];
-    const decoded = jwt.verify(token, JWT_SECRET!) as any;
-    const username = decoded.username;
+    const sql = neon(dbUrl);
+    const db = drizzle(sql);
 
     // 2. Generate Board
     const { walls, coins, hazards } = generateBoardElements();

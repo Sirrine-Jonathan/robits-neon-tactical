@@ -115,31 +115,31 @@ export const handler: Handler = async (event) => {
             team: Team.ENEMY
         })) as RobotState[];
 
-    const battleState: BattleState = {
-      gridSize: gameSettings.gridSize,
-      turn: Team.PLAYER, // Always PLAYER in programming phase for the current user
-      phase: "PROGRAMMING", // Always start in programming phase when loading
-      isThinking: false,
-      playerRobot: playerRobot,
-      enemies: enemies,
-      walls: gameSettings.walls,
-      coins: gameSettings.coins,
-      hazards: gameSettings.hazards,
-      turnCount: game.currentTurn,
-    };
-
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        message: "Game state fetched successfully.",
-        gameState: battleState,
-        gameId: game.gameId,
-        gameStatus: game.status,
-        currentTurn: game.currentTurn,
-      }),
-      headers: { "Content-Type": "application/json" },
-    };
-
+            const battleState: BattleState = {
+                gridSize: gameSettings.gridSize,
+                turn: Team.PLAYER, // Always PLAYER in programming phase for the current user
+                phase: "PROGRAMMING", // Always start in programming phase when loading
+                isThinking: false,
+                playerRobot: playerRobot,
+                enemies: enemies,
+                walls: gameSettings.walls,
+                coins: gameSettings.coins,
+                hazards: gameSettings.hazards,
+                turnCount: game.currentTurn,
+            };
+    
+            return {
+                statusCode: 200,
+                body: JSON.stringify({
+                    message: "Game state fetched successfully.",
+                    gameState: battleState,
+                    gameId: game.gameId,
+                    gameStatus: game.status,
+                    currentTurn: game.currentTurn,
+                    executionLog: game.executionLog ? JSON.parse(game.executionLog) : null
+                }),
+                headers: { "Content-Type": "application/json" },
+            };
   } catch (error: any) {
     console.error("Get game state error:", error);
     return {

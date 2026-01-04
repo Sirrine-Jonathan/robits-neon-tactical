@@ -12,6 +12,7 @@ const GameRoom: React.FC = () => {
   const { token, isAuthenticated, logout } = useAuth();
   const [gameState, setGameState] = useState<BattleState | null>(null);
   const [gameStatus, setGameStatus] = useState<string>('waiting');
+  const [executionLog, setExecutionLog] = useState<any[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +49,7 @@ const GameRoom: React.FC = () => {
         const data = await response.json();
         setGameState(data.gameState);
         setGameStatus(data.gameStatus);
+        setExecutionLog(data.executionLog);
       } catch (err: any) {
         console.error("Error fetching game state:", err);
         setError(err.message || "An unknown error occurred while fetching game state.");
@@ -178,7 +180,13 @@ const GameRoom: React.FC = () => {
   }
 
   return (
-    <BattleArena onQuit={handleQuitGame} initialBattleState={gameState} isMultiplayer={true} gameId={gameId} />
+    <BattleArena 
+        onQuit={handleQuitGame} 
+        initialBattleState={gameState} 
+        isMultiplayer={true} 
+        gameId={gameId} 
+        executionLog={executionLog || undefined}
+    />
   );
 };
 
