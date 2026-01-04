@@ -5,7 +5,7 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import { generateBoardElements } from "../../src/game/boardGenerator";
-import { GRID_SIZE } from "../../src/constants";
+import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
 
 if (!process.env.NETLIFY_DATABASE_URL) {

@@ -4,7 +4,7 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import { Team, Direction } from "../../types"; // Import RobotState etc. from root types.ts
-import { GRID_SIZE } from "../../src/constants"; // Import GRID_SIZE
+import { GRID_SIZE } from "../../constants"; // Import GRID_SIZE
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }

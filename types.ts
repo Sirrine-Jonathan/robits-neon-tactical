@@ -43,6 +43,7 @@ export interface RobotState {
   currentHp: number;
   coins: number;
   color: string;
+  userId?: number; // Optional: Link to user in multiplayer
 }
 
 export type HazardType = 'CONVEYOR' | 'ROTATOR' | 'WARP' | 'PUSHER' | 'SLICK' | 'SHOCK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'EXPRESS_CONVEYOR';
