@@ -630,6 +630,17 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     return { robots: updatedRobots, coins: updatedCoins };
   };
 
+  const checkGameOver = (currentBattleState: BattleState) => {
+    const winner = [currentBattleState.playerRobot, ...currentBattleState.enemies].find(
+      (r) => r.coins >= COINS_TO_WIN
+    );
+    if (winner) {
+      setBattle((prev) => ({ ...prev, phase: "GAMEOVER" }));
+      return true;
+    }
+    return false;
+  };
+
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
     setBattle((p) => ({ ...p, phase: "EXECUTION" }));
@@ -683,6 +694,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         playerRobot: { ...pRobot },
         coins: [...currentCoins],
       }));
+      if (checkGameOver({ ...battle, playerRobot: pRobot, enemies, coins: currentCoins, hazards: currentHazards })) return;
       await new Promise((r) => setTimeout(r, 150));
 
       if (m < BOT_MAX_COMMANDS) {
@@ -718,6 +730,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
             newEnemies[eIdx] = { ...enemy };
             return { ...prev, enemies: newEnemies, coins: [...currentCoins] };
           });
+          if (checkGameOver({ ...battle, playerRobot: pRobot, enemies, coins: currentCoins, hazards: currentHazards })) return;
           await new Promise((r) => setTimeout(r, 150));
         }
       }
@@ -725,6 +738,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
 
     setBattle((p) => ({ ...p, phase: "ENVIRONMENT" }));
     await new Promise((r) => setTimeout(r, 500));
+
+    if (checkGameOver({ ...battle, playerRobot: pRobot, enemies, coins: currentCoins, hazards: currentHazards })) return;
 
     // Increment Turn Count
     const newTurnCount = battle.turnCount + 1;
