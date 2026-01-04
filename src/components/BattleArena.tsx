@@ -1245,13 +1245,10 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                                             ? "#fb923c"
                                             : "#a855f7",
                                         borderRadius: "50% 50% 15% 15%",
-                                        clipPath:
-                                          "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
-                                        filter:
-                                          "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
-                                      }}
-                                    >
-                                      <span
+                                                                            filter:
+                                                                                "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
+                                                                            }}
+                                                                          >                                      <span
                                         className="text-white font-black font-orbitron text-sm lg:text-lg flex items-center justify-center"
                                         style={{
                                           transform: `rotate(-${
