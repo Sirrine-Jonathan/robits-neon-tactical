@@ -89,29 +89,31 @@ export const handler: Handler = async (event) => {
     const gameSettings = JSON.parse(game.settings); // Assuming settings are JSON string
     
     // Convert robot states from JSON string to object
-    const robots: RobotState[] = gamePlayers.map(p => {
+    const robots = gamePlayers.map(p => {
         const robotState = JSON.parse(p.robotState);
         return {
             ...robotState,
             id: p.id.toString(), // Use game_players.id as unique robot ID for frontend
-            team: p.team === "PLAYER_1" || p.team === "PLAYER_2" ? Team.PLAYER : Team.ENEMY, // Map to frontend Team enum
             userId: p.userId // Store userId for reference
         };
     });
 
-    const playerRobot = robots.find(r => r.userId === userId);
-    const enemies = robots.filter(r => r.userId !== userId).map((r, index) => ({
-      ...r,
-      name: `BOT ${index + 1}` // Generic name for opponent bots, could be actual username
-    }));
-
-    if (!playerRobot) {
+    const playerRobotRaw = robots.find(r => r.userId === userId);
+    if (!playerRobotRaw) {
         return {
             statusCode: 500,
             body: JSON.stringify({ message: "Error: Current user's robot not found in game players." }),
             headers: { "Content-Type": "application/json" },
         };
     }
+
+    const playerRobot: RobotState = { ...playerRobotRaw, team: Team.PLAYER } as RobotState;
+    const enemies: RobotState[] = robots
+        .filter(r => r.userId !== userId)
+        .map(r => ({
+            ...r,
+            team: Team.ENEMY
+        })) as RobotState[];
 
     const battleState: BattleState = {
       gridSize: gameSettings.gridSize,

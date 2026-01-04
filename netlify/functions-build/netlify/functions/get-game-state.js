@@ -81,22 +81,24 @@ export const handler = async (event) => {
             return {
                 ...robotState,
                 id: p.id.toString(), // Use game_players.id as unique robot ID for frontend
-                team: p.team === "PLAYER_1" || p.team === "PLAYER_2" ? Team.PLAYER : Team.ENEMY, // Map to frontend Team enum
                 userId: p.userId // Store userId for reference
             };
         });
-        const playerRobot = robots.find(r => r.userId === userId);
-        const enemies = robots.filter(r => r.userId !== userId).map((r, index) => ({
-            ...r,
-            name: `BOT ${index + 1}` // Generic name for opponent bots, could be actual username
-        }));
-        if (!playerRobot) {
+        const playerRobotRaw = robots.find(r => r.userId === userId);
+        if (!playerRobotRaw) {
             return {
                 statusCode: 500,
                 body: JSON.stringify({ message: "Error: Current user's robot not found in game players." }),
                 headers: { "Content-Type": "application/json" },
             };
         }
+        const playerRobot = { ...playerRobotRaw, team: Team.PLAYER };
+        const enemies = robots
+            .filter(r => r.userId !== userId)
+            .map(r => ({
+            ...r,
+            team: Team.ENEMY
+        }));
         const battleState = {
             gridSize: gameSettings.gridSize,
             turn: Team.PLAYER, // Always PLAYER in programming phase for the current user
