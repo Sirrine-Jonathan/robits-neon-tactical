@@ -975,7 +975,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
   return (
     <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden">
       {/* Top Section: Information & Map */}
-      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-start overflow-hidden">
+      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-5 gap-4 items-start overflow-hidden">
         {/* Top-Left: Hazards */}
         <div className="hidden lg:block space-y-2">
           <Accordion title="Hazard Intel" defaultOpen={true}>
@@ -984,7 +984,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         </div>
 
         {/* Center: Scoreboard & Map */}
-        <div className="lg:col-span-2 flex flex-col gap-1.5 h-full">
+        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full">
           <div className="grid grid-cols-4 gap-1 flex-shrink-0">
             <div className="bg-slate-900 border-b-2 border-cyan-500 p-1 rounded-t-md text-center">
               <div className="text-[12px] text-cyan-400 font-bold tracking-tighter uppercase leading-none mb-1">
@@ -1119,7 +1119,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                     }}
                   >
                     <div
-                      className="grid gap-0.5 w-full max-w-[700px]"
+                      className="grid gap-0.5 w-full"
                       style={{
                         gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
                       }}
