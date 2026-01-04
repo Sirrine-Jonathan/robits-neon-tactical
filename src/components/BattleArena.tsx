@@ -1036,7 +1036,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}{" "}
                               {isPlayer && (
                                 <div
-                                  className="z-10 w-full h-full p-2 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
                                     transform: `rotate(${
                                       battle.playerRobot.facing * 90
@@ -1068,7 +1068,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                               )}
                               {enemyRobot && (
                                 <div
-                                  className="z-10 w-full h-full p-2 transition-all duration-200"
+                                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-4/5 h-4/5 transition-all duration-200"
                                   style={{
                                     transform: `rotate(${
                                       enemyRobot.facing * 90
