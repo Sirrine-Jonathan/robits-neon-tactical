@@ -4,7 +4,8 @@ import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types"; // Import necessary types
+import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types"; 
+import { processTurnExecution } from "./gameEngine";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
@@ -62,8 +63,7 @@ export const handler: Handler = async (event) => {
 
   try {
     // 2. Fetch game details
-    const gameResult = await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1);
-    const game = gameResult[0];
+    let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
 
     if (!game) {
       return {
@@ -85,6 +85,29 @@ export const handler: Handler = async (event) => {
       };
     }
 
+    // --- PROACTIVE EXECUTION CHECK ---
+    // Check if the current turn is actually "ready" but hasn't executed yet.
+    const submittedMoves = await db.select().from(schema.gameMoves).where(
+        and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
+    );
+
+    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+
+    if ((submittedMoves.length === gamePlayers.length || isTimeout) && 
+        (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && submittedMoves.length > 0))) {
+        
+        console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
+        const executed = await processTurnExecution(db, gameId, game.currentTurn, gamePlayers, submittedMoves);
+        if (executed) {
+            console.log(`[SYNC ${gameId}] Turn executed successfully.`);
+            // Re-fetch the game after execution to get the NEW currentTurn and executionLog
+            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+        }
+    }
+    // ---------------------------------
+
     // 4. Construct BattleState
     const gameSettings = JSON.parse(game.settings); // Assuming settings are JSON string
     
@@ -93,8 +116,9 @@ export const handler: Handler = async (event) => {
         const robotState = JSON.parse(p.robotState);
         return {
             ...robotState,
-            id: p.id.toString(), // Use game_players.id as unique robot ID for frontend
-            userId: p.userId // Store userId for reference
+            id: p.id.toString(), // Always use game_players.id as the canonical ID
+            userId: p.userId,
+            role: p.team
         };
     });
 
@@ -128,6 +152,16 @@ export const handler: Handler = async (event) => {
                 turnCount: game.currentTurn,
             };
     
+            // 5. Fetch full match history
+            const history = await db.select({
+                turnNumber: schema.turnResults.turnNumber,
+                executionLog: schema.turnResults.executionLog,
+                movesData: schema.turnResults.movesData
+            })
+            .from(schema.turnResults)
+            .where(eq(schema.turnResults.gameId, gameId))
+            .orderBy(schema.turnResults.turnNumber);
+    
             return {
                 statusCode: 200,
                 body: JSON.stringify({
@@ -135,8 +169,14 @@ export const handler: Handler = async (event) => {
                     gameState: battleState,
                     gameId: game.gameId,
                     gameStatus: game.status,
+                    isSingleplayer: game.isSingleplayer,
                     currentTurn: game.currentTurn,
-                    executionLog: game.executionLog ? JSON.parse(game.executionLog) : null
+                    executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
+                    history: history.map(h => ({
+                        turnNumber: h.turnNumber,
+                        executionLog: JSON.parse(h.executionLog),
+                        movesData: h.movesData ? JSON.parse(h.movesData) : []
+                    }))
                 }),
                 headers: { "Content-Type": "application/json" },
             };

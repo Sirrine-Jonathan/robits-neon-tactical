@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq, count, or } from "drizzle-orm";
+import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
@@ -52,6 +52,29 @@ export const handler = async (event) => {
         };
     }
     try {
+        // 1.5 Auto-terminate games older than 3 days
+        const threeDaysAgo = new Date();
+        threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+        await db.update(schema.games)
+            .set({ status: 'cancelled' })
+            .where(and(eq(schema.games.status, 'waiting'), lt(schema.games.createdAt, threeDaysAgo)));
+        // 1.5.5 Mark active games as abandoned if lastTurnAt > 3 days
+        await db.update(schema.games)
+            .set({ status: 'abandoned', updatedAt: new Date() })
+            .where(and(eq(schema.games.status, 'active'), lt(schema.games.lastTurnAt, threeDaysAgo)));
+        // 1.6 Delete cancelled or abandoned games older than 1 day
+        const oneDayAgo = new Date();
+        oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+        const staleGames = await db.select({ gameId: schema.games.gameId })
+            .from(schema.games)
+            .where(and(or(eq(schema.games.status, 'cancelled'), eq(schema.games.status, 'abandoned')), lt(schema.games.updatedAt, oneDayAgo)));
+        if (staleGames.length > 0) {
+            const staleGameIds = staleGames.map(g => g.gameId);
+            // Delete dependent records first
+            await db.delete(schema.gameMoves).where(inArray(schema.gameMoves.gameId, staleGameIds));
+            await db.delete(schema.gamePlayers).where(inArray(schema.gamePlayers.gameId, staleGameIds));
+            await db.delete(schema.games).where(inArray(schema.games.gameId, staleGameIds));
+        }
         // 2. Query for waiting games and player counts
         const gamesWithPlayers = await db
             .select({

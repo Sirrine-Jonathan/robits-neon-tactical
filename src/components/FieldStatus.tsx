@@ -4,14 +4,19 @@ export function FieldStatus({ battle }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between border-b border-slate-800/50 pb-0.5">
-        <span className="text-xs font-bold text-cyan-400 leading-none">
-          {" "}
-          {/* Increased font size */}
-          ALPHA
+        <span className="text-xs font-bold leading-none"
+              style={{
+                color:
+                  battle.playerRobot.color === "cyan" ? "#06b6d4" : 
+                  battle.playerRobot.color === "fuchsia" ? "#e879f9" :
+                  battle.playerRobot.color === "orange" ? "#fb923c" :
+                  battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color,
+              }}
+        >
+          {battle.playerRobot.name}
         </span>
         <span className="text-[10px] text-slate-500 leading-none">
-          {" "}
-          {/* Increased font size */}[{battle.playerRobot.position.x},
+          [{battle.playerRobot.position.x},
           {battle.playerRobot.position.y}]
         </span>
       </div>
@@ -21,10 +26,12 @@ export function FieldStatus({ battle }) {
           className="flex items-center justify-between border-b border-slate-800/50 pb-0.5"
         >
           <span
-            className="text-xs font-bold uppercase leading-none" // Increased font size
+            className="text-xs font-bold uppercase leading-none"
             style={{
               color:
-                e.color === "fuchsia"
+                e.color === "cyan"
+                  ? "#06b6d4"
+                  : e.color === "fuchsia"
                   ? "#e879f9"
                   : e.color === "orange"
                   ? "#fb923c"
@@ -34,8 +41,7 @@ export function FieldStatus({ battle }) {
             {e.name}
           </span>
           <span className="text-[10px] text-slate-500 leading-none">
-            {" "}
-            {/* Increased font size */}[{e.position.x},{e.position.y}]
+            [{e.position.x},{e.position.y}]
           </span>
         </div>
       ))}

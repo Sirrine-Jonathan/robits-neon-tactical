@@ -13,6 +13,7 @@ const GameRoom: React.FC = () => {
   const [gameState, setGameState] = useState<BattleState | null>(null);
   const [gameStatus, setGameStatus] = useState<string>('waiting');
   const [executionLog, setExecutionLog] = useState<any[] | null>(null);
+  const [history, setHistory] = useState<any[]>([]);
   const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +52,7 @@ const GameRoom: React.FC = () => {
         setGameState(data.gameState);
         setGameStatus(data.gameStatus);
         setExecutionLog(data.executionLog);
+        setHistory(data.history || []);
       } catch (err: any) {
         console.error("Error fetching game state:", err);
         setError(err.message || "An unknown error occurred while fetching game state.");
@@ -101,6 +103,32 @@ const GameRoom: React.FC = () => {
     }
   };
 
+  const handleTerminateGame = async () => {
+    if (!window.confirm("Are you sure you want to terminate this match? This will cancel the game for everyone.")) {
+        return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/terminate-game`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ gameId })
+      });
+      if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.message || "Failed to terminate game");
+      }
+      navigate('/lobby');
+    } catch (err: any) {
+      setError(err.message);
+      setIsLoading(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
@@ -123,7 +151,7 @@ const GameRoom: React.FC = () => {
   }
 
   if (gameStatus === 'waiting' && !enteredArenaEarly) {
-    const isHost = gameState?.playerRobot.userId === useAuth().user?.userId;
+    const isHost = gameState?.playerRobot.role === 'PLAYER_1';
     const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
 
     return (
@@ -140,7 +168,7 @@ const GameRoom: React.FC = () => {
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
                 <span className="font-bold">{p.name}</span>
-                {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+                {p.role === 'PLAYER_1' && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
               </div>
             ))}
             {Array.from({ length: 4 - allPlayers.length }).map((_, i) => (
@@ -159,13 +187,21 @@ const GameRoom: React.FC = () => {
             </button>
 
             {isHost ? (
-              <button
-                onClick={handleStartGame}
-                disabled={allPlayers.length < 2}
-                className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded transition-all neon-glow-cyan disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                INITIALIZE BATTLE
-              </button>
+              <>
+                <button
+                  onClick={handleStartGame}
+                  disabled={allPlayers.length < 2}
+                  className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded transition-all neon-glow-cyan disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  INITIALIZE BATTLE
+                </button>
+                <button
+                  onClick={handleTerminateGame}
+                  className="w-full bg-red-950/40 hover:bg-red-900/60 text-red-500 font-bold py-2 rounded border border-red-900/50 transition-all uppercase tracking-widest text-[10px]"
+                >
+                  TERMINATE MATCH
+                </button>
+              </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
                 Waiting for host to initialize...
@@ -179,6 +215,30 @@ const GameRoom: React.FC = () => {
         </div>
       </div>
     );
+  }
+
+  if (gameStatus === 'cancelled' || gameStatus === 'abandoned') {
+    const isAbandoned = gameStatus === 'abandoned';
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+          <div className="max-w-md w-full bg-slate-900 border border-red-900/50 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+            <h1 className="text-3xl font-orbitron font-black text-red-500">
+                {isAbandoned ? "MATCH ABANDONED" : "MATCH TERMINATED"}
+            </h1>
+            <p className="text-slate-400 uppercase tracking-widest text-sm">
+                {isAbandoned 
+                    ? "The signal was lost due to prolonged inactivity from all operators." 
+                    : "The host has cancelled this session or the signal has timed out."}
+            </p>
+            <button 
+              onClick={() => navigate('/lobby')} 
+              className="w-full bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
+            >
+              Return to Lobby
+            </button>
+          </div>
+        </div>
+      );
   }
 
   if (!gameState) {
@@ -198,8 +258,10 @@ const GameRoom: React.FC = () => {
         executionLog={executionLog || undefined}
         gameStatus={gameStatus}
         onStartGame={handleStartGame}
+        history={history}
     />
   );
 };
 
 export default GameRoom;
+

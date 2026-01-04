@@ -11,7 +11,22 @@ export function ProgramCommands({
   isGameOver,
 }) {
   return (
-    <div className="w-full max-w-7xl mt-2 bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)]">
+    <div className="w-full max-w-7xl mt-2 bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
+      <div className="flex justify-between items-center mb-2 px-1">
+        <div className="text-[10px] font-black text-cyan-400 uppercase tracking-[0.2em]">
+          Tactical Planning: Turn {battle.turnCount}
+        </div>
+        {commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
+            <button 
+                onClick={() => setCommandQueue([])}
+                className="text-[9px] font-black text-rose-500 hover:text-rose-400 transition-colors uppercase tracking-widest flex items-center gap-1 group"
+            >
+                <div className="w-1.5 h-1.5 rounded-full bg-rose-500 group-hover:animate-ping" />
+                Clear Buffer
+            </button>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
         {/* Current Queue */}
         <div className="lg:col-span-2">

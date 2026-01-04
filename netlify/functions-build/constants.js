@@ -6,7 +6,7 @@ export const API_BASE_URL = '/.netlify/functions';
 export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
 export const BOT_MAX_COMMANDS = 7;
-export const COINS_TO_WIN = 50;
+export const COINS_TO_WIN = 10;
 export const DIRECTIONS = [
     { name: 'NORTH', dx: 0, dy: -1 },
     { name: 'EAST', dx: 1, dy: 0 },

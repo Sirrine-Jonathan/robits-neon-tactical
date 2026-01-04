@@ -3,9 +3,6 @@ import { Cpu, Users, Zap, Shield, Target, Info } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 
-// --- Utility Components ---
-// ... (Accordion stays same)
-
 // --- MainMenu UI Component ---
 export const MainMenuUI: React.FC<{
   isAuthenticated: boolean;
@@ -101,7 +98,14 @@ export const MainMenuUI: React.FC<{
       {/* Call to Action */}
       <div className="flex flex-col items-center gap-6">
         <button
-          onClick={() => navigate("/arcade")}
+          onClick={async () => {
+            if (!isAuthenticated) {
+                navigate("/login");
+                return;
+            }
+            // Navigate to Arcade which handles initialization
+            navigate("/arcade");
+          }}
           className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
         >
           INITIALIZE ARCADE MODE

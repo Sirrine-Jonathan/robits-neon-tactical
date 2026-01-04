@@ -44,6 +44,7 @@ export interface RobotState {
   coins: number;
   color: string;
   userId?: number; // Optional: Link to user in multiplayer
+  role?: string; // e.g., 'PLAYER_1' to identify host
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 

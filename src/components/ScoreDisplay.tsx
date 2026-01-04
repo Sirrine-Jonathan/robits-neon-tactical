@@ -7,11 +7,29 @@ interface ScoreDisplayProps {
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle }) => {
+  const getColorHex = (color: string) => {
+    switch (color) {
+      case "cyan": return "#06b6d4";
+      case "fuchsia": return "#e879f9";
+      case "orange": return "#fb923c";
+      case "purple": return "#a855f7";
+      default: return color;
+    }
+  };
+
   return (
     <div className="grid grid-cols-4 gap-1 flex-shrink-0">
-      <div className="bg-slate-900 border-b-2 border-cyan-500 p-1 rounded-t-md text-center">
-        <div className="text-[12px] text-cyan-400 font-bold tracking-tighter uppercase leading-none mb-1">
-          <span className="font-orbitron text-[13px] mr-1">α</span>
+      <div 
+        className="bg-slate-900 border-b-2 p-1 rounded-t-md text-center"
+        style={{ borderBottomColor: getColorHex(battle.playerRobot.color) }}
+      >
+        <div 
+          className="text-[12px] font-bold tracking-tighter uppercase leading-none mb-1"
+          style={{ color: getColorHex(battle.playerRobot.color) }}
+        >
+          <span className="font-orbitron text-[13px] mr-1">
+            {battle.playerRobot.name.charAt(0).toUpperCase()}
+          </span>
           {battle.playerRobot.name}
         </div>
         <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
@@ -22,32 +40,14 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle }) => {
         <div
           key={enemy.id}
           className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center`}
-          style={{
-            borderBottomColor:
-              enemy.color === "fuchsia"
-                ? "#e879f9"
-                : enemy.color === "orange"
-                ? "#fb923c"
-                : "#a855f7",
-          }}
+          style={{ borderBottomColor: getColorHex(enemy.color) }}
         >
           <div
             className={`text-[12px] font-bold tracking-tighter uppercase leading-none mb-1`}
-            style={{
-              color:
-                enemy.color === "fuchsia"
-                  ? "#e879f9"
-                  : enemy.color === "orange"
-                  ? "#fb923c"
-                  : "#a855f7",
-            }}
+            style={{ color: getColorHex(enemy.color) }}
           >
             <span className="font-orbitron text-[13px] mr-1">
-              {enemy.name === "SIGMA"
-                ? "Σ"
-                : enemy.name === "OMEGA"
-                ? "Ω"
-                : "Δ"}
+              {enemy.name.charAt(0).toUpperCase()}
             </span>
             {enemy.name}
           </div>

@@ -108,7 +108,7 @@ export const handler = async (event) => {
         const playerFacings = [Direction.SOUTH, Direction.NORTH, Direction.SOUTH, Direction.NORTH];
         const playerIndex = playersInGame.length;
         const initialRobotState = {
-            id: `p-${userId}`,
+            id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: Team.PLAYER,
             name: username, // Use username from token
             position: startPositions[playerIndex],
@@ -125,6 +125,7 @@ export const handler = async (event) => {
             team: `PLAYER_${playerIndex + 1}`,
             robotState: JSON.stringify(initialRobotState),
         });
+        console.log(`[JOIN GAME] User ${userId} (${username}) joined Match ${gameId}. Slot: ${playerIndex + 1}`);
         // 4. Note: Game status is no longer automatically set to 'active'.
         // The host must start the game manually.
         return {

@@ -4,7 +4,9 @@ import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { executeMultiplayerTurn } from "./gameEngine";
+import { processTurnExecution } from "./gameEngine";
+import { getEnemyMove } from "../../services/geminiService";
+import { CommandType, Team } from "../../types";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
@@ -24,7 +26,6 @@ export const handler: Handler = async (event) => {
     };
   }
 
-  // 1. Authentication
   const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
@@ -52,7 +53,6 @@ export const handler: Handler = async (event) => {
   try {
     const { gameId, turnNumber, moves } = JSON.parse(event.body || "{}");
 
-    // 2. Validate input
     if (!gameId || turnNumber === undefined || !Array.isArray(moves)) {
       return {
         statusCode: 400,
@@ -61,7 +61,6 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // 3. Verify user is a player in the game and get their gamePlayerId
     const gamePlayer = (await db.select().from(schema.gamePlayers).where(
         and(eq(schema.gamePlayers.gameId, gameId), eq(schema.gamePlayers.userId, userId))
     ).limit(1))[0];
@@ -74,37 +73,27 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // 4. Verify game state and turn
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (!game) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ message: "Game does not exist." }),
-      };
+      return { statusCode: 400, body: JSON.stringify({ message: "Game does not exist." }) };
     }
 
-    // Allow moves for turn 1 while waiting, otherwise must be active
     if (game.status !== 'active' && !(game.status === 'waiting' && turnNumber === 1)) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ message: `Game is not active (Status: ${game.status}).` }),
-      };
+      return { statusCode: 400, body: JSON.stringify({ message: `Game is not active.` }) };
     }
 
     if (game.currentTurn !== turnNumber) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ message: `Moves can only be submitted for current turn (${game.currentTurn}).` }),
+        body: JSON.stringify({ message: `Moves can only be submitted for turn ${game.currentTurn}.` }),
         headers: { "Content-Type": "application/json" },
       };
     }
 
-    // 5. Check 24-hour timeout for skip logic
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
     const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
 
-    // 6. Check if moves already submitted
     const existingMoves = await db.select().from(schema.gameMoves).where(
       and(
         eq(schema.gameMoves.gameId, gameId),
@@ -113,73 +102,87 @@ export const handler: Handler = async (event) => {
       )
     );
 
-    if (existingMoves.length > 0 && !isTimeout) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ message: "Moves already submitted for this turn." }),
-        headers: { "Content-Type": "application/json" },
-      };
-    }
-
-    // 7. Insert moves if not timeout
     if (!isTimeout) {
         if (moves.length > PLAYER_MAX_COMMANDS) {
-            return {
-                statusCode: 400,
-                body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands allowed.` }),
-                headers: { "Content-Type": "application/json" },
-            };
+            return { statusCode: 400, body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
         }
         
-        await db.insert(schema.gameMoves).values({
-            gameId,
-            playerId: gamePlayer.id,
-            turnNumber,
-            moves: JSON.stringify(moves),
-            lockedAt: new Date(),
-        });
+        if (existingMoves.length > 0) {
+            await db.update(schema.gameMoves)
+                .set({ moves: JSON.stringify(moves), lockedAt: new Date() })
+                .where(eq(schema.gameMoves.id, existingMoves[0].id));
+        } else {
+            await db.insert(schema.gameMoves).values({
+                gameId, playerId: gamePlayer.id, turnNumber,
+                moves: JSON.stringify(moves), lockedAt: new Date(),
+            });
+        }
     }
 
-    // 8. Check if all players have submitted OR timeout reached
     const allPlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    
+    // --- SINGLEPLAYER AI LOGIC ---
+    if (game.isSingleplayer) {
+        const bots = allPlayers.filter(p => p.userId === 0);
+        const gameSettings = JSON.parse(game.settings);
+        
+        // Construct a pseudo-battle state for the AI service
+        const robots = allPlayers.map(p => ({
+            ...JSON.parse(p.robotState),
+            id: p.id.toString()
+        }));
+
+        for (const bot of bots) {
+            // Only generate moves if they don't already exist for this turn (to prevent duplicates on retry)
+            const botMoves = await db.select().from(schema.gameMoves).where(
+                and(eq(schema.gameMoves.playerId, bot.id), eq(schema.gameMoves.turnNumber, turnNumber))
+            );
+
+            if (botMoves.length === 0) {
+                const res = await getEnemyMove({
+                    gridSize: gameSettings.gridSize,
+                    playerRobot: robots.find(r => r.id === gamePlayer.id.toString()), 
+                    enemies: robots.filter(r => r.id !== bot.id.toString()),
+                    walls: gameSettings.walls,
+                    coins: gameSettings.coins,
+                    hazards: gameSettings.hazards,
+                    turnCount: game.currentTurn,
+                    phase: 'PROGRAMMING',
+                    turn: Team.PLAYER,
+                    isThinking: false
+                } as any, bot.id.toString());
+
+                await db.insert(schema.gameMoves).values({
+                    gameId,
+                    playerId: bot.id,
+                    turnNumber,
+                    moves: JSON.stringify(res.commands.map(c => ({ id: Math.random().toString(36), type: c }))),
+                    lockedAt: new Date()
+                });
+            }
+        }
+    }
+    // ------------------------------
+
     const submittedMoves = await db.select().from(schema.gameMoves).where(
         and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, turnNumber))
     );
     
+    console.log(`[LOCK ${gameId} T${turnNumber}] Slot ${gamePlayer.team} submitted. Total: ${submittedMoves.length}/${allPlayers.length}`);
+
     let turnExecuted = false;
     if (submittedMoves.length === allPlayers.length || isTimeout) {
-        // EXECUTE TURN
-        const { updatedRobots, updatedCoins, executionLog } = await executeMultiplayerTurn(game, allPlayers, submittedMoves);
-
-        // Update database in a "pseudo-transaction"
-        for (const update of updatedRobots) {
-            await db.update(schema.gamePlayers)
-                .set({ robotState: JSON.stringify(update.robotState) })
-                .where(eq(schema.gamePlayers.id, update.dbId));
-        }
-
-        const settings = JSON.parse(game.settings);
-        settings.coins = updatedCoins;
-
-        await db.update(schema.games)
-            .set({ 
-                currentTurn: game.currentTurn + 1,
-                lastTurnAt: new Date(),
-                settings: JSON.stringify(settings),
-                executionLog: JSON.stringify(executionLog)
-            })
-            .where(eq(schema.games.gameId, gameId));
-
-        turnExecuted = true;
+        console.log(`[LOCK ${gameId} T${turnNumber}] All slots locked. Processing...`);
+        turnExecuted = await processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves);
     }
 
     return {
       statusCode: 200,
       body: JSON.stringify({
-        message: isTimeout ? "Turn executed due to timeout." : "Moves submitted successfully.",
+        message: "Request processed successfully.",
         gameId,
         turnNumber,
-        turnExecuted: turnExecuted,
+        turnExecuted,
       }),
       headers: { "Content-Type": "application/json" },
     };
@@ -188,10 +191,7 @@ export const handler: Handler = async (event) => {
     console.error("Submit moves error:", error);
     return {
       statusCode: 500,
-      body: JSON.stringify({
-        message: "Internal Server Error submitting moves.",
-        error: error.message,
-      }),
+      body: JSON.stringify({ message: "Internal Server Error", error: error.message }),
       headers: { "Content-Type": "application/json" },
     };
   }

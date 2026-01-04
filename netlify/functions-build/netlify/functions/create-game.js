@@ -70,10 +70,11 @@ export const handler = async (event) => {
             settings: JSON.stringify(boardSettings)
         }).returning({ gameId: schema.games.gameId });
         const gameId = newGame[0].gameId;
+        console.log(`[CREATE GAME] New match initialized: ID ${gameId} by User ${userId} (${username})`);
         // 4. Add Creator as Player 1
         const initialRobotState = {
-            id: `p-${userId}`,
-            team: Team.PLAYER, // In multiplayer logic, we might map this to specific slots later
+            id: "TEMP_ID", // Will be replaced by serial ID on fetch
+            team: Team.PLAYER,
             name: username, // Use username from token
             position: { x: 0, y: 0 }, // Player 1 start
             facing: Direction.SOUTH,

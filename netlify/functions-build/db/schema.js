@@ -42,6 +42,8 @@ export const games = pgTable("games", {
     gameId: serial("game_id").primaryKey(),
     // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
     status: varchar("status", { length: 50 }).notNull().default("waiting"),
+    isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
+    ownerId: integer("owner_id").references(() => users.userId), // For singleplayer games
     currentTurn: integer("current_turn").notNull().default(1),
     // JSON string storing board configuration (walls, coins, hazards) and game rules
     settings: text("settings").default("{}").notNull(),
@@ -76,4 +78,17 @@ export const gameMoves = pgTable("game_moves", {
     // JSON string: Array of Command objects or CommandTypes
     moves: text("moves").notNull(),
     lockedAt: timestamp("locked_at", { withTimezone: true }).defaultNow().notNull(),
+});
+/**
+ * The `turn_results` table stores the execution log for every turn of a game.
+ */
+export const turnResults = pgTable("turn_results", {
+    id: serial("id").primaryKey(),
+    gameId: integer("game_id").references(() => games.gameId).notNull(),
+    turnNumber: integer("turn_number").notNull(),
+    // JSON string: The full execution log (snapshots) for this turn
+    executionLog: text("execution_log").notNull(),
+    // JSON string: The moves submitted by each player for this turn, in execution order
+    movesData: text("moves_data"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
