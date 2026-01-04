@@ -119,6 +119,7 @@ export const handler = async (event) => {
                 gameId: game.gameId,
                 gameStatus: game.status,
                 currentTurn: game.currentTurn,
+                executionLog: game.executionLog ? JSON.parse(game.executionLog) : null
             }),
             headers: { "Content-Type": "application/json" },
         };

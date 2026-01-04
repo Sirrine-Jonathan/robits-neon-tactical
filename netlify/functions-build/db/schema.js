@@ -45,6 +45,8 @@ export const games = pgTable("games", {
     currentTurn: integer("current_turn").notNull().default(1),
     // JSON string storing board configuration (walls, coins, hazards) and game rules
     settings: text("settings").default("{}").notNull(),
+    // JSON string: Array of state snapshots for the last turn's execution
+    executionLog: text("execution_log"),
     lastTurnAt: timestamp("last_turn_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

@@ -114,7 +114,7 @@ export const handler = async (event) => {
         let turnExecuted = false;
         if (submittedMoves.length === allPlayers.length || isTimeout) {
             // EXECUTE TURN
-            const { updatedRobots, updatedCoins } = await executeMultiplayerTurn(game, allPlayers, submittedMoves);
+            const { updatedRobots, updatedCoins, executionLog } = await executeMultiplayerTurn(game, allPlayers, submittedMoves);
             // Update database in a "pseudo-transaction"
             for (const update of updatedRobots) {
                 await db.update(schema.gamePlayers)
@@ -127,7 +127,8 @@ export const handler = async (event) => {
                 .set({
                 currentTurn: game.currentTurn + 1,
                 lastTurnAt: new Date(),
-                settings: JSON.stringify(settings)
+                settings: JSON.stringify(settings),
+                executionLog: JSON.stringify(executionLog)
             })
                 .where(eq(schema.games.gameId, gameId));
             turnExecuted = true;
