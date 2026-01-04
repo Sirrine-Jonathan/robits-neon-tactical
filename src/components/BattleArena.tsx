@@ -232,46 +232,51 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
 
     // 3. Conveyor Chains (Prioritized)
     const addConveyorChain = (length: number) => {
-      let startPos = getRandomPos();
+      let currentPos = getRandomPos();
+      let currentDir: Direction = Math.floor(Math.random() * 4) as Direction; // Direction the conveyor at currentPos would push
       let attempts = 0;
-      while (occupied(startPos) && attempts < 100) {
-        startPos = getRandomPos();
+
+      // Find initial unoccupied spot
+      while (occupied(currentPos) && attempts < 100) {
+        currentPos = getRandomPos();
         attempts++;
       }
-      if (attempts === 100) return; // Could not find a starting spot
-
-      let currentPos = { ...startPos };
-      let currentDir = Math.floor(Math.random() * 4) as Direction;
-      let chainCount = 0;
+      if (attempts === 100) return;
 
       for (let i = 0; i < length; i++) {
-        if (addHazard("CONVEYOR", currentPos, { dir: currentDir })) {
-          chainCount++;
+        // Add conveyor at current position, pushing in currentDir
+        if (!addHazard("CONVEYOR", currentPos, { dir: currentDir })) {
+            break; // Failed to add conveyor, stop chain
         }
 
-        // Try to move forward
-        let nextPos = {
+        let nextPos: Position;
+        let foundNextStep = false;
+
+        // Try to move straight
+        nextPos = {
           x: currentPos.x + DIRECTIONS[currentDir].dx,
           y: currentPos.y + DIRECTIONS[currentDir].dy,
         };
-
-        // If next position is occupied or out of bounds, try turning
-        if (occupied(nextPos) || nextPos.x < 0 || nextPos.x >= GRID_SIZE || nextPos.y < 0 || nextPos.y >= GRID_SIZE) {
-          const turnOptions = [-1, 1]; // -1 for left, 1 for right
-          let turned = false;
-          for (const turn of turnOptions) {
-            const newDir = (currentDir + turn + 4) % 4 as Direction;
+        if (!occupied(nextPos) && nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE) {
+          foundNextStep = true;
+        } else {
+          // Try turning left or right
+          const turnOptions: Direction[] = [(currentDir + 3) % 4, (currentDir + 1) % 4]; // CCW, CW
+          for (const turnDir of turnOptions) {
             nextPos = {
-              x: currentPos.x + DIRECTIONS[newDir].dx,
-              y: currentPos.y + DIRECTIONS[newDir].dy,
+              x: currentPos.x + DIRECTIONS[turnDir].dx,
+              y: currentPos.y + DIRECTIONS[turnDir].dy,
             };
             if (!occupied(nextPos) && nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE) {
-              currentDir = newDir;
-              turned = true;
+              currentDir = turnDir; // Update direction for the next segment
+              foundNextStep = true;
               break;
             }
           }
-          if (!turned) break; // Cannot extend chain
+        }
+
+        if (!foundNextStep) {
+          break; // Cannot extend chain
         }
         currentPos = nextPos;
       }
@@ -300,16 +305,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     addHazards("SCRAMBLER", 6, () => ({}));
     addHazards("SHOCK", 6, () => ({}));
     addHazards("MAGNET", 4, () => ({}));
-
-    // Warps
-    for (let i = 0; i < 3; i++) {
-      const p1 = getRandomPos();
-      const p2 = getRandomPos();
-      if (!occupied(p1) && !occupied(p2)) {
-        hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
-        hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
-      }
-    }
+    addHazards("WARP", 6, () => ({})); // Added WARP as a general hazard
 
     // 5. Fill ALL remaining empty spots with random hazards
     for (let x = 0; x < GRID_SIZE; x++) {
@@ -436,7 +432,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     robot: RobotState,
     targetPos: Position,
     coinsOnBoard: Position[],
-    hazards: Hazard[]
+    hazards: Hazard[],
+    allRobots: RobotState[] // Added allRobots parameter
   ) => {
     let currentPos = robot.position;
     let nextPos = targetPos;
@@ -446,8 +443,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     const isOccupied = isTileOccupiedByAnotherRobot(
       nextPos,
       robot.id,
-      battle.playerRobot,
-      battle.enemies
+      allRobots[0], // Player robot is always first
+      allRobots.slice(1) // Enemies are the rest
     );
     const inBounds =
       nextPos.x >= 0 &&
@@ -462,7 +459,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     // Move is valid, update position
     currentPos = nextPos;
 
-    // HAZARD INSTANT EFFECTS (Express Conveyor & Oil Slick)
+    // HAZARD INSTANT EFFECTS (Conveyor & Oil Slick)
     let loopCount = 0;
     while (loopCount < GRID_SIZE * 2) {
       // Safety break
@@ -473,6 +470,27 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         slideDir = hazard.dir;
       } else if (hazard?.type === "SLICK") {
         slideDir = robot.facing; // Maintain momentum
+      } else if (hazard?.type === "WARP") { // Handle WARP as an instant hazard here
+        // Find all other unoccupied warp tiles
+        const availableWarps = hazards.filter(
+          (h) =>
+            h.type === "WARP" &&
+            !isSamePos(h.pos, currentPos) && // Cannot warp to self
+            !allRobots.some((r) => isSamePos(r.position, h.pos)) // Cannot warp to occupied
+        );
+
+        if (availableWarps.length > 0) {
+          const randomWarp = availableWarps[Math.floor(Math.random() * availableWarps.length)];
+          currentPos = { ...randomWarp.pos };
+          // After warping, the robot should not immediately re-warp from the new tile in the same instant cycle
+          // The while loop will naturally re-check currentPos, but we need to ensure the warp effect is 'consumed'
+          // by moving it to the new position and re-evaluating for other instant hazards there.
+          // Reset loopCount to prevent infinite loops if warps chain too much, or if a chain of hazards leads back.
+          loopCount = 0; 
+        } else {
+          // No available warp destinations, or only self is available.
+          break; 
+        }
       }
 
       if (slideDir !== undefined) {
@@ -482,19 +500,25 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           y: currentPos.y + delta.dy,
         };
 
-        // Check if slide is valid (not wall, in bounds)
+        // Check if slide is valid (not wall, in bounds or occupied)
         const slideIsWall = battle.walls.some((w) => isSamePos(w, slidePos));
+        const slideIsOccupied = isTileOccupiedByAnotherRobot(
+          slidePos,
+          robot.id,
+          allRobots[0],
+          allRobots.slice(1)
+        );
         const slideInBounds =
           slidePos.x >= 0 &&
           slidePos.x < GRID_SIZE &&
           slidePos.y >= 0 &&
           slidePos.y < GRID_SIZE;
 
-        if (slideInBounds && !slideIsWall) {
+        if (slideInBounds && !slideIsWall && !slideIsOccupied) {
           currentPos = slidePos;
           // Continue loop to check if we landed on another instant hazard
         } else {
-          // Hit a wall or edge, stop here
+          // Hit a wall, occupied tile, or edge, stop here
           break;
         }
       } else {
@@ -524,7 +548,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
   const applyHazardsToRobot = (
     robot: RobotState,
     currentCoins: Position[],
-    hazards: Hazard[]
+    hazards: Hazard[],
+    allRobots: RobotState[] // Added allRobots parameter
   ): { robot: RobotState; coins: Position[]; } => {
     const hazard = hazards.find((h) => isSamePos(h.pos, robot.position));
     if (!hazard) return { robot, coins: currentCoins };
@@ -532,18 +557,14 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     let nextPos = { ...robot.position };
     let nextFacing = robot.facing;
 
-    // Hazard Execution Order:
-    // 1. WARP
-    // 2. ROTATOR (CW then CCW)
-    // 3. PUSHER
+    // Hazard Execution Order for End-of-Turn Hazards (WARP, CONVEYOR, SLICK are instant)
+    // 1. PUSHER
+    // 2. ROTATOR_CW
+    // 3. ROTATOR_CCW
     // 4. SCRAMBLER
     // 5. MAGNET
-    // 6. SLICK
 
     switch (hazard.type) {
-      case "WARP":
-        if (hazard.targetPos) nextPos = { ...hazard.targetPos };
-        break;
       case "ROTATOR_CW":
         nextFacing = (robot.facing + 1) % 4; // 90 degrees clockwise
         break;
@@ -573,10 +594,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           nextPos = { x: magnetPos.x, y: magnetPos.y };
         }
         break;
-      case "SLICK":
-        // SLICK is primarily handled as an instant hazard in handleRobotMove.
-        // If a robot ends its turn on a slick, it might slide an additional square
-        // based on its current facing. This can be refined.
+      case "SLICK": // SLICK is primarily an instant hazard, but can also apply if robot ends turn on it.
         const slickDelta = DIRECTIONS[robot.facing];
         nextPos = {
           x: robot.position.x + slickDelta.dx,
@@ -585,7 +603,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         break;
     }
 
-    const result = handleRobotMove(robot, nextPos, currentCoins, hazards);
+    const result = handleRobotMove(robot, nextPos, currentCoins, hazards, allRobots);
     return {
       robot: {
         ...robot,
@@ -619,7 +637,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         if (hazardOnRobot) {
           const result = applyHazardsToRobot(robot, updatedCoins, [
             hazardOnRobot,
-          ]); // Pass only the relevant hazard
+          ], updatedRobots); // Pass allRobots here
           updatedCoins = result.coins;
           return result.robot;
         }
@@ -682,7 +700,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
               y: pRobot.position.y + delta.dy,
             },
             currentCoins,
-            currentHazards
+            currentHazards,
+            [pRobot, ...enemies] // Pass all robots
           );
           pRobot.position = res.pos;
           pRobot.coins += res.collected;
@@ -718,7 +737,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                   y: enemy.position.y + delta.dy,
                 },
                 currentCoins,
-                currentHazards
+                currentHazards,
+                [pRobot, ...enemies] // Pass all robots
               );
               enemy.position = res.pos;
               enemy.coins += res.collected;
