@@ -45,14 +45,13 @@ export interface RobotState {
   color: string;
 }
 
-export type HazardType = 'CONVEYOR' | 'ROTATOR' | 'WARP' | 'PUSHER' | 'SLICK' | 'SHOCK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER' | 'EXPRESS_CONVEYOR';
+export type HazardType = 'CONVEYOR' | 'ROTATOR_CW' | 'ROTATOR_CCW' | 'WARP' | 'PUSHER' | 'SLICK' | 'SCRAMBLER' | 'MAGNET' | 'COIN_SPAWNER';
 
 export interface Hazard {
   type: HazardType;
   pos: Position;
-  dir?: Direction;
-  clockwise?: boolean;
-  targetPos?: Position;
+  dir?: Direction; // For CONVEYOR, PUSHER
+  targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
 }
 

@@ -100,25 +100,25 @@ const HazardIntelContent: React.FC = () => (
         <Triangle size={10} fill="currentColor" className="-ml-1" />
       </div>
       <span>
-        <strong>EXPRESS:</strong> Moves when occupied.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Triangle size={14} fill="#06b6d4" className="rotate-0 flex-shrink-0" />
-      <span>
-        <strong>CONVEYOR:</strong> Moves at turn end.
+        <strong>CONVEYOR:</strong> Moves when occupied.
       </span>
     </li>
     <li className="flex gap-2 items-center">
       <RefreshCw size={14} className="text-fuchsia-500 flex-shrink-0" />
       <span>
-        <strong>ROTATOR:</strong> 90&deg; spin.
+        <strong>ROTATOR CW:</strong> 90&deg; clockwise spin.
+      </span>
+    </li>
+    <li className="flex gap-2 items-center">
+      <RefreshCcw size={14} className="text-fuchsia-500 flex-shrink-0" />
+      <span>
+        <strong>ROTATOR CCW:</strong> 90&deg; counter-clockwise spin.
       </span>
     </li>
     <li className="flex gap-2 items-center">
       <MoveRight size={14} className="text-rose-500 flex-shrink-0" />
       <span>
-        <strong>PUSHER:</strong> Displacement.
+        <strong>PUSHER:</strong> Displacement at turn end.
       </span>
     </li>
     <li className="flex gap-2 items-center">
@@ -130,25 +130,19 @@ const HazardIntelContent: React.FC = () => (
     <li className="flex gap-2 items-center">
       <Droplets size={14} className="text-blue-400 flex-shrink-0" />
       <span>
-        <strong>OIL SLICK:</strong> Moves when occupied.
-      </span>
-    </li>
-    <li className="flex gap-2 items-center">
-      <Zap size={14} className="text-yellow-300 flex-shrink-0" />
-      <span>
-        <strong>SHOCK PAD:</strong> Scramble.
+        <strong>OIL SLICK:</strong> Causes robot to slide on contact.
       </span>
     </li>
     <li className="flex gap-2 items-center">
       <Shuffle size={14} className="text-orange-400 flex-shrink-0" />
       <span>
-        <strong>SCRAMBLER:</strong> Chaos spin.
+        <strong>SCRAMBLER:</strong> Randomizes robot facing at turn end.
       </span>
     </li>
     <li className="flex gap-2 items-center">
       <Magnet size={14} className="text-purple-400 flex-shrink-0" />
       <span>
-        <strong>MAGNET:</strong> Central pull.
+        <strong>MAGNET:</strong> Pulls adjacent robots at turn end.
       </span>
     </li>
   </ul>
@@ -224,22 +218,21 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       interval: Math.random() > 0.5 ? 2 : 3,
     }));
 
-    // Express Conveyors
-    addHazards("EXPRESS_CONVEYOR", 8, () => ({
+    // Immediate Conveyors (formerly Express Conveyors)
+    addHazards("CONVEYOR", 8, () => ({
       dir: Math.floor(Math.random() * 4) as Direction,
     }));
 
+    // Rotators
+    addHazards("ROTATOR_CW", 4, () => ({}));
+    addHazards("ROTATOR_CCW", 4, () => ({}));
+
     // Standard Hazards
-    addHazards("CONVEYOR", 10, () => ({
-      dir: Math.floor(Math.random() * 4) as Direction,
-    }));
-    addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));
     addHazards("PUSHER", 6, () => ({
       dir: Math.floor(Math.random() * 4) as Direction,
     }));
     addHazards("SLICK", 8, () => ({}));
-    addHazards("SHOCK", 6, () => ({}));
-    addHazards("SCRAMBLER", 6, () => ({}));
+    addHazards("SCRAMBLER", 12, () => ({})); // Increased count to absorb SHOCK
     addHazards("MAGNET", 4, () => ({}));
 
     // Warps
@@ -265,105 +258,21 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         if (!occupied(pos)) {
           // Weighted random selection for filler hazards
           const rand = Math.random();
-          if (rand < 0.3) {
-            // Anti-Collision Logic: Don't point at a neighbor that points at us
-            let validDirs = [
-              Direction.NORTH,
-              Direction.EAST,
-              Direction.SOUTH,
-              Direction.WEST,
-            ];
-            validDirs = validDirs.filter((d) => {
-              const neighborPos = {
-                x: pos.x + DIRECTIONS[d].dx,
-                y: pos.y + DIRECTIONS[d].dy,
-              };
-              const neighbor = hazards.find((h) =>
-                isSamePos(h.pos, neighborPos)
-              );
-              if (
-                neighbor &&
-                (neighbor.type === "CONVEYOR" ||
-                  neighbor.type === "EXPRESS_CONVEYOR") &&
-                neighbor.dir !== undefined
-              ) {
-                const neighborTarget = {
-                  x: neighborPos.x + DIRECTIONS[neighbor.dir].dx,
-                  y: neighborPos.y + DIRECTIONS[neighbor.dir].dy,
-                };
-                if (isSamePos(neighborTarget, pos)) return false;
-              }
-              return true;
-            });
-            const dir =
-              validDirs.length > 0
-                ? validDirs[Math.floor(Math.random() * validDirs.length)]
-                : (Math.floor(Math.random() * 4) as Direction);
-
-            hazards.push({
-              type: "CONVEYOR",
-              pos,
-              dir,
-            });
-          } else if (rand < 0.5) {
-            hazards.push({
-              type: "ROTATOR",
-              pos,
-              clockwise: Math.random() > 0.5,
-            });
-          } else if (rand < 0.6) {
-            hazards.push({ type: "SLICK", pos });
-          } else if (rand < 0.7) {
-            hazards.push({ type: "SHOCK", pos });
-          } else if (rand < 0.8) {
-            hazards.push({ type: "SCRAMBLER", pos });
-          } else if (rand < 0.9) {
-            // More express conveyors
-            // Anti-Collision Logic: Don't point at a neighbor that points at us
-            let validDirs = [
-              Direction.NORTH,
-              Direction.EAST,
-              Direction.SOUTH,
-              Direction.WEST,
-            ];
-            validDirs = validDirs.filter((d) => {
-              const neighborPos = {
-                x: pos.x + DIRECTIONS[d].dx,
-                y: pos.y + DIRECTIONS[d].dy,
-              };
-              const neighbor = hazards.find((h) =>
-                isSamePos(h.pos, neighborPos)
-              );
-              if (
-                neighbor &&
-                (neighbor.type === "CONVEYOR" ||
-                  neighbor.type === "EXPRESS_CONVEYOR") &&
-                neighbor.dir !== undefined
-              ) {
-                const neighborTarget = {
-                  x: neighborPos.x + DIRECTIONS[neighbor.dir].dx,
-                  y: neighborPos.y + DIRECTIONS[neighbor.dir].dy,
-                };
-                if (isSamePos(neighborTarget, pos)) return false;
-              }
-              return true;
-            });
-            const dir =
-              validDirs.length > 0
-                ? validDirs[Math.floor(Math.random() * validDirs.length)]
-                : (Math.floor(Math.random() * 4) as Direction);
-
-            hazards.push({
-              type: "EXPRESS_CONVEYOR",
-              pos,
-              dir,
-            });
-          } else {
+          if (rand < 0.35) { // Increased probability for Pusher
             hazards.push({
               type: "PUSHER",
               pos,
               dir: Math.floor(Math.random() * 4) as Direction,
             });
+          } else if (rand < 0.55) { // Increased probability for Rotator
+            hazards.push({
+              type: Math.random() > 0.5 ? "ROTATOR_CW" : "ROTATOR_CCW",
+              pos,
+            });
+          } else if (rand < 0.7) { // Slick remains
+            hazards.push({ type: "SLICK", pos });
+          } else { // Scrambler absorbs SHOCK
+            hazards.push({ type: "SCRAMBLER", pos });
           }
         }
       }
@@ -476,7 +385,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       const hazard = hazards.find((h) => isSamePos(h.pos, currentPos));
       let slideDir: Direction | undefined;
 
-      if (hazard?.type === "EXPRESS_CONVEYOR") {
+      if (hazard?.type === "CONVEYOR") {
         slideDir = hazard.dir;
       } else if (hazard?.type === "SLICK") {
         slideDir = robot.facing; // Maintain momentum
@@ -532,20 +441,23 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     let nextPos = { ...robot.position };
     let nextFacing = robot.facing;
 
+    // Hazard Execution Order:
+    // 1. WARP
+    // 2. ROTATOR (CW then CCW)
+    // 3. PUSHER
+    // 4. SCRAMBLER
+    // 5. MAGNET
+    // 6. SLICK (Note: SLICK is an instant hazard handled in handleRobotMove, but kept here for completeness if its behavior changes)
+
     switch (hazard.type) {
-      case "CONVEYOR":
-        if (hazard.dir !== undefined) {
-          const delta = DIRECTIONS[hazard.dir];
-          nextPos = {
-            x: robot.position.x + delta.dx,
-            y: robot.position.y + delta.dy,
-          };
-        }
+      case "WARP":
+        if (hazard.targetPos) nextPos = { ...hazard.targetPos };
         break;
-      case "ROTATOR":
-        nextFacing = hazard.clockwise
-          ? (robot.facing + 1) % 4
-          : (robot.facing + 3) % 4;
+      case "ROTATOR_CW":
+        nextFacing = (robot.facing + 1) % 4; // 90 degrees clockwise
+        break;
+      case "ROTATOR_CCW":
+        nextFacing = (robot.facing + 3) % 4; // 90 degrees counter-clockwise
         break;
       case "PUSHER":
         if (hazard.dir !== undefined) {
@@ -556,28 +468,29 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
           };
         }
         break;
-      case "WARP":
-        if (hazard.targetPos) nextPos = { ...hazard.targetPos };
+      case "SCRAMBLER":
+        nextFacing = Math.floor(Math.random() * 4) as Direction; // Full random facing
+        break;
+      case "MAGNET":
+        // Pull adjacent players to the magnet's position
+        const magnetPos = hazard.pos;
+        const dx = magnetPos.x - robot.position.x;
+        const dy = magnetPos.y - robot.position.y;
+
+        // Check if robot is adjacent to the magnet
+        if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
+          nextPos = { x: magnetPos.x, y: magnetPos.y };
+        }
         break;
       case "SLICK":
+        // SLICK is primarily handled as an instant hazard in handleRobotMove.
+        // If a robot ends its turn on a slick, it might slide an additional square
+        // based on its current facing. This can be refined.
         const slickDelta = DIRECTIONS[robot.facing];
         nextPos = {
           x: robot.position.x + slickDelta.dx,
           y: robot.position.y + slickDelta.dy,
         };
-        break;
-      case "SHOCK":
-        nextFacing = Math.floor(Math.random() * 4) as Direction;
-        break;
-      case "SCRAMBLER":
-        nextFacing = (nextFacing + Math.floor(Math.random() * 4)) % 4;
-        break;
-      case "MAGNET":
-        const centerX = Math.floor(GRID_SIZE / 2);
-        const centerY = Math.floor(GRID_SIZE / 2);
-        const dx = Math.sign(centerX - robot.position.x);
-        const dy = Math.sign(centerY - robot.position.y);
-        nextPos = { x: robot.position.x + dx, y: robot.position.y + dy };
         break;
     }
 
@@ -591,6 +504,35 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       },
       coins: result.coinsOnBoard,
     };
+  };
+
+  const applyHazardOfTypeToRobots = (
+    robots: RobotState[],
+    currentCoins: Position[],
+    allHazards: Hazard[],
+    hazardTypesToApply: Hazard["type"][]
+  ) => {
+    let updatedRobots = robots.map(r => ({ ...r }));
+    let updatedCoins = [...currentCoins];
+
+    // Iterate over the specific hazard types
+    hazardTypesToApply.forEach(type => {
+      // Find all hazards of the current type
+      const relevantHazards = allHazards.filter(h => h.type === type);
+
+      // Apply these hazards to each robot
+      updatedRobots = updatedRobots.map(robot => {
+        const hazardOnRobot = relevantHazards.find(h => isSamePos(h.pos, robot.position));
+        if (hazardOnRobot) {
+          const result = applyHazardsToRobot(robot, updatedCoins, [hazardOnRobot]); // Pass only the relevant hazard
+          updatedCoins = result.coins;
+          return result.robot;
+        }
+        return robot;
+      });
+    });
+
+    return { robots: updatedRobots, coins: updatedCoins };
   };
 
   const executeTurn = async () => {
@@ -697,19 +639,31 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       }
     });
 
-    const pEnvRes = applyHazardsToRobot(pRobot, currentCoins, battle.hazards);
-    pRobot = pEnvRes.robot;
-    currentCoins = pEnvRes.coins;
+    let allRobots: RobotState[] = [pRobot, ...enemies];
 
-    for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
-      const eEnvRes = applyHazardsToRobot(
-        enemies[eIdx],
+    const hazardOrder: Hazard["type"][] = [
+      "WARP",
+      "ROTATOR_CW",
+      "ROTATOR_CCW",
+      "PUSHER",
+      "SCRAMBLER",
+      "MAGNET",
+      "SLICK",
+    ];
+
+    for (const hazardType of hazardOrder) {
+      const result = applyHazardOfTypeToRobots(
+        allRobots,
         currentCoins,
-        battle.hazards
+        battle.hazards,
+        [hazardType]
       );
-      enemies[eIdx] = eEnvRes.robot;
-      currentCoins = eEnvRes.coins;
+      allRobots = result.robots;
+      currentCoins = result.coins;
     }
+
+    pRobot = allRobots[0];
+    enemies = allRobots.slice(1);
 
     setCommandQueue([]);
     setBattle((prev) => ({
@@ -772,24 +726,22 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
       switch (hazard.type) {
         case "COIN_SPAWNER":
           return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
-        case "EXPRESS_CONVEYOR":
-          return "EXPRESS: Moves when occupied.";
         case "CONVEYOR":
-          return "CONVEYOR: Moves at turn end.";
-        case "ROTATOR":
-          return "ROTATOR: 90\u00B0 spin.";
+          return "CONVEYOR: Moves when occupied.";
+        case "ROTATOR_CW":
+          return "ROTATOR CW: 90\u00B0 clockwise spin.";
+        case "ROTATOR_CCW":
+          return "ROTATOR CCW: 90\u00B0 counter-clockwise spin.";
         case "PUSHER":
-          return "PUSHER: Displacement.";
+          return "PUSHER: Displacement at turn end.";
         case "WARP":
           return "WARP: Teleport.";
         case "SLICK":
-          return "OIL SLICK: Slide.";
-        case "SHOCK":
-          return "SHOCK PAD: Scramble.";
+          return "OIL SLICK: Slide on contact.";
         case "SCRAMBLER":
-          return "SCRAMBLER: Chaos spin.";
+          return "SCRAMBLER: Randomizes robot facing at turn end.";
         case "MAGNET":
-          return "MAGNET: Central pull.";
+          return "MAGNET: Pulls adjacent robots at turn end.";
         default:
           return "HAZARD: Be careful.";
       }
@@ -815,17 +767,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     const size = "60%";
 
     switch (type) {
-      case "CONVEYOR":
-        return (
-          <div
-            className="text-cyan-500 flex flex-col items-center w-full h-full justify-center"
-            style={{ transform: `rotate(${dir! * 90}deg)` }}
-          >
-            <Triangle size="35%" fill="currentColor" />
-            <Triangle size="35%" fill="currentColor" />
-          </div>
-        );
-      case "EXPRESS_CONVEYOR":
+      case "CONVEYOR": // Now represents the immediate conveyor
         return (
           <div
             className="text-emerald-400 flex flex-col items-center w-full h-full justify-center"
@@ -845,8 +787,10 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
             </span>
           </div>
         );
-      case "ROTATOR":
+      case "ROTATOR_CW":
         return <RefreshCw size={size} className="text-fuchsia-500" />;
+      case "ROTATOR_CCW":
+        return <RefreshCcw size={size} className="text-fuchsia-500" />;
       case "PUSHER":
         return (
           <MoveRight
@@ -859,8 +803,6 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
         return <Waypoints size={size} className="text-indigo-500" />;
       case "SLICK":
         return <Droplets size={size} className="text-blue-400" />;
-      case "SHOCK":
-        return <Zap size={size} className="text-yellow-300" />;
       case "SCRAMBLER":
         return <Shuffle size={size} className="text-orange-400" />;
       case "MAGNET":

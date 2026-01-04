@@ -115,7 +115,7 @@ const AboutPage: React.FC = () => {
                  </div>
               </div>
               <div>
-                <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Express Conveyor</h4>
+                <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">Conveyor</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
                   High-speed transit! Instantly moves a robot along its path until it hits a wall or normal ground.
                 </p>
@@ -134,26 +134,26 @@ const AboutPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-cyan-500/50 transition-colors">
-              <div className="p-3 bg-cyan-900/20 rounded-md text-cyan-400 flex-shrink-0">
-                <Triangle size={24} />
+            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
+              <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
+                <RefreshCw size={24} />
               </div>
               <div>
-                <h4 className="text-base md:text-lg font-bold text-cyan-400 uppercase">Conveyor Belt</h4>
+                <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">Rotator CW</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Pushes any robot on it one tile in the direction of the arrow. Can form complex transport chains.
+                  Rotates any robot standing on it 90 degrees clockwise at the end of the turn.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
               <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
-                <RefreshCw size={24} />
+                <RefreshCcw size={24} />
               </div>
               <div>
-                <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">Rotator</h4>
+                <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">Rotator CCW</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Rotates any robot standing on it 90 degrees clockwise or counter-clockwise. Disorients your next move.
+                  Rotates any robot standing on it 90 degrees counter-clockwise at the end of the turn.
                 </p>
               </div>
             </div>
@@ -165,7 +165,7 @@ const AboutPage: React.FC = () => {
               <div>
                 <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">Pusher</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Forcefully shoves a robot into an adjacent tile. If that tile is blocked, you might get crushed (or just blocked).
+                  Forcefully shoves a robot one tile in the indicated direction at the end of the turn. If the target tile is blocked, the robot remains in place.
                 </p>
               </div>
             </div>
@@ -189,19 +189,7 @@ const AboutPage: React.FC = () => {
               <div>
                 <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">Oil Slick</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  Zero traction! Robots attempting to stop here will slide one extra tile in their current direction.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
-              <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
-                <Zap size={24} />
-              </div>
-              <div>
-                <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">Shock Pad</h4>
-                <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  High voltage! Scrambles your robot's sensors, setting its facing direction to a random value.
+                  Zero traction! Robots attempting to stop here will slide one extra tile in their current direction instantly.
                 </p>
               </div>
             </div>
@@ -213,7 +201,7 @@ const AboutPage: React.FC = () => {
               <div>
                 <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">Scrambler</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  A chaotic field that randomly adds or subtracts from your current facing direction.
+                  A chaotic field that randomizes your robot's facing direction at the end of the turn.
                 </p>
               </div>
             </div>
@@ -225,7 +213,7 @@ const AboutPage: React.FC = () => {
               <div>
                 <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">Magnet</h4>
                 <p className="text-xs md:text-sm text-slate-400 mt-1">
-                  A powerful industrial magnet that pulls all robots in its row or column one tile towards it.
+                  A powerful industrial magnet that pulls any robot on an adjacent square onto itself at the end of the turn.
                 </p>
               </div>
             </div>
