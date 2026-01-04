@@ -113,7 +113,10 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
     // 1. Walls (Minimal)
     for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
       const pos = getRandomPos();
-      addHazard("WALL" as any, pos); // "WALL" is not a HazardType, but `addHazard` is generic
+      if (!occupied(pos)) {
+        // Ensure wall is not placed on an occupied spot
+        walls.push(pos); // Add wall position to the walls array
+      }
     }
 
     // 2. Initial Coins (Increased Frequency)
@@ -1049,8 +1052,8 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
                             >
                               {isWall && (
                                 <BrickWall
-                                  size="55%"
-                                  className="text-slate-600 fill-slate-800/50"
+                                  size="70%"
+                                  className="text-slate-400 fill-slate-800/50"
                                 />
                               )}
                               {isCoin && (
@@ -1167,7 +1170,7 @@ const BattleArena: React.FC<{ onQuit: () => void }> = ({ onQuit }) => {
               )}
             </TransformWrapper>
             {isGameOver && (
-              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm">
+              <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm transition:all duration-300">
                 <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">
                   {winningRobot.name} WINS!
                 </h2>
