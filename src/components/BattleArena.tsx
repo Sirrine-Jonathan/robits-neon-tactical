@@ -52,7 +52,6 @@ import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./Accordion";
 import { HazardIntelContent } from "./HazardIntelContent";
-import { generateBoardElements } from "../game/boardGenerator";
 
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
@@ -86,72 +85,9 @@ const BattleArena: React.FC<{
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
 
-  const initBattle = (): BattleState => {
-    const { walls, coins, hazards } = generateBoardElements();
-    return {
-      gridSize: GRID_SIZE,
-      turn: Team.PLAYER,
-      phase: "PROGRAMMING",
-      isThinking: false,
-      walls,
-      coins,
-      hazards,
-      turnCount: 0,
-      playerRobot: {
-        id: "player",
-        team: Team.PLAYER,
-        name: "ALPHA",
-        position: { x: 0, y: 0 },
-        facing: Direction.SOUTH,
-        coins: 0,
-        currentHp: 100,
-        maxHp: 100,
-        color: "cyan",
-        skipCommandFlag: false,
-      },
-      enemies: [
-        {
-          id: "bot-1",
-          team: Team.ENEMY,
-          name: "SIGMA",
-          position: { x: GRID_SIZE - 1, y: 0 },
-          facing: Direction.SOUTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "fuchsia",
-          skipCommandFlag: false,
-        },
-        {
-          id: "bot-2",
-          team: Team.ENEMY,
-          name: "OMEGA",
-          position: { x: 0, y: GRID_SIZE - 1 },
-          facing: Direction.NORTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "orange",
-          skipCommandFlag: false,
-        },
-        {
-          id: "bot-3",
-          team: Team.ENEMY,
-          name: "DELTA",
-          position: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-          facing: Direction.NORTH,
-          coins: 0,
-          currentHp: 100,
-          maxHp: 100,
-          color: "purple",
-          skipCommandFlag: false,
-        },
-      ],
-    };
-  };
-
-  const [battle, setBattle] = useState<BattleState>(
-    initialBattleState || initBattle()
+  // We strictly initialize from server-provided state to ensure map integrity.
+  const [battle, setBattle] = useState<BattleState | null>(
+    initialBattleState || null
   );
   
   const [replayIndex, setReplayIndex] = useState<number>(-1);
@@ -195,6 +131,14 @@ const BattleArena: React.FC<{
     setActiveReplayId(null);
     setBattle(finalState);
   };
+
+  if (!battle) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">
+        Establishing Tactical Link...
+      </div>
+    );
+  }
 
   // Live Sync Effect
   React.useEffect(() => {
@@ -845,9 +789,8 @@ const BattleArena: React.FC<{
     pRobot = allRobots[0];
     enemies = allRobots.slice(1);
 
-    setCommandQueue([]);
-    setBattle((prev) => ({
-      ...prev,
+    setBattle(prev => ({
+      ...prev!,
       playerRobot: pRobot,
       enemies: enemies,
       coins: currentCoins,
@@ -857,14 +800,15 @@ const BattleArena: React.FC<{
     }));
   };
 
-  const winningRobot = [battle.playerRobot, ...battle.enemies].find(
+  const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= COINS_TO_WIN
-  );
+  ) : null;
   const isGameOver = !!winningRobot;
 
   const resetGame = () => {
-    setBattle(initBattle());
-    setCommandQueue([]);
+    // This is only used in local/legacy mode. Arcade uses reset-singleplayer-game.
+    // For safety, we'll just return to menu or lobby if this is called in multiplayer.
+    if (isMultiplayer) navigate('/lobby');
   };
 
   const getTooltipPosition = (x: number, y: number) => {
