@@ -80,7 +80,7 @@ export const games = pgTable("games", {
 export const gamePlayers = pgTable("game_players", {
   id: serial("id").primaryKey(),
   gameId: integer("game_id").references(() => games.gameId).notNull(),
-  userId: integer("user_id").references(() => users.userId).notNull(),
+  userId: integer("user_id").references(() => users.userId), // Null for bots
   
   // 'PLAYER' or 'ENEMY' (though mostly PLAYER for this table)
   team: varchar("team", { length: 20 }).default("PLAYER").notNull(),

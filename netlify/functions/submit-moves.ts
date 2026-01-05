@@ -123,7 +123,7 @@ export const handler: Handler = async (event) => {
     
     // --- SINGLEPLAYER AI LOGIC ---
     if (game.isSingleplayer) {
-        const bots = allPlayers.filter(p => p.userId === 0);
+        const bots = allPlayers.filter(p => p.userId === null);
         const gameSettings = JSON.parse(game.settings);
         
         // Construct a pseudo-battle state for the AI service

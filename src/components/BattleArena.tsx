@@ -64,6 +64,7 @@ const BattleArena: React.FC<{
   gameStatus?: string;
   onStartGame?: () => void;
   history?: any[];
+  hasLockedMoves?: boolean;
 }> = ({ 
   onQuit, 
   initialBattleState, 
@@ -72,7 +73,8 @@ const BattleArena: React.FC<{
   executionLog, 
   gameStatus, 
   onStartGame,
-  history
+  history,
+  hasLockedMoves
 }) => {
   const { token, logout, user } = useAuth();
   const navigate = useNavigate();
@@ -212,7 +214,12 @@ const BattleArena: React.FC<{
         else if (turnFromServer === lastProcessedTurnRef.current) {
             // Only update if NOT currently replaying to avoid jumping
             if (!isReplayingRef.current) {
-                setBattle(initialBattleState);
+                // If server says we have locked moves, force the visual phase to locked
+                const stateToSync = { ...initialBattleState };
+                if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
+                    stateToSync.phase = "ENVIRONMENT" as any;
+                }
+                setBattle(stateToSync);
             }
         }
         // CASE 3: We are somehow AHEAD of the server (shouldn't happen) or first load

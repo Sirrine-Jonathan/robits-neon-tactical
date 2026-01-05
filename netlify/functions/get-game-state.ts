@@ -87,19 +87,21 @@ export const handler: Handler = async (event) => {
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
-    const submittedMoves = await db.select().from(schema.gameMoves).where(
+    const currentTurnMoves = await db.select().from(schema.gameMoves).where(
         and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
     );
+
+    const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
 
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
     const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
 
-    if ((submittedMoves.length === gamePlayers.length || isTimeout) && 
-        (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && submittedMoves.length > 0))) {
+    if ((currentTurnMoves.length === gamePlayers.length || isTimeout) && 
+        (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
         
         console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
-        const executed = await processTurnExecution(db, gameId, game.currentTurn, gamePlayers, submittedMoves);
+        const executed = await processTurnExecution(db, gameId, game.currentTurn, gamePlayers, currentTurnMoves);
         if (executed) {
             console.log(`[SYNC ${gameId}] Turn executed successfully.`);
             // Re-fetch the game after execution to get the NEW currentTurn and executionLog
@@ -133,7 +135,7 @@ export const handler: Handler = async (event) => {
 
     const playerRobot: RobotState = { ...playerRobotRaw, team: Team.PLAYER } as RobotState;
     const enemies: RobotState[] = robots
-        .filter(r => r.userId !== userId)
+        .filter(r => r.userId !== userId) // This will include bots where userId is null
         .map(r => ({
             ...r,
             team: Team.ENEMY
@@ -170,6 +172,7 @@ export const handler: Handler = async (event) => {
                     gameId: game.gameId,
                     gameStatus: game.status,
                     isSingleplayer: game.isSingleplayer,
+                    hasLockedMoves: hasLockedMoves,
                     currentTurn: game.currentTurn,
                     executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                     history: history.map(h => ({

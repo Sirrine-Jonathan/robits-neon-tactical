@@ -98,7 +98,7 @@ export const handler = async (event) => {
         const allPlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
         // --- SINGLEPLAYER AI LOGIC ---
         if (game.isSingleplayer) {
-            const bots = allPlayers.filter(p => p.userId === 0);
+            const bots = allPlayers.filter(p => p.userId === null);
             const gameSettings = JSON.parse(game.settings);
             // Construct a pseudo-battle state for the AI service
             const robots = allPlayers.map(p => ({

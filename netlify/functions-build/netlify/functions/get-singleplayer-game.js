@@ -37,6 +37,17 @@ export const handler = async (event) => {
     try {
         // 2. Check for existing singleplayer game
         let game = (await db.select().from(schema.games).where(and(eq(schema.games.ownerId, userId), eq(schema.games.isSingleplayer, true))).limit(1))[0];
+        if (game) {
+            // Verify it has the correct number of players (1 human + 3 bots)
+            const players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, game.gameId));
+            if (players.length < 4) {
+                console.log(`[ARCADE ${game.gameId}] Corrupt arcade session detected (missing bots). Deleting.`);
+                await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, game.gameId));
+                await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, game.gameId));
+                await db.delete(schema.games).where(eq(schema.games.gameId, game.gameId));
+                game = undefined;
+            }
+        }
         if (!game) {
             // Create new singleplayer game
             const { walls, coins, hazards } = generateBoardElements();
@@ -90,7 +101,7 @@ export const handler = async (event) => {
                 };
                 await db.insert(schema.gamePlayers).values({
                     gameId,
-                    userId: 0, // AI userId
+                    userId: null, // AI bot
                     team: `BOT_${i + 1}`,
                     robotState: JSON.stringify(botState)
                 });
