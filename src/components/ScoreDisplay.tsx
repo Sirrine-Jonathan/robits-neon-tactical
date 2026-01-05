@@ -1,12 +1,13 @@
 import React from "react";
-import { Coins } from "lucide-react";
+import { Coins, Lock } from "lucide-react";
 import { BattleState } from "../../types"; // Assuming types.ts is at the root of src, adjust if needed
 
 interface ScoreDisplayProps {
   battle: BattleState;
+  playerLockStatus?: any[];
 }
 
-const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle }) => {
+const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus }) => {
   const getColorHex = (color: string) => {
     switch (color) {
       case "cyan": return "#06b6d4";
@@ -17,12 +18,26 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle }) => {
     }
   };
 
+  const getLockInfo = (robotId: string) => {
+    return playerLockStatus?.find(s => s.playerId === robotId);
+  };
+
   return (
     <div className="grid grid-cols-4 gap-1 flex-shrink-0">
       <div 
-        className="bg-slate-900 border-b-2 p-1 rounded-t-md text-center"
+        className="bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group"
         style={{ borderBottomColor: getColorHex(battle.playerRobot.color) }}
       >
+        {getLockInfo(battle.playerRobot.id) && (
+            <div className="absolute top-1 right-1 text-emerald-500">
+                <Lock size={10} />
+                <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
+                    SIGNAL ENCRYPTED<br/>
+                    <span className="text-slate-500 uppercase">Timestamp:</span><br/>
+                    {new Date(getLockInfo(battle.playerRobot.id).lockedAt).toLocaleString()}
+                </div>
+            </div>
+        )}
         <div 
           className="text-[12px] font-bold tracking-tighter uppercase leading-none mb-1"
           style={{ color: getColorHex(battle.playerRobot.color) }}
@@ -39,9 +54,19 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle }) => {
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center`}
+          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group`}
           style={{ borderBottomColor: getColorHex(enemy.color) }}
         >
+          {getLockInfo(enemy.id) && (
+            <div className="absolute top-1 right-1 text-emerald-500">
+                <Lock size={10} />
+                <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
+                    SIGNAL ENCRYPTED<br/>
+                    <span className="text-slate-500 uppercase">Timestamp:</span><br/>
+                    {new Date(getLockInfo(enemy.id).lockedAt).toLocaleString()}
+                </div>
+            </div>
+          )}
           <div
             className={`text-[12px] font-bold tracking-tighter uppercase leading-none mb-1`}
             style={{ color: getColorHex(enemy.color) }}

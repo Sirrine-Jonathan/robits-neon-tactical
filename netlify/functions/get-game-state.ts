@@ -92,6 +92,12 @@ export const handler: Handler = async (event) => {
     );
 
     const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
+    
+    // Map lock status for all players to display in Scoreboard
+    const playerLockStatus = currentTurnMoves.map(m => ({
+        playerId: m.playerId.toString(),
+        lockedAt: m.lockedAt
+    }));
 
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
@@ -173,6 +179,7 @@ export const handler: Handler = async (event) => {
                     gameStatus: game.status,
                     isSingleplayer: game.isSingleplayer,
                     hasLockedMoves: hasLockedMoves,
+                    playerLockStatus: playerLockStatus,
                     currentTurn: game.currentTurn,
                     executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                     history: history.map(h => ({

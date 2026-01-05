@@ -65,6 +65,7 @@ const BattleArena: React.FC<{
   onStartGame?: () => void;
   history?: any[];
   hasLockedMoves?: boolean;
+  playerLockStatus?: any[];
 }> = ({ 
   onQuit, 
   initialBattleState, 
@@ -74,7 +75,8 @@ const BattleArena: React.FC<{
   gameStatus, 
   onStartGame,
   history,
-  hasLockedMoves
+  hasLockedMoves,
+  playerLockStatus
 }) => {
   const { token, logout, user } = useAuth();
   const navigate = useNavigate();
@@ -1056,7 +1058,7 @@ const BattleArena: React.FC<{
 
         {/* Center: Scoreboard & Map */}
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full overflow-hidden">
-          <ScoreDisplay battle={battle} />
+          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} />
             <TransformWrapper

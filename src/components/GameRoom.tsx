@@ -15,6 +15,7 @@ const GameRoom: React.FC = () => {
   const [executionLog, setExecutionLog] = useState<any[] | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [hasLockedMoves, setHasLockedMoves] = useState(false);
+  const [playerLockStatus, setPlayerLockStatus] = useState<any[]>([]);
   const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +56,7 @@ const GameRoom: React.FC = () => {
         setExecutionLog(data.executionLog);
         setHistory(data.history || []);
         setHasLockedMoves(data.hasLockedMoves || false);
+        setPlayerLockStatus(data.playerLockStatus || []);
       } catch (err: any) {
         console.error("Error fetching game state:", err);
         setError(err.message || "An unknown error occurred while fetching game state.");
@@ -262,6 +264,7 @@ const GameRoom: React.FC = () => {
         onStartGame={handleStartGame}
         history={history}
         hasLockedMoves={hasLockedMoves}
+        playerLockStatus={playerLockStatus}
     />
   );
 };
