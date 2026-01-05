@@ -77,6 +77,11 @@ export const handler = async (event) => {
         // Check if the current turn is actually "ready" but hasn't executed yet.
         const currentTurnMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn)));
         const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
+        // Map lock status for all players to display in Scoreboard
+        const playerLockStatus = currentTurnMoves.map(m => ({
+            playerId: m.playerId.toString(),
+            lockedAt: m.lockedAt
+        }));
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
         const now = new Date();
         const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
@@ -148,6 +153,7 @@ export const handler = async (event) => {
                 gameStatus: game.status,
                 isSingleplayer: game.isSingleplayer,
                 hasLockedMoves: hasLockedMoves,
+                playerLockStatus: playerLockStatus,
                 currentTurn: game.currentTurn,
                 executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                 history: history.map(h => ({

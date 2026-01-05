@@ -1313,11 +1313,10 @@ const BattleArena: React.FC<{
                         const gameData = await res.json();
                         
                         if (gameData.gameStatus === 'completed' && gameData.isSingleplayer) {
-                            // Terminate the completed arcade game so a new one can start
-                            await fetch(`${API_BASE_URL}/terminate-game`, {
+                            // Reset the completed arcade game so a new one starts fresh
+                            await fetch(`${API_BASE_URL}/reset-singleplayer-game`, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                                body: JSON.stringify({ gameId })
+                                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
                             });
                             navigate('/arcade');
                         } else {
