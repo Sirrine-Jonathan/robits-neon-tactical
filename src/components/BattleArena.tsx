@@ -83,6 +83,7 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
   const [isReplaying, setIsReplaying] = useState(false);
+  const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
 
   const initBattle = (): BattleState => {
@@ -167,6 +168,7 @@ const BattleArena: React.FC<{
     for (let i = 0; i < log.length; i++) {
         const snapshot = log[i];
         setReplayIndex(i);
+        setActiveReplayId(snapshot.activePlayerId || null);
         
         setBattle(prev => {
             const updatedPlayerRobot = snapshot.robots.find((r: any) => r.id === prev.playerRobot.id);
@@ -190,6 +192,7 @@ const BattleArena: React.FC<{
     setIsReplaying(false);
     isReplayingRef.current = false;
     setReplayIndex(-1);
+    setActiveReplayId(null);
     setBattle(finalState);
   };
 
@@ -344,11 +347,40 @@ const BattleArena: React.FC<{
       const hazard = hazards.find((h) => isSamePos(h.pos, currentPos));
       let slideDir: Direction | undefined;
 
-      if (hazard?.type === "CONVEYOR") {
-        slideDir = hazard.dir;
+      if (hazard?.type === "CONVEYOR" || hazard?.type === "EXPRESS_CONVEYOR") {
+        const isExpress = hazard.type === "EXPRESS_CONVEYOR";
+        const maxMoves = isExpress ? 2 : 1;
+        
+        for (let moveCount = 0; moveCount < maxMoves; moveCount++) {
+            const delta = DIRECTIONS[hazard.dir!];
+            const slidePos = {
+              x: currentPos.x + delta.dx,
+              y: currentPos.y + delta.dy,
+            };
+
+            // Check if slide is valid (not wall, in bounds or occupied)
+            const slideIsWall = battle.walls.some((w) => isSamePos(w, slidePos));
+            const slideIsOccupied = isTileOccupiedByAnotherRobot(
+              slidePos,
+              robot.id,
+              allRobots[0],
+              allRobots.slice(1)
+            );
+            const slideInBounds =
+              slidePos.x >= 0 &&
+              slidePos.x < GRID_SIZE &&
+              slidePos.y >= 0 &&
+              slidePos.y < GRID_SIZE;
+
+            if (slideInBounds && !slideIsWall && !slideIsOccupied) {
+              currentPos = slidePos;
+              // Continue loop if express to check for second move
+            } else {
+              // Hit a wall, occupied tile, or edge, stop here
+              break;
+            }
+        }
       } else if (hazard?.type === "SLICK") {
-        slideDir = robot.facing; // Maintain momentum
-      } else if (hazard?.type === "WARP") {
         // Handle WARP as an instant hazard here
         // Find all other unoccupied warp tiles
         const availableWarps = hazards.filter(
@@ -447,6 +479,13 @@ const BattleArena: React.FC<{
     // 5. MAGNET
 
     switch (hazard.type) {
+      case "ROTATOR":
+        if (hazard.clockwise) {
+            nextFacing = (robot.facing + 1) % 4;
+        } else {
+            nextFacing = (robot.facing + 3) % 4;
+        }
+        break;
       case "ROTATOR_CW":
         nextFacing = (robot.facing + 1) % 4; // 90 degrees clockwise
         break;
@@ -1058,7 +1097,7 @@ const BattleArena: React.FC<{
 
         {/* Center: Scoreboard & Map */}
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full overflow-hidden">
-          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} />
+          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} />
             <TransformWrapper

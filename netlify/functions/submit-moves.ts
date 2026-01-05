@@ -141,8 +141,8 @@ export const handler: Handler = async (event) => {
             if (botMoves.length === 0) {
                 const res = await getEnemyMove({
                     gridSize: gameSettings.gridSize,
-                    playerRobot: robots.find(r => r.id === gamePlayer.id.toString()), 
-                    enemies: robots.filter(r => r.id !== bot.id.toString()),
+                    playerRobot: robots.find(r => r.id === gamePlayer.id.toString()) as any, 
+                    enemies: robots as any, // Include all robots so bot can find itself
                     walls: gameSettings.walls,
                     coins: gameSettings.coins,
                     hazards: gameSettings.hazards,
@@ -150,7 +150,7 @@ export const handler: Handler = async (event) => {
                     phase: 'PROGRAMMING',
                     turn: Team.PLAYER,
                     isThinking: false
-                } as any, bot.id.toString());
+                }, bot.id.toString());
 
                 await db.insert(schema.gameMoves).values({
                     gameId,

@@ -5,9 +5,10 @@ import { BattleState } from "../../types"; // Assuming types.ts is at the root o
 interface ScoreDisplayProps {
   battle: BattleState;
   playerLockStatus?: any[];
+  activePlayerId?: string;
 }
 
-const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus }) => {
+const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, activePlayerId }) => {
   const getColorHex = (color: string) => {
     switch (color) {
       case "cyan": return "#06b6d4";
@@ -22,11 +23,25 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus })
     return playerLockStatus?.find(s => s.playerId === robotId);
   };
 
+  const getActiveStyles = (robotId: string, color: string) => {
+    if (robotId !== activePlayerId) return {};
+    const hex = getColorHex(color);
+    return {
+        backgroundColor: `${hex}20`,
+        boxShadow: `0 0 20px ${hex}40, inset 0 0 15px ${hex}30`,
+        borderColor: hex,
+        borderBottomWidth: '4px'
+    };
+  };
+
   return (
     <div className="grid grid-cols-4 gap-1 flex-shrink-0">
       <div 
-        className="bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group"
-        style={{ borderBottomColor: getColorHex(battle.playerRobot.color) }}
+        className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${battle.playerRobot.id === activePlayerId ? 'animate-pulse' : ''}`}
+        style={{ 
+            borderBottomColor: getColorHex(battle.playerRobot.color),
+            ...getActiveStyles(battle.playerRobot.id, battle.playerRobot.color)
+        }}
       >
         {getLockInfo(battle.playerRobot.id) && (
             <div className="absolute top-1 right-1 text-emerald-500">
@@ -54,8 +69,11 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus })
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group`}
-          style={{ borderBottomColor: getColorHex(enemy.color) }}
+          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${enemy.id === activePlayerId ? 'animate-pulse' : ''}`}
+          style={{ 
+              borderBottomColor: getColorHex(enemy.color),
+              ...getActiveStyles(enemy.id, enemy.color)
+          }}
         >
           {getLockInfo(enemy.id) && (
             <div className="absolute top-1 right-1 text-emerald-500">

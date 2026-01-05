@@ -50,9 +50,31 @@ function handleEngineMove(
         let slideDir: Direction | undefined;
 
         if (hazard?.type === "CONVEYOR" || hazard?.type === "EXPRESS_CONVEYOR") {
-            slideDir = hazard.dir;
+            const isExpress = hazard.type === "EXPRESS_CONVEYOR";
+            const maxMoves = isExpress ? 2 : 1;
+            
+            for (let moveCount = 0; moveCount < maxMoves; moveCount++) {
+                const cDelta = DIRECTIONS[hazard.dir!];
+                const cTarget = { x: currentPos.x + cDelta.dx, y: currentPos.y + cDelta.dy };
+                const cIsWall = walls.some(w => isSamePos(w, cTarget));
+                const cIsOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, cTarget));
+                const cInBounds = cTarget.x >= 0 && cTarget.x < GRID_SIZE && cTarget.y >= 0 && cTarget.y < GRID_SIZE;
+
+                if (cInBounds && !cIsWall && !cIsOccupied) {
+                    currentPos = cTarget;
+                } else break;
+            }
         } else if (hazard?.type === "SLICK") {
             slideDir = robot.facing;
+            const delta = DIRECTIONS[slideDir];
+            const slidePos = { x: currentPos.x + delta.dx, y: currentPos.y + delta.dy };
+            const slideIsWall = walls.some(w => isSamePos(w, slidePos));
+            const slideIsOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, slidePos));
+            const slideInBounds = slidePos.x >= 0 && slidePos.x < GRID_SIZE && slidePos.y >= 0 && slidePos.y < GRID_SIZE;
+
+            if (slideInBounds && !slideIsWall && !slideIsOccupied) {
+                currentPos = slidePos;
+            } else break;
         } else if (hazard?.type === "WARP") {
             const availableWarps = hazards.filter(h => 
                 h.type === "WARP" && 
@@ -64,19 +86,8 @@ function handleEngineMove(
                 currentPos = { ...randomWarp.pos };
                 loopCount = 0; // Evaluate new position for other hazards
             } else break;
-        }
-
-        if (slideDir !== undefined) {
-            const delta = DIRECTIONS[slideDir];
-            const slidePos = { x: currentPos.x + delta.dx, y: currentPos.y + delta.dy };
-            const slideIsWall = walls.some(w => isSamePos(w, slidePos));
-            const slideIsOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, slidePos));
-            const slideInBounds = slidePos.x >= 0 && slidePos.x < GRID_SIZE && slidePos.y >= 0 && slidePos.y < GRID_SIZE;
-
-            if (slideInBounds && !slideIsWall && !slideIsOccupied) {
-                currentPos = slidePos;
-            } else break;
         } else break;
+        
         loopCount++;
     }
 
@@ -221,7 +232,7 @@ export async function executeMultiplayerTurn(
         if (h.type === "ROTATOR_CW" || (h.type === "ROTATOR" && h.clockwise)) {
           robot.facing = (robot.facing + 1) % 4;
           affected = true;
-        } else if (h.type === "ROTATOR_CCW" || (h.type === "ROTATOR" && !h.clockwise)) {
+        } else if (h.type === "ROTATOR_CCW" || (h.type === "ROTATOR" && h.clockwise === false)) {
           robot.facing = (robot.facing + 3) % 4;
           affected = true;
         } else if (h.type === "SCRAMBLER") {

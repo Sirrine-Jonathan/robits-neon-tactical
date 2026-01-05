@@ -112,7 +112,7 @@ export const handler = async (event) => {
                     const res = await getEnemyMove({
                         gridSize: gameSettings.gridSize,
                         playerRobot: robots.find(r => r.id === gamePlayer.id.toString()),
-                        enemies: robots.filter(r => r.id !== bot.id.toString()),
+                        enemies: robots, // Include all robots so bot can find itself
                         walls: gameSettings.walls,
                         coins: gameSettings.coins,
                         hazards: gameSettings.hazards,
