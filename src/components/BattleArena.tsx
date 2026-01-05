@@ -318,33 +318,29 @@ const BattleArena: React.FC<{
 
             if (slideInBounds && !slideIsWall && !slideIsOccupied) {
               currentPos = slidePos;
-              // Continue loop if express to check for second move
+              // Continue loop to check if we landed on another instant hazard
             } else {
               // Hit a wall, occupied tile, or edge, stop here
               break;
             }
         }
       } else if (hazard?.type === "SLICK") {
-        // Handle WARP as an instant hazard here
+        slideDir = robot.facing; // Maintain momentum
+      } else if (hazard?.type === "WARP") {
         // Find all other unoccupied warp tiles
-        const availableWarps = hazards.filter(
+        const availableWarps = battle.hazards.filter(
           (h) =>
             h.type === "WARP" &&
             !isSamePos(h.pos, currentPos) && // Cannot warp to self
-            !allRobots.some((r) => isSamePos(r.position, h.pos)) // Cannot warp to occupied
+            !isTileOccupiedByAnotherRobot(h.pos, robot.id, allRobots[0], allRobots.slice(1))
         );
 
         if (availableWarps.length > 0) {
           const randomWarp =
             availableWarps[Math.floor(Math.random() * availableWarps.length)];
           currentPos = { ...randomWarp.pos };
-          // After warping, the robot should not immediately re-warp from the new tile in the same instant cycle
-          // The while loop will naturally re-check currentPos, but we need to ensure the warp effect is 'consumed'
-          // by moving it to the new position and re-evaluating for other instant hazards there.
-          // Reset loopCount to prevent infinite loops if warps chain too much, or if a chain of hazards leads back.
           loopCount = 0;
         } else {
-          // No available warp destinations, or only self is available.
           break;
         }
       }
