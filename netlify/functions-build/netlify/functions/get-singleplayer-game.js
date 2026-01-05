@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
@@ -16,7 +16,6 @@ export const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
     }
-    // 1. Authentication
     const authHeader = event.headers.authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
         return { statusCode: 401, body: "Unauthorized" };
@@ -35,32 +34,27 @@ export const handler = async (event) => {
         return { statusCode: 401, body: "Invalid token" };
     }
     try {
-        // 2. Check for existing singleplayer game
-        let game = (await db.select().from(schema.games).where(and(eq(schema.games.ownerId, userId), eq(schema.games.isSingleplayer, true))).limit(1))[0];
-        if (game) {
-            // Verify it has the correct number of players (1 human + 3 bots)
-            const players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, game.gameId));
-            if (players.length < 4) {
-                console.log(`[ARCADE ${game.gameId}] Corrupt arcade session detected (missing bots). Deleting.`);
-                await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, game.gameId));
-                await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, game.gameId));
-                await db.delete(schema.games).where(eq(schema.games.gameId, game.gameId));
-                game = undefined;
-            }
-        }
+        // 1. Use a deterministic ID for singleplayer: -userId
+        // This ensures one arcade game per user, forever.
+        const arcadeGameId = userId * -1;
+        let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, arcadeGameId)).limit(1))[0];
+        // 2. If it exists but is "completed", we should probably reset it or just let them view it.
+        // The user said "persist and only reset after user explicitly wants to start a new game".
+        // For now, if it exists, we just return it.
         if (!game) {
-            // Create new singleplayer game
+            console.log(`[ARCADE] Initializing first-time session for User ${userId} with ID ${arcadeGameId}`);
             const { walls, coins, hazards } = generateBoardElements();
             const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards };
-            const newGame = await db.insert(schema.games).values({
+            // Create the unique arcade row
+            await db.insert(schema.games).values({
+                gameId: arcadeGameId, // Manually setting the ID
                 status: 'active',
                 isSingleplayer: true,
                 ownerId: userId,
                 currentTurn: 1,
                 settings: JSON.stringify(boardSettings)
-            }).returning({ gameId: schema.games.gameId });
-            const gameId = newGame[0].gameId;
-            // Add Player
+            });
+            // Add Player 1
             const initialRobotState = {
                 id: "TEMP_ID",
                 team: Team.PLAYER,
@@ -73,12 +67,12 @@ export const handler = async (event) => {
                 color: "cyan",
                 skipCommandFlag: false
             };
-            const p1 = await db.insert(schema.gamePlayers).values({
-                gameId,
+            await db.insert(schema.gamePlayers).values({
+                gameId: arcadeGameId,
                 userId,
                 team: "PLAYER_1",
                 robotState: JSON.stringify(initialRobotState)
-            }).returning({ id: schema.gamePlayers.id });
+            });
             // Add 3 AI Bots
             const bots = [
                 { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: Direction.SOUTH },
@@ -100,19 +94,17 @@ export const handler = async (event) => {
                     skipCommandFlag: false
                 };
                 await db.insert(schema.gamePlayers).values({
-                    gameId,
-                    userId: null, // AI bot
+                    gameId: arcadeGameId,
+                    userId: null,
                     team: `BOT_${i + 1}`,
                     robotState: JSON.stringify(botState)
                 });
             }
-            // Re-fetch created game
-            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, arcadeGameId)).limit(1))[0];
         }
-        // Return gameId so client can navigate to SinglePlayerRoom
         return {
             statusCode: 200,
-            body: JSON.stringify({ gameId: game.gameId }),
+            body: JSON.stringify({ gameId: arcadeGameId }),
             headers: { "Content-Type": "application/json" },
         };
     }
