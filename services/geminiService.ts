@@ -22,6 +22,11 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   if (!robot)
     return { commands: Array(BOT_MAX_COMMANDS).fill(CommandType.MOVE_FORWARD) };
 
+  // DETERMINISTIC AI FOR TESTS: Just stay put.
+  if (state.isTest) {
+    return { commands: Array(BOT_MAX_COMMANDS).fill(CommandType.STAY) };
+  }
+
   // Artificial delay for "thinking" feel
   await new Promise((resolve) => setTimeout(resolve, 300));
 

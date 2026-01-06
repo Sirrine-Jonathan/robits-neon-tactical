@@ -83,4 +83,5 @@ export interface BattleState {
   coins: Position[];
   hazards: Hazard[];
   turnCount: number;
+  isTest?: boolean;
 }

@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "build-functions": "tsc --project tsconfig.functions.json",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "test": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^1.34.0",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@netlify/vite-plugin": "^2.7.19",
+    "@playwright/test": "^1.57.0",
     "@types/aws-lambda": "^8.10.142",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.6",

@@ -158,6 +158,7 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
+                isTest: gameSettings.isTest
             };
     
             // 5. Fetch full match history

@@ -149,7 +149,8 @@ export const handler: Handler = async (event) => {
                     turnCount: game.currentTurn,
                     phase: 'PROGRAMMING',
                     turn: Team.PLAYER,
-                    isThinking: false
+                    isThinking: false,
+                    isTest: gameSettings.isTest
                 }, bot.id.toString());
 
                 await db.insert(schema.gameMoves).values({
