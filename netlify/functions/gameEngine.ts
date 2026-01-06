@@ -10,104 +10,10 @@ import {
 import { DIRECTIONS, isSamePos, GRID_SIZE, COINS_TO_WIN } from "../../constants";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
+import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules";
 
 /**
- * Helper to check if a tile is occupied by any robot.
- */
-function isOccupiedByAny(pos: Position, robots: RobotState[]) {
-    return robots.some(r => isSamePos(r.position, pos));
-}
-
-/**
- * Helper to handle robot movement including instant hazards (Conveyor, Slick, Warp).
- */
-function handleEngineMove(
-    robot: RobotState,
-    targetPos: Position,
-    currentCoins: Position[],
-    hazards: Hazard[],
-    walls: Position[],
-    allRobots: RobotState[]
-) {
-    let currentPos = { ...robot.position };
-    let nextPos = { ...targetPos };
-
-    // 1. Initial Collision & Wall Check
-    const isWall = walls.some(w => isSamePos(w, nextPos));
-    const isOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, nextPos));
-    const inBounds = nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE;
-
-    if (!inBounds || isWall || isOccupied) {
-        return { pos: currentPos, collected: 0, coins: currentCoins };
-    }
-
-    currentPos = nextPos;
-
-    // 2. Instant Hazards (Conveyor, Slick, Warp)
-    let loopCount = 0;
-    while (loopCount < GRID_SIZE * 2) {
-        const hazard = hazards.find(h => isSamePos(h.pos, currentPos));
-        let slideDir: Direction | undefined;
-
-        if (hazard?.type === "CONVEYOR" || hazard?.type === "EXPRESS_CONVEYOR") {
-            const isExpress = hazard.type === "EXPRESS_CONVEYOR";
-            const maxMoves = isExpress ? 2 : 1;
-            
-            for (let moveCount = 0; moveCount < maxMoves; moveCount++) {
-                const cDelta = DIRECTIONS[hazard.dir!];
-                const cTarget = { x: currentPos.x + cDelta.dx, y: currentPos.y + cDelta.dy };
-                const cIsWall = walls.some(w => isSamePos(w, cTarget));
-                const cIsOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, cTarget));
-                const cInBounds = cTarget.x >= 0 && cTarget.x < GRID_SIZE && cTarget.y >= 0 && cTarget.y < GRID_SIZE;
-
-                if (cInBounds && !cIsWall && !cIsOccupied) {
-                    currentPos = cTarget;
-                } else break;
-            }
-        } else if (hazard?.type === "SLICK") {
-            slideDir = robot.facing;
-            const delta = DIRECTIONS[slideDir];
-            const slidePos = { x: currentPos.x + delta.dx, y: currentPos.y + delta.dy };
-            const slideIsWall = walls.some(w => isSamePos(w, slidePos));
-            const slideIsOccupied = allRobots.some(r => r.id !== robot.id && isSamePos(r.position, slidePos));
-            const slideInBounds = slidePos.x >= 0 && slidePos.x < GRID_SIZE && slidePos.y >= 0 && slidePos.y < GRID_SIZE;
-
-            if (slideInBounds && !slideIsWall && !slideIsOccupied) {
-                currentPos = slidePos;
-            } else break;
-        } else if (hazard?.type === "WARP") {
-            const availableWarps = hazards.filter(h => 
-                h.type === "WARP" && 
-                !isSamePos(h.pos, currentPos) && 
-                !isOccupiedByAny(h.pos, allRobots)
-            );
-            if (availableWarps.length > 0) {
-                const randomWarp = availableWarps[Math.floor(Math.random() * availableWarps.length)];
-                currentPos = { ...randomWarp.pos };
-                loopCount = 0; // Evaluate new position for other hazards
-            } else break;
-        } else break;
-        
-        loopCount++;
-    }
-
-    // 3. Coin Collection
-    const coinIdx = currentCoins.findIndex(c => isSamePos(c, currentPos));
-    let collected = 0;
-    if (coinIdx !== -1) {
-        collected = 1;
-        currentCoins.splice(coinIdx, 1);
-    }
-
-    // 4. Instant Shock
-    const shock = hazards.find(h => isSamePos(h.pos, currentPos) && h.type === "SHOCK");
-    if (shock) robot.skipCommandFlag = true;
-
-    return { pos: currentPos, collected, coins: currentCoins };
-}
-
-/**
- * Executes a full turn for a multiplayer game.
+ * Executes a full turn for a multiplayer game using shared rules.
  */
 export async function executeMultiplayerTurn(
   game: any,
@@ -115,6 +21,7 @@ export async function executeMultiplayerTurn(
   moves: any[]
 ) {
   const gameSettings = JSON.parse(game.settings);
+  const isTest = gameSettings.isTest || false;
   let currentCoins = [...(gameSettings.coins || [])];
   const hazards = gameSettings.hazards || [];
   const walls = gameSettings.walls || [];
@@ -174,32 +81,21 @@ export async function executeMultiplayerTurn(
     const playerMoves: Command[] = JSON.parse(moveData.moves);
 
     for (const cmd of playerMoves) {
-      if (robot.skipCommandFlag) {
-        robot.skipCommandFlag = false;
-        pushSnapshot(`Skipped`, robot.id, "SKIP");
-        continue;
-      }
-
       if (cmd.type === CommandType.TURN_LEFT) {
         robot.facing = (robot.facing + 3) % 4;
+        pushSnapshot(`Turned Left`, robot.id, cmd.type);
       } else if (cmd.type === CommandType.TURN_RIGHT) {
         robot.facing = (robot.facing + 1) % 4;
+        pushSnapshot(`Turned Right`, robot.id, cmd.type);
       } else if (cmd.type === CommandType.MOVE_FORWARD) {
         const delta = DIRECTIONS[robot.facing];
-        const res = handleEngineMove(
-            robot,
-            { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
-            currentCoins,
-            hazards,
-            walls,
-            robots
-        );
-        robot.position = res.pos;
-        robot.coins += res.collected;
-        currentCoins = res.coins;
+        processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
+            walls, hazards, allRobots: robots, coins: currentCoins, isTest
+        }, pushSnapshot);
+      } else if (cmd.type === CommandType.STAY) {
+        pushSnapshot(`Stayed`, robot.id, cmd.type);
       }
 
-      pushSnapshot(`Executed ${cmd.type}`, robot.id, cmd.type);
       if (robot.coins >= COINS_TO_WIN) {
           gameStatus = 'completed';
           break;
@@ -207,73 +103,9 @@ export async function executeMultiplayerTurn(
     }
   }
 
-  // 4. End of Turn Hazards (Pusher, Rotator, Scrambler, Magnet)
+  // 4. End of Turn Rules
   if (gameStatus !== 'completed') {
-    // Phase 1: Magnet Pulls (Global)
-    const magnets = hazards.filter((h: Hazard) => h.type === "MAGNET");
-    magnets.forEach((magnet: Hazard) => {
-        robots.forEach(robot => {
-            const dx = magnet.pos.x - robot.position.x;
-            const dy = magnet.pos.y - robot.position.y;
-            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
-                // Try to move towards magnet
-                if (!isOccupiedByAny(magnet.pos, robots) && !walls.some((w: Position) => isSamePos(w, magnet.pos))) {
-                    robot.position = { ...magnet.pos };
-                }
-            }
-        });
-    });
-
-    // Phase 2: Positional End-of-Turn Hazards
-    for (const robot of robots) {
-      const h = hazards.find((h: Hazard) => isSamePos(h.pos, robot.position));
-      if (h) {
-        let affected = false;
-        if (h.type === "ROTATOR_CW" || (h.type === "ROTATOR" && h.clockwise)) {
-          robot.facing = (robot.facing + 1) % 4;
-          affected = true;
-        } else if (h.type === "ROTATOR_CCW" || (h.type === "ROTATOR" && h.clockwise === false)) {
-          robot.facing = (robot.facing + 3) % 4;
-          affected = true;
-        } else if (h.type === "SCRAMBLER") {
-          robot.facing = Math.floor(Math.random() * 4) as Direction;
-          affected = true;
-        } else if (h.type === "PUSHER") {
-          const delta = DIRECTIONS[h.dir!];
-          const pushPos = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
-          if (pushPos.x >= 0 && pushPos.x < GRID_SIZE && pushPos.y >= 0 && pushPos.y < GRID_SIZE && 
-              !walls.some((w: Position) => isSamePos(w, pushPos)) && !isOccupiedByAny(pushPos, robots)) {
-              robot.position = pushPos;
-              affected = true;
-          }
-        }
-
-        if (affected) {
-            pushSnapshot(`Environment: ${h.type}`, robot.id, h.type);
-            if (robot.coins >= COINS_TO_WIN) {
-                gameStatus = 'completed';
-                break;
-            }
-        }
-      }
-    }
-  }
-
-  // 5. Spawn Coins
-  if (gameStatus !== 'completed') {
-    const nextTurn = game.currentTurn + 1;
-    let coinsSpawned = false;
-    hazards.forEach((h: Hazard) => {
-      if (h.type === "COIN_SPAWNER" && h.interval) {
-        if (nextTurn % h.interval === 0) {
-          if (!currentCoins.some((c: any) => isSamePos(c, h.pos))) {
-            currentCoins.push({ ...h.pos });
-            coinsSpawned = true;
-          }
-        }
-      }
-    });
-    if (coinsSpawned) pushSnapshot("Spawned Coins");
+    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest }, pushSnapshot);
   }
 
   return {
@@ -307,9 +139,11 @@ export async function processTurnExecution(
 
     console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
 
-    const { updatedRobots, updatedCoins, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn(latestGame, allPlayers, submittedMoves);
-
     const settings = JSON.parse(latestGame.settings);
+    const isTest = settings.isTest || false;
+
+    const { updatedRobots, updatedCoins, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+
     settings.coins = updatedCoins;
 
     const atomicUpdate = await db.update(schema.games)

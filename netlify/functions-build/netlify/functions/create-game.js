@@ -55,13 +55,15 @@ export const handler = async (event) => {
     try {
         const sql = neon(dbUrl);
         const db = drizzle(sql);
+        const isTest = event.queryStringParameters?.test === "true";
         // 2. Generate Board
-        const { walls, coins, hazards } = generateBoardElements();
+        const { walls, coins, hazards } = generateBoardElements(isTest);
         const boardSettings = {
             gridSize: GRID_SIZE,
             walls,
             coins,
-            hazards
+            hazards,
+            isTest
         };
         // 3. Create Game Record
         const newGame = await db.insert(schema.games).values({

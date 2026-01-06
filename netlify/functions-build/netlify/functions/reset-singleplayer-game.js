@@ -35,15 +35,45 @@ export const handler = async (event) => {
     }
     try {
         const arcadeGameId = userId * -1;
-        console.log(`[ARCADE] Resetting session for User ${userId}`);
+        const isTest = event.queryStringParameters?.test === "true";
+        console.log(`[ARCADE] Resetting session for User ${userId}. Test: ${isTest}`);
         // 1. Wipe everything related to this specific arcade ID
         await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, arcadeGameId));
         await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, arcadeGameId));
         await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, arcadeGameId));
         await db.delete(schema.games).where(eq(schema.games.gameId, arcadeGameId));
         // 2. Re-initialize immediately
-        const { walls, coins, hazards } = generateBoardElements();
-        const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards };
+        let boardSettings;
+        if (isTest) {
+            const hazards = [];
+            // Conveyor Chain
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
+            hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
+            // Immediate
+            hazards.push({ type: "SLICK", pos: { x: 2, y: 1 } });
+            hazards.push({ type: "WARP", pos: { x: 3, y: 1 }, targetPos: { x: 3, y: 7 } });
+            hazards.push({ type: "WARP", pos: { x: 3, y: 7 }, targetPos: { x: 3, y: 1 } });
+            hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
+            // Turn-Based
+            hazards.push({ type: "MAGNET", pos: { x: 5, y: 1 } });
+            hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
+            hazards.push({ type: "ROTATOR", pos: { x: 7, y: 1 }, clockwise: false });
+            hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 1 } });
+            // Pushers
+            hazards.push({ type: "PUSHER", pos: { x: 9, y: 1 }, dir: Direction.NORTH });
+            hazards.push({ type: "PUSHER", pos: { x: 10, y: 1 }, dir: Direction.EAST });
+            hazards.push({ type: "PUSHER", pos: { x: 11, y: 1 }, dir: Direction.SOUTH });
+            // Spawners
+            hazards.push({ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 2 });
+            hazards.push({ type: "COIN_SPAWNER", pos: { x: 6, y: 5 }, interval: 2 });
+            boardSettings = { gridSize: GRID_SIZE, walls: [], coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], hazards, isTest: true };
+        }
+        else {
+            const { walls, coins, hazards } = generateBoardElements();
+            boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest: false };
+        }
         await db.insert(schema.games).values({
             gameId: arcadeGameId,
             status: 'active',

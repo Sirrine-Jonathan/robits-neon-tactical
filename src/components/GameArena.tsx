@@ -16,19 +16,19 @@ const GameArena: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-        const initializeArcade = async () => {
-            try {
-                const response = await fetch(`${API_BASE_URL}/get-singleplayer-game`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!response.ok) throw new Error("Failed to initialize arcade session");
-                const data = await response.json();
-                navigate(`/game/${data.gameId}`);
-            } catch (err: any) {
-                setError(err.message);
-            }
-        };
-        initializeArcade();
+            const initializeArcade = async () => {
+                try {
+                    const isTest = new URLSearchParams(window.location.search).get("test") === "true";
+                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game${isTest ? '?test=true' : ''}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (!response.ok) throw new Error("Failed to initialize arcade session");
+                    const data = await response.json();
+                    navigate(`/game/${data.gameId}${isTest ? '?test=true' : ''}`);
+                } catch (err: any) {
+                    setError(err.message);
+                }
+            };        initializeArcade();
     } else {
         // Guest mode logic: use localStorage
         const saved = localStorage.getItem('guest_arcade_state');
@@ -45,7 +45,8 @@ const GameArena: React.FC = () => {
   }, [isAuthenticated, token, navigate]);
 
   const initNewGuestGame = () => {
-    const { walls, coins, hazards } = generateBoardElements();
+    const isTest = new URLSearchParams(window.location.search).get("test") === "true";
+    const { walls, coins, hazards } = generateBoardElements(isTest);
     const newState: BattleState = {
         gridSize: GRID_SIZE,
         turn: Team.PLAYER,
@@ -143,6 +144,7 @@ const GameArena: React.FC = () => {
         initialBattleState={localBattle} 
         isMultiplayer={false}
         onStateChange={(state) => localStorage.setItem('guest_arcade_state', JSON.stringify(state))}
+        onReset={initNewGuestGame}
       />
     </div>
   );
