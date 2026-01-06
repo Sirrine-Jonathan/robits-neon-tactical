@@ -1,0 +1,211 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - generic [ref=e8]:
+          - generic [ref=e9]: GGUEST_OP
+          - generic [ref=e10]:
+            - img [ref=e11]
+            - text: "1"
+        - generic [ref=e16]:
+          - generic [ref=e17]: ΣSIGMA
+          - generic [ref=e18]:
+            - img [ref=e19]
+            - text: "0"
+        - generic [ref=e24]:
+          - generic [ref=e25]: ΩOMEGA
+          - generic [ref=e26]:
+            - img [ref=e27]
+            - text: "0"
+        - generic [ref=e32]:
+          - generic [ref=e33]: ΔDELTA
+          - generic [ref=e34]:
+            - img [ref=e35]
+            - text: "0"
+      - generic [ref=e40]:
+        - generic [ref=e42]:
+          - generic [ref=e43]: "TURN: 3"
+          - generic [ref=e44]: "PHASE: PROGRAMMING"
+        - generic [ref=e45]:
+          - button [ref=e46] [cursor=pointer]:
+            - img [ref=e47]
+          - button [ref=e50] [cursor=pointer]:
+            - img [ref=e51]
+          - button [ref=e54] [cursor=pointer]:
+            - img [ref=e55]
+          - button [ref=e60] [cursor=pointer]:
+            - img [ref=e61]
+        - generic [ref=e66]:
+          - img [ref=e74]
+          - generic [ref=e86]: Σ
+          - generic [ref=e90]:
+            - img [ref=e91]
+            - img [ref=e93]
+          - img [ref=e99]
+          - img [ref=e106]
+          - img [ref=e112]
+          - generic [ref=e125]:
+            - img [ref=e126]
+            - img [ref=e128]
+          - generic [ref=e144]:
+            - img [ref=e145]
+            - img [ref=e147]
+          - generic [ref=e152]:
+            - img [ref=e153]
+            - img [ref=e155]
+          - img [ref=e163]
+          - img [ref=e173]
+          - img [ref=e181]
+          - img [ref=e189]
+          - img [ref=e198]
+          - generic [ref=e208]:
+            - img [ref=e209]
+            - img [ref=e211]
+            - img [ref=e213]
+          - generic [ref=e219]:
+            - img [ref=e220]
+            - img [ref=e222]
+          - img [ref=e241]
+          - img [ref=e258]
+          - img [ref=e263]
+          - generic [ref=e271]:
+            - img [ref=e272]
+            - generic [ref=e279]:
+              - img [ref=e280]
+              - generic [ref=e282]: 1/2
+          - img [ref=e290]
+          - generic [ref=e311]: G
+          - generic [ref=e345]: Ω
+          - generic [ref=e359]: Δ
+    - generic [ref=e360]:
+      - generic [ref=e361]:
+        - heading "Command & Control" [level=3] [ref=e362]
+        - generic [ref=e363]:
+          - button "EXIT TO MENU" [ref=e364] [cursor=pointer]:
+            - img [ref=e366]
+            - text: EXIT TO MENU
+          - link "BATTLE MANUAL" [ref=e369] [cursor=pointer]:
+            - /url: /about
+            - img [ref=e371]
+            - text: BATTLE MANUAL
+      - generic [ref=e373]:
+        - button "Hazard Intel" [ref=e374] [cursor=pointer]:
+          - generic [ref=e375]:
+            - img [ref=e376]
+            - text: Hazard Intel
+          - img [ref=e379]
+        - generic [ref=e382]:
+          - paragraph [ref=e383]: STATIC ELEMENTS
+          - list [ref=e384]:
+            - listitem [ref=e385]:
+              - img [ref=e386]
+              - generic [ref=e388]:
+                - strong [ref=e389]: "WALL:"
+                - text: Blocks movement.
+            - listitem [ref=e390]:
+              - img [ref=e391]
+              - generic [ref=e393]:
+                - strong [ref=e394]: "SPAWNER:"
+                - text: Spawns coin every N turns.
+          - paragraph [ref=e395]: INSTANT HAZARDS
+          - list [ref=e396]:
+            - listitem [ref=e397]:
+              - generic [ref=e398]:
+                - img [ref=e399]
+                - img [ref=e401]
+              - generic [ref=e403]:
+                - strong [ref=e404]: "CONVEYOR:"
+                - text: Moves when occupied.
+            - listitem [ref=e405]:
+              - img [ref=e406]
+              - generic [ref=e413]:
+                - strong [ref=e414]: "WARP:"
+                - text: Teleports when occupied.
+            - listitem [ref=e415]:
+              - img [ref=e416]
+              - generic [ref=e419]:
+                - strong [ref=e420]: "OIL SLICK:"
+                - text: Causes robot to slide on contact.
+            - listitem [ref=e421]:
+              - img [ref=e422]
+              - generic [ref=e424]:
+                - strong [ref=e425]: "SHOCK:"
+                - text: Removes next command from queue.
+          - paragraph [ref=e426]: END-OF-TURN HAZARDS (Execution Order)
+          - list [ref=e427]:
+            - listitem [ref=e428]:
+              - img [ref=e429]
+              - generic [ref=e431]:
+                - strong [ref=e432]: "1. PUSHER:"
+                - text: Displacement.
+            - listitem [ref=e433]:
+              - img [ref=e434]
+              - generic [ref=e439]:
+                - strong [ref=e440]: "2. ROTATOR CW:"
+                - text: 90° clockwise spin.
+            - listitem [ref=e441]:
+              - img [ref=e442]
+              - generic [ref=e447]:
+                - strong [ref=e448]: "3. ROTATOR CCW:"
+                - text: 90° counter-clockwise spin.
+            - listitem [ref=e449]:
+              - img [ref=e450]
+              - generic [ref=e456]:
+                - strong [ref=e457]: "4. SCRAMBLER:"
+                - text: Randomizes robot facing.
+            - listitem [ref=e458]:
+              - img [ref=e459]
+              - generic [ref=e463]:
+                - strong [ref=e464]: "5. MAGNET:"
+                - text: Pulls adjacent robots.
+      - generic [ref=e465]:
+        - button "Field Status" [ref=e466] [cursor=pointer]:
+          - generic [ref=e467]:
+            - img [ref=e468]
+            - text: Field Status
+          - img [ref=e471]
+        - generic [ref=e474]:
+          - generic [ref=e475]:
+            - generic [ref=e476]: GUEST_OP
+            - generic [ref=e477]: "[5,8]"
+          - generic [ref=e478]:
+            - generic [ref=e479]: SIGMA
+            - generic [ref=e480]: "[11,0]"
+          - generic [ref=e481]:
+            - generic [ref=e482]: OMEGA
+            - generic [ref=e483]: "[0,11]"
+          - generic [ref=e484]:
+            - generic [ref=e485]: DELTA
+            - generic [ref=e486]: "[11,11]"
+      - generic [ref=e487]:
+        - button "Log" [ref=e488] [cursor=pointer]:
+          - generic [ref=e489]:
+            - img [ref=e490]
+            - text: Log
+          - img [ref=e491]
+        - generic [ref=e494]:
+          - generic [ref=e495]:
+            - generic [ref=e496]: Signal History
+            - generic [ref=e497]: Archive
+          - generic [ref=e499]: Waiting for tactical data...
+  - generic [ref=e500]:
+    - generic [ref=e502]: "Tactical Planning: Turn 3"
+    - generic [ref=e513]:
+      - generic [ref=e514]:
+        - button "LEFT" [ref=e515] [cursor=pointer]:
+          - img [ref=e516]
+          - text: LEFT
+        - button "MOVE" [ref=e519] [cursor=pointer]:
+          - img [ref=e520]
+          - text: MOVE
+        - button "RIGHT" [ref=e522] [cursor=pointer]:
+          - img [ref=e523]
+          - text: RIGHT
+        - button "STAY" [ref=e526] [cursor=pointer]:
+          - img [ref=e527]
+          - text: STAY
+      - button "EXECUTE" [disabled] [ref=e529]
+```

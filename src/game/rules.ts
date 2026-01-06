@@ -83,9 +83,34 @@ export function processRobotMove(
         let movedThisCycle = false;
 
         if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
-            const maxMoves = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
-            for (let i = 0; i < maxMoves; i++) {
-                const delta = DIRECTIONS[hazard.dir!];
+            const currentDir = hazard.dir!;
+            let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
+            
+            // Check next tile for velocity combinations
+            const nextTilePos = { 
+                x: robot.position.x + DIRECTIONS[currentDir].dx * distanceToMove, 
+                y: robot.position.y + DIRECTIONS[currentDir].dy * distanceToMove 
+            };
+            const nextHazard = hazards.find(h => isSamePos(h.pos, nextTilePos));
+
+            if (nextHazard && (nextHazard.type === "CONVEYOR" || nextHazard.type === "EXPRESS_CONVEYOR")) {
+                if (nextHazard.dir === currentDir) {
+                    // SAME DIRECTION: Velocity combines
+                    distanceToMove += (nextHazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
+                } else if (((nextHazard.dir! + 2) % 4) === currentDir) {
+                    // OPPOSITE: Standard takes away 1 from express
+                    const penalty = (nextHazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
+                    distanceToMove = Math.max(0, distanceToMove - penalty);
+                } else {
+                    // PERPENDICULAR: Express pushes 1, Standard pushes 1
+                    // Logic: we just take 1 from our current distance and let the next cycle handle the Standard
+                    if (hazard.type === "EXPRESS_CONVEYOR") distanceToMove = 1;
+                }
+            }
+
+            // Execute the calculated distance
+            for (let i = 0; i < distanceToMove; i++) {
+                const delta = DIRECTIONS[currentDir];
                 const cTarget = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
                 if (cTarget.x >= 0 && cTarget.x < GRID_SIZE && cTarget.y >= 0 && cTarget.y < GRID_SIZE &&
                     !walls.some(w => isSamePos(w, cTarget)) && !isOccupiedByAnother(cTarget, robot.id, allRobots)) {

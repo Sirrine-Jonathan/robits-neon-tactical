@@ -68,19 +68,19 @@ const BattleArena: React.FC<{
   playerLockStatus?: any[];
   onStateChange?: (state: BattleState) => void;
   onReset?: () => void;
-}> = ({ 
-  onQuit, 
-  initialBattleState, 
-  isMultiplayer, 
-  gameId, 
-  executionLog, 
-  gameStatus, 
+}> = ({
+  onQuit,
+  initialBattleState,
+  isMultiplayer,
+  gameId,
+  executionLog,
+  gameStatus,
   onStartGame,
   history,
   hasLockedMoves,
   playerLockStatus,
   onStateChange,
-  onReset
+  onReset,
 }) => {
   const { token, logout, user } = useAuth();
   const navigate = useNavigate();
@@ -91,7 +91,9 @@ const BattleArena: React.FC<{
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
 
   // Track cumulative degrees for smooth visual rotations
-  const [robotVisualDegrees, setRobotVisualDegrees] = useState<Record<string, number>>({});
+  const [robotVisualDegrees, setRobotVisualDegrees] = useState<
+    Record<string, number>
+  >({});
 
   const [battle, setBattleState] = useState<BattleState | null>(
     initialBattleState || null
@@ -99,45 +101,52 @@ const BattleArena: React.FC<{
 
   // Helper to calculate the shortest rotation to a new facing
   const updateVisualDegrees = (robotId: string, newFacing: number) => {
-    setRobotVisualDegrees(prev => {
-        const currentDeg = prev[robotId] || 0;
-        const currentFacing = ((currentDeg % 360) + 360) % 360 / 90;
-        
-        let diff = newFacing - currentFacing;
-        // Normalize diff to -2 to 2 range
-        if (diff > 2) diff -= 4;
-        if (diff < -2) diff += 4;
-        
-        return {
-            ...prev,
-            [robotId]: currentDeg + (diff * 90)
-        };
+    setRobotVisualDegrees((prev) => {
+      const currentDeg = prev[robotId] || 0;
+      const currentFacing = (((currentDeg % 360) + 360) % 360) / 90;
+
+      let diff = newFacing - currentFacing;
+      // Normalize diff to -2 to 2 range
+      if (diff > 2) diff -= 4;
+      if (diff < -2) diff += 4;
+
+      return {
+        ...prev,
+        [robotId]: currentDeg + diff * 90,
+      };
     });
   };
 
-  const setBattle = React.useCallback((val: BattleState | ((prev: BattleState | null) => BattleState | null)) => {
-    setBattleState(prev => {
-        const next = typeof val === 'function' ? val(prev) : val;
+  const setBattle = React.useCallback(
+    (val: BattleState | ((prev: BattleState | null) => BattleState | null)) => {
+      setBattleState((prev) => {
+        const next = typeof val === "function" ? val(prev) : val;
         if (next && prev) {
-            // Update visual degrees for all robots if facing changed
-            [next.playerRobot, ...next.enemies].forEach(r => {
-                const prevRobot = [prev.playerRobot, ...prev.enemies].find(pr => pr.id === r.id);
-                if (prevRobot && prevRobot.facing !== r.facing) {
-                    updateVisualDegrees(r.id, r.facing);
-                }
-            });
+          // Update visual degrees for all robots if facing changed
+          [next.playerRobot, ...next.enemies].forEach((r) => {
+            const prevRobot = [prev.playerRobot, ...prev.enemies].find(
+              (pr) => pr.id === r.id
+            );
+            if (prevRobot && prevRobot.facing !== r.facing) {
+              updateVisualDegrees(r.id, r.facing);
+            }
+          });
         }
         if (next && !isMultiplayer && onStateChange) {
-            onStateChange(next);
+          onStateChange(next);
         }
         return next;
-    });
-  }, [isMultiplayer, onStateChange]);
-  
+      });
+    },
+    [isMultiplayer, onStateChange]
+  );
+
   const [replayIndex, setReplayIndex] = useState<number>(-1);
-  
+
   // Use Refs for synchronization logic to avoid stale closures during async playback
-  const lastProcessedTurnRef = React.useRef<number>(initialBattleState?.turnCount || 0);
+  const lastProcessedTurnRef = React.useRef<number>(
+    initialBattleState?.turnCount || 0
+  );
   const isReplayingRef = React.useRef<boolean>(false);
 
   const getRobotSymbol = (robot: RobotState) => {
@@ -154,33 +163,39 @@ const BattleArena: React.FC<{
   const playTurnExecution = async (log: any[], finalState: BattleState) => {
     isReplayingRef.current = true;
     setIsReplaying(true);
-    setBattle(prev => ({ ...prev!, phase: "EXECUTION" }));
+    setBattle((prev) => ({ ...prev!, phase: "EXECUTION" }));
 
     for (let i = 0; i < log.length; i++) {
-        const snapshot = log[i];
-        setReplayIndex(i);
-        setActiveReplayId(snapshot.activePlayerId || null);
-        
-        setBattle(prev => {
-            if (!prev) return null;
-            const updatedPlayerRobot = snapshot.robots.find((r: any) => r.id === prev.playerRobot.id);
-            const updatedEnemies = prev.enemies.map(e => {
-                const sRobot = snapshot.robots.find((r: any) => r.id === e.id);
-                return sRobot ? { ...e, ...sRobot } : e;
-            });
+      const snapshot = log[i];
+      setReplayIndex(i);
+      setActiveReplayId(snapshot.activePlayerId || null);
 
-            return {
-                ...prev,
-                playerRobot: updatedPlayerRobot ? { ...prev.playerRobot, ...updatedPlayerRobot } : prev.playerRobot,
-                enemies: updatedEnemies,
-                coins: snapshot.coins
-            };
+      setBattle((prev) => {
+        if (!prev) return null;
+        const updatedPlayerRobot = snapshot.robots.find(
+          (r: any) => r.id === prev.playerRobot.id
+        );
+        const updatedEnemies = prev.enemies.map((e) => {
+          const sRobot = snapshot.robots.find((r: any) => r.id === e.id);
+          return sRobot ? { ...e, ...sRobot } : e;
         });
-        
-        const isMajorStep = snapshot.reason.startsWith("Executed") || snapshot.reason.startsWith("Environment");
-        await new Promise(r => setTimeout(r, isMajorStep ? 500 : 250));
+
+        return {
+          ...prev,
+          playerRobot: updatedPlayerRobot
+            ? { ...prev.playerRobot, ...updatedPlayerRobot }
+            : prev.playerRobot,
+          enemies: updatedEnemies,
+          coins: snapshot.coins,
+        };
+      });
+
+      const isMajorStep =
+        snapshot.reason.startsWith("Executed") ||
+        snapshot.reason.startsWith("Environment");
+      await new Promise((r) => setTimeout(r, isMajorStep ? 500 : 250));
     }
-    
+
     setIsReplaying(false);
     isReplayingRef.current = false;
     setReplayIndex(-1);
@@ -201,68 +216,87 @@ const BattleArena: React.FC<{
     if (!isMultiplayer || !initialBattleState || currentViewTurn !== -1) return;
 
     const syncLive = async () => {
-        const turnFromServer = initialBattleState.turnCount;
-        
-        if (turnFromServer > lastProcessedTurnRef.current) {
-            if (executionLog && executionLog.length > 0) {
-                lastProcessedTurnRef.current = turnFromServer; 
-                await playTurnExecution(executionLog, initialBattleState);
-            } else {
-                setBattle(initialBattleState);
-                lastProcessedTurnRef.current = turnFromServer;
-            }
-        } 
-        else if (turnFromServer === lastProcessedTurnRef.current) {
-            if (!isReplayingRef.current) {
-                const stateToSync = { ...initialBattleState };
-                if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
-                    stateToSync.phase = "ENVIRONMENT" as any;
-                }
-                setBattle(stateToSync);
-            }
+      const turnFromServer = initialBattleState.turnCount;
+
+      if (turnFromServer > lastProcessedTurnRef.current) {
+        if (executionLog && executionLog.length > 0) {
+          lastProcessedTurnRef.current = turnFromServer;
+          await playTurnExecution(executionLog, initialBattleState);
+        } else {
+          setBattle(initialBattleState);
+          lastProcessedTurnRef.current = turnFromServer;
         }
-        else if (lastProcessedTurnRef.current === 0) {
-            setBattle(initialBattleState);
-            lastProcessedTurnRef.current = turnFromServer;
+      } else if (turnFromServer === lastProcessedTurnRef.current) {
+        if (!isReplayingRef.current) {
+          const stateToSync = { ...initialBattleState };
+          if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
+            stateToSync.phase = "ENVIRONMENT" as any;
+          }
+          setBattle(stateToSync);
         }
+      } else if (lastProcessedTurnRef.current === 0) {
+        setBattle(initialBattleState);
+        lastProcessedTurnRef.current = turnFromServer;
+      }
     };
 
     syncLive();
-  }, [initialBattleState?.turnCount, executionLog, currentViewTurn, hasLockedMoves]);
+  }, [
+    initialBattleState?.turnCount,
+    executionLog,
+    currentViewTurn,
+    hasLockedMoves,
+  ]);
 
   // History Navigation Effect
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
-    
+
     if (turnNum === -1) {
-        setCurrentViewTurn(-1);
-        if (initialBattleState) setBattle(initialBattleState);
-        return;
+      setCurrentViewTurn(-1);
+      if (initialBattleState) setBattle(initialBattleState);
+      return;
     }
 
-    const turnData = history?.find(h => h.turnNumber === turnNum);
+    const turnData = history?.find((h) => h.turnNumber === turnNum);
     if (turnData) {
-        setCurrentViewTurn(turnNum);
-        const firstSnapshot = turnData.executionLog[0];
-        const baseBattle: BattleState = {
-            ...battle,
-            turnCount: turnNum,
-            playerRobot: { ...battle.playerRobot, ...firstSnapshot.robots.find((r: any) => r.id === battle.playerRobot.id) },
-            enemies: battle.enemies.map(e => ({ ...e, ...firstSnapshot.robots.find((r: any) => r.id === e.id) })),
-            coins: firstSnapshot.coins
-        };
-        
-        playTurnExecution(turnData.executionLog, {
-            ...baseBattle,
-            ...(() => {
-                const last = turnData.executionLog[turnData.executionLog.length - 1];
-                return {
-                    playerRobot: { ...baseBattle.playerRobot, ...last.robots.find((r: any) => r.id === baseBattle.playerRobot.id) },
-                    enemies: baseBattle.enemies.map(e => ({ ...e, ...last.robots.find((r: any) => r.id === e.id) })),
-                    coins: last.coins
-                };
-            })()
-        });
+      setCurrentViewTurn(turnNum);
+      const firstSnapshot = turnData.executionLog[0];
+      const baseBattle: BattleState = {
+        ...battle,
+        turnCount: turnNum,
+        playerRobot: {
+          ...battle.playerRobot,
+          ...firstSnapshot.robots.find(
+            (r: any) => r.id === battle.playerRobot.id
+          ),
+        },
+        enemies: battle.enemies.map((e) => ({
+          ...e,
+          ...firstSnapshot.robots.find((r: any) => r.id === e.id),
+        })),
+        coins: firstSnapshot.coins,
+      };
+
+      playTurnExecution(turnData.executionLog, {
+        ...baseBattle,
+        ...(() => {
+          const last = turnData.executionLog[turnData.executionLog.length - 1];
+          return {
+            playerRobot: {
+              ...baseBattle.playerRobot,
+              ...last.robots.find(
+                (r: any) => r.id === baseBattle.playerRobot.id
+              ),
+            },
+            enemies: baseBattle.enemies.map((e) => ({
+              ...e,
+              ...last.robots.find((r: any) => r.id === e.id),
+            })),
+            coins: last.coins,
+          };
+        })(),
+      });
     }
   };
 
@@ -284,21 +318,21 @@ const BattleArena: React.FC<{
       setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
       try {
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
             gameId: parseInt(gameId!),
             turnNumber: battle.turnCount,
-            moves: commandQueue
-          })
+            moves: commandQueue,
+          }),
         });
 
         if (response.status === 401) {
           logout();
-          navigate('/login');
+          navigate("/login");
           return;
         }
 
@@ -310,7 +344,7 @@ const BattleArena: React.FC<{
         const data = await response.json();
         setCommandQueue([]);
         if (!data.turnExecuted) {
-           setBattle(p => ({ ...p!, phase: "ENVIRONMENT" as any }));
+          setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
         }
       } catch (err: any) {
         setBattle((p) => ({ ...p!, phase: "PROGRAMMING" }));
@@ -326,97 +360,136 @@ const BattleArena: React.FC<{
     let enemies = [...battle.enemies];
     let currentCoins = [...battle.coins];
     let currentHazards = [...battle.hazards];
-    const isTest = new URLSearchParams(window.location.search).get("test") === "true";
+    const isTest =
+      new URLSearchParams(window.location.search).get("test") === "true";
 
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiSequences: Record<string, CommandType[]> = {};
     for (const enemy of enemies) {
-      const res = await getEnemyMove({ ...battle, playerRobot: pRobot, enemies, coins: currentCoins, isTest }, enemy.id);
+      const res = await getEnemyMove(
+        {
+          ...battle,
+          playerRobot: pRobot,
+          enemies,
+          coins: currentCoins,
+          isTest,
+        },
+        enemy.id
+      );
       aiSequences[enemy.id] = res.commands;
     }
     setBattle((p) => ({ ...p!, isThinking: false }));
 
     // Simulation logic using shared rules
     const localSnapshots: any[] = [];
-    const pushLocalSnapshot = (reason: string, activeId?: string, type?: string) => {
-        localSnapshots.push({
-            reason,
-            activePlayerId: activeId,
-            commandType: type,
-            robots: [pRobot, ...enemies].map(r => ({ ...r })),
-            coins: [...currentCoins]
-        });
+    const pushLocalSnapshot = (
+      reason: string,
+      activeId?: string,
+      type?: string
+    ) => {
+      localSnapshots.push({
+        reason,
+        activePlayerId: activeId,
+        commandType: type,
+        robots: [pRobot, ...enemies].map((r) => ({ ...r })),
+        coins: [...currentCoins],
+      });
     };
 
     // Aligned Sequential Execution: Each robot finishes ALL moves before the next one starts
     const allRobots = [pRobot, ...enemies];
 
     for (const robot of allRobots) {
-        if (allRobots.some(r => r.coins >= COINS_TO_WIN)) break;
+      if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
 
-        const robotMoves = robot.team === Team.PLAYER ? commandQueue : aiSequences[robot.id]?.map(type => ({ id: Math.random().toString(36), type })) || [];
+      const robotMoves =
+        robot.team === Team.PLAYER
+          ? commandQueue
+          : aiSequences[robot.id]?.map((type) => ({
+              id: Math.random().toString(36),
+              type,
+            })) || [];
 
-        for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
-            const cmd = robotMoves[m];
-            if (!cmd) continue;
+      for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
+        const cmd = robotMoves[m];
+        if (!cmd) continue;
 
-            if (robot.skipCommandFlag) {
-                robot.skipCommandFlag = false;
-                pushLocalSnapshot("Skipped", robot.id, "SKIP");
-                continue;
-            }
-
-            if (cmd.type === CommandType.TURN_LEFT) {
-                robot.facing = (robot.facing + 3) % 4;
-                pushLocalSnapshot("Turned Left", robot.id, cmd.type);
-            } else if (cmd.type === CommandType.TURN_RIGHT) {
-                robot.facing = (robot.facing + 1) % 4;
-                pushLocalSnapshot("Turned Right", robot.id, cmd.type);
-            } else if (cmd.type === CommandType.MOVE_FORWARD) {
-                const delta = DIRECTIONS[robot.facing];
-                processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-                    walls: battle.walls, hazards: currentHazards, allRobots, coins: currentCoins, isTest
-                }, pushLocalSnapshot);
-            } else if (cmd.type === CommandType.STAY) {
-                pushLocalSnapshot("Stayed", robot.id, cmd.type);
-            }
-
-            if (allRobots.some(r => r.coins >= COINS_TO_WIN)) break;
+        if (robot.skipCommandFlag) {
+          robot.skipCommandFlag = false;
+          pushLocalSnapshot("Skipped", robot.id, "SKIP");
+          continue;
         }
+
+        if (cmd.type === CommandType.TURN_LEFT) {
+          robot.facing = (robot.facing + 3) % 4;
+          pushLocalSnapshot("Turned Left", robot.id, cmd.type);
+        } else if (cmd.type === CommandType.TURN_RIGHT) {
+          robot.facing = (robot.facing + 1) % 4;
+          pushLocalSnapshot("Turned Right", robot.id, cmd.type);
+        } else if (cmd.type === CommandType.MOVE_FORWARD) {
+          const delta = DIRECTIONS[robot.facing];
+          processRobotMove(
+            robot,
+            { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
+            {
+              walls: battle.walls,
+              hazards: currentHazards,
+              allRobots,
+              coins: currentCoins,
+              isTest,
+            },
+            pushLocalSnapshot
+          );
+        } else if (cmd.type === CommandType.STAY) {
+          pushLocalSnapshot("Stayed", robot.id, cmd.type);
+        }
+
+        if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
+      }
     }
 
-    if (!allRobots.some(r => r.coins >= COINS_TO_WIN)) {
-        applyEndOfTurnRules(allRobots, { 
-            walls: battle.walls, hazards: currentHazards, turnCount: battle.turnCount, coins: currentCoins, isTest 
-        }, pushLocalSnapshot);
+    if (!allRobots.some((r) => r.coins >= COINS_TO_WIN)) {
+      applyEndOfTurnRules(
+        allRobots,
+        {
+          walls: battle.walls,
+          hazards: currentHazards,
+          turnCount: battle.turnCount,
+          coins: currentCoins,
+          isTest,
+        },
+        pushLocalSnapshot
+      );
     }
 
     // Playback the local simulation
     const finalState: BattleState = {
-        ...battle,
-        playerRobot: pRobot,
-        enemies: enemies,
-        coins: currentCoins,
-        phase: "PROGRAMMING",
-        turn: Team.PLAYER,
-        turnCount: battle.turnCount + 1
+      ...battle,
+      playerRobot: pRobot,
+      enemies: enemies,
+      coins: currentCoins,
+      phase: "PROGRAMMING",
+      turn: Team.PLAYER,
+      turnCount: battle.turnCount + 1,
     };
 
     setCommandQueue([]);
     await playTurnExecution(localSnapshots, finalState);
   };
 
-  const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find(
-    (r) => r.coins >= COINS_TO_WIN
-  ) : null;
+  const winningRobot = battle
+    ? [battle.playerRobot, ...battle.enemies].find(
+        (r) => r.coins >= COINS_TO_WIN
+      )
+    : null;
   const isGameOver = !!winningRobot;
 
   const resetGame = () => {
     if (isMultiplayer) {
-        navigate('/lobby');
+      navigate("/lobby");
     } else if (onReset) {
-        onReset();
-        setCommandQueue([]);
+      onReset();
+      setCommandQueue([]);
     }
   };
 
@@ -430,22 +503,31 @@ const BattleArena: React.FC<{
     else if (isRight) containerClass += " right-0";
     else containerClass += " left-1/2 -translate-x-1/2";
     let arrowClass = `absolute w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent`;
-    arrowClass += isTop ? " bottom-full border-b-[6px] border-b-cyan-500/50" : " top-full border-t-[6px] border-t-cyan-500/50";
+    arrowClass += isTop
+      ? " bottom-full border-b-[6px] border-b-cyan-500/50"
+      : " top-full border-t-[6px] border-t-cyan-500/50";
     if (isLeft) arrowClass += " left-4";
     else if (isRight) arrowClass += " right-4";
     else arrowClass += " left-1/2 -translate-x-1/2";
     return { containerClass, arrowClass };
   };
 
-  const getTileDescription = (pos: Position, isWall: boolean, isCoin: boolean, hazard?: Hazard) => {
+  const getTileDescription = (
+    pos: Position,
+    isWall: boolean,
+    isCoin: boolean,
+    hazard?: Hazard,
+    turnCount?: number
+  ) => {
     if (isWall) return "WALL: Blocks movement.";
     if (hazard) {
       switch (hazard.type) {
         case "COIN_SPAWNER":
           return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
         case "CONVEYOR":
+          return "CONVEYOR: Moves 1 tile when occupied.";
         case "EXPRESS_CONVEYOR":
-          return "CONVEYOR: Moves when occupied.";
+          return "EXPRESS CONVEYOR: Moves 2 tiles when occupied.";
         case "ROTATOR":
         case "ROTATOR_CW":
         case "ROTATOR_CCW":
@@ -475,26 +557,48 @@ const BattleArena: React.FC<{
     else setActiveTile(pos);
   };
 
-  const getHazardIcon = (type: Hazard["type"], dir?: Direction, extra?: any, turnCount?: number) => {
+  const getHazardIcon = (
+    type: Hazard["type"],
+    dir?: Direction,
+    extra?: any,
+    turnCount?: number
+  ) => {
     const size = "60%";
     switch (type) {
       case "CONVEYOR":
       case "EXPRESS_CONVEYOR":
+        const isExpress = type === "EXPRESS_CONVEYOR";
         return (
-          <div className={type === "EXPRESS_CONVEYOR" ? "text-cyan-400" : "text-emerald-400"} style={{ transform: `rotate(${dir! * 90}deg)`, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', height: '100%', justifyContent: 'center' }}>
+          <div
+            className={isExpress ? "text-cyan-400" : "text-emerald-400"}
+            style={{
+              transform: `rotate(${dir! * 90}deg)`,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              width: "100%",
+              height: "100%",
+              justifyContent: "center",
+            }}
+          >
             <Triangle size="25%" fill="currentColor" />
             <Triangle size="25%" fill="currentColor" />
-            {type === "EXPRESS_CONVEYOR" && <Triangle size="25%" fill="currentColor" />}
+            {isExpress && <Triangle size="25%" fill="currentColor" />}
           </div>
         );
       case "COIN_SPAWNER":
         const interval = extra?.interval;
-        const turnsLeft = interval && turnCount !== undefined ? (interval - (turnCount % interval)) % interval : undefined;
+        const turnsLeft =
+          interval && turnCount !== undefined
+            ? (interval - (turnCount % interval)) % interval
+            : undefined;
         return (
           <div className="flex items-center justify-center relative w-full h-full">
             <Circle size="75%" className="text-yellow-600/50" />
             {interval !== undefined && turnsLeft !== undefined && (
-              <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">{turnsLeft}/{interval}</span>
+              <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
+                {turnsLeft}/{interval}
+              </span>
             )}
           </div>
         );
@@ -502,13 +606,19 @@ const BattleArena: React.FC<{
       case "ROTATOR_CW":
         // Check for specific clockwise property if generic type
         if (type === "ROTATOR" && extra?.clockwise === false) {
-            return <RefreshCcw size={size} className="text-fuchsia-500" />;
+          return <RefreshCcw size={size} className="text-fuchsia-500" />;
         }
         return <RefreshCw size={size} className="text-fuchsia-500" />;
       case "ROTATOR_CCW":
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       case "PUSHER":
-        return <MoveRight size={size} className="text-rose-500" style={{ transform: `rotate(${dir! * 90 - 90}deg)` }} />;
+        return (
+          <MoveRight
+            size={size}
+            className="text-rose-500"
+            style={{ transform: `rotate(${dir! * 90 - 90}deg)` }}
+          />
+        );
       case "WARP":
         return <Waypoints size={size} className="text-indigo-500" />;
       case "SLICK":
@@ -519,107 +629,301 @@ const BattleArena: React.FC<{
         return <Zap size={size} className="text-yellow-300" />;
       case "MAGNET":
         return <Magnet size={size} className="text-purple-400" />;
-      default: return null;
+      default:
+        return null;
     }
   };
 
   return (
-    <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
-      
-      {isMultiplayer && gameStatus === 'waiting' && (
-          <div className="absolute inset-0 z-[60] bg-[#020617]/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
-              <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
-                  <div className="animate-pulse">
-                      <h2 className="text-2xl font-orbitron font-black text-cyan-400 uppercase tracking-widest">Tactical Link Established</h2>
-                      <p className="text-slate-500 text-xs uppercase tracking-[0.3em] mt-1">Waiting for Command Initialization</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 py-4">
-                      {[battle.playerRobot, ...battle.enemies].map((p, i) => p && (
-                          <div key={i} className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800/50 text-left">
-                              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }}></div>
-                              <span className="text-[10px] font-bold text-slate-300 truncate">{p.name}</span>
-                              {p.role === 'PLAYER_1' && <span className="text-[8px] bg-cyan-900/30 text-cyan-400 px-1 rounded border border-cyan-500/30">HOST</span>}
-                          </div>
-                      ))}
-                  </div>
-                  {battle.playerRobot.role === 'PLAYER_1' && (
-                      <button onClick={onStartGame} className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all transform hover:scale-105">START BATTLE</button>
-                  )}
-                  <p className="text-[10px] text-slate-600 uppercase font-bold tracking-widest italic">{battle.playerRobot.role === 'PLAYER_1' ? "You are the host. Initialize when ready." : "Waiting for host to initialize battle sequence..."}</p>
-              </div>
+    <div className="min-h-screen max-h-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani relative">
+      {isMultiplayer && gameStatus === "waiting" && (
+        <div className="absolute inset-0 z-[60] bg-[#020617]/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+          <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+            <div className="animate-pulse">
+              <h2 className="text-2xl font-orbitron font-black text-cyan-400 uppercase tracking-widest">
+                Tactical Link Established
+              </h2>
+              <p className="text-slate-500 text-xs uppercase tracking-[0.3em] mt-1">
+                Waiting for Command Initialization
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 py-4">
+              {[battle.playerRobot, ...battle.enemies].map(
+                (p, i) =>
+                  p && (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800/50 text-left"
+                    >
+                      <div
+                        className="w-2 h-2 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: p.color }}
+                      ></div>
+                      <span className="text-[10px] font-bold text-slate-300 truncate">
+                        {p.name}
+                      </span>
+                      {p.role === "PLAYER_1" && (
+                        <span className="text-[8px] bg-cyan-900/30 text-cyan-400 px-1 rounded border border-cyan-500/30">
+                          HOST
+                        </span>
+                      )}
+                    </div>
+                  )
+              )}
+            </div>
+            {battle.playerRobot.role === "PLAYER_1" && (
+              <button
+                onClick={onStartGame}
+                className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all transform hover:scale-105"
+              >
+                START BATTLE
+              </button>
+            )}
+            <p className="text-[10px] text-slate-600 uppercase font-bold tracking-widest italic">
+              {battle.playerRobot.role === "PLAYER_1"
+                ? "You are the host. Initialize when ready."
+                : "Waiting for host to initialize battle sequence..."}
+            </p>
           </div>
+        </div>
       )}
 
-      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
+      <div className="w-full max-w-7xl flex-grow grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
         {isMultiplayer && history && history.length > 0 && (
           <div className="lg:col-span-4 flex items-center gap-2 bg-slate-900/50 p-2 rounded-lg border border-slate-800/50 overflow-x-auto no-scrollbar">
-            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 border-r border-slate-800 mr-2">Archive</span>
-            <button onClick={() => handleViewTurn(-1)} className={`px-3 py-1 rounded text-[10px] font-black transition-all ${currentViewTurn === -1 ? 'bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>LIVE</button>
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 border-r border-slate-800 mr-2">
+              Archive
+            </span>
+            <button
+              onClick={() => handleViewTurn(-1)}
+              className={`px-3 py-1 rounded text-[10px] font-black transition-all ${
+                currentViewTurn === -1
+                  ? "bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
+                  : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+              }`}
+            >
+              LIVE
+            </button>
             <div className="h-4 w-px bg-slate-800 mx-1" />
-            {history.filter((h, index, self) => index === self.findIndex((t) => t.turnNumber === h.turnNumber)).map(h => (
-              <button key={h.turnNumber} onClick={() => handleViewTurn(h.turnNumber)} className={`px-3 py-1 rounded text-[10px] font-bold transition-all flex-shrink-0 ${currentViewTurn === h.turnNumber ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800/50 text-slate-500 hover:bg-slate-800'}`}>TURN {h.turnNumber}</button>
-            ))}
-            {currentViewTurn !== -1 && <div className="ml-auto flex items-center gap-2 pr-2"><span className="text-[10px] font-black text-amber-500 animate-pulse uppercase">Viewing Historical Data</span></div>}
+            {history
+              .filter(
+                (h, index, self) =>
+                  index === self.findIndex((t) => t.turnNumber === h.turnNumber)
+              )
+              .map((h) => (
+                <button
+                  key={h.turnNumber}
+                  onClick={() => handleViewTurn(h.turnNumber)}
+                  className={`px-3 py-1 rounded text-[10px] font-bold transition-all flex-shrink-0 ${
+                    currentViewTurn === h.turnNumber
+                      ? "bg-cyan-500 text-slate-950"
+                      : "bg-slate-800/50 text-slate-500 hover:bg-slate-800"
+                  }`}
+                >
+                  TURN {h.turnNumber}
+                </button>
+              ))}
+            {currentViewTurn !== -1 && (
+              <div className="ml-auto flex items-center gap-2 pr-2">
+                <span className="text-[10px] font-black text-amber-500 animate-pulse uppercase">
+                  Viewing Historical Data
+                </span>
+              </div>
+            )}
           </div>
         )}
 
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full overflow-hidden">
-          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} />
+          <ScoreDisplay
+            battle={battle}
+            playerLockStatus={playerLockStatus}
+            activePlayerId={activeReplayId || undefined}
+          />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} />
-            <TransformWrapper initialScale={1} minScale={0.5} maxScale={4} wheel={{ step: 0.1 }} limitToBounds={false}>
+            <TransformWrapper
+              initialScale={1}
+              minScale={0.5}
+              maxScale={4}
+              wheel={{ step: 0.1 }}
+              limitToBounds={false}
+            >
               {(utils) => (
                 <>
                   <div className="absolute z-40 pointer-events-none bottom-4 md:top-4 md:right-4 md:left-auto md:-translate-x-0 md:flex-col flex flex-row gap-2">
                     <div className="md:flex-col pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
-                      <button onClick={() => utils.zoomIn()} className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"><ZoomIn size={16} /></button>
-                      <button onClick={() => utils.zoomOut()} className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"><ZoomOut size={16} /></button>
-                      <button onClick={() => utils.resetTransform()} className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"><Maximize size={16} /></button>
-                      <button onClick={() => setShowMobileIntel(true)} className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"><Info size={16} /></button>
+                      <button
+                        onClick={() => utils.zoomIn()}
+                        className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                      >
+                        <ZoomIn size={16} />
+                      </button>
+                      <button
+                        onClick={() => utils.zoomOut()}
+                        className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                      >
+                        <ZoomOut size={16} />
+                      </button>
+                      <button
+                        onClick={() => utils.resetTransform()}
+                        className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                      >
+                        <Maximize size={16} />
+                      </button>
+                      <button
+                        onClick={() => setShowMobileIntel(true)}
+                        className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
+                      >
+                        <Info size={16} />
+                      </button>
                       <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
-                      <button onClick={onQuit} className="p-1.5 hover:bg-red-900/50 rounded text-red-400"><LogOut size={16} /></button>
+                      <button
+                        onClick={onQuit}
+                        className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
+                      >
+                        <LogOut size={16} />
+                      </button>
                     </div>
                   </div>
                   {showMobileIntel && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm lg:hidden">
                       <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-2xl w-full max-w-xs overflow-hidden">
                         <div className="flex items-center justify-between p-3 border-b border-slate-800 bg-slate-900/50">
-                          <h3 className="text-sm font-black text-cyan-400 uppercase tracking-widest flex items-center gap-2"><Cpu size={16} /> Hazard Intel</h3>
-                          <button onClick={() => setShowMobileIntel(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
+                          <h3 className="text-sm font-black text-cyan-400 uppercase tracking-widest flex items-center gap-2">
+                            <Cpu size={16} /> Hazard Intel
+                          </h3>
+                          <button
+                            onClick={() => setShowMobileIntel(false)}
+                            className="text-slate-400 hover:text-white transition-colors"
+                          >
+                            <X size={20} />
+                          </button>
                         </div>
-                        <div className="p-4 max-h-[60vh] overflow-y-auto"><HazardIntelContent /></div>
+                        <div className="p-4 max-h-[60vh] overflow-y-auto">
+                          <HazardIntelContent />
+                        </div>
                       </div>
                     </div>
                   )}
-                  <TransformComponent wrapperClass="w-full h-full" wrapperStyle={{ width: "100%", height: "100%" }} contentClass="w-full h-full flex items-center justify-center" contentStyle={{ width: "100%", height: "100%" }}>
-                    <div className="grid gap-0.5 w-full max-w-[700px]" style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))` }}>
-                      {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
-                          const x = i % GRID_SIZE; const y = Math.floor(i / GRID_SIZE); const pos = { x, y };
-                          const isPlayer = isSamePos(battle.playerRobot.position, pos);
-                          const enemyRobot = battle.enemies.find((e) => isSamePos(e.position, pos));
-                          const isWall = battle.walls.some((w) => isSamePos(w, pos));
-                          const isCoin = battle.coins.some((c) => isSamePos(c, pos));
-                          const hazard = battle.hazards.find((h) => isSamePos(h.pos, pos));
+                  <TransformComponent
+                    wrapperClass="w-full h-full"
+                    wrapperStyle={{ width: "100%", height: "100%" }}
+                    contentClass="w-full h-full flex items-center justify-center"
+                    contentStyle={{ width: "100%", height: "100%" }}
+                  >
+                    <div
+                      className="grid gap-0.5 w-full max-w-[700px]"
+                      style={{
+                        gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      {Array.from({ length: GRID_SIZE * GRID_SIZE }).map(
+                        (_, i) => {
+                          const x = i % GRID_SIZE;
+                          const y = Math.floor(i / GRID_SIZE);
+                          const pos = { x, y };
+                          const isPlayer = isSamePos(
+                            battle.playerRobot.position,
+                            pos
+                          );
+                          const enemyRobot = battle.enemies.find((e) =>
+                            isSamePos(e.position, pos)
+                          );
+                          const isWall = battle.walls.some((w) =>
+                            isSamePos(w, pos)
+                          );
+                          const isCoin = battle.coins.some((c) =>
+                            isSamePos(c, pos)
+                          );
+                          const hazardsOnTile = battle.hazards.filter((h) =>
+                            isSamePos(h.pos, pos)
+                          );
+
                           return (
-                            <div key={i} onClick={() => handleTileClick(pos)} className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}>
-                              {isWall && <BrickWall size="70%" className="text-slate-400 fill-slate-800/50" />}
-                              {isCoin && <Coins size="50%" className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" />}
-                              {hazard && <div className="opacity-70 flex items-center justify-center w-full h-full">{getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, clockwise: hazard.clockwise }, battle.turnCount)}</div>}
+                            <div
+                              key={i}
+                              onClick={() => handleTileClick(pos)}
+                              className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
+                            >
+                              {isWall && (
+                                <BrickWall
+                                  size="70%"
+                                  className="text-slate-400 fill-slate-800/50"
+                                />
+                              )}
+                              {isCoin && (
+                                <Coins
+                                  size="50%"
+                                  className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
+                                />
+                              )}
+                              {hazardsOnTile.length > 0 && (
+                                <div className="opacity-70 flex items-center justify-center w-full h-full relative">
+                                  {hazardsOnTile.map((h, hIdx) => (
+                                    <div
+                                      key={hIdx}
+                                      className="absolute inset-0 flex items-center justify-center"
+                                    >
+                                      {getHazardIcon(
+                                        h.type,
+                                        h.dir,
+                                        {
+                                          interval: h.interval,
+                                          clockwise: h.clockwise,
+                                        },
+                                        battle.turnCount
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                               {isPlayer && (
                                 <div
                                   data-testid={`robot-${battle.playerRobot.id}`}
                                   className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
                                   style={{
                                     transform: `translate(-50%, -50%) rotate(${
-                                      robotVisualDegrees[battle.playerRobot.id] || (battle.playerRobot.facing * 90)
+                                      robotVisualDegrees[
+                                        battle.playerRobot.id
+                                      ] || battle.playerRobot.facing * 90
                                     }deg)`,
                                   }}
                                 >
                                   <div
                                     className="w-full h-full flex items-center justify-center"
                                     style={{
-                                      backgroundColor: battle.playerRobot.color === "cyan" ? "#06b6d4" : battle.playerRobot.color === "fuchsia" ? "#e879f9" : battle.playerRobot.color === "orange" ? "#fb923c" : battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))" }}>
-                                    <span className="text-slate-950 font-black font-orbitron text-lg lg:text-xl flex items-center justify-center" style={{ transform: `rotate(-${robotVisualDegrees[battle.playerRobot.id] || (battle.playerRobot.facing * 90)}deg)` }}>{getRobotSymbol(battle.playerRobot)}</span>
+                                      backgroundColor:
+                                        battle.playerRobot.color === "cyan"
+                                          ? "#06b6d4"
+                                          : battle.playerRobot.color ===
+                                            "fuchsia"
+                                          ? "#e879f9"
+                                          : battle.playerRobot.color ===
+                                            "orange"
+                                          ? "#fb923c"
+                                          : battle.playerRobot.color ===
+                                            "purple"
+                                          ? "#a855f7"
+                                          : battle.playerRobot.color,
+                                      borderRadius: "50% 50% 15% 15%",
+                                      clipPath:
+                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
+                                      filter:
+                                        "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
+                                    }}
+                                  >
+                                    <span
+                                      className="text-slate-950 font-black font-orbitron text-lg lg:text-xl flex items-center justify-center"
+                                      style={{
+                                        transform: `rotate(-${
+                                          robotVisualDegrees[
+                                            battle.playerRobot.id
+                                          ] || battle.playerRobot.facing * 90
+                                        }deg)`,
+                                      }}
+                                    >
+                                      {getRobotSymbol(battle.playerRobot)}
+                                    </span>
                                   </div>
                                 </div>
                               )}
@@ -629,20 +933,74 @@ const BattleArena: React.FC<{
                                   className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
                                   style={{
                                     transform: `translate(-50%, -50%) rotate(${
-                                      robotVisualDegrees[enemyRobot.id] || (enemyRobot.facing * 90)
+                                      robotVisualDegrees[enemyRobot.id] ||
+                                      enemyRobot.facing * 90
                                     }deg)`,
                                   }}
                                 >
                                   <div
                                     className={`w-full h-full flex items-center justify-center`}
-                                    style={{ backgroundColor: enemyRobot.color === "cyan" ? "#06b6d4" : enemyRobot.color === "fuchsia" ? "#e879f9" : enemyRobot.color === "orange" ? "#fb923c" : enemyRobot.color === "purple" ? "#a855f7" : enemyRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))" }}>
-                                    <span className="text-white font-black font-orbitron text-sm lg:text-lg flex items-center justify-center" style={{ transform: `rotate(-${robotVisualDegrees[enemyRobot.id] || (enemyRobot.facing * 90)}deg)` }}>{getRobotSymbol(enemyRobot)}</span>
+                                    style={{
+                                      backgroundColor:
+                                        enemyRobot.color === "cyan"
+                                          ? "#06b6d4"
+                                          : enemyRobot.color === "fuchsia"
+                                          ? "#e879f9"
+                                          : enemyRobot.color === "orange"
+                                          ? "#fb923c"
+                                          : enemyRobot.color === "purple"
+                                          ? "#a855f7"
+                                          : enemyRobot.color,
+                                      borderRadius: "50% 50% 15% 15%",
+                                      clipPath:
+                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
+                                      filter:
+                                        "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
+                                    }}
+                                  >
+                                    <span
+                                      className="text-white font-black font-orbitron text-sm lg:text-lg flex items-center justify-center"
+                                      style={{
+                                        transform: `rotate(-${
+                                          robotVisualDegrees[enemyRobot.id] ||
+                                          enemyRobot.facing * 90
+                                        }deg)`,
+                                      }}
+                                    >
+                                      {getRobotSymbol(enemyRobot)}
+                                    </span>
                                   </div>
                                 </div>
                               )}
-                              {activeTile && isSamePos(activeTile, pos) && (() => {
-                                  const { containerClass, arrowClass } = getTooltipPosition(x, y);
-                                  return (<div className={containerClass}>{getTileDescription(pos, isWall, isCoin, hazard)}<div className={arrowClass} /></div>);
+                              {activeTile &&
+                                isSamePos(activeTile, pos) &&
+                                (() => {
+                                  const { containerClass, arrowClass } =
+                                    getTooltipPosition(x, y);
+                                  return (
+                                    <div className={containerClass}>
+                                      {isWall && "WALL: Blocks movement."}
+                                      {hazardsOnTile
+                                        .map((h) =>
+                                          getTileDescription(
+                                            pos,
+                                            false,
+                                            false,
+                                            h
+                                          )
+                                        )
+                                        .join(" | ")}
+                                      {!isWall &&
+                                        hazardsOnTile.length === 0 &&
+                                        isCoin &&
+                                        "COIN: Collect for points."}
+                                      {!isWall &&
+                                        hazardsOnTile.length === 0 &&
+                                        !isCoin &&
+                                        "CLEAR: Safe to move."}
+                                      <div className={arrowClass} />
+                                    </div>
+                                  );
                                 })()}
                             </div>
                           );
@@ -655,18 +1013,44 @@ const BattleArena: React.FC<{
             </TransformWrapper>
             {isGameOver && (
               <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm transition:all duration-300">
-                <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">{winningRobot.name} WINS!</h2>
+                <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">
+                  {winningRobot.name} WINS!
+                </h2>
                 <button
                   onClick={async () => {
                     if (isMultiplayer) {
-                        const res = await fetch(`${API_BASE_URL}/get-game-state/${gameId}`, { headers: { 'Authorization': `Bearer ${token}` } });
-                        const gameData = await res.json();
-                        if (gameData.gameStatus === 'completed' && gameData.isSingleplayer) {
-                            const isTest = new URLSearchParams(window.location.search).get("test") === "true";
-                            await fetch(`${API_BASE_URL}/reset-singleplayer-game${isTest ? '?test=true' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` } });
-                            navigate(`/arcade${isTest ? '?test=true' : ''}`);
-                        } else { navigate('/lobby'); }
-                    } else { resetGame(); }
+                      const res = await fetch(
+                        `${API_BASE_URL}/get-game-state/${gameId}`,
+                        { headers: { Authorization: `Bearer ${token}` } }
+                      );
+                      const gameData = await res.json();
+                      if (
+                        gameData.gameStatus === "completed" &&
+                        gameData.isSingleplayer
+                      ) {
+                        const isTest =
+                          new URLSearchParams(window.location.search).get(
+                            "test"
+                          ) === "true";
+                        await fetch(
+                          `${API_BASE_URL}/reset-singleplayer-game${
+                            isTest ? "?test=true" : ""
+                          }`,
+                          {
+                            method: "POST",
+                            headers: {
+                              "Content-Type": "application/json",
+                              Authorization: `Bearer ${token}`,
+                            },
+                          }
+                        );
+                        navigate(`/arcade${isTest ? "?test=true" : ""}`);
+                      } else {
+                        navigate("/lobby");
+                      }
+                    } else {
+                      resetGame();
+                    }
                   }}
                   className="bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase neon-glow-cyan transform hover:scale-105 active:scale-95 text-base"
                 >
@@ -679,19 +1063,64 @@ const BattleArena: React.FC<{
 
         <div className="hidden lg:flex flex-col space-y-2 h-full overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Command & Control</h3>
+            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">
+              Command & Control
+            </h3>
             <div className="flex flex-col gap-2">
-              <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"><div className="p-1.5 bg-slate-900 rounded text-cyan-400 group-hover:text-cyan-300 transition-colors"><LogOut size={14} /></div>{isMultiplayer ? "EXIT TO LOBBY" : "EXIT TO MENU"}</button>
-              <a href="/about" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"><div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors"><Info size={14} /></div>BATTLE MANUAL</a>
+              <button
+                onClick={onQuit}
+                className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"
+              >
+                <div className="p-1.5 bg-slate-900 rounded text-cyan-400 group-hover:text-cyan-300 transition-colors">
+                  <LogOut size={14} />
+                </div>
+                {isMultiplayer ? "EXIT TO LOBBY" : "EXIT TO MENU"}
+              </button>
+              <a
+                href="/about"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
+              >
+                <div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors">
+                  <Info size={14} />
+                </div>
+                BATTLE MANUAL
+              </a>
             </div>
           </div>
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent /></Accordion>
-          <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history} /></Accordion>
+          <Accordion
+            title="Hazard Intel"
+            icon={<Cpu size={14} />}
+            defaultOpen={true}
+          >
+            <HazardIntelContent />
+          </Accordion>
+          <Accordion
+            title="Field Status"
+            icon={<User size={14} />}
+            defaultOpen={true}
+          >
+            <FieldStatus battle={battle} />
+          </Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}>
+            <Log
+              battle={battle}
+              executionLog={executionLog}
+              history={history}
+            />
+          </Accordion>
         </div>
       </div>
 
-      <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={isGameOver} />
+      <ProgramCommands
+        commandQueue={commandQueue}
+        setCommandQueue={setCommandQueue}
+        addToQueue={addToQueue}
+        executeTurn={executeTurn}
+        battle={battle}
+        isGameOver={isGameOver}
+      />
     </div>
   );
 };

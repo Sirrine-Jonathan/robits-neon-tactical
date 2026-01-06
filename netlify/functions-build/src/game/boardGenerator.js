@@ -8,21 +8,30 @@ export const generateBoardElements = (isTest = false) => {
     if (isTest) {
         // --- DETERMINISTIC TEST BOARD LAYOUT (One hazard per tile) ---
         // ROW 1: Movement & Instant Hazards
+        // Conveyor chain: (0,1)S -> (0,2)S -> (0,3)E -> (1,3)S -> (1,4)
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
         hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
         hazards.push({ type: "SLICK", pos: { x: 2, y: 1 } });
-        hazards.push({ type: "WARP", pos: { x: 3, y: 1 }, targetPos: { x: 3, y: 7 } });
-        hazards.push({ type: "WARP", pos: { x: 3, y: 7 }, targetPos: { x: 3, y: 1 } });
+        hazards.push({ type: "WARP", pos: { x: 5, y: 3 }, targetPos: { x: 5, y: 7 } });
+        hazards.push({ type: "WARP", pos: { x: 5, y: 7 }, targetPos: { x: 5, y: 3 } });
         hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
+        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
         // ROW 3: Orientation Hazards
         hazards.push({ type: "ROTATOR", pos: { x: 6, y: 3 }, clockwise: true });
         hazards.push({ type: "ROTATOR", pos: { x: 7, y: 3 }, clockwise: false });
         hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 3 } });
-        // ROW 5: Displacement & Pulls
-        hazards.push({ type: "PUSHER", pos: { x: 1, y: 5 }, dir: Direction.SOUTH });
+        hazards.push({ type: "ROTATOR", pos: { x: 9, y: 3 }, clockwise: true });
+        // ROW 4: Conveyor Interactions
+        // EXPRESS (0,4)E moves 2 tiles to (2,4) -> STANDARD (2,4)E moves 1 tile to (3,4)
+        hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 4 }, dir: Direction.EAST });
+        hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 4 }, dir: Direction.EAST });
+        // ROW 5: Interaction
         hazards.push({ type: "MAGNET", pos: { x: 5, y: 5 } });
+        // ROW 6: Displacement
+        hazards.push({ type: "PUSHER", pos: { x: 4, y: 6 }, dir: Direction.SOUTH });
+        hazards.push({ type: "PUSHER", pos: { x: 5, y: 6 }, dir: Direction.NORTH });
         // ROW 7: Spawners
         hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 7 }, interval: 2 });
         return {

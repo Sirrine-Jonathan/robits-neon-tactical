@@ -8,19 +8,28 @@ interface ScoreDisplayProps {
   activePlayerId?: string;
 }
 
-const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, activePlayerId }) => {
+const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
+  battle,
+  playerLockStatus,
+  activePlayerId,
+}) => {
   const getColorHex = (color: string) => {
     switch (color) {
-      case "cyan": return "#06b6d4";
-      case "fuchsia": return "#e879f9";
-      case "orange": return "#fb923c";
-      case "purple": return "#a855f7";
-      default: return color;
+      case "cyan":
+        return "#06b6d4";
+      case "fuchsia":
+        return "#e879f9";
+      case "orange":
+        return "#fb923c";
+      case "purple":
+        return "#a855f7";
+      default:
+        return color;
     }
   };
 
   const getLockInfo = (robotId: string) => {
-    return playerLockStatus?.find(s => s.playerId === robotId);
+    return playerLockStatus?.find((s) => s.playerId === robotId);
   };
 
   const getRobotSymbol = (name: string) => {
@@ -36,33 +45,41 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, a
     if (robotId !== activePlayerId) return {};
     const hex = getColorHex(color);
     return {
-        backgroundColor: `${hex}20`,
-        boxShadow: `0 0 20px ${hex}40, inset 0 0 15px ${hex}30`,
-        borderColor: hex,
-        borderBottomWidth: '4px'
+      backgroundColor: `${hex}20`,
+      boxShadow: `0 0 20px ${hex}40, inset 0 0 15px ${hex}30`,
+      borderTopColor: hex,
+      borderLeftColor: hex,
+      borderRightColor: hex,
+      borderBottomWidth: "4px",
     };
   };
 
   return (
     <div className="grid grid-cols-4 gap-1 flex-shrink-0">
-      <div 
-        className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${battle.playerRobot.id === activePlayerId ? 'animate-pulse' : ''}`}
-        style={{ 
-            borderBottomColor: getColorHex(battle.playerRobot.color),
-            ...getActiveStyles(battle.playerRobot.id, battle.playerRobot.color)
+      <div
+        className={`bg-slate-900 border-b-4 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+          battle.playerRobot.id === activePlayerId ? "animate-pulse" : ""
+        }`}
+        style={{
+          borderBottomColor: getColorHex(battle.playerRobot.color),
+          ...getActiveStyles(battle.playerRobot.id, battle.playerRobot.color),
         }}
       >
         {getLockInfo(battle.playerRobot.id) && (
-            <div className="absolute top-1 right-1 text-emerald-500">
-                <Lock size={10} />
-                <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
-                    SIGNAL ENCRYPTED<br/>
-                    <span className="text-slate-500 uppercase">Timestamp:</span><br/>
-                    {new Date(getLockInfo(battle.playerRobot.id).lockedAt).toLocaleString()}
-                </div>
+          <div className="absolute top-1 right-1 text-emerald-500">
+            <Lock size={10} />
+            <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
+              SIGNAL ENCRYPTED
+              <br />
+              <span className="text-slate-500 uppercase">Timestamp:</span>
+              <br />
+              {new Date(
+                getLockInfo(battle.playerRobot.id).lockedAt
+              ).toLocaleString()}
             </div>
+          </div>
         )}
-        <div 
+        <div
           className="text-[12px] font-bold tracking-tighter uppercase leading-none mb-1"
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
@@ -78,20 +95,24 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, a
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${enemy.id === activePlayerId ? 'animate-pulse' : ''}`}
-          style={{ 
-              borderBottomColor: getColorHex(enemy.color),
-              ...getActiveStyles(enemy.id, enemy.color)
+          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+            enemy.id === activePlayerId ? "animate-pulse" : ""
+          }`}
+          style={{
+            borderBottomColor: getColorHex(enemy.color),
+            ...getActiveStyles(enemy.id, enemy.color),
           }}
         >
           {getLockInfo(enemy.id) && (
             <div className="absolute top-1 right-1 text-emerald-500">
-                <Lock size={10} />
-                <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
-                    SIGNAL ENCRYPTED<br/>
-                    <span className="text-slate-500 uppercase">Timestamp:</span><br/>
-                    {new Date(getLockInfo(enemy.id).lockedAt).toLocaleString()}
-                </div>
+              <Lock size={10} />
+              <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
+                SIGNAL ENCRYPTED
+                <br />
+                <span className="text-slate-500 uppercase">Timestamp:</span>
+                <br />
+                {new Date(getLockInfo(enemy.id).lockedAt).toLocaleString()}
+              </div>
             </div>
           )}
           <div
