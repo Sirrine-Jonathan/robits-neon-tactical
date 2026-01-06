@@ -99,11 +99,7 @@ export const MainMenuUI: React.FC<{
       <div className="flex flex-col items-center gap-6">
         <button
           onClick={async () => {
-            if (!isAuthenticated) {
-                navigate("/login");
-                return;
-            }
-            // Navigate to Arcade which handles initialization
+            // Navigate to Arcade which handles initialization for both logged-in and guest users
             navigate("/arcade");
           }}
           className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"

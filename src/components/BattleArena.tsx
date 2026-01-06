@@ -65,6 +65,7 @@ const BattleArena: React.FC<{
   history?: any[];
   hasLockedMoves?: boolean;
   playerLockStatus?: any[];
+  onStateChange?: (state: BattleState) => void;
 }> = ({ 
   onQuit, 
   initialBattleState, 
@@ -75,7 +76,8 @@ const BattleArena: React.FC<{
   onStartGame,
   history,
   hasLockedMoves,
-  playerLockStatus
+  playerLockStatus,
+  onStateChange
 }) => {
   const { token, logout, user } = useAuth();
   const navigate = useNavigate();
@@ -85,10 +87,19 @@ const BattleArena: React.FC<{
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
 
-  // We strictly initialize from server-provided state to ensure map integrity.
-  const [battle, setBattle] = useState<BattleState | null>(
+  const [battle, setBattleState] = useState<BattleState | null>(
     initialBattleState || null
   );
+
+  const setBattle = React.useCallback((val: BattleState | ((prev: BattleState | null) => BattleState | null)) => {
+    setBattleState(prev => {
+        const next = typeof val === 'function' ? val(prev) : val;
+        if (next && !isMultiplayer && onStateChange) {
+            onStateChange(next);
+        }
+        return next;
+    });
+  }, [isMultiplayer, onStateChange]);
   
   const [replayIndex, setReplayIndex] = useState<number>(-1);
   
@@ -1044,8 +1055,8 @@ const BattleArena: React.FC<{
               initialScale={1}
               minScale={0.5}
               maxScale={4}
-              centerOnInit={true}
               wheel={{ step: 0.1 }}
+              limitToBounds={false}
             >
               {(utils) => (
                 <>

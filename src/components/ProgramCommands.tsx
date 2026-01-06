@@ -30,21 +30,19 @@ export function ProgramCommands({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
         {/* Current Queue */}
         <div className="lg:col-span-2">
-          <div className="flex items-center justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[60px]">
-            {/* Increased min-height */}
+          <div className="flex items-center justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]">
             {commandQueue.map((cmd) => (
               <button
                 key={cmd.id}
                 onClick={() =>
                   setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
                 }
-                className="h-12 w-12 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500 rounded-md flex items-center justify-center text-white transition-all transform active:scale-90 flex-1" // Increased button size
+                className="h-12 w-12 flex-shrink-0 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500 rounded-md flex items-center justify-center text-white transition-all transform active:scale-90"
               >
                 {cmd.type === CommandType.MOVE_FORWARD && <ArrowUp size={20} />}
                 {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={20} />}
                 {cmd.type === CommandType.TURN_RIGHT && <RotateCw size={20} />}
-                {cmd.type === CommandType.STAY && <Circle size={20} />}{" "}
-                {/* Increased icon size */}
+                {cmd.type === CommandType.STAY && <Circle size={20} />}
               </button>
             ))}
             {Array.from({
@@ -52,7 +50,7 @@ export function ProgramCommands({
             }).map((_, i) => (
               <div
                 key={i}
-                className="h-12 w-12 bg-slate-900/20 border border-dashed border-slate-800 rounded-md" // Increased button size
+                className="h-12 w-12 flex-shrink-0 bg-slate-900/20 border border-dashed border-slate-800 rounded-md"
               />
             ))}
           </div>

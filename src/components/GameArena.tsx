@@ -3,33 +3,125 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../../constants';
+import BattleArena from './BattleArena';
+import { generateBoardElements } from '../game/boardGenerator';
+import { GRID_SIZE } from '../../constants';
+import { Team, Direction, BattleState } from '../../types';
 
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const { token, isAuthenticated } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-        navigate('/login');
-        return;
-    }
-
-    const initializeArcade = async () => {
-        try {
-            const response = await fetch(`${API_BASE_URL}/get-singleplayer-game`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (!response.ok) throw new Error("Failed to initialize arcade session");
-            const data = await response.json();
-            navigate(`/game/${data.gameId}`);
-        } catch (err: any) {
-            setError(err.message);
+    if (isAuthenticated) {
+        const initializeArcade = async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/get-singleplayer-game`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) throw new Error("Failed to initialize arcade session");
+                const data = await response.json();
+                navigate(`/game/${data.gameId}`);
+            } catch (err: any) {
+                setError(err.message);
+            }
+        };
+        initializeArcade();
+    } else {
+        // Guest mode logic: use localStorage
+        const saved = localStorage.getItem('guest_arcade_state');
+        if (saved) {
+            try {
+                setLocalBattle(JSON.parse(saved));
+            } catch (e) {
+                initNewGuestGame();
+            }
+        } else {
+            initNewGuestGame();
         }
-    };
-
-    initializeArcade();
+    }
   }, [isAuthenticated, token, navigate]);
+
+  const initNewGuestGame = () => {
+    const { walls, coins, hazards } = generateBoardElements();
+    const newState: BattleState = {
+        gridSize: GRID_SIZE,
+        turn: Team.PLAYER,
+        phase: "PROGRAMMING",
+        isThinking: false,
+        walls,
+        coins,
+        hazards,
+        turnCount: 1,
+        playerRobot: {
+            id: "guest-player",
+            team: Team.PLAYER,
+            name: "GUEST_OP",
+            position: { x: 0, y: 0 },
+            facing: Direction.SOUTH,
+            coins: 0,
+            currentHp: 100,
+            maxHp: 100,
+            color: "cyan",
+            skipCommandFlag: false,
+        },
+        enemies: [
+            {
+                id: "bot-1",
+                team: Team.ENEMY,
+                name: "SIGMA",
+                position: { x: GRID_SIZE - 1, y: 0 },
+                facing: Direction.SOUTH,
+                coins: 0,
+                currentHp: 100,
+                maxHp: 100,
+                color: "fuchsia",
+                skipCommandFlag: false,
+            },
+            {
+                id: "bot-2",
+                team: Team.ENEMY,
+                name: "OMEGA",
+                position: { x: 0, y: GRID_SIZE - 1 },
+                facing: Direction.NORTH,
+                coins: 0,
+                currentHp: 100,
+                maxHp: 100,
+                color: "orange",
+                skipCommandFlag: false,
+            },
+            {
+                id: "bot-3",
+                team: Team.ENEMY,
+                name: "DELTA",
+                position: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
+                facing: Direction.NORTH,
+                coins: 0,
+                currentHp: 100,
+                maxHp: 100,
+                color: "purple",
+                skipCommandFlag: false,
+            },
+        ],
+    };
+    setLocalBattle(newState);
+    localStorage.setItem('guest_arcade_state', JSON.stringify(newState));
+  };
+
+  const handleQuit = () => navigate('/');
+
+  if (isAuthenticated) {
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-rajdhani">
+          <div className="text-center animate-pulse">
+              <h2 className="text-2xl font-orbitron font-black tracking-widest uppercase">Initializing Persistent Session</h2>
+              <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
+          </div>
+        </div>
+      );
+  }
 
   if (error) {
       return (
@@ -42,12 +134,16 @@ const GameArena: React.FC = () => {
       );
   }
 
+  if (!localBattle) return null;
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-rajdhani">
-      <div className="text-center animate-pulse">
-          <h2 className="text-2xl font-orbitron font-black tracking-widest uppercase">Initializing Persistent Session</h2>
-          <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
-      </div>
+    <div className="min-h-screen text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
+      <BattleArena 
+        onQuit={handleQuit} 
+        initialBattleState={localBattle} 
+        isMultiplayer={false}
+        onStateChange={(state) => localStorage.setItem('guest_arcade_state', JSON.stringify(state))}
+      />
     </div>
   );
 };
