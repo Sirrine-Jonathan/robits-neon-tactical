@@ -36,7 +36,7 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
         if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
             const maxMoves = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
             for (let i = 0; i < maxMoves; i++) {
-                const delta = DIRECTIONS[hazard.dir];
+                const delta = DIRECTIONS[hazard.dir!] || DIRECTIONS[0];
                 const cTarget = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
                 if (cTarget.x >= 0 && cTarget.x < GRID_SIZE && cTarget.y >= 0 && cTarget.y < GRID_SIZE &&
                     !walls.some(w => isSamePos(w, cTarget)) && !isOccupiedByAnother(cTarget, robot.id, allRobots)) {
