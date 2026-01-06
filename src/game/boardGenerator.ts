@@ -21,40 +21,47 @@ export const generateBoardElements = (isTest: boolean = false) => {
       robotStarts.some((rs) => isSamePos(rs, p));
 
     if (isTest) {
-        // --- DETERMINISTIC TEST BOARD LAYOUT ---
-        // ROW 1: Movement & Instant Hazards
+        // --- HIGH-ISOLATION DETERMINISTIC TEST BOARD ---
+        // Each test case gets its own dedicated row to prevent cross-interference.
+        
+        // ROW 1: Conveyor Chain (South Chain)
+        // (0,1)S -> (0,2)S -> (0,3)E -> (1,3)S -> (1,4)
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
         hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
 
-        hazards.push({ type: "SLICK", pos: { x: 2, y: 1 } });
-        hazards.push({ type: "WARP", pos: { x: 5, y: 3 }, targetPos: { x: 5, y: 7 } });
-        hazards.push({ type: "WARP", pos: { x: 5, y: 7 }, targetPos: { x: 5, y: 3 } });
-        hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
-        
-        // ROW 3: Orientation Hazards
-        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 3 }, clockwise: true });
-        hazards.push({ type: "ROTATOR", pos: { x: 7, y: 3 }, clockwise: false });
-        hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 3 } });
-        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
+        // ROW 2: Oil Slick
+        hazards.push({ type: "SLICK", pos: { x: 2, y: 2 } });
 
-        // ROW 4: Conveyor Interactions
-        hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 4 }, dir: Direction.EAST });
-        hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 4 }, dir: Direction.EAST });
+        // ROW 3: Warp Nodes (Isolated at x=10)
+        hazards.push({ type: "WARP", pos: { x: 10, y: 3 }, targetPos: { x: 10, y: 7 } });
+        hazards.push({ type: "WARP", pos: { x: 10, y: 7 }, targetPos: { x: 10, y: 3 } });
 
-        // ROW 5: Interaction
-        hazards.push({ type: "MAGNET", pos: { x: 5, y: 5 } });
+        // ROW 4: System Shock
+        hazards.push({ type: "SHOCK", pos: { x: 4, y: 4 } });
 
-        // ROW 6: Displacement
-        hazards.push({ type: "PUSHER", pos: { x: 4, y: 6 }, dir: Direction.SOUTH });
-        hazards.push({ type: "PUSHER", pos: { x: 5, y: 6 }, dir: Direction.NORTH });
+        // ROW 5: Rotators (Isolated at y=5)
+        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 5 }, clockwise: true });
+        hazards.push({ type: "ROTATOR", pos: { x: 7, y: 5 }, clockwise: false });
 
-        // ROW 7: Spawners
-        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 7 }, interval: 2 });
+        // ROW 6: Magnets (Isolated at y=6)
+        hazards.push({ type: "MAGNET", pos: { x: 5, y: 6 } });
+
+        // ROW 8: Express -> Standard Chain (Velocity test)
+        // EXPRESS (0,8)E -> (2,8) -> STANDARD (2,8)E -> (3,8)
+        hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
+        hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 8 }, dir: Direction.EAST });
+
+        // ROW 9: Scrambler
+        hazards.push({ type: "SCRAMBLER", pos: { x: 1, y: 9 } });
+
+        // Static Elements
+        walls.push({ x: 11, y: 11 }); // One far-away wall
+        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 2 });
 
         return { 
-            walls: [], 
+            walls, 
             coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], 
             hazards 
         };
@@ -123,7 +130,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
       }
     }
 
-    // 4. Fill remaining empty spots with random hazards (ensure everything is populated)
+    // 4. Fill remaining empty spots with random hazards
     for (let x = 0; x < GRID_SIZE; x++) {
       for (let y = 0; y < GRID_SIZE; y++) {
         const pos = { x, y };

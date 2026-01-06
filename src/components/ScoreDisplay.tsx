@@ -95,7 +95,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-2 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+          className={`bg-slate-900 border-b-4 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
             enemy.id === activePlayerId ? "animate-pulse" : ""
           }`}
           style={{
