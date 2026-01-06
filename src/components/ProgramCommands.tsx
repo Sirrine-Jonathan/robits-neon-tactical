@@ -17,27 +17,27 @@ export function ProgramCommands({
           Tactical Planning: Turn {battle.turnCount}
         </div>
         {commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
-            <button 
-                onClick={() => setCommandQueue([])}
-                className="text-[9px] font-black text-rose-500 hover:text-rose-400 transition-colors uppercase tracking-widest flex items-center gap-1 group"
-            >
-                <div className="w-1.5 h-1.5 rounded-full bg-rose-500 group-hover:animate-ping" />
-                Clear Buffer
-            </button>
+          <button
+            onClick={() => setCommandQueue([])}
+            className="text-[9px] font-black text-rose-500 hover:text-rose-400 transition-colors uppercase tracking-widest flex items-center gap-1 group"
+          >
+            <div className="w-1.5 h-1.5 rounded-full bg-rose-500 group-hover:animate-ping" />
+            Clear Buffer
+          </button>
         )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
         {/* Current Queue */}
         <div className="lg:col-span-2">
-          <div className="flex items-center justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]">
+          <div className="flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]">
             {commandQueue.map((cmd) => (
               <button
                 key={cmd.id}
                 onClick={() =>
                   setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
                 }
-                className="h-12 w-12 flex-shrink-0 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500 rounded-md flex items-center justify-center text-white transition-all transform active:scale-90"
+                className="flex-1 min-h-full flex-shrink-0 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500 rounded-md flex items-center justify-center text-white transition-all transform active:scale-90"
               >
                 {cmd.type === CommandType.MOVE_FORWARD && <ArrowUp size={20} />}
                 {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={20} />}
@@ -50,7 +50,7 @@ export function ProgramCommands({
             }).map((_, i) => (
               <div
                 key={i}
-                className="h-12 w-12 flex-shrink-0 bg-slate-900/20 border border-dashed border-slate-800 rounded-md"
+                className="flex-1 flex-shrink-0 bg-slate-900/20 border border-dashed border-slate-800 rounded-md"
               />
             ))}
           </div>
@@ -118,12 +118,16 @@ export function ProgramCommands({
         </div>
       </div>
       {battle.phase === "ENVIRONMENT" && (
-          <div className="absolute top-0 left-0 w-full h-full bg-slate-900/90 flex items-center justify-center rounded-xl z-10 border border-fuchsia-500/30">
-              <div className="text-center animate-pulse">
-                  <div className="text-fuchsia-400 font-black tracking-widest uppercase text-sm mb-1">SIGNAL LOCKED</div>
-                  <div className="text-slate-500 text-[10px] uppercase">Waiting for other operators to transmit...</div>
-              </div>
+        <div className="absolute top-0 left-0 w-full h-full bg-slate-900/90 flex items-center justify-center rounded-xl z-10 border border-fuchsia-500/30">
+          <div className="text-center animate-pulse">
+            <div className="text-fuchsia-400 font-black tracking-widest uppercase text-sm mb-1">
+              SIGNAL LOCKED
+            </div>
+            <div className="text-slate-500 text-[10px] uppercase">
+              Waiting for other operators to transmit...
+            </div>
           </div>
+        </div>
       )}
     </div>
   );

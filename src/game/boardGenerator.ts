@@ -7,11 +7,22 @@ export const generateBoardElements = (isTest: boolean = false) => {
     const coins: Position[] = [];
     const hazards: Hazard[] = [];
 
+    const robotStarts: Position[] = [
+      { x: 0, y: 0 },
+      { x: GRID_SIZE - 1, y: 0 },
+      { x: 0, y: GRID_SIZE - 1 },
+      { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
+    ];
+
+    const occupied = (p: Position) =>
+      walls.some((w) => isSamePos(w, p)) ||
+      coins.some((c) => isSamePos(c, p)) ||
+      hazards.some((h) => isSamePos(h.pos, p)) ||
+      robotStarts.some((rs) => isSamePos(rs, p));
+
     if (isTest) {
-        // --- DETERMINISTIC TEST BOARD LAYOUT (One hazard per tile) ---
-        
+        // --- DETERMINISTIC TEST BOARD LAYOUT ---
         // ROW 1: Movement & Instant Hazards
-        // Conveyor chain: (0,1)S -> (0,2)S -> (0,3)E -> (1,3)S -> (1,4)
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
@@ -21,16 +32,14 @@ export const generateBoardElements = (isTest: boolean = false) => {
         hazards.push({ type: "WARP", pos: { x: 5, y: 3 }, targetPos: { x: 5, y: 7 } });
         hazards.push({ type: "WARP", pos: { x: 5, y: 7 }, targetPos: { x: 5, y: 3 } });
         hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
-        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
-
+        
         // ROW 3: Orientation Hazards
         hazards.push({ type: "ROTATOR", pos: { x: 6, y: 3 }, clockwise: true });
         hazards.push({ type: "ROTATOR", pos: { x: 7, y: 3 }, clockwise: false });
         hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 3 } });
-        hazards.push({ type: "ROTATOR", pos: { x: 9, y: 3 }, clockwise: true });
+        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
 
         // ROW 4: Conveyor Interactions
-        // EXPRESS (0,4)E moves 2 tiles to (2,4) -> STANDARD (2,4)E moves 1 tile to (3,4)
         hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 4 }, dir: Direction.EAST });
         hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 4 }, dir: Direction.EAST });
 
@@ -52,29 +61,19 @@ export const generateBoardElements = (isTest: boolean = false) => {
     }
 
     // --- STANDARD RANDOM BOARD LOGIC ---
-    const robotStarts: Position[] = [
-      { x: 0, y: 0 },
-      { x: GRID_SIZE - 1, y: 0 },
-      { x: 0, y: GRID_SIZE - 1 },
-      { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-    ];
-
-    const occupied = (p: Position) =>
-      walls.some((w) => isSamePos(w, p)) ||
-      coins.some((c) => isSamePos(c, p)) ||
-      hazards.some((h) => isSamePos(h.pos, p)) ||
-      robotStarts.some((rs) => isSamePos(rs, p));
-
+    // 1. Walls
     for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
       const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
       if (!occupied(pos)) walls.push(pos);
     }
 
+    // 2. Initial Coins
     while (coins.length < 12) {
       const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
       if (!occupied(pos)) coins.push(pos);
     }
 
+    // 3. Hand-placed Hazards
     const addHazards = (type: Hazard["type"], count: number, extraPropsFactory: () => Partial<Hazard>) => {
       let added = 0; let attempts = 0;
       while (added < count && attempts < 200) {
@@ -114,12 +113,27 @@ export const generateBoardElements = (isTest: boolean = false) => {
         magnetAttempts++;
     }
 
+    // Warps
     for (let i = 0; i < 3; i++) {
       const p1 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
       const p2 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
       if (!occupied(p1) && !occupied(p2)) {
         hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
         hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
+      }
+    }
+
+    // 4. Fill remaining empty spots with random hazards (ensure everything is populated)
+    for (let x = 0; x < GRID_SIZE; x++) {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        const pos = { x, y };
+        if (!occupied(pos)) {
+          const rand = Math.random();
+          if (rand < 0.2) hazards.push({ type: "CONVEYOR", pos, dir: Math.floor(Math.random() * 4) as Direction });
+          else if (rand < 0.3) hazards.push({ type: "ROTATOR", pos, clockwise: Math.random() > 0.5 });
+          else if (rand < 0.35) hazards.push({ type: "SLICK", pos });
+          else if (rand < 0.4) hazards.push({ type: "SHOCK", pos });
+        }
       }
     }
 
