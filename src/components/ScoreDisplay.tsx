@@ -23,6 +23,15 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, a
     return playerLockStatus?.find(s => s.playerId === robotId);
   };
 
+  const getRobotSymbol = (name: string) => {
+    const n = name.toUpperCase();
+    if (n === "SIGMA") return "Σ";
+    if (n === "OMEGA") return "Ω";
+    if (n === "DELTA") return "Δ";
+    if (n === "ALPHA") return "α";
+    return name.charAt(0).toUpperCase();
+  };
+
   const getActiveStyles = (robotId: string, color: string) => {
     if (robotId !== activePlayerId) return {};
     const hex = getColorHex(color);
@@ -58,7 +67,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, a
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
           <span className="font-orbitron text-[13px] mr-1">
-            {battle.playerRobot.name.charAt(0).toUpperCase()}
+            {getRobotSymbol(battle.playerRobot.name)}
           </span>
           {battle.playerRobot.name}
         </div>
@@ -90,7 +99,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({ battle, playerLockStatus, a
             style={{ color: getColorHex(enemy.color) }}
           >
             <span className="font-orbitron text-[13px] mr-1">
-              {enemy.name.charAt(0).toUpperCase()}
+              {getRobotSymbol(enemy.name)}
             </span>
             {enemy.name}
           </div>

@@ -90,13 +90,43 @@ const BattleArena: React.FC<{
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
 
+  // Track cumulative degrees for smooth visual rotations
+  const [robotVisualDegrees, setRobotVisualDegrees] = useState<Record<string, number>>({});
+
   const [battle, setBattleState] = useState<BattleState | null>(
     initialBattleState || null
   );
 
+  // Helper to calculate the shortest rotation to a new facing
+  const updateVisualDegrees = (robotId: string, newFacing: number) => {
+    setRobotVisualDegrees(prev => {
+        const currentDeg = prev[robotId] || 0;
+        const currentFacing = ((currentDeg % 360) + 360) % 360 / 90;
+        
+        let diff = newFacing - currentFacing;
+        // Normalize diff to -2 to 2 range
+        if (diff > 2) diff -= 4;
+        if (diff < -2) diff += 4;
+        
+        return {
+            ...prev,
+            [robotId]: currentDeg + (diff * 90)
+        };
+    });
+  };
+
   const setBattle = React.useCallback((val: BattleState | ((prev: BattleState | null) => BattleState | null)) => {
     setBattleState(prev => {
         const next = typeof val === 'function' ? val(prev) : val;
+        if (next && prev) {
+            // Update visual degrees for all robots if facing changed
+            [next.playerRobot, ...next.enemies].forEach(r => {
+                const prevRobot = [prev.playerRobot, ...prev.enemies].find(pr => pr.id === r.id);
+                if (prevRobot && prevRobot.facing !== r.facing) {
+                    updateVisualDegrees(r.id, r.facing);
+                }
+            });
+        }
         if (next && !isMultiplayer && onStateChange) {
             onStateChange(next);
         }
@@ -109,6 +139,17 @@ const BattleArena: React.FC<{
   // Use Refs for synchronization logic to avoid stale closures during async playback
   const lastProcessedTurnRef = React.useRef<number>(initialBattleState?.turnCount || 0);
   const isReplayingRef = React.useRef<boolean>(false);
+
+  const getRobotSymbol = (robot: RobotState) => {
+    // If it's a bot (identifiable by specific names or null userId), use Greek symbols
+    const name = robot.name.toUpperCase();
+    if (name === "SIGMA") return "Σ";
+    if (name === "OMEGA") return "Ω";
+    if (name === "DELTA") return "Δ";
+    if (name === "ALPHA") return "α";
+    // Otherwise return first initial
+    return robot.name.charAt(0).toUpperCase();
+  };
 
   const playTurnExecution = async (log: any[], finalState: BattleState) => {
     isReplayingRef.current = true;
@@ -565,16 +606,37 @@ const BattleArena: React.FC<{
                               {isCoin && <Coins size="50%" className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" />}
                               {hazard && <div className="opacity-70 flex items-center justify-center w-full h-full">{getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, clockwise: hazard.clockwise }, battle.turnCount)}</div>}
                               {isPlayer && (
-                                <div data-testid={`robot-${battle.playerRobot.id}`} className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200" style={{ transform: `translate(-50%, -50%) rotate(${battle.playerRobot.facing * 90}deg)` }}>
-                                  <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: battle.playerRobot.color === "cyan" ? "#06b6d4" : battle.playerRobot.color === "fuchsia" ? "#e879f9" : battle.playerRobot.color === "orange" ? "#fb923c" : battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))" }}>
-                                    <span className="text-slate-950 font-black font-orbitron text-lg lg:text-xl flex items-center justify-center" style={{ transform: `rotate(-${battle.playerRobot.facing * 90}deg)` }}>{battle.playerRobot.name.charAt(0).toUpperCase()}</span>
+                                <div
+                                  data-testid={`robot-${battle.playerRobot.id}`}
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
+                                  style={{
+                                    transform: `translate(-50%, -50%) rotate(${
+                                      robotVisualDegrees[battle.playerRobot.id] || (battle.playerRobot.facing * 90)
+                                    }deg)`,
+                                  }}
+                                >
+                                  <div
+                                    className="w-full h-full flex items-center justify-center"
+                                    style={{
+                                      backgroundColor: battle.playerRobot.color === "cyan" ? "#06b6d4" : battle.playerRobot.color === "fuchsia" ? "#e879f9" : battle.playerRobot.color === "orange" ? "#fb923c" : battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))" }}>
+                                    <span className="text-slate-950 font-black font-orbitron text-lg lg:text-xl flex items-center justify-center" style={{ transform: `rotate(-${robotVisualDegrees[battle.playerRobot.id] || (battle.playerRobot.facing * 90)}deg)` }}>{getRobotSymbol(battle.playerRobot)}</span>
                                   </div>
                                 </div>
                               )}
                               {enemyRobot && (
-                                <div data-testid={`robot-${enemyRobot.id}`} className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200" style={{ transform: `translate(-50%, -50%) rotate(${enemyRobot.facing * 90}deg)` }}>
-                                  <div className={`w-full h-full flex items-center justify-center`} style={{ backgroundColor: enemyRobot.color === "cyan" ? "#06b6d4" : enemyRobot.color === "fuchsia" ? "#e879f9" : enemyRobot.color === "orange" ? "#fb923c" : enemyRobot.color === "purple" ? "#a855f7" : enemyRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))" }}>
-                                    <span className="text-white font-black font-orbitron text-sm lg:text-lg flex items-center justify-center" style={{ transform: `rotate(-${enemyRobot.facing * 90}deg)` }}>{enemyRobot.name.charAt(0).toUpperCase()}</span>
+                                <div
+                                  data-testid={`robot-${enemyRobot.id}`}
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
+                                  style={{
+                                    transform: `translate(-50%, -50%) rotate(${
+                                      robotVisualDegrees[enemyRobot.id] || (enemyRobot.facing * 90)
+                                    }deg)`,
+                                  }}
+                                >
+                                  <div
+                                    className={`w-full h-full flex items-center justify-center`}
+                                    style={{ backgroundColor: enemyRobot.color === "cyan" ? "#06b6d4" : enemyRobot.color === "fuchsia" ? "#e879f9" : enemyRobot.color === "orange" ? "#fb923c" : enemyRobot.color === "purple" ? "#a855f7" : enemyRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))" }}>
+                                    <span className="text-white font-black font-orbitron text-sm lg:text-lg flex items-center justify-center" style={{ transform: `rotate(-${robotVisualDegrees[enemyRobot.id] || (enemyRobot.facing * 90)}deg)` }}>{getRobotSymbol(enemyRobot)}</span>
                                   </div>
                                 </div>
                               )}

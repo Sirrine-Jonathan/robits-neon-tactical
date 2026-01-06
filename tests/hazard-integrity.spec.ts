@@ -62,27 +62,29 @@ test.describe('Hazard Integrity', () => {
   });
 
   test('should execute end-of-turn rotator correctly', async ({ page }) => {
-    // 1. Turn 1: Program 7 moves to reach (6,0)
-    await page.getByRole('button', { name: 'LEFT' }).click(); // 1: E
-    for(let i=0; i<6; i++) await page.getByRole('button', { name: 'MOVE' }).click(); // 2-7: Move to (6,0)
+    // CW Rotator at (9,3)
+    await page.getByRole('button', { name: 'LEFT' }).click(); // E
+    for(let i=0; i<6; i++) await page.getByRole('button', { name: 'MOVE' }).click(); // (6,0)
     await page.getByRole('button', { name: 'EXECUTE' }).click(); 
     await expect(page.getByText('Tactical Planning: Turn 2')).toBeVisible({ timeout: 15000 });
 
-    // 2. Turn 2: Get to (6,3) ROTATOR
-    await page.getByRole('button', { name: 'RIGHT' }).click(); // 1: face S
-    await page.getByRole('button', { name: 'MOVE' }).click(); // 2: (6,1)
-    await page.getByRole('button', { name: 'MOVE' }).click(); // 3: (6,2)
-    await page.getByRole('button', { name: 'MOVE' }).click(); // 4: (6,3) ROTATOR CW
-    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'STAY' }).click(); // 5-7
+    // T2: face E, 3 moves to (9,0), face S, 3 moves to (9,3)
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (7,0)
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (8,0)
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (9,0)
+    await page.getByRole('button', { name: 'RIGHT' }).click(); // face S
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (9,1)
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (9,2)
+    await page.getByRole('button', { name: 'MOVE' }).click(); // (9,3) ROTATOR CW
     await page.getByRole('button', { name: 'EXECUTE' }).click();
     await expect(page.getByText('Tactical Planning: Turn 3')).toBeVisible({ timeout: 15000 });
     
-    // 3. Facing WEST (3). Turn 3: MOVE should go to (5,3)
-    await page.getByRole('button', { name: 'MOVE' }).click(); // 1: (5,3)
-    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'STAY' }).click(); // 2-7
+    // Facing WEST (3). Turn 3: MOVE should go to (8,3)
+    await page.getByRole('button', { name: 'MOVE' }).click(); 
+    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'STAY' }).click();
     await page.getByRole('button', { name: 'EXECUTE' }).click();
     await expect(page.getByText('Tactical Planning: Turn 4')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('[data-testid="pos-guest-player"]')).toHaveText('[5,3]');
+    await expect(page.locator('[data-testid="pos-guest-player"]')).toHaveText('[8,3]');
   });
 
   test('should execute magnet pull correctly', async ({ page }) => {
