@@ -8,6 +8,8 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    # SECURITY GUARD: Only run on PRs from the same repository (prevents fork-based secret extraction)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -21,9 +23,10 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps chromium
     - name: Run Playwright tests
+      # Only run if the database secret is available
+      if: "${{ secrets.NETLIFY_DATABASE_URL != '' }}"
       run: npx playwright test
       env:
-        # These are needed for the Netlify dev server to start correctly in CI
         NETLIFY_DATABASE_URL: ${{ secrets.NETLIFY_DATABASE_URL }}
         JWT_SECRET: ${{ secrets.JWT_SECRET }}
     - uses: actions/upload-artifact@v4
