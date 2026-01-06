@@ -28,6 +28,7 @@
         "npm:drizzle-orm@~0.45.1",
         "npm:jsonwebtoken@^9.0.3",
         "npm:lucide-react@0.562",
+        "npm:netlify-cli@^23.13.1",
         "npm:node-fetch@^3.3.2",
         "npm:react-dom@^19.2.3",
         "npm:react-router-dom@^7.11.0",

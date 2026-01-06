@@ -307,39 +307,41 @@ const BattleArena: React.FC<{
         });
     };
 
+    // Aligned Sequential Execution: Each robot finishes ALL moves before the next one starts
     const allRobots = [pRobot, ...enemies];
 
-    for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
-        for (const robot of allRobots) {
-            const cmdType = robot.team === Team.PLAYER ? commandQueue[m]?.type : aiSequences[robot.id]?.[m];
-            if (!cmdType) continue;
+    for (const robot of allRobots) {
+        if (allRobots.some(r => r.coins >= COINS_TO_WIN)) break;
 
-            // Handle skipCommandFlag exactly like processRobotMove (which handles it for MOVE_FORWARD)
-            // But we need to handle it for TURN and STAY as well here.
+        const robotMoves = robot.team === Team.PLAYER ? commandQueue : aiSequences[robot.id]?.map(type => ({ id: Math.random().toString(36), type })) || [];
+
+        for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
+            const cmd = robotMoves[m];
+            if (!cmd) continue;
+
             if (robot.skipCommandFlag) {
                 robot.skipCommandFlag = false;
                 pushLocalSnapshot("Skipped", robot.id, "SKIP");
                 continue;
             }
 
-            if (cmdType === CommandType.TURN_LEFT) {
+            if (cmd.type === CommandType.TURN_LEFT) {
                 robot.facing = (robot.facing + 3) % 4;
-                pushLocalSnapshot("Turned Left", robot.id, cmdType);
-            } else if (cmdType === CommandType.TURN_RIGHT) {
+                pushLocalSnapshot("Turned Left", robot.id, cmd.type);
+            } else if (cmd.type === CommandType.TURN_RIGHT) {
                 robot.facing = (robot.facing + 1) % 4;
-                pushLocalSnapshot("Turned Right", robot.id, cmdType);
-            } else if (cmdType === CommandType.MOVE_FORWARD) {
+                pushLocalSnapshot("Turned Right", robot.id, cmd.type);
+            } else if (cmd.type === CommandType.MOVE_FORWARD) {
                 const delta = DIRECTIONS[robot.facing];
                 processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
                     walls: battle.walls, hazards: currentHazards, allRobots, coins: currentCoins, isTest
                 }, pushLocalSnapshot);
-            } else if (cmdType === CommandType.STAY) {
-                pushLocalSnapshot("Stayed", robot.id, cmdType);
+            } else if (cmd.type === CommandType.STAY) {
+                pushLocalSnapshot("Stayed", robot.id, cmd.type);
             }
 
             if (allRobots.some(r => r.coins >= COINS_TO_WIN)) break;
         }
-        if (allRobots.some(r => r.coins >= COINS_TO_WIN)) break;
     }
 
     if (!allRobots.some(r => r.coins >= COINS_TO_WIN)) {
@@ -457,6 +459,10 @@ const BattleArena: React.FC<{
         );
       case "ROTATOR":
       case "ROTATOR_CW":
+        // Check for specific clockwise property if generic type
+        if (type === "ROTATOR" && extra?.clockwise === false) {
+            return <RefreshCcw size={size} className="text-fuchsia-500" />;
+        }
         return <RefreshCw size={size} className="text-fuchsia-500" />;
       case "ROTATOR_CCW":
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
@@ -557,7 +563,7 @@ const BattleArena: React.FC<{
                             <div key={i} onClick={() => handleTileClick(pos)} className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}>
                               {isWall && <BrickWall size="70%" className="text-slate-400 fill-slate-800/50" />}
                               {isCoin && <Coins size="50%" className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" />}
-                              {hazard && <div className="opacity-70 flex items-center justify-center w-full h-full">{getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, }, battle.turnCount)}</div>}
+                              {hazard && <div className="opacity-70 flex items-center justify-center w-full h-full">{getHazardIcon(hazard.type, hazard.dir, { interval: hazard.interval, clockwise: hazard.clockwise }, battle.turnCount)}</div>}
                               {isPlayer && (
                                 <div data-testid={`robot-${battle.playerRobot.id}`} className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-200" style={{ transform: `translate(-50%, -50%) rotate(${battle.playerRobot.facing * 90}deg)` }}>
                                   <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: battle.playerRobot.color === "cyan" ? "#06b6d4" : battle.playerRobot.color === "fuchsia" ? "#e879f9" : battle.playerRobot.color === "orange" ? "#fb923c" : battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color, borderRadius: "50% 50% 15% 15%", clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)", filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))" }}>

@@ -8,39 +8,36 @@ export const generateBoardElements = (isTest: boolean = false) => {
     const hazards: Hazard[] = [];
 
     if (isTest) {
-        // --- DETERMINISTIC TEST BOARD LAYOUT ---
-        // Row 0: Free of hazards (y=0)
+        // --- DETERMINISTIC TEST BOARD LAYOUT (One hazard per tile) ---
         
-        // Conveyor Chain (Row 1 starts at x=0, y=1)
+        // ROW 1: Movement & Instant Hazards
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
         hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
         hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
 
-        // Immediate Hazards (Row 1, starting after conveyor chain area)
         hazards.push({ type: "SLICK", pos: { x: 2, y: 1 } });
         hazards.push({ type: "WARP", pos: { x: 3, y: 1 }, targetPos: { x: 3, y: 7 } });
         hazards.push({ type: "WARP", pos: { x: 3, y: 7 }, targetPos: { x: 3, y: 1 } });
         hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
 
-        // Turn-Based Hazards (Execution Order) - MOVED to x=7+ to prevent Magnet pull at x=5
-        hazards.push({ type: "MAGNET", pos: { x: 8, y: 1 } });
-        hazards.push({ type: "ROTATOR", pos: { x: 9, y: 1 }, clockwise: true });
-        hazards.push({ type: "ROTATOR", pos: { x: 10, y: 1 }, clockwise: false });
-        hazards.push({ type: "SCRAMBLER", pos: { x: 11, y: 1 } });
-        
-        // Pushers (moved to row 3 to avoid row 1 clutter)
-        hazards.push({ type: "PUSHER", pos: { x: 0, y: 5 }, dir: Direction.NORTH });
-        hazards.push({ type: "PUSHER", pos: { x: 1, y: 5 }, dir: Direction.EAST });
-        hazards.push({ type: "PUSHER", pos: { x: 2, y: 5 }, dir: Direction.SOUTH });
+        // ROW 3: Orientation Hazards
+        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 3 }, clockwise: true });
+        hazards.push({ type: "ROTATOR", pos: { x: 7, y: 3 }, clockwise: false });
+        hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 3 } });
 
-        // Spawners and initial coins
-        hazards.push({ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 2 });
-        hazards.push({ type: "COIN_SPAWNER", pos: { x: 6, y: 5 }, interval: 2 });
-        coins.push({ x: 5, y: 0 });
-        coins.push({ x: 6, y: 0 });
+        // ROW 5: Displacement & Pulls
+        hazards.push({ type: "PUSHER", pos: { x: 1, y: 5 }, dir: Direction.SOUTH });
+        hazards.push({ type: "MAGNET", pos: { x: 5, y: 5 } });
 
-        return { walls, coins, hazards };
+        // ROW 7: Spawners
+        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 7 }, interval: 2 });
+
+        return { 
+            walls: [], 
+            coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], 
+            hazards 
+        };
     }
 
     // --- STANDARD RANDOM BOARD LOGIC ---
@@ -87,7 +84,24 @@ export const generateBoardElements = (isTest: boolean = false) => {
     addHazards("SLICK", 8, () => ({}));
     addHazards("SHOCK", 6, () => ({}));
     addHazards("SCRAMBLER", 6, () => ({}));
-    addHazards("MAGNET", 4, () => ({}));
+    
+    const isTooCloseToAnotherMagnet = (pos: Position) => {
+        return hazards.some(h => h.type === "MAGNET" && 
+            Math.abs(h.pos.x - pos.x) <= 3 && 
+            Math.abs(h.pos.y - pos.y) <= 3
+        );
+    };
+
+    let magnetsAdded = 0;
+    let magnetAttempts = 0;
+    while (magnetsAdded < 4 && magnetAttempts < 200) {
+        const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+        if (!occupied(pos) && !isTooCloseToAnotherMagnet(pos)) {
+            hazards.push({ type: "MAGNET", pos });
+            magnetsAdded++;
+        }
+        magnetAttempts++;
+    }
 
     for (let i = 0; i < 3; i++) {
       const p1 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };

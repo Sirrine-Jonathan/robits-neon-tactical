@@ -52,10 +52,12 @@ export function processRobotMove(
     const inBounds = nextPos.x >= 0 && nextPos.x < GRID_SIZE && nextPos.y >= 0 && nextPos.y < GRID_SIZE;
 
     if (!inBounds || isWall || isOccupied) {
+        console.log(`[RULES] Move BLOCKED for ${robot.name}: target ${nextPos.x},${nextPos.y}. InBounds: ${inBounds}, Wall: ${isWall}, Occupied: ${isOccupied}`);
         return { success: false, collected: 0 };
     }
 
     robot.position = nextPos;
+    console.log(`[RULES] ${robot.name} moved to ${robot.position.x},${robot.position.y}`);
     onSnapshot(`Moved to ${robot.position.x},${robot.position.y}`, robot.id, "MOVE");
 
     // 2. Instant Hazards Recursive Loop (Conveyor, Slick, Warp)
@@ -66,6 +68,7 @@ export function processRobotMove(
         const hazard = hazards.find(h => isSamePos(h.pos, robot.position));
         if (!hazard) break;
 
+        console.log(`[RULES] ${robot.name} triggered ${hazard.type} at ${robot.position.x},${robot.position.y}`);
         let movedThisCycle = false;
 
         if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
@@ -77,6 +80,7 @@ export function processRobotMove(
                     !walls.some(w => isSamePos(w, cTarget)) && !isOccupiedByAnother(cTarget, robot.id, allRobots)) {
                     robot.position = cTarget;
                     movedThisCycle = true;
+                    console.log(`[RULES] Conveyor slide to ${robot.position.x},${robot.position.y}`);
                     onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
                 } else break;
             }
@@ -87,6 +91,7 @@ export function processRobotMove(
                 !walls.some(w => isSamePos(w, sTarget)) && !isOccupiedByAnother(sTarget, robot.id, allRobots)) {
                 robot.position = sTarget;
                 movedThisCycle = true;
+                console.log(`[RULES] Slick slide to ${robot.position.x},${robot.position.y}`);
                 onSnapshot(`Oil Slide`, robot.id, "SLICK");
             }
         } else if (hazard.type === "WARP") {
@@ -97,6 +102,7 @@ export function processRobotMove(
                 const destination = isTest ? availableWarps[0] : availableWarps[Math.floor(Math.random() * availableWarps.length)];
                 robot.position = { ...destination.pos };
                 movedThisCycle = true;
+                console.log(`[RULES] Warp to ${robot.position.x},${robot.position.y}`);
                 onSnapshot(`Teleported`, robot.id, "WARP");
                 break; // Consumption: Stop evaluation for this move cycle after warping
             }
@@ -127,6 +133,7 @@ export function processRobotMove(
 
 /**
  * Handles end-of-turn global and positional hazards.
+ * Order: 1. Pushers, 2. Rotators, 3. Scramblers, 4. Magnets, 5. Spawners
  */
 export function applyEndOfTurnRules(
     robots: RobotState[],
@@ -141,12 +148,49 @@ export function applyEndOfTurnRules(
 ) {
     const { walls, hazards, turnCount, coins, isTest } = gameState;
 
-    // 1. Magnet Pulls (Global)
+    // 1. Pushers
+    for (const robot of robots) {
+        const h = hazards.find(h => isSamePos(h.pos, robot.position) && h.type === "PUSHER");
+        if (h) {
+            const delta = DIRECTIONS[h.dir!];
+            const pTarget = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
+            if (pTarget.x >= 0 && pTarget.x < GRID_SIZE && pTarget.y >= 0 && pTarget.y < GRID_SIZE &&
+                !walls.some(w => isSamePos(w, pTarget)) && !robots.some(r => isSamePos(r.position, pTarget))) {
+                robot.position = pTarget;
+                onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER");
+            }
+        }
+    }
+
+    // 2. Rotators
+    for (const robot of robots) {
+        const h = hazards.find(h => isSamePos(h.pos, robot.position) && (h.type === "ROTATOR" || h.type === "ROTATOR_CW" || h.type === "ROTATOR_CCW"));
+        if (h) {
+            if (h.type === "ROTATOR_CW" || (h.type === "ROTATOR" && h.clockwise)) {
+                robot.facing = (robot.facing + 1) % 4;
+            } else {
+                robot.facing = (robot.facing + 3) % 4;
+            }
+            onSnapshot(`Environment: ROTATOR`, robot.id, "ROTATOR");
+        }
+    }
+
+    // 3. Scramblers
+    for (const robot of robots) {
+        const h = hazards.find(h => isSamePos(h.pos, robot.position) && h.type === "SCRAMBLER");
+        if (h) {
+            robot.facing = isTest ? ((robot.facing + 1) % 4) as Direction : (Math.floor(Math.random() * 4) as Direction);
+            onSnapshot(`Environment: SCRAMBLER`, robot.id, "SCRAMBLER");
+        }
+    }
+
+    // 4. Magnets (Global Pull)
     const magnets = hazards.filter(h => h.type === "MAGNET");
     magnets.forEach(magnet => {
         robots.forEach(robot => {
             const dx = magnet.pos.x - robot.position.x;
             const dy = magnet.pos.y - robot.position.y;
+            // Pull adjacent (1 tile distance)
             if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
                 if (!robots.some(r => isSamePos(r.position, magnet.pos)) && !walls.some(w => isSamePos(w, magnet.pos))) {
                     robot.position = { ...magnet.pos };
@@ -156,35 +200,7 @@ export function applyEndOfTurnRules(
         });
     });
 
-    // 2. Positional Hazards
-    for (const robot of robots) {
-        const h = hazards.find(h => isSamePos(h.pos, robot.position));
-        if (!h) continue;
-
-        let affected = false;
-        if (h.type === "ROTATOR_CW" || (h.type === "ROTATOR" && h.clockwise)) {
-            robot.facing = (robot.facing + 1) % 4;
-            affected = true;
-        } else if (h.type === "ROTATOR_CCW" || (h.type === "ROTATOR" && h.clockwise === false)) {
-            robot.facing = (robot.facing + 3) % 4;
-            affected = true;
-        } else if (h.type === "SCRAMBLER") {
-            robot.facing = isTest ? ((robot.facing + 1) % 4) as Direction : (Math.floor(Math.random() * 4) as Direction);
-            affected = true;
-        } else if (h.type === "PUSHER") {
-            const delta = DIRECTIONS[h.dir!];
-            const pTarget = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
-            if (pTarget.x >= 0 && pTarget.x < GRID_SIZE && pTarget.y >= 0 && pTarget.y < GRID_SIZE &&
-                !walls.some(w => isSamePos(w, pTarget)) && !robots.some(r => isSamePos(r.position, pTarget))) {
-                robot.position = pTarget;
-                affected = true;
-            }
-        }
-
-        if (affected) onSnapshot(`Environment: ${h.type}`, robot.id, h.type);
-    }
-
-    // 3. Coin Spawners
+    // 5. Coin Spawners
     const nextTurn = turnCount + 1;
     let spawned = false;
     hazards.forEach(h => {
