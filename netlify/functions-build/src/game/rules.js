@@ -126,7 +126,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
             affected = true;
         }
         else if (h.type === "PUSHER") {
-            const delta = DIRECTIONS[h.dir];
+            const delta = DIRECTIONS[h.dir!] || DIRECTIONS[0];
             const pTarget = { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy };
             if (pTarget.x >= 0 && pTarget.x < GRID_SIZE && pTarget.y >= 0 && pTarget.y < GRID_SIZE &&
                 !walls.some(w => isSamePos(w, pTarget)) && !robots.some(r => isSamePos(r.position, pTarget))) {
