@@ -37,6 +37,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "dotenv": "^16.4.5",
     "drizzle-kit": "^0.31.8",
+    "netlify-cli": "^23.13.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }
