@@ -60,6 +60,8 @@ export const users = pgTable(
  */
 export const games = pgTable("games", {
   gameId: serial("game_id").primaryKey(),
+  // Thematic identifier name (e.g., "Heavenly Freakazoids")
+  name: varchar("name", { length: 255 }).unique(),
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
       status: varchar("status", { length: 50 }).notNull().default("waiting"),
       isSingleplayer: boolean("is_singleplayer").default(false).notNull(),

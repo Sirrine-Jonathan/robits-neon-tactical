@@ -8,6 +8,7 @@ import Nav from "./Nav";
 
 interface Game {
   gameId: number;
+  name?: string;
   status: string;
   currentTurn: number;
   players: number; // Count of players
@@ -148,6 +149,9 @@ const Lobby: React.FC = () => {
           <div
             className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-slate-800/50 transition-colors cursor-pointer group"
             onClick={handleCreateGame}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && handleCreateGame()}
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
@@ -173,7 +177,7 @@ const Lobby: React.FC = () => {
                     >
                       <div>
                         <div className="font-bold text-fuchsia-100 text-lg uppercase tracking-tight">
-                          Match #{game.gameId}
+                          {game.name || `Match #${game.gameId}`}
                         </div>
                         <div className="text-xs text-slate-400 uppercase tracking-wider font-bold">
                           Turn {game.currentTurn} •{" "}
@@ -219,7 +223,7 @@ const Lobby: React.FC = () => {
                     >
                       <div>
                         <div className="font-bold text-cyan-100 text-lg uppercase tracking-tight">
-                          Match #{game.gameId}
+                          {game.name || `Match #${game.gameId}`}
                         </div>
                         <div className="text-xs text-slate-400 uppercase tracking-wider font-bold">
                           {game.playersCount}/4 Operators • Waiting

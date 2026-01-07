@@ -11,6 +11,7 @@ const GameRoom: React.FC = () => {
   const navigate = useNavigate();
   const { token, isAuthenticated, logout } = useAuth();
   const [gameState, setGameState] = useState<BattleState | null>(null);
+  const [gameName, setGameName] = useState<string | null>(null);
   const [gameStatus, setGameStatus] = useState<string>('waiting');
   const [executionLog, setExecutionLog] = useState<any[] | null>(null);
   const [history, setHistory] = useState<any[]>([]);
@@ -52,6 +53,7 @@ const GameRoom: React.FC = () => {
 
         const data = await response.json();
         setGameState(data.gameState);
+        setGameName(data.gameName || null);
         setGameStatus(data.gameStatus);
         setExecutionLog(data.executionLog);
         setHistory(data.history || []);
@@ -163,6 +165,7 @@ const GameRoom: React.FC = () => {
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
           <div className="text-center">
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
+            {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">Waiting for Combatants...</p>
           </div>
 

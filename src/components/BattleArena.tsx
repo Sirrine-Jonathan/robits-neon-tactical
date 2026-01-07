@@ -73,8 +73,8 @@ const BattleArena: React.FC<{
   onReset?: () => void;
 }> = ({
   onQuit,
-  battle,
-  setBattle,
+  battle: serverBattle,
+  setBattle: setServerBattle,
   isMultiplayer,
   gameId,
   executionLog,
@@ -92,6 +92,16 @@ const BattleArena: React.FC<{
   const [isReplaying, setIsReplaying] = useState(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
+
+  // Local state to prevent replay jitter
+  const [battle, setBattle] = useState<BattleState>(serverBattle);
+
+  // Sync local battle with server battle only when not replaying
+  React.useEffect(() => {
+    if (!isReplaying && serverBattle) {
+      setBattle(serverBattle);
+    }
+  }, [serverBattle, isReplaying]);
 
   // Track cumulative degrees for smooth visual rotations
   const [robotVisualDegrees, setRobotVisualDegrees] = useState<
@@ -185,32 +195,32 @@ const BattleArena: React.FC<{
     if (!isMultiplayer || currentViewTurn !== -1) return;
 
     const syncLive = async () => {
-      const turnFromServer = battle.turnCount;
+      const turnFromServer = serverBattle.turnCount;
 
       if (turnFromServer > lastProcessedTurnRef.current) {
         if (executionLog && executionLog.length > 0) {
           lastProcessedTurnRef.current = turnFromServer;
-          await playTurnExecution(executionLog, battle);
+          await playTurnExecution(executionLog, serverBattle);
         } else {
-          setBattle(battle);
+          setBattle(serverBattle);
           lastProcessedTurnRef.current = turnFromServer;
         }
       } else if (turnFromServer === lastProcessedTurnRef.current) {
         if (!isReplayingRef.current) {
-          const stateToSync = { ...battle };
+          const stateToSync = { ...serverBattle };
           if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
             stateToSync.phase = "ENVIRONMENT" as any;
           }
           setBattle(stateToSync);
         }
       } else if (lastProcessedTurnRef.current === 0) {
-        setBattle(battle);
+        setBattle(serverBattle);
         lastProcessedTurnRef.current = turnFromServer;
       }
     };
 
     syncLive();
-  }, [battle?.turnCount, executionLog, currentViewTurn, hasLockedMoves]);
+  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
@@ -218,7 +228,7 @@ const BattleArena: React.FC<{
     if (turnNum === -1) {
       setCurrentViewTurn(-1);
 
-      setBattle(battle);
+      setBattle(serverBattle);
 
       return;
     }
@@ -227,15 +237,15 @@ const BattleArena: React.FC<{
       setCurrentViewTurn(turnNum);
       const firstSnapshot = turnData.executionLog[0];
       const baseBattle: BattleState = {
-        ...battle,
+        ...serverBattle,
         turnCount: turnNum,
         playerRobot: {
-          ...battle.playerRobot,
+          ...serverBattle.playerRobot,
           ...firstSnapshot.robots.find(
-            (r: any) => r.id === battle.playerRobot.id
+            (r: any) => r.id === serverBattle.playerRobot.id
           ),
         },
-        enemies: battle.enemies.map((e) => ({
+        enemies: serverBattle.enemies.map((e) => ({
           ...e,
           ...firstSnapshot.robots.find((r: any) => r.id === e.id),
         })),
@@ -436,6 +446,7 @@ const BattleArena: React.FC<{
     };
     setCommandQueue([]);
     await playTurnExecution(localSnapshots, finalState);
+    setServerBattle(finalState);
   };
 
   const winningRobot = battle

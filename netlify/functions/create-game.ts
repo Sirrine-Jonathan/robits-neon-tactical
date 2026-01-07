@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
+import { generateGameName } from "./utils/nameGenerator";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -76,14 +77,31 @@ export const handler: Handler = async (event) => {
     };
 
     // 3. Create Game Record
-    const newGame = await db.insert(schema.games).values({
-        status: 'waiting',
-        currentTurn: 1,
-        settings: JSON.stringify(boardSettings)
-    }).returning({ gameId: schema.games.gameId });
+    let gameId: number;
+    let attempts = 0;
+    while (true) {
+        try {
+            const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
+            const newGame = await db.insert(schema.games).values({
+                status: 'waiting',
+                currentTurn: 1,
+                settings: JSON.stringify(boardSettings),
+                name: name
+            }).returning({ gameId: schema.games.gameId, name: schema.games.name });
 
-    const gameId = newGame[0].gameId;
-    console.log(`[CREATE GAME] New match initialized: ID ${gameId} by User ${userId} (${username})`);
+            gameId = newGame[0].gameId;
+            console.log(`[CREATE GAME] New match initialized: ID ${gameId} "${newGame[0].name}" by User ${userId} (${username})`);
+            break;
+        } catch (e: any) {
+            // Check for unique violation on name
+            if (e.message?.includes("unique constraint") || e.code === "23505") {
+                attempts++;
+                if (attempts > 20) throw new Error("Failed to generate unique game name");
+                continue;
+            }
+            throw e;
+        }
+    }
 
     // 4. Add Creator as Player 1
     const initialRobotState: RobotState = {
