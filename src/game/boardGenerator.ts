@@ -144,5 +144,101 @@ export const generateBoardElements = (isTest: boolean = false) => {
       }
     }
 
+    // --- BOARD VALIDATION ---
+    const isTrapped = (p: Position) => {
+      let blockedCount = 0;
+      for (const dir of DIRECTIONS) {
+        const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
+        
+        // 1. Out of Bounds
+        if (neighbor.x < 0 || neighbor.x >= GRID_SIZE || neighbor.y < 0 || neighbor.y >= GRID_SIZE) {
+          blockedCount++;
+          continue;
+        }
+
+        // 2. Walls
+        if (walls.some(w => isSamePos(w, neighbor))) {
+          blockedCount++;
+          continue;
+        }
+
+        // 3. Hostile Conveyors (pointing AT us)
+        const neighborHazard = hazards.find(h => isSamePos(h.pos, neighbor));
+        if (neighborHazard && (neighborHazard.type === "CONVEYOR" || neighborHazard.type === "EXPRESS_CONVEYOR")) {
+             // If neighbor is North (dy=-1), it points South (dy=1) to be hostile.
+             // dir.dx/dy is the move TO the neighbor.
+             // neighborHazard.dir is the move FROM the neighbor.
+             // They are hostile if they are OPPOSITE.
+             // e.g. Moving NORTH (0) to neighbor. Neighbor points SOUTH (2).
+             // 0 and 2 are opposite. 1 and 3 are opposite.
+             // Math.abs(dir - neighborDir) == 2? No, we need index.
+             
+             // Let's rely on dx/dy check.
+             const hazardDir = DIRECTIONS[neighborHazard.dir!];
+             // If hazard pushes opposite to our move, it pushes back to us.
+             if (hazardDir.dx === -dir.dx && hazardDir.dy === -dir.dy) {
+                 blockedCount++;
+                 continue;
+             }
+        }
+      }
+      return blockedCount === 4;
+    };
+
+    const hasConveyorLoop = (p: Position) => {
+      const hazard = hazards.find(h => isSamePos(h.pos, p));
+      if (!hazard || (hazard.type !== "CONVEYOR" && hazard.type !== "EXPRESS_CONVEYOR")) return false;
+
+      const dir = DIRECTIONS[hazard.dir!];
+      const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
+
+      const neighborHazard = hazards.find(h => isSamePos(h.pos, neighbor));
+      if (neighborHazard && (neighborHazard.type === "CONVEYOR" || neighborHazard.type === "EXPRESS_CONVEYOR")) {
+          const neighborDir = DIRECTIONS[neighborHazard.dir!];
+          if (neighborDir.dx === -dir.dx && neighborDir.dy === -dir.dy) {
+              return true;
+          }
+      }
+      return false;
+    };
+
+    // Helper to remove obstacle at pos
+    const clearTile = (p: Position) => {
+        const wIdx = walls.findIndex(w => isSamePos(w, p));
+        if (wIdx !== -1) walls.splice(wIdx, 1);
+        
+        const hIdx = hazards.findIndex(h => isSamePos(h.pos, p));
+        if (hIdx !== -1) hazards.splice(hIdx, 1);
+    };
+
+    for (let x = 0; x < GRID_SIZE; x++) {
+        for (let y = 0; y < GRID_SIZE; y++) {
+            const p = { x, y };
+            // Skip if this tile itself is a wall
+            if (walls.some(w => isSamePos(w, p))) continue;
+
+            // 1. Fix Conveyor Loops
+            if (hasConveyorLoop(p)) {
+                 // Break the loop by removing the conveyor at current position
+                 clearTile(p);
+            }
+
+            // 2. Fix Trapped Tiles
+            if (isTrapped(p)) {
+                 // Find a valid neighbor to open up
+                 for (const dir of DIRECTIONS) {
+                     const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
+                     // Check strictly for bounds.
+                     if (neighbor.x >= 0 && neighbor.x < GRID_SIZE && neighbor.y >= 0 && neighbor.y < GRID_SIZE) {
+                         // We found a neighbor in bounds that is blocking us (otherwise isTrapped wouldn't be true).
+                         // Clear it to make an exit.
+                         clearTile(neighbor);
+                         break; // One exit is enough
+                     }
+                 }
+            }
+        }
+    }
+
     return { walls, coins, hazards };
 };
