@@ -39,37 +39,8 @@ export const handler = async (event) => {
         if (!game) {
             console.log(`[ARCADE] Initializing first-time session for User ${userId} with ID ${arcadeGameId}`);
             const isTest = event.queryStringParameters?.test === "true";
-            let boardSettings;
-            if (isTest) {
-                const hazards = [];
-                // Conveyor Chain
-                hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
-                hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
-                hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
-                hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
-                // Immediate
-                hazards.push({ type: "SLICK", pos: { x: 2, y: 1 } });
-                hazards.push({ type: "WARP", pos: { x: 3, y: 1 }, targetPos: { x: 3, y: 7 } });
-                hazards.push({ type: "WARP", pos: { x: 3, y: 7 }, targetPos: { x: 3, y: 1 } });
-                hazards.push({ type: "SHOCK", pos: { x: 4, y: 1 } });
-                // Turn-Based
-                hazards.push({ type: "MAGNET", pos: { x: 5, y: 1 } });
-                hazards.push({ type: "ROTATOR", pos: { x: 6, y: 1 }, clockwise: true });
-                hazards.push({ type: "ROTATOR", pos: { x: 7, y: 1 }, clockwise: false });
-                hazards.push({ type: "SCRAMBLER", pos: { x: 8, y: 1 } });
-                // Pushers
-                hazards.push({ type: "PUSHER", pos: { x: 9, y: 1 }, dir: Direction.NORTH });
-                hazards.push({ type: "PUSHER", pos: { x: 10, y: 1 }, dir: Direction.EAST });
-                hazards.push({ type: "PUSHER", pos: { x: 11, y: 1 }, dir: Direction.SOUTH });
-                // Spawners
-                hazards.push({ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 2 });
-                hazards.push({ type: "COIN_SPAWNER", pos: { x: 6, y: 5 }, interval: 2 });
-                boardSettings = { gridSize: GRID_SIZE, walls: [], coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], hazards, isTest: true };
-            }
-            else {
-                const { walls, coins, hazards } = generateBoardElements();
-                boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest: false };
-            }
+            const { walls, coins, hazards } = generateBoardElements(isTest);
+            const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest };
             // Create the unique arcade row
             await db.insert(schema.games).values({
                 gameId: arcadeGameId,
@@ -81,7 +52,7 @@ export const handler = async (event) => {
             });
             // Add Player 1
             const initialRobotState = {
-                id: "TEMP_ID",
+                id: `player-${userId}`,
                 team: Team.PLAYER,
                 name: username,
                 position: { x: 0, y: 0 },
@@ -99,33 +70,30 @@ export const handler = async (event) => {
                 robotState: JSON.stringify(initialRobotState)
             });
             // Add 3 AI Bots
-            const bots = [
+            const botConfigs = [
                 { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: Direction.SOUTH },
                 { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange", facing: Direction.NORTH },
                 { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple", facing: Direction.NORTH }
             ];
-            for (let i = 0; i < bots.length; i++) {
-                const bot = bots[i];
+            for (let i = 0; i < botConfigs.length; i++) {
+                const config = botConfigs[i];
                 const botState = {
                     id: `bot-${i}`,
                     team: Team.ENEMY,
-                    name: bot.name,
-                    position: bot.pos,
-                    facing: bot.facing,
+                    name: config.name,
+                    position: config.pos,
+                    facing: config.facing,
                     maxHp: 100,
                     currentHp: 100,
                     coins: 0,
-                    color: bot.color,
+                    color: config.color,
                     skipCommandFlag: false
                 };
                 await db.insert(schema.gamePlayers).values({
-                    gameId: arcadeGameId,
-                    userId: null,
-                    team: `BOT_${i + 1}`,
+                    gameId: arcadeGameId, userId: null, team: `BOT_${i + 1}`,
                     robotState: JSON.stringify(botState)
                 });
             }
-            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, arcadeGameId)).limit(1))[0];
         }
         return {
             statusCode: 200,

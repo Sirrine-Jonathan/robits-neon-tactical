@@ -40,6 +40,8 @@ export const users = pgTable("users", {
  */
 export const games = pgTable("games", {
     gameId: serial("game_id").primaryKey(),
+    // Thematic identifier name (e.g., "Heavenly Freakazoids")
+    name: varchar("name", { length: 255 }).unique(),
     // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
     status: varchar("status", { length: 50 }).notNull().default("waiting"),
     isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
@@ -58,7 +60,7 @@ export const games = pgTable("games", {
  */
 export const gamePlayers = pgTable("game_players", {
     id: serial("id").primaryKey(),
-    gameId: integer("game_id").references(() => games.gameId).notNull(),
+    gameId: integer("game_id").references(() => games.gameId, { onDelete: "cascade" }).notNull(),
     userId: integer("user_id").references(() => users.userId), // Null for bots
     // 'PLAYER' or 'ENEMY' (though mostly PLAYER for this table)
     team: varchar("team", { length: 20 }).default("PLAYER").notNull(),
@@ -72,8 +74,8 @@ export const gamePlayers = pgTable("game_players", {
  */
 export const gameMoves = pgTable("game_moves", {
     id: serial("id").primaryKey(),
-    gameId: integer("game_id").references(() => games.gameId).notNull(),
-    playerId: integer("player_id").references(() => gamePlayers.id).notNull(),
+    gameId: integer("game_id").references(() => games.gameId, { onDelete: "cascade" }).notNull(),
+    playerId: integer("player_id").references(() => gamePlayers.id, { onDelete: "cascade" }).notNull(),
     turnNumber: integer("turn_number").notNull(),
     // JSON string: Array of Command objects or CommandTypes
     moves: text("moves").notNull(),
@@ -84,7 +86,7 @@ export const gameMoves = pgTable("game_moves", {
  */
 export const turnResults = pgTable("turn_results", {
     id: serial("id").primaryKey(),
-    gameId: integer("game_id").references(() => games.gameId).notNull(),
+    gameId: integer("game_id").references(() => games.gameId, { onDelete: "cascade" }).notNull(),
     turnNumber: integer("turn_number").notNull(),
     // JSON string: The full execution log (snapshots) for this turn
     executionLog: text("execution_log").notNull(),

@@ -151,6 +151,7 @@ export const handler = async (event) => {
                 message: "Game state fetched successfully.",
                 gameState: battleState,
                 gameId: game.gameId,
+                gameName: game.name,
                 gameStatus: game.status,
                 isSingleplayer: game.isSingleplayer,
                 hasLockedMoves: hasLockedMoves,
