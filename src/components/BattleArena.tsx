@@ -861,6 +861,7 @@ const BattleArena: React.FC<{
                                         battle.playerRobot.id
                                       ] || battle.playerRobot.facing * 90
                                     }deg)`,
+                                    filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
                                   }}
                                 >
                                   <span
@@ -887,16 +888,8 @@ const BattleArena: React.FC<{
                                       borderRadius: "50% 50% 15% 15%",
                                       clipPath:
                                         "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
-                                      filter:
-                                        "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
                                     }}
                                   >
-                                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900/80 px-1 rounded border border-slate-700 pointer-events-none">
-                                      <span className="text-[10px] text-slate-500 leading-none">
-                                        [{battle.playerRobot.position.x},
-                                        {battle.playerRobot.position.y}]
-                                      </span>
-                                    </div>
                                     <span
                                       className="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center"
                                       style={{
@@ -921,6 +914,7 @@ const BattleArena: React.FC<{
                                       robotVisualDegrees[enemyRobot.id] ||
                                       enemyRobot.facing * 90
                                     }deg)`,
+                                    filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
                                   }}
                                 >
                                   <span
@@ -944,16 +938,8 @@ const BattleArena: React.FC<{
                                       borderRadius: "50% 50% 15% 15%",
                                       clipPath:
                                         "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
-                                      filter:
-                                        "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
                                     }}
                                   >
-                                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900/80 px-1 rounded border border-slate-800 pointer-events-none">
-                                      <span className="text-[10px] text-slate-500 leading-none">
-                                        [{enemyRobot.position.x},
-                                        {enemyRobot.position.y}]
-                                      </span>
-                                    </div>
                                     <span
                                       className="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center"
                                       style={{

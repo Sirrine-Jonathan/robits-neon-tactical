@@ -9,6 +9,9 @@ import {
   Award,
   Play,
   ChevronRight,
+  History,
+  Trophy,
+  Target,
 } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import { useNavigate } from "react-router-dom";
@@ -19,28 +22,63 @@ interface Game {
   currentTurn: number;
 }
 
+interface PlayerRanking {
+  username: string;
+  userId: number | null;
+  coins: number;
+  rank: number;
+}
+
+interface HistoryGame {
+  gameId: number;
+  name: string | null;
+  dateFinished: string;
+  players: PlayerRanking[];
+}
+
+interface Stats {
+  totalGames: number;
+  gamesWon: number;
+  activeGamesCount: number;
+}
+
 const ProfilePage: React.FC = () => {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
   const [myGames, setMyGames] = useState<Game[]>([]);
+  const [history, setHistory] = useState<HistoryGame[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [joinedAt, setJoinedAt] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const fetchMyGames = async () => {
+    const fetchProfileData = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/list-games`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (response.status === 401) {
+        const [gamesRes, statsRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/list-games`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${API_BASE_URL}/get-profile-stats`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+
+        if (gamesRes.status === 401 || statsRes.status === 401) {
           logout();
           navigate("/login");
           return;
         }
-        if (!response.ok) throw new Error("Failed to fetch games");
-        const data = await response.json();
-        setMyGames(data.myGames || []);
+
+        if (!gamesRes.ok) throw new Error("Failed to fetch games");
+        if (!statsRes.ok) throw new Error("Failed to fetch stats");
+
+        const gamesData = await gamesRes.json();
+        const statsData = await statsRes.json();
+
+        setMyGames(gamesData.myGames || []);
+        setHistory(statsData.gameHistory || []);
+        setStats(statsData.stats);
+        setJoinedAt(statsData.joinedAt);
       } catch (err) {
         console.error(err);
       } finally {
@@ -48,7 +86,9 @@ const ProfilePage: React.FC = () => {
       }
     };
 
-    fetchMyGames();
+    if (token) {
+      fetchProfileData();
+    }
   }, [token, logout, navigate]);
 
   return (
@@ -112,35 +152,55 @@ const ProfilePage: React.FC = () => {
                   <p className="font-bold text-slate-200">{user?.email}</p>
                 </div>
               </div>
+
+              {joinedAt && (
+                <div className="flex items-center gap-3 pt-2 border-t border-slate-800/50">
+                  <div className="p-2 bg-slate-950 rounded text-slate-400 border border-slate-800">
+                    <Calendar size={18} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-tighter">
+                      Joined Date
+                    </p>
+                    <p className="font-bold text-slate-400 text-sm">
+                      {new Date(joinedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
           {/* Stats & Details */}
           <div className="md:col-span-2 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-xl flex flex-col gap-2 relative overflow-hidden group hover:border-cyan-500/50 transition-colors">
-                <div className="absolute top-0 right-0 p-2 opacity-5 group-hover:opacity-10 transition-opacity">
-                  <Shield size={64} />
-                </div>
-                <Shield className="text-cyan-500" size={24} />
-                <span className="text-2xl font-black font-orbitron text-slate-100 uppercase tracking-tighter">
-                  {user?.isPremiumUser ? "Premium" : "Standard"}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
+                <Target className="text-fuchsia-500" size={20} />
+                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
+                  {stats?.totalGames || 0}
                 </span>
-                <span className="text-xs text-slate-500 uppercase font-bold tracking-widest">
-                  Account Class
+                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                  Played
                 </span>
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-xl flex flex-col gap-2 relative overflow-hidden group hover:border-yellow-500/50 transition-colors">
-                <div className="absolute top-0 right-0 p-2 opacity-5 group-hover:opacity-10 transition-opacity">
-                  <Award size={64} />
-                </div>
-                <Award className="text-yellow-500" size={24} />
-                <span className="text-2xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  OPERATOR
+              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-yellow-500/50 transition-colors">
+                <Trophy className="text-yellow-500" size={20} />
+                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
+                  {stats?.gamesWon || 0}
                 </span>
-                <span className="text-xs text-slate-500 uppercase font-bold tracking-widest">
-                  Battle Rank
+                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                  Won
+                </span>
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-green-500/50 transition-colors">
+                <Award className="text-green-500" size={20} />
+                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
+                  {stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%
+                </span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                  Win Rate
                 </span>
               </div>
             </div>
@@ -186,7 +246,7 @@ const ProfilePage: React.FC = () => {
                         </div>
                         <div>
                           <div className="text-sm font-bold text-slate-200">
-                            TACTICAL ARENA
+                            {game.status === 'waiting' ? 'WAITING FOR PLAYERS' : 'TACTICAL ARENA'}
                           </div>
                           <div className="text-[10px] text-slate-500 uppercase font-bold">
                             Turn {game.currentTurn} • {game.status}
@@ -203,18 +263,75 @@ const ProfilePage: React.FC = () => {
               )}
             </div>
 
-            <div className="bg-slate-900/20 border border-slate-800/50 rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3">
-              <Calendar size={24} className="text-slate-700" />
-              <div className="space-y-1">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-                  Mission Logs Encrypted
-                </h3>
-                <p className="text-[10px] text-slate-600 max-w-xs leading-tight">
-                  Detailed battle statistics and match history are currently
-                  undergoing security clearance.
-                </p>
-              </div>
+            {/* Game History Section */}
+            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
+              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <History
+                  size={14}
+                  className="text-cyan-500"
+                />{" "}
+                Mission Archive
+              </h3>
+
+              {isLoading ? (
+                <div className="text-center py-4 text-slate-600 italic">
+                  Retrieving archives...
+                </div>
+              ) : history.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
+                  <p className="text-slate-500 italic text-sm">
+                    No archived missions found.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {history.map((game) => (
+                    <div
+                      key={game.gameId}
+                      className="w-full p-4 bg-slate-900/50 border border-slate-800 rounded-lg"
+                    >
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <div className="text-sm font-bold text-slate-200 uppercase tracking-tighter">
+                            {game.name || `MISSION #${game.gameId}`}
+                          </div>
+                          <div className="text-[10px] text-slate-500 uppercase font-bold">
+                            {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                        <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
+                          COMPLETED
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-1.5">
+                        {game.players.map((p, idx) => (
+                          <div key={idx} className="flex items-center justify-between text-[11px]">
+                            <div className="flex items-center gap-2">
+                              <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black ${
+                                p.rank === 1 ? 'bg-yellow-500 text-slate-950' : 
+                                p.rank === 2 ? 'bg-slate-400 text-slate-950' :
+                                p.rank === 3 ? 'bg-amber-700 text-slate-950' :
+                                'bg-slate-800 text-slate-400'
+                              }`}>
+                                {p.rank}
+                              </span>
+                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                                {p.username}
+                              </span>
+                            </div>
+                            <div className="font-mono text-slate-500">
+                              {p.coins} <span className="text-[8px] opacity-50">COINS</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
+
           </div>
         </div>
       </div>

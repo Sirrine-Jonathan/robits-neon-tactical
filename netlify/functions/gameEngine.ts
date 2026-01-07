@@ -151,6 +151,7 @@ export async function processTurnExecution(
             status: gameStatus,
             currentTurn: latestGame.currentTurn + 1,
             lastTurnAt: new Date(),
+            updatedAt: new Date(),
             settings: JSON.stringify(settings),
             executionLog: JSON.stringify(executionLog)
         })
