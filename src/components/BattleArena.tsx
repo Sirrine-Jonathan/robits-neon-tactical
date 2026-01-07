@@ -17,6 +17,7 @@ import {
   PLAYER_MAX_COMMANDS,
   BOT_MAX_COMMANDS,
   COINS_TO_WIN,
+  MOVE_ANIMATION_DELAY,
 } from "../../constants.ts";
 import { getEnemyMove } from "../../services/geminiService";
 import {
@@ -57,7 +58,10 @@ import { processRobotMove, applyEndOfTurnRules } from "../game/rules";
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
   onQuit: () => void;
-  initialBattleState?: BattleState;
+  battle: BattleState;
+  setBattle: (
+    val: BattleState | ((prev: BattleState | null) => BattleState | null)
+  ) => void;
   isMultiplayer?: boolean;
   gameId?: string;
   executionLog?: any[];
@@ -66,11 +70,11 @@ const BattleArena: React.FC<{
   history?: any[];
   hasLockedMoves?: boolean;
   playerLockStatus?: any[];
-  onStateChange?: (state: BattleState) => void;
   onReset?: () => void;
 }> = ({
   onQuit,
-  initialBattleState,
+  battle,
+  setBattle,
   isMultiplayer,
   gameId,
   executionLog,
@@ -79,7 +83,6 @@ const BattleArena: React.FC<{
   history,
   hasLockedMoves,
   playerLockStatus,
-  onStateChange,
   onReset,
 }) => {
   const { token, logout, user } = useAuth();
@@ -95,10 +98,7 @@ const BattleArena: React.FC<{
     Record<string, number>
   >({});
 
-  const [battle, setBattleState] = useState<BattleState | null>(
-    initialBattleState || null
-  );
-
+  // Helper to calculate the shortest rotation to a new facing
   const updateVisualDegrees = (robotId: string, newFacing: number) => {
     setRobotVisualDegrees((prev) => {
       const currentDeg = prev[robotId] || 0;
@@ -110,33 +110,21 @@ const BattleArena: React.FC<{
     });
   };
 
-  const setBattle = React.useCallback(
-    (val: BattleState | ((prev: BattleState | null) => BattleState | null)) => {
-      setBattleState((prev) => {
-        const next = typeof val === "function" ? val(prev) : val;
-        if (next && prev) {
-          [next.playerRobot, ...next.enemies].forEach((r) => {
-            const prevRobot = [prev.playerRobot, ...prev.enemies].find(
-              (pr) => pr.id === r.id
-            );
-            if (prevRobot && prevRobot.facing !== r.facing) {
-              updateVisualDegrees(r.id, r.facing);
-            }
-          });
+  // Watch for state changes to trigger visual rotations
+  React.useEffect(() => {
+    if (battle) {
+      [battle.playerRobot, ...battle.enemies].forEach((r) => {
+        const currentDeg = robotVisualDegrees[r.id] || 0;
+        const currentFacing = (((currentDeg % 360) + 360) % 360) / 90;
+        if (r.facing !== currentFacing) {
+          updateVisualDegrees(r.id, r.facing);
         }
-        if (next && !isMultiplayer && onStateChange) {
-          onStateChange(next);
-        }
-        return next;
       });
-    },
-    [isMultiplayer, onStateChange]
-  );
+    }
+  }, [battle]);
 
   const [replayIndex, setReplayIndex] = useState<number>(-1);
-  const lastProcessedTurnRef = React.useRef<number>(
-    initialBattleState?.turnCount || 0
-  );
+  const lastProcessedTurnRef = React.useRef<number>(battle?.turnCount || 0);
   const isReplayingRef = React.useRef<boolean>(false);
 
   const getRobotSymbol = (robot: RobotState) => {
@@ -175,10 +163,7 @@ const BattleArena: React.FC<{
           coins: snapshot.coins,
         };
       });
-      const isMajorStep =
-        snapshot.reason.startsWith("Executed") ||
-        snapshot.reason.startsWith("Environment");
-      await new Promise((r) => setTimeout(r, isMajorStep ? 500 : 250));
+      await new Promise((r) => setTimeout(r, MOVE_ANIMATION_DELAY));
     }
 
     setIsReplaying(false);
@@ -197,43 +182,44 @@ const BattleArena: React.FC<{
   }
 
   React.useEffect(() => {
-    if (!isMultiplayer || !initialBattleState || currentViewTurn !== -1) return;
+    if (!isMultiplayer || currentViewTurn !== -1) return;
+
     const syncLive = async () => {
-      const turnFromServer = initialBattleState.turnCount;
+      const turnFromServer = battle.turnCount;
+
       if (turnFromServer > lastProcessedTurnRef.current) {
         if (executionLog && executionLog.length > 0) {
           lastProcessedTurnRef.current = turnFromServer;
-          await playTurnExecution(executionLog, initialBattleState);
+          await playTurnExecution(executionLog, battle);
         } else {
-          setBattle(initialBattleState);
+          setBattle(battle);
           lastProcessedTurnRef.current = turnFromServer;
         }
       } else if (turnFromServer === lastProcessedTurnRef.current) {
         if (!isReplayingRef.current) {
-          const stateToSync = { ...initialBattleState };
+          const stateToSync = { ...battle };
           if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
             stateToSync.phase = "ENVIRONMENT" as any;
           }
           setBattle(stateToSync);
         }
       } else if (lastProcessedTurnRef.current === 0) {
-        setBattle(initialBattleState);
+        setBattle(battle);
         lastProcessedTurnRef.current = turnFromServer;
       }
     };
+
     syncLive();
-  }, [
-    initialBattleState?.turnCount,
-    executionLog,
-    currentViewTurn,
-    hasLockedMoves,
-  ]);
+  }, [battle?.turnCount, executionLog, currentViewTurn, hasLockedMoves]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
+
     if (turnNum === -1) {
       setCurrentViewTurn(-1);
-      if (initialBattleState) setBattle(initialBattleState);
+
+      setBattle(battle);
+
       return;
     }
     const turnData = history?.find((h) => h.turnNumber === turnNum);
@@ -392,11 +378,14 @@ const BattleArena: React.FC<{
       for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
         const cmd = robotMoves[m];
         if (!cmd) continue;
+
         if (robot.skipCommandFlag) {
+          console.log(`[SIM] Skipping command for ${robot.id}`);
           robot.skipCommandFlag = false;
           pushLocalSnapshot("Skipped", robot.id, "SKIP");
           continue;
         }
+
         if (cmd.type === CommandType.TURN_LEFT) {
           robot.facing = (robot.facing + 3) % 4;
           pushLocalSnapshot("Turned Left", robot.id, cmd.type);
@@ -721,24 +710,28 @@ const BattleArena: React.FC<{
                     <div className="md:flex-col pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
                       <button
                         onClick={() => utils.zoomIn()}
+                        aria-label="Zoom in"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
                       >
                         <ZoomIn size={16} />
                       </button>
                       <button
                         onClick={() => utils.zoomOut()}
+                        aria-label="Zoom out"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
                       >
                         <ZoomOut size={16} />
                       </button>
                       <button
                         onClick={() => utils.resetTransform()}
+                        aria-label="Reset"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
                       >
                         <Maximize size={16} />
                       </button>
                       <button
                         onClick={() => setShowMobileIntel(true)}
+                        aria-label="Intel"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                       >
                         <Info size={16} />
@@ -746,6 +739,7 @@ const BattleArena: React.FC<{
                       <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
                       <button
                         onClick={onQuit}
+                        aria-label="Leave"
                         className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
                       >
                         <LogOut size={16} />
@@ -855,6 +849,11 @@ const BattleArena: React.FC<{
                                     }deg)`,
                                   }}
                                 >
+                                  <span
+                                    data-testid={`pos-robot-${battle.playerRobot.id}`}
+                                    data-position={`[${battle.playerRobot.position.x},${battle.playerRobot.position.y}]`}
+                                    className="hidden"
+                                  />
                                   <div
                                     className="w-full h-full flex items-center justify-center"
                                     style={{
@@ -878,6 +877,12 @@ const BattleArena: React.FC<{
                                         "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
                                     }}
                                   >
+                                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900/80 px-1 rounded border border-slate-700 pointer-events-none">
+                                      <span className="text-[10px] text-slate-500 leading-none">
+                                        [{battle.playerRobot.position.x},
+                                        {battle.playerRobot.position.y}]
+                                      </span>
+                                    </div>
                                     <span
                                       className="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center"
                                       style={{
@@ -904,6 +909,11 @@ const BattleArena: React.FC<{
                                     }deg)`,
                                   }}
                                 >
+                                  <span
+                                    data-testid={`pos-robot-${enemyRobot.id}`}
+                                    data-position={`[${enemyRobot.position.x},${enemyRobot.position.y}]`}
+                                    className="hidden"
+                                  />
                                   <div
                                     className={`w-full h-full flex items-center justify-center`}
                                     style={{
@@ -924,6 +934,12 @@ const BattleArena: React.FC<{
                                         "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
                                     }}
                                   >
+                                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900/80 px-1 rounded border border-slate-800 pointer-events-none">
+                                      <span className="text-[10px] text-slate-500 leading-none">
+                                        [{enemyRobot.position.x},
+                                        {enemyRobot.position.y}]
+                                      </span>
+                                    </div>
                                     <span
                                       className="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center"
                                       style={{

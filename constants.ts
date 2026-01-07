@@ -10,6 +10,7 @@ export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
 export const BOT_MAX_COMMANDS = 7;
 export const COINS_TO_WIN = 10;
+export const MOVE_ANIMATION_DELAY = 800;
 
 export const DIRECTIONS = [
   { name: 'NORTH', dx: 0, dy: -1 },

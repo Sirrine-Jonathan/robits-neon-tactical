@@ -27,3 +27,4 @@ dist-ssr
 .netlify
 
 playwright-report
+test-results

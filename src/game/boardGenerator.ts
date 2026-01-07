@@ -45,8 +45,8 @@ export const generateBoardElements = (isTest: boolean = false) => {
         hazards.push({ type: "ROTATOR", pos: { x: 6, y: 5 }, clockwise: true });
         hazards.push({ type: "ROTATOR", pos: { x: 7, y: 5 }, clockwise: false });
 
-        // ROW 6: Magnets (Isolated at y=6)
-        hazards.push({ type: "MAGNET", pos: { x: 5, y: 6 } });
+        // ROW 9: Magnets (Isolated at y=9)
+        hazards.push({ type: "MAGNET", pos: { x: 5, y: 8 } });
 
         // ROW 8: Express -> Standard Chain (Velocity test)
         // EXPRESS (0,8)E -> (2,8) -> STANDARD (2,8)E -> (3,8)

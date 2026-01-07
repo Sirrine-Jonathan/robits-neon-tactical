@@ -4,23 +4,28 @@ export function FieldStatus({ battle }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between border-b border-slate-800/50 pb-0.5">
-        <span className="text-xs font-bold leading-none"
-              style={{
-                color:
-                  battle.playerRobot.color === "cyan" ? "#06b6d4" : 
-                  battle.playerRobot.color === "fuchsia" ? "#e879f9" :
-                  battle.playerRobot.color === "orange" ? "#fb923c" :
-                  battle.playerRobot.color === "purple" ? "#a855f7" : battle.playerRobot.color,
-              }}
+        <span
+          className="text-xs font-bold leading-none"
+          style={{
+            color:
+              battle.playerRobot.color === "cyan"
+                ? "#06b6d4"
+                : battle.playerRobot.color === "fuchsia"
+                ? "#e879f9"
+                : battle.playerRobot.color === "orange"
+                ? "#fb923c"
+                : battle.playerRobot.color === "purple"
+                ? "#a855f7"
+                : battle.playerRobot.color,
+          }}
         >
           {battle.playerRobot.name}
         </span>
-        <span 
+        <span
           data-testid={`pos-${battle.playerRobot.id}`}
           className="text-[10px] text-slate-500 leading-none"
         >
-          [{battle.playerRobot.position.x},
-          {battle.playerRobot.position.y}]
+          [{battle.playerRobot.position.x},{battle.playerRobot.position.y}]
         </span>
       </div>
       {battle.enemies.map((e) => (
@@ -29,6 +34,7 @@ export function FieldStatus({ battle }) {
           className="flex items-center justify-between border-b border-slate-800/50 pb-0.5"
         >
           <span
+            data-testid={`pos-${e.id}`}
             className="text-xs font-bold uppercase leading-none"
             style={{
               color:
@@ -43,7 +49,7 @@ export function FieldStatus({ battle }) {
           >
             {e.name}
           </span>
-          <span 
+          <span
             data-testid={`pos-${e.id}`}
             className="text-[10px] text-slate-500 leading-none"
           >
