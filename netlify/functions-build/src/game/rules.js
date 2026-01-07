@@ -1,4 +1,4 @@
-import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants";
+import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants.js";
 /**
  * Basic collision check.
  */
@@ -239,12 +239,56 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     const nextTurn = turnCount + 1;
     let spawned = false;
     hazards.forEach((h) => {
-        if (h.type === "COIN_SPAWNER" &&
-            h.interval &&
-            nextTurn % h.interval === 0) {
-            if (!coins.some((c) => isSamePos(c, h.pos))) {
-                coins.push({ ...h.pos });
-                spawned = true;
+        if (h.type === "COIN_SPAWNER" && h.interval) {
+            // Initialize state if missing
+            if (h.nextSpawnTurn === undefined) {
+                h.nextSpawnTurn = nextTurn + h.interval - (nextTurn % h.interval);
+                // Fix: If nextTurn % interval is 0, we spawn NOW?
+                // If using modulo logic previously: spawn when nextTurn % interval === 0.
+                // So default nextSpawnTurn should be the next multiple of interval.
+                if (nextTurn % h.interval === 0)
+                    h.nextSpawnTurn = nextTurn;
+            }
+            const isOccupied = robots.some(r => isSamePos(r.position, h.pos));
+            const hasCoin = coins.some(c => isSamePos(c, h.pos));
+            // State Machine
+            if (h.waitingForClear) {
+                if (!isOccupied) {
+                    h.waitingForClear = false;
+                    h.nextSpawnTurn = nextTurn + h.interval;
+                }
+            }
+            else {
+                if (nextTurn >= h.nextSpawnTurn) {
+                    if (!hasCoin) {
+                        // Try to spawn
+                        if (isOccupied) {
+                            // Collect immediately
+                            const robot = robots.find(r => isSamePos(r.position, h.pos));
+                            if (robot) {
+                                robot.coins += 1;
+                                onSnapshot(`Spawn Collect`, robot.id, "COIN");
+                                spawned = true;
+                            }
+                            // Enter waiting state
+                            h.waitingForClear = true;
+                        }
+                        else {
+                            // Spawn coin
+                            coins.push({ ...h.pos });
+                            spawned = true;
+                            h.nextSpawnTurn = nextTurn + h.interval;
+                        }
+                    }
+                    else {
+                        // Coin exists, postpone spawn turn check until coin is gone?
+                        // Or just wait. nextSpawnTurn stays passed.
+                        // effectively waiting for coin to be cleared.
+                        // Once coin is cleared, nextTurn >= nextSpawnTurn is still true.
+                        // So it will spawn immediately next turn. 
+                        // This seems correct (spawner is "charged").
+                    }
+                }
             }
         }
     });

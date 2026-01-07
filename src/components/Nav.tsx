@@ -3,6 +3,7 @@ import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Home, Users, User, LogOut, Cpu } from "lucide-react";
+import NotificationDropdown from "./NotificationDropdown";
 
 const Nav: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
@@ -59,6 +60,7 @@ const Nav: React.FC = () => {
       <div className="flex gap-1">
         {isAuthenticated ? (
           <>
+            <NotificationDropdown />
             <button
               onClick={() => navigate("/profile")}
               className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${

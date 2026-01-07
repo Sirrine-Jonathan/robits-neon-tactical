@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema"; // Adjust import path if schema.js is elsewhere
+import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
 import { eq, and, sql as sqlDrizzle } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 // --- Database Connection ---

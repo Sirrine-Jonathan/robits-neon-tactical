@@ -1,6 +1,6 @@
 // src/game/boardGenerator.ts
-import { Hazard, Position, Direction } from "../../types";
-import { GRID_SIZE, DIRECTIONS, isSamePos } from "../../constants";
+import { Hazard, Position, Direction } from "../../types.js";
+import { GRID_SIZE, DIRECTIONS, isSamePos } from "../../constants.js";
 
 export const generateBoardElements = (isTest: boolean = false) => {
     const walls: Position[] = [];
@@ -58,7 +58,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
 
         // Static Elements
         walls.push({ x: 11, y: 11 }); // One far-away wall
-        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 2 });
+        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 5 });
 
         return { 
             walls, 
@@ -93,7 +93,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
       }
     };
 
-    addHazards("COIN_SPAWNER", 12, () => ({ interval: Math.random() > 0.5 ? 2 : 3 }));
+    addHazards("COIN_SPAWNER", 12, () => ({ interval: Math.random() > 0.5 ? 5 : 7 }));
     addHazards("EXPRESS_CONVEYOR", 8, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("CONVEYOR", 10, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));

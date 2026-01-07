@@ -126,3 +126,19 @@ export const turnResults = pgTable("turn_results", {
   
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * The `notifications` table stores alerts and invites for users.
+ */
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+  // Type of notification: 'invite', 'game_start', 'turn_execution', 'move_reminder'
+  type: varchar("type", { length: 50 }).notNull(),
+  title: text("title").notNull(),
+  message: text("message"),
+  // JSON string for related data (e.g., { gameId: 123 })
+  payload: text("payload"),
+  isRead: boolean("is_read").default(false).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

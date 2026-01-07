@@ -1,7 +1,7 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 

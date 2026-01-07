@@ -111,6 +111,35 @@ const BattleArena: React.FC<{
     Record<string, number>
   >({});
 
+  const [coinEffects, setCoinEffects] = useState<{id: string, pos: Position}[]>([]);
+
+  const playCoinSound = () => {
+    try {
+        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(800, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+    } catch (e) {
+        console.error("Audio play failed", e);
+    }
+  };
+
+  const triggerCoinAnimation = (pos: Position) => {
+      const id = Math.random().toString(36);
+      setCoinEffects(prev => [...prev, { id, pos }]);
+      setTimeout(() => {
+          setCoinEffects(prev => prev.filter(e => e.id !== id));
+      }, 1000);
+  };
+
   // Helper to calculate the shortest rotation to a new facing
   const updateVisualDegrees = (robotId: string, newFacing: number) => {
     setRobotVisualDegrees((prev) => {
@@ -158,6 +187,15 @@ const BattleArena: React.FC<{
       const snapshot = log[i];
       setReplayIndex(i);
       setActiveReplayId(snapshot.activePlayerId || null);
+
+      if (snapshot.commandType === "COIN" || snapshot.reason.includes("Collect") || snapshot.reason.includes("Spawn Collect")) {
+          const activeRobot = snapshot.robots.find((r: any) => r.id === snapshot.activePlayerId);
+          if (activeRobot) {
+              playCoinSound();
+              triggerCoinAnimation(activeRobot.position);
+          }
+      }
+
       setBattle((prev) => {
         if (!prev) return null;
         const updatedPlayerRobot = snapshot.robots.find(
@@ -533,7 +571,8 @@ const BattleArena: React.FC<{
     type: Hazard["type"],
     dir?: Direction,
     extra?: any,
-    turnCount?: number
+    turnCount?: number,
+    hasCoin?: boolean
   ) => {
     const size = "60%";
     switch (type) {
@@ -560,16 +599,28 @@ const BattleArena: React.FC<{
         );
       case "COIN_SPAWNER":
         const interval = extra?.interval;
-        const turnsLeft =
-          interval && turnCount !== undefined
-            ? (interval - (turnCount % interval)) % interval
-            : undefined;
+        const nextSpawnTurn = extra?.nextSpawnTurn;
+        const waitingForClear = extra?.waitingForClear;
+        
+        let turnsLeft;
+        if (waitingForClear) {
+            turnsLeft = interval; // Show full interval or some indicator?
+        } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
+             turnsLeft = Math.max(0, nextSpawnTurn - (turnCount + 1)); 
+             // turnCount is current turn. Next turn is turnCount+1.
+             // If nextSpawnTurn is 5. turnCount is 4. Next is 5. 5-5 = 0.
+             // If turnCount is 1. Next is 2. 5-2 = 3.
+        } else if (interval && turnCount !== undefined) {
+             // Fallback for legacy/initial
+             turnsLeft = (interval - (turnCount % interval)) % interval;
+        }
+
         return (
           <div className="flex items-center justify-center relative w-full h-full">
-            <Circle size="75%" className="text-yellow-600/50" />
-            {interval !== undefined && turnsLeft !== undefined && (
-              <span className="absolute text-[10px] md:text-xs font-bold text-yellow-500">
-                {turnsLeft}/{interval}
+            <Circle size="75%" className={waitingForClear ? "text-red-500/50" : "text-yellow-600/50"} />
+            {!hasCoin && interval !== undefined && turnsLeft !== undefined && (
+              <span className={`absolute text-[10px] md:text-xs font-bold ${waitingForClear ? "text-red-500" : "text-yellow-500"}`}>
+                {waitingForClear ? "wait" : turnsLeft}
               </span>
             )}
           </div>
@@ -841,11 +892,9 @@ const BattleArena: React.FC<{
                                       {getHazardIcon(
                                         h.type,
                                         h.dir,
-                                        {
-                                          interval: h.interval,
-                                          clockwise: h.clockwise,
-                                        },
-                                        battle.turnCount
+                                        { ...h }, // Pass full hazard object
+                                        battle.turnCount,
+                                        isCoin
                                       )}
                                     </div>
                                   ))}
@@ -954,6 +1003,16 @@ const BattleArena: React.FC<{
                                   </div>
                                 </div>
                               )}
+                              
+                              {coinEffects.map(effect => isSamePos(effect.pos, pos) && (
+                                <div 
+                                    key={effect.id}
+                                    className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center animate-out fade-out slide-out-to-top-8 duration-1000 fill-mode-forwards"
+                                >
+                                    <Coins size="80%" className="text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]" />
+                                </div>
+                              ))}
+
                               {activeTile &&
                                 isSamePos(activeTile, pos) &&
                                 (() => {

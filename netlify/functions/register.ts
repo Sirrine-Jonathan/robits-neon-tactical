@@ -2,11 +2,11 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema"; // Adjust import path if schema.js is elsewhere
-import { eq, and } from "drizzle-orm";
+import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
+import { eq, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto"; // For generating tokens
-import { sendVerificationEmail } from "./emailService"; // Import the email service
+import { sendVerificationEmail } from "./emailService.js"; // Import the email service
 
 // --- Database Connection ---
 if (!process.env.NETLIFY_DATABASE_URL) {
@@ -66,7 +66,7 @@ export const handler: Handler = async (event) => {
       .select()
       .from(schema.users)
       .where(
-        and(eq(schema.users.email, email), eq(schema.users.username, username))
+        or(eq(schema.users.email, email), eq(schema.users.username, username))
       )
       .limit(1);
 

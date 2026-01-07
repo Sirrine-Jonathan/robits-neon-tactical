@@ -1,0 +1,167 @@
+import React, { useState, useEffect, useRef } from "react";
+import { Bell, Check, Trash2, ExternalLink } from "lucide-react";
+import { API_BASE_URL } from "../../constants";
+import { useAuth } from "../contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+
+interface Notification {
+  id: number;
+  userId: number;
+  type: string;
+  title: string;
+  message: string;
+  payload: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+const NotificationDropdown: React.FC = () => {
+  const { token } = useAuth();
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const fetchNotifications = async () => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/get-notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(
+          (data.notifications || []).filter((n: Notification) => !n.isRead).length
+        );
+      }
+    } catch (err) {
+      console.error("Failed to fetch notifications", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 10000); // Poll every 10s
+    return () => clearInterval(interval);
+  }, [token]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const markAsRead = async (ids: number[] = []) => {
+    try {
+      await fetch(`${API_BASE_URL}/mark-notifications-read`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ notificationIds: ids }),
+      });
+      fetchNotifications();
+    } catch (err) {
+      console.error("Failed to mark notifications", err);
+    }
+  };
+
+  const handleNotificationClick = (n: Notification) => {
+    if (!n.isRead) {
+      markAsRead([n.id]);
+    }
+    
+    if (n.type === 'invite' && n.payload) {
+        try {
+            const data = JSON.parse(n.payload);
+            if (data.gameId) {
+                navigate(`/game/${data.gameId}`);
+                setIsOpen(false);
+            }
+        } catch (e) {
+            console.error("Invalid payload", e);
+        }
+    }
+  };
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
+      >
+        <Bell size={18} />
+        {unreadCount > 0 && (
+          <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border border-slate-900 animate-pulse" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              Notifications
+            </span>
+            {unreadCount > 0 && (
+              <button
+                onClick={() => markAsRead()}
+                className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-bold uppercase"
+              >
+                <Check size={12} /> Mark all read
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-80 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <div className="p-8 text-center text-slate-600 text-xs italic font-rajdhani">
+                No new signals.
+              </div>
+            ) : (
+              notifications.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => handleNotificationClick(n)}
+                  className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group ${
+                    n.isRead ? "bg-slate-900 opacity-60" : "bg-slate-800/30 hover:bg-slate-800/60"
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-1">
+                    <span className={`text-xs font-bold ${n.isRead ? 'text-slate-400' : 'text-cyan-400'} uppercase tracking-tight`}>
+                        {n.title}
+                    </span>
+                    <span className="text-[10px] text-slate-600 font-mono">
+                        {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mb-2 leading-relaxed font-rajdhani">
+                    {n.message}
+                  </p>
+                  {n.type === 'invite' && (
+                      <div className="mt-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-900/30 text-cyan-400 text-[10px] font-bold uppercase rounded border border-cyan-500/30 group-hover:bg-cyan-900/50 transition-colors">
+                            <ExternalLink size={10} /> Join Mission
+                        </span>
+                      </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default NotificationDropdown;

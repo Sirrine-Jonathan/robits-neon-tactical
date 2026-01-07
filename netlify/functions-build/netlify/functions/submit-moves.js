@@ -1,11 +1,11 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { processTurnExecution } from "./gameEngine";
-import { getEnemyMove } from "../../services/geminiService";
-import { Team } from "../../types";
+import { processTurnExecution } from "./gameEngine.js";
+import { getEnemyMove } from "../../services/geminiService.js";
+import { Team } from "../../types.js";
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
@@ -139,6 +139,20 @@ export const handler = async (event) => {
         if (submittedMoves.length === allPlayers.length || isTimeout) {
             console.log(`[LOCK ${gameId} T${turnNumber}] All slots locked. Processing...`);
             turnExecuted = await processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves);
+            if (turnExecuted) {
+                const notificationValues = allPlayers
+                    .filter(p => p.userId !== null)
+                    .map(p => ({
+                    userId: p.userId,
+                    type: "turn_execution",
+                    title: "Turn Executed",
+                    message: `Turn ${turnNumber} for Game #${gameId} has been executed. View the results now.`,
+                    payload: JSON.stringify({ gameId, turnNumber }),
+                }));
+                if (notificationValues.length > 0) {
+                    await db.insert(schema.notifications).values(notificationValues);
+                }
+            }
         }
         return {
             statusCode: 200,

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { processRobotMove, applyEndOfTurnRules } from './rules';
-import { Team, Direction } from '../../types';
+import { processRobotMove, applyEndOfTurnRules } from './rules.js';
+import { Team, Direction } from '../../types.js';
 const mockSnapshot = vi.fn();
 const createBaseRobot = (pos = { x: 0, y: 0 }) => ({
     id: 'test-robit',

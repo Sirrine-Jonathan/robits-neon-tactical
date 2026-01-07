@@ -1,11 +1,11 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { generateBoardElements } from "../../src/game/boardGenerator";
-import { GRID_SIZE } from "../../constants";
-import { Team, Direction } from "../../types";
+import { generateBoardElements } from "../../src/game/boardGenerator.js";
+import { GRID_SIZE } from "../../constants.js";
+import { Team, Direction } from "../../types.js";
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }

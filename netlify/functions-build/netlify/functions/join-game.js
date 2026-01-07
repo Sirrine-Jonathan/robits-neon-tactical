@@ -1,10 +1,10 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { Team, Direction } from "../../types"; // Import RobotState etc. from root types.ts
-import { GRID_SIZE } from "../../constants"; // Import GRID_SIZE
+import { Team, Direction } from "../../types.js"; // Import RobotState etc. from root types.ts
+import { GRID_SIZE } from "../../constants.js"; // Import GRID_SIZE
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }

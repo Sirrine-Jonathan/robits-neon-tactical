@@ -1,11 +1,11 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import jwt from "jsonwebtoken";
-import { generateBoardElements } from "../../src/game/boardGenerator";
-import { GRID_SIZE } from "../../constants";
-import { Team, Direction } from "../../types";
-import { generateGameName } from "./utils/nameGenerator";
+import { generateBoardElements } from "../../src/game/boardGenerator.js";
+import { GRID_SIZE } from "../../constants.js";
+import { Team, Direction } from "../../types.js";
+import { generateGameName } from "./utils/nameGenerator.js";
 export const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {

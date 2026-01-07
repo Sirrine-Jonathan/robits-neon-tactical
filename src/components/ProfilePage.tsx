@@ -14,7 +14,7 @@ import {
   Target,
 } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 interface Game {
   gameId: number;
@@ -45,40 +45,60 @@ interface Stats {
 const ProfilePage: React.FC = () => {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
+  const { username: routeUsername } = useParams<{ username: string }>();
+  
+  const isOwnProfile = !routeUsername || (user && user.username === routeUsername);
+  const targetUsername = isOwnProfile ? user?.username : routeUsername;
+
   const [myGames, setMyGames] = useState<Game[]>([]);
   const [history, setHistory] = useState<HistoryGame[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [joinedAt, setJoinedAt] = useState<string | null>(null);
+  const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchProfileData = async () => {
       try {
-        const [gamesRes, statsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/list-games`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_BASE_URL}/get-profile-stats`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-        ]);
+        const fetchStatsUrl = routeUsername 
+            ? `${API_BASE_URL}/get-profile-stats?username=${routeUsername}`
+            : `${API_BASE_URL}/get-profile-stats`;
 
-        if (gamesRes.status === 401 || statsRes.status === 401) {
+        const promises = [
+          fetch(fetchStatsUrl, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ];
+
+        if (isOwnProfile) {
+            promises.push(
+                fetch(`${API_BASE_URL}/list-games`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                })
+            );
+        }
+
+        const responses = await Promise.all(promises);
+        const statsRes = responses[0];
+        const gamesRes = isOwnProfile ? responses[1] : null;
+
+        if (statsRes.status === 401 || (gamesRes && gamesRes.status === 401)) {
           logout();
           navigate("/login");
           return;
         }
 
-        if (!gamesRes.ok) throw new Error("Failed to fetch games");
         if (!statsRes.ok) throw new Error("Failed to fetch stats");
+        if (gamesRes && !gamesRes.ok) throw new Error("Failed to fetch games");
 
-        const gamesData = await gamesRes.json();
         const statsData = await statsRes.json();
+        const gamesData = gamesRes ? await gamesRes.json() : { myGames: [] };
 
         setMyGames(gamesData.myGames || []);
         setHistory(statsData.gameHistory || []);
         setStats(statsData.stats);
         setJoinedAt(statsData.joinedAt);
+        setProfileUsername(statsData.username || targetUsername);
       } catch (err) {
         console.error(err);
       } finally {
@@ -89,7 +109,7 @@ const ProfilePage: React.FC = () => {
     if (token) {
       fetchProfileData();
     }
-  }, [token, logout, navigate]);
+  }, [token, logout, navigate, routeUsername, isOwnProfile, targetUsername]);
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
@@ -137,10 +157,11 @@ const ProfilePage: React.FC = () => {
                   <p className="text-[10px] text-slate-500 uppercase font-black tracking-tighter">
                     Callsign
                   </p>
-                  <p className="font-bold text-slate-200">{user?.username}</p>
+                  <p className="font-bold text-slate-200">{profileUsername}</p>
                 </div>
               </div>
 
+              {isOwnProfile && (
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-slate-950 rounded text-fuchsia-400 border border-fuchsia-500/20">
                   <Mail size={18} />
@@ -152,6 +173,7 @@ const ProfilePage: React.FC = () => {
                   <p className="font-bold text-slate-200">{user?.email}</p>
                 </div>
               </div>
+              )}
 
               {joinedAt && (
                 <div className="flex items-center gap-3 pt-2 border-t border-slate-800/50">
@@ -205,7 +227,8 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Active Matches Section */}
+            {/* Active Matches Section - Only visible for own profile */}
+            {isOwnProfile && (
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
               <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
                 <Play
@@ -262,6 +285,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Game History Section */}
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">

@@ -1,5 +1,5 @@
 [build]
-  functions = "netlify/functions"
+  functions = "netlify/functions-build/netlify/functions"
   command = "npm run build"
 
 [[redirects]]

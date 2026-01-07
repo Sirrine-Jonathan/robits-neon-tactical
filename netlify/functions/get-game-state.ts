@@ -1,11 +1,11 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import * as schema from "../../db/schema.js";
+import { eq, and, like } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types"; 
-import { processTurnExecution } from "./gameEngine";
+import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types.js"; 
+import { processTurnExecution } from "./gameEngine.js";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
@@ -170,6 +170,24 @@ export const handler: Handler = async (event) => {
             .from(schema.turnResults)
             .where(eq(schema.turnResults.gameId, gameId))
             .orderBy(schema.turnResults.turnNumber);
+
+            // 6. Fetch outstanding invites
+            // We look for notifications with type 'invite' and payload containing the gameId
+            // And ensure the user is NOT already in the game
+            const invites = await db.select({
+                username: schema.users.username,
+                userId: schema.notifications.userId
+            })
+            .from(schema.notifications)
+            .leftJoin(schema.users, eq(schema.notifications.userId, schema.users.userId))
+            .where(and(
+                eq(schema.notifications.type, "invite"),
+                like(schema.notifications.payload, `%"gameId":${gameId}%`)
+            ));
+
+            // Filter out users who have already joined
+            const joinedUserIds = new Set(gamePlayers.map(p => p.userId).filter(id => id !== null));
+            const outstandingInvites = invites.filter(i => !joinedUserIds.has(i.userId));
     
             return {
                 statusCode: 200,
@@ -182,6 +200,7 @@ export const handler: Handler = async (event) => {
                     isSingleplayer: game.isSingleplayer,
                     hasLockedMoves: hasLockedMoves,
                     playerLockStatus: playerLockStatus,
+                    outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
                     executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                     history: history.map(h => ({

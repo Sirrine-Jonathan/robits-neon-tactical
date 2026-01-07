@@ -1,8 +1,8 @@
-import { CommandType, } from "../../types";
-import { DIRECTIONS, COINS_TO_WIN } from "../../constants";
-import * as schema from "../../db/schema";
+import { CommandType, } from "../../types.js";
+import { DIRECTIONS, COINS_TO_WIN } from "../../constants.js";
+import * as schema from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
-import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules";
+import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules.js";
 /**
  * Executes a full turn for a multiplayer game using shared rules.
  */
@@ -95,6 +95,7 @@ export async function executeMultiplayerTurn(game, players, moves) {
             return { dbId, robotState: cleanRobot };
         }),
         updatedCoins: currentCoins,
+        updatedHazards: hazards,
         executionLog,
         executionOrder,
         gameStatus,
@@ -112,13 +113,15 @@ export async function processTurnExecution(db, gameId, turnNumber, allPlayers, s
     console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
     const settings = JSON.parse(latestGame.settings);
     const isTest = settings.isTest || false;
-    const { updatedRobots, updatedCoins, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
     settings.coins = updatedCoins;
+    settings.hazards = updatedHazards;
     const atomicUpdate = await db.update(schema.games)
         .set({
         status: gameStatus,
         currentTurn: latestGame.currentTurn + 1,
         lastTurnAt: new Date(),
+        updatedAt: new Date(),
         settings: JSON.stringify(settings),
         executionLog: JSON.stringify(executionLog)
     })

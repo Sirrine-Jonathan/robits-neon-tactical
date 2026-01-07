@@ -3,8 +3,10 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
+import PlayerSearch, { UserSearchResult } from './PlayerSearch';
 import { BattleState } from '../../types';
 import { API_BASE_URL } from '../../constants';
+import { toast } from 'sonner';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -20,6 +22,7 @@ const GameRoom: React.FC = () => {
   const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
@@ -59,6 +62,7 @@ const GameRoom: React.FC = () => {
         setHistory(data.history || []);
         setHasLockedMoves(data.hasLockedMoves || false);
         setPlayerLockStatus(data.playerLockStatus || []);
+        setOutstandingInvites(data.outstandingInvites || []);
       } catch (err: any) {
         console.error("Error fetching game state:", err);
         setError(err.message || "An unknown error occurred while fetching game state.");
@@ -135,6 +139,29 @@ const GameRoom: React.FC = () => {
     }
   };
 
+  const handleInvite = async (user: UserSearchResult) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/invite-player`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ gameId, targetUserId: user.userId })
+      });
+      if (response.ok) {
+          toast.success(`Invite sent to ${user.username}`);
+          setOutstandingInvites(prev => [...prev, user.username]);
+      } else {
+          const err = await response.json();
+          toast.error(err.message || "Failed to invite player.");
+      }
+    } catch (error) {
+       console.error("Invite error", error);
+       toast.error("An unexpected error occurred.");
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
@@ -178,11 +205,38 @@ const GameRoom: React.FC = () => {
                 {p.role === 'PLAYER_1' && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
               </div>
             ))}
-            {Array.from({ length: 4 - allPlayers.length }).map((_, i) => (
+            {outstandingInvites.map((username, i) => (
+               <div key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30 opacity-70">
+                  <div className="w-2 h-2 rounded-full bg-slate-700 animate-pulse"></div>
+                  <span className="font-bold text-slate-400 italic">Invited: {username}</span>
+               </div>
+            ))}
+            {Array.from({ length: Math.max(0, 4 - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
                 <span>Waiting for signal...</span>
               </div>
             ))}
+          </div>
+
+          <div className="border-t border-slate-800 pt-4">
+             <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter mb-2">Invite Reinforcements</h2>
+             <PlayerSearch 
+                placeholder="Search operator callsign..."
+                renderActions={(user) => {
+                    const isAlreadyInvited = outstandingInvites.includes(user.username);
+                    const isAlreadyJoined = allPlayers.some(p => p.name === user.username);
+                    if (isAlreadyJoined) return <span className="text-[10px] text-emerald-500 font-bold">JOINED</span>;
+                    if (isAlreadyInvited) return <span className="text-[10px] text-slate-500 font-bold">SENT</span>;
+                    return (
+                    <button
+                        onClick={() => handleInvite(user)}
+                        className="text-[10px] bg-cyan-900/50 hover:bg-cyan-800 text-cyan-400 px-2 py-1 rounded border border-cyan-500/30 font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                    >
+                        INVITE
+                    </button>
+                    );
+                }}
+             />
           </div>
 
           <div className="flex flex-col gap-3">
@@ -203,11 +257,19 @@ const GameRoom: React.FC = () => {
                   INITIALIZE BATTLE
                 </button>
                 <button
-                  onClick={handleTerminateGame}
-                  className="w-full bg-red-950/40 hover:bg-red-900/60 text-red-500 font-bold py-2 rounded border border-red-900/50 transition-all uppercase tracking-widest text-[10px]"
+                  onClick={handleQuitGame}
+                  className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest py-2"
                 >
-                  TERMINATE MATCH
+                  Return to Lobby
                 </button>
+                <div className="border-t border-slate-800/50 pt-2 mt-2">
+                    <button
+                    onClick={handleTerminateGame}
+                    className="w-full text-red-900 hover:text-red-500 font-bold py-2 rounded transition-all uppercase tracking-widest text-[10px]"
+                    >
+                    CANCEL GAME
+                    </button>
+                </div>
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
@@ -216,9 +278,11 @@ const GameRoom: React.FC = () => {
             )}
           </div>
           
-          <button onClick={handleQuitGame} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
-            Leave Room
-          </button>
+          {!isHost && (
+            <button onClick={handleQuitGame} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
+                Leave Room
+            </button>
+          )}
         </div>
       </div>
     );

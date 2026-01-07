@@ -70,6 +70,8 @@ export interface Hazard {
   interval?: number; // For COIN_SPAWNER
   clockwise?: boolean; // For ROTATOR
   isExpress?: boolean; // For CONVEYOR (legacy/alt)
+  nextSpawnTurn?: number; // For COIN_SPAWNER logic
+  waitingForClear?: boolean; // For COIN_SPAWNER logic
 }
 
 export interface BattleState {

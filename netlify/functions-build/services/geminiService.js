@@ -1,5 +1,5 @@
-import { CommandType } from "../types";
-import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../constants";
+import { CommandType } from "../types.js";
+import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../constants.js";
 const COMMANDS = [
     CommandType.MOVE_FORWARD,
     CommandType.TURN_LEFT,

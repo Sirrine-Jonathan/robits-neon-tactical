@@ -1,7 +1,7 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq, and } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
@@ -84,6 +84,21 @@ export const handler: Handler = async (event) => {
         status: "active",
         lastTurnAt: new Date()
     }).where(eq(schema.games.gameId, gameId));
+
+    // 4. Notify all players
+    const notificationValues = players
+      .filter(p => p.userId !== null)
+      .map(p => ({
+          userId: p.userId!,
+          type: "game_start",
+          title: "Mission Initialized",
+          message: `Game #${gameId} has started! Deploy your logic.`,
+          payload: JSON.stringify({ gameId }),
+      }));
+
+    if (notificationValues.length > 0) {
+        await db.insert(schema.notifications).values(notificationValues);
+    }
 
     return {
       statusCode: 200,

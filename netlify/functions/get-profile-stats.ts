@@ -1,7 +1,7 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema";
+import * as schema from "../../db/schema.js";
 import { eq, and, or, inArray, desc } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
@@ -48,25 +48,51 @@ export const handler: Handler = async (event) => {
   }
 
   try {
-    // 2. Fetch User Info
-    const user = await db.query.users.findFirst({
-      where: eq(schema.users.userId, userId),
-      columns: {
-        createdAt: true,
-      }
-    });
+    // 2. Determine Target User
+    const targetUsername = event.queryStringParameters?.username;
+    let targetUserId = userId;
+    let targetUserProfile;
 
-    if (!user) {
-      return {
-        statusCode: 404,
-        body: JSON.stringify({ message: "User not found." }),
-        headers: { "Content-Type": "application/json" },
-      };
+    if (targetUsername) {
+      targetUserProfile = await db.query.users.findFirst({
+        where: eq(schema.users.username, targetUsername),
+        columns: {
+          userId: true,
+          username: true,
+          createdAt: true,
+        },
+      });
+
+      if (!targetUserProfile) {
+        return {
+          statusCode: 404,
+          body: JSON.stringify({ message: "User not found." }),
+          headers: { "Content-Type": "application/json" },
+        };
+      }
+      targetUserId = targetUserProfile.userId;
+    } else {
+      targetUserProfile = await db.query.users.findFirst({
+        where: eq(schema.users.userId, userId),
+        columns: {
+          userId: true,
+          username: true,
+          createdAt: true,
+        },
+      });
+      
+      if (!targetUserProfile) {
+          return {
+            statusCode: 404,
+            body: JSON.stringify({ message: "User not found." }),
+            headers: { "Content-Type": "application/json" },
+          };
+      }
     }
 
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
-      where: eq(schema.gamePlayers.userId, userId),
+      where: eq(schema.gamePlayers.userId, targetUserId),
     });
 
     const userGameIds = userParticipations.map(p => p.gameId);
@@ -75,7 +101,8 @@ export const handler: Handler = async (event) => {
       return {
         statusCode: 200,
         body: JSON.stringify({
-          joinedAt: user.createdAt,
+          joinedAt: targetUserProfile.createdAt,
+          username: targetUserProfile.username,
           stats: {
             totalGames: 0,
             gamesWon: 0,
@@ -131,7 +158,7 @@ export const handler: Handler = async (event) => {
               rank: index + 1
           }));
 
-          const userRank = rankedPlayers.find(p => p.userId === userId)?.rank;
+          const userRank = rankedPlayers.find(p => p.userId === targetUserId)?.rank;
           if (userRank === 1) {
               gamesWon++;
           }
@@ -148,7 +175,8 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       body: JSON.stringify({
-        joinedAt: user.createdAt,
+        joinedAt: targetUserProfile.createdAt,
+        username: targetUserProfile.username,
         stats: {
           totalGames: userParticipations.length,
           gamesWon,

@@ -6,6 +6,7 @@ import {
   Route,
   useLocation,
 } from "react-router-dom";
+import { Toaster } from "sonner";
 
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
@@ -57,6 +58,7 @@ const AppRoutesContent: React.FC = () => {
             <Route path="/lobby" element={<Lobby />} />
             <Route path="/game/:gameId" element={<GameRoom />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/profile/:username" element={<ProfilePage />} />
           </Route>
 
           {/* Root Route */}
@@ -74,6 +76,7 @@ const AppRoutesContent: React.FC = () => {
 export default function RootApp() {
   return (
     <AuthProvider>
+      <Toaster position="top-center" theme="dark" />
       <Router>
         <AppRoutesContent />
       </Router>

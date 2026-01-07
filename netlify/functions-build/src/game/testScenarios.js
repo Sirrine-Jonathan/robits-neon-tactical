@@ -1,5 +1,5 @@
 // src/game/testScenarios.ts
-import { Team, Direction } from "../../types";
+import { Team, Direction } from "../../types.js";
 export const TEST_SCENARIOS = {
     "conveyor-chain": {
         playerRobot: {
