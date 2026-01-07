@@ -259,6 +259,7 @@ const GameRoom: React.FC = () => {
   return (
     <BattleArena 
         onQuit={handleQuitGame} 
+        onTerminate={handleQuitGame}
         battle={gameState}
         setBattle={setGameState}
         isMultiplayer={true} 

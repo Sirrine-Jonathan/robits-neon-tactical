@@ -71,6 +71,7 @@ const BattleArena: React.FC<{
   hasLockedMoves?: boolean;
   playerLockStatus?: any[];
   onReset?: () => void;
+  onTerminate?: () => void;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -84,10 +85,12 @@ const BattleArena: React.FC<{
   hasLockedMoves,
   playerLockStatus,
   onReset,
+  onTerminate,
 }) => {
   const { token, logout, user } = useAuth();
   const navigate = useNavigate();
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
+  const [showQuitConfirm, setShowQuitConfirm] = useState(false); // State for quit confirmation modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
   const [isReplaying, setIsReplaying] = useState(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
@@ -749,8 +752,8 @@ const BattleArena: React.FC<{
                       </button>
                       <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
                       <button
-                        onClick={onQuit}
-                        aria-label="Leave"
+                        onClick={() => setShowQuitConfirm(true)}
+                        aria-label="Quit"
                         className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
                       >
                         <LogOut size={16} />
@@ -1061,7 +1064,7 @@ const BattleArena: React.FC<{
             </h3>
             <div className="flex flex-col gap-2">
               <button
-                onClick={onQuit}
+                onClick={() => setShowQuitConfirm(true)}
                 className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"
               >
                 <div className="p-1.5 bg-slate-900 rounded text-cyan-400 group-hover:text-cyan-300 transition-colors">
@@ -1117,6 +1120,42 @@ const BattleArena: React.FC<{
         battle={battle}
         isGameOver={isGameOver}
       />
+
+      {/* Quit Confirmation Modal */}
+      {showQuitConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
+            <div className="w-16 h-16 bg-red-900/20 rounded-full flex items-center justify-center mx-auto border border-red-500/30">
+              <LogOut size={32} className="text-red-500" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-orbitron font-black text-white uppercase tracking-widest">Terminate Session?</h2>
+              <p className="text-slate-400 text-sm mt-2 font-rajdhani">
+                {isMultiplayer 
+                  ? "Are you sure you want to leave the match? You can reconnect if the session is still active."
+                  : "Are you sure you want to quit? This will PERMANENTLY delete your single-player progress."}
+              </p>
+            </div>
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={() => {
+                  if (onTerminate) onTerminate();
+                  else onQuit();
+                }}
+                className="w-full bg-red-600 hover:bg-red-500 text-white font-orbitron font-black py-3 rounded shadow-[0_0_15px_rgba(220,38,38,0.3)] transition-all"
+              >
+                {isMultiplayer ? "LEAVE MATCH" : "TERMINATE MISSION"}
+              </button>
+              <button
+                onClick={() => setShowQuitConfirm(false)}
+                className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
+              >
+                Resume Battle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

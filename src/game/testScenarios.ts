@@ -1,6 +1,6 @@
 // src/game/testScenarios.ts
 import { BattleState, Team, Direction } from "../../types";
-import { GRID_SIZE } from "../constants";
+import { GRID_SIZE } from "../../constants";
 
 export const TEST_SCENARIOS: Record<string, Partial<BattleState>> = {
   "conveyor-chain": {

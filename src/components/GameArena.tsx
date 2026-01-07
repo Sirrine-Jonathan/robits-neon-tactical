@@ -126,6 +126,22 @@ const GameArena: React.FC = () => {
 
   const handleQuit = () => navigate('/');
 
+  const handleTerminate = async () => {
+    if (isAuthenticated) {
+        try {
+            await fetch(`${API_BASE_URL}/delete-singleplayer-game`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+        } catch (err) {
+            console.error("Failed to delete singleplayer game:", err);
+        }
+    } else {
+        localStorage.removeItem('guest_arcade_state');
+    }
+    navigate('/');
+  };
+
   // --- 3. Render Priority ---
   // If we have a scenario, render it IMMEDIATELY and skip all other logic
   if (scenario) {
@@ -141,6 +157,7 @@ const GameArena: React.FC = () => {
         <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
           <BattleArena 
             onQuit={handleQuit} 
+            onTerminate={handleTerminate}
             battle={localBattle || injected}
             setBattle={(val) => {
                 const next = typeof val === 'function' ? val(localBattle || injected) : val;
@@ -181,6 +198,7 @@ const GameArena: React.FC = () => {
     <div className="min-h-screen text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
       <BattleArena 
         onQuit={handleQuit} 
+        onTerminate={handleTerminate}
         battle={localBattle}
         setBattle={(val) => {
             const next = typeof val === 'function' ? val(localBattle) : val;
