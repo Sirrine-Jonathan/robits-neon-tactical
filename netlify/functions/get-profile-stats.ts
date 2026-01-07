@@ -120,57 +120,86 @@ export const handler: Handler = async (event) => {
       orderBy: [desc(schema.games.updatedAt)],
     });
 
-    const activeGamesCount = userGames.filter(g => g.status === 'active' || g.status === 'waiting').length;
-    const completedGames = userGames.filter(g => g.status === 'completed');
+    const multiplayerGames = userGames.filter(g => !g.isSingleplayer);
+    const singleplayerGames = userGames.filter(g => g.isSingleplayer);
+
+    const activeGamesCount = multiplayerGames.filter(g => g.status === 'active' || g.status === 'waiting').length;
+    const completedGames = multiplayerGames.filter(g => g.status === 'completed');
     const completedGameIds = completedGames.map(g => g.gameId);
 
     let gamesWon = 0;
-    const historyData = [];
+    const historyData: any[] = [];
 
-    if (completedGameIds.length > 0) {
-      // 5. Fetch ALL players for these completed games to determine ranking
-      const allPlayersInCompletedGames = await db.select({
-          gameId: schema.gamePlayers.gameId,
-          userId: schema.gamePlayers.userId,
-          robotState: schema.gamePlayers.robotState,
-          username: schema.users.username,
-      })
-      .from(schema.gamePlayers)
-      .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
-      .where(inArray(schema.gamePlayers.gameId, completedGameIds));
+    // Singleplayer stats
+    const singleplayerCompleted = singleplayerGames.filter(g => g.status === 'completed');
+    // For singleplayer, if status is completed, the player won (usually). 
+    // Need to verify if 'completed' means win in singleplayer context. 
+    // BattleArena sets status='completed' when ANY robot gets coins.
+    // In singleplayer, if player gets coins -> win. If bot gets coins -> loss?
+    // We need to check who won in singleplayer too.
+    let singleplayerWon = 0;
+    let singleplayerLost = 0; // or total played
 
-      for (const game of completedGames) {
-          const players = allPlayersInCompletedGames
-              .filter(p => p.gameId === game.gameId)
-              .map(p => {
-                  const state = JSON.parse(p.robotState);
-                  return {
-                      username: p.username || "Bot",
-                      userId: p.userId,
-                      coins: state.coins || 0,
-                  };
-              })
-              .sort((a, b) => b.coins - a.coins);
+    // Helper to calculate wins
+    const calculateWins = async (gamesToCheck: typeof userGames, isSingleplayer: boolean) => {
+        const gameIds = gamesToCheck.map(g => g.gameId);
+        if (gameIds.length === 0) return 0;
 
-          // Determine rank
-          const rankedPlayers = players.map((p, index) => ({
-              ...p,
-              rank: index + 1
-          }));
+        const allPlayers = await db.select({
+            gameId: schema.gamePlayers.gameId,
+            userId: schema.gamePlayers.userId,
+            robotState: schema.gamePlayers.robotState,
+            username: schema.users.username,
+            team: schema.gamePlayers.team
+        })
+        .from(schema.gamePlayers)
+        .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
+        .where(inArray(schema.gamePlayers.gameId, gameIds));
 
-          const userRank = rankedPlayers.find(p => p.userId === targetUserId)?.rank;
-          if (userRank === 1) {
-              gamesWon++;
-          }
+        let wins = 0;
+        
+        for (const game of gamesToCheck) {
+            const players = allPlayers
+                .filter(p => p.gameId === game.gameId)
+                .map(p => {
+                    const state = JSON.parse(p.robotState);
+                    return {
+                        username: p.username || "Bot",
+                        userId: p.userId,
+                        coins: state.coins || 0,
+                        team: p.team
+                    };
+                })
+                .sort((a, b) => b.coins - a.coins);
 
-          historyData.push({
-              gameId: game.gameId,
-              name: game.name,
-              dateFinished: game.updatedAt,
-              players: rankedPlayers
-          });
-      }
-    }
+            // Determine rank
+            const rankedPlayers = players.map((p, index) => ({
+                ...p,
+                rank: index + 1
+            }));
+
+            // In singleplayer, user is PLAYER_1 (usually userId matches).
+            // In multiplayer, userId matches.
+            const userRank = rankedPlayers.find(p => p.userId === targetUserId)?.rank;
+            if (userRank === 1) {
+                wins++;
+            }
+            
+            // For multiplayer history, we push to list
+            if (!isSingleplayer) {
+                historyData.push({
+                    gameId: game.gameId,
+                    name: game.name,
+                    dateFinished: game.updatedAt,
+                    players: rankedPlayers
+                });
+            }
+        }
+        return wins;
+    };
+
+    gamesWon = await calculateWins(completedGames, false);
+    singleplayerWon = await calculateWins(singleplayerCompleted, true);
 
     return {
       statusCode: 200,
@@ -178,9 +207,14 @@ export const handler: Handler = async (event) => {
         joinedAt: targetUserProfile.createdAt,
         username: targetUserProfile.username,
         stats: {
-          totalGames: userParticipations.length,
+          totalGames: multiplayerGames.length, // Only multiplayer count in main stats?
           gamesWon,
           activeGamesCount,
+          // New stats
+          singleplayer: {
+              total: singleplayerGames.length,
+              won: singleplayerWon
+          }
         },
         gameHistory: historyData,
       }),

@@ -54,6 +54,8 @@ export type HazardType =
   | "ROTATOR"
   | "ROTATOR_CW"
   | "ROTATOR_CCW"
+  | "INSTANT_ROTATOR_CW"
+  | "INSTANT_ROTATOR_CCW"
   | "WARP"
   | "PUSHER"
   | "SLICK"

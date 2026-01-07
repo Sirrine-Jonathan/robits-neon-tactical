@@ -18,11 +18,13 @@ const GameRoom: React.FC = () => {
   const [executionLog, setExecutionLog] = useState<any[] | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [hasLockedMoves, setHasLockedMoves] = useState(false);
+  const [lockedMoves, setLockedMoves] = useState<any[] | null>(null);
   const [playerLockStatus, setPlayerLockStatus] = useState<any[]>([]);
   const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
+  const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
@@ -49,6 +51,20 @@ const GameRoom: React.FC = () => {
             return;
         }
 
+        if (response.status === 403) {
+            // Not a player? Try fetching public info
+            const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (infoRes.ok) {
+                const info = await infoRes.json();
+                setPublicGameInfo(info);
+                setGameStatus(info.status); // Keep status for UI
+                setIsLoading(false);
+                return;
+            }
+        }
+
         if (!response.ok) {
           const errorData = await response.json();
           throw new Error(errorData.message || `Failed to fetch game state: ${response.status}`);
@@ -61,6 +77,7 @@ const GameRoom: React.FC = () => {
         setExecutionLog(data.executionLog);
         setHistory(data.history || []);
         setHasLockedMoves(data.hasLockedMoves || false);
+        setLockedMoves(data.lockedMoves || null);
         setPlayerLockStatus(data.playerLockStatus || []);
         setOutstandingInvites(data.outstandingInvites || []);
       } catch (err: any) {
@@ -83,6 +100,29 @@ const GameRoom: React.FC = () => {
         if (interval) clearInterval(interval);
     };
   }, [gameId, isAuthenticated, navigate, token, gameStatus]);
+
+  const handleJoinGame = async () => {
+      try {
+          const response = await fetch(`${API_BASE_URL}/join-game`, {
+              method: 'POST',
+              headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({ gameId: parseInt(gameId!) })
+          });
+          if (response.ok) {
+              toast.success("Joined game!");
+              setPublicGameInfo(null); // Clear public info to trigger re-fetch of full state
+              window.location.reload(); // Simple reload to get full state or re-trigger useEffect
+          } else {
+              const err = await response.json();
+              toast.error(err.message);
+          }
+      } catch (e) {
+          toast.error("Failed to join.");
+      }
+  };
 
   const handleQuitGame = () => {
     // In multiplayer, quitting might involve marking player as disconnected
@@ -181,6 +221,47 @@ const GameRoom: React.FC = () => {
         </div>
       </div>
     );
+  }
+
+  if (publicGameInfo) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+          <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+            <h1 className="text-3xl font-orbitron font-black text-cyan-400">MISSION DETAILS</h1>
+            <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
+            
+            <div className="space-y-2 text-left bg-slate-950 p-4 rounded border border-slate-800/50">
+                <div className="text-xs text-slate-500 uppercase font-bold">Status: <span className="text-slate-300">{publicGameInfo.status}</span></div>
+                <div className="text-xs text-slate-500 uppercase font-bold">Operators:</div>
+                <div className="flex flex-wrap gap-2">
+                    {publicGameInfo.players.map((p: any, i: number) => (
+                        <div key={i} className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded border border-slate-800">
+                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                            <span className="text-xs font-bold text-slate-300">{p.username}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {publicGameInfo.status === 'waiting' ? (
+                <button 
+                    onClick={handleJoinGame}
+                    className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded transition-all neon-glow-cyan"
+                >
+                    JOIN MATCH
+                </button>
+            ) : (
+                <div className="text-center text-red-400 text-sm font-bold uppercase tracking-widest">
+                    Match in progress or ended.
+                </div>
+            )}
+            
+            <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest mt-4">
+                Back to Lobby
+            </button>
+          </div>
+        </div>
+      );
   }
 
   if (gameStatus === 'waiting' && !enteredArenaEarly) {
@@ -333,7 +414,9 @@ const GameRoom: React.FC = () => {
         onStartGame={handleStartGame}
         history={history}
         hasLockedMoves={hasLockedMoves}
+        lockedMoves={lockedMoves}
         playerLockStatus={playerLockStatus}
+        gameName={gameName}
     />
   );
 };

@@ -97,6 +97,8 @@ export const generateBoardElements = (isTest: boolean = false) => {
     addHazards("EXPRESS_CONVEYOR", 8, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("CONVEYOR", 10, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));
+    addHazards("INSTANT_ROTATOR_CW", 4, () => ({}));
+    addHazards("INSTANT_ROTATOR_CCW", 4, () => ({}));
     addHazards("PUSHER", 6, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("SLICK", 8, () => ({}));
     addHazards("SHOCK", 6, () => ({}));

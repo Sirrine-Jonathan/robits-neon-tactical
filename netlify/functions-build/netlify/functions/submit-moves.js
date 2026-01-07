@@ -84,9 +84,7 @@ export const handler = async (event) => {
                 return { statusCode: 400, body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
             }
             if (existingMoves.length > 0) {
-                await db.update(schema.gameMoves)
-                    .set({ moves: JSON.stringify(moves), lockedAt: new Date() })
-                    .where(eq(schema.gameMoves.id, existingMoves[0].id));
+                return { statusCode: 409, body: JSON.stringify({ message: "Moves already locked for this turn." }) };
             }
             else {
                 await db.insert(schema.gameMoves).values({

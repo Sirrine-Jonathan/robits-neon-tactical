@@ -135,6 +135,16 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
                 break; // Consumption
             }
         }
+        else if (hazard.type === "INSTANT_ROTATOR_CW") {
+            robot.facing = (robot.facing + 1) % 4;
+            onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
+            // We don't set movedThisCycle = true because we didn't change tiles.
+            // We want the loop to break so we don't spin infinitely.
+        }
+        else if (hazard.type === "INSTANT_ROTATOR_CCW") {
+            robot.facing = (robot.facing + 3) % 4;
+            onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
+        }
         if (!movedThisCycle)
             break;
         loopCount++;

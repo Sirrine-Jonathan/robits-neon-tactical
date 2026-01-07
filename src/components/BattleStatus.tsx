@@ -1,7 +1,12 @@
-export function BattleStatus({ battle }) {
+export function BattleStatus({ battle, gameName }) {
   return (
-    <div className="flex justify-between items-center px-3 flex-shrink-0">
-      <div className="flex gap-4">
+    <div className="flex justify-between items-center px-3 flex-shrink-0 w-full">
+      <div className="flex gap-4 items-center">
+        {gameName && (
+            <div className="text-[9px] font-black text-slate-400 tracking-widest uppercase border-r border-slate-700 pr-4 truncate max-w-[100px] md:max-w-xs hidden sm:block">
+                {gameName}
+            </div>
+        )}
         <div className="text-[9px] font-black text-cyan-400 tracking-widest uppercase">
           TURN: {battle.turnCount}
         </div>

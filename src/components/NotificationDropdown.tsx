@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Bell, Check, Trash2, ExternalLink } from "lucide-react";
+import { Bell, Check, Trash2, ExternalLink, X } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -76,15 +76,33 @@ const NotificationDropdown: React.FC = () => {
     }
   };
 
+  const dismissNotification = async (e: React.MouseEvent, id: number) => {
+    e.stopPropagation(); // Prevent card click
+    try {
+      await fetch(`${API_BASE_URL}/dismiss-notification`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ notificationId: id }),
+      });
+      fetchNotifications();
+    } catch (err) {
+      console.error("Failed to dismiss notification", err);
+    }
+  };
+
   const handleNotificationClick = (n: Notification) => {
     if (!n.isRead) {
       markAsRead([n.id]);
     }
     
-    if (n.type === 'invite' && n.payload) {
+    if (n.payload) {
         try {
             const data = JSON.parse(n.payload);
-            if (data.gameId) {
+            // Handle navigation for invite, game_start, and turn_execution
+            if (['invite', 'game_start', 'turn_execution', 'move_reminder'].includes(n.type) && data.gameId) {
                 navigate(`/game/${data.gameId}`);
                 setIsOpen(false);
             }
@@ -107,7 +125,7 @@ const NotificationDropdown: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 mt-2 w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Notifications
@@ -132,11 +150,18 @@ const NotificationDropdown: React.FC = () => {
                 <div
                   key={n.id}
                   onClick={() => handleNotificationClick(n)}
-                  className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group ${
+                  className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative ${
                     n.isRead ? "bg-slate-900 opacity-60" : "bg-slate-800/30 hover:bg-slate-800/60"
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-1">
+                  <button 
+                    onClick={(e) => dismissNotification(e, n.id)}
+                    className="absolute top-2 right-2 p-1 text-slate-600 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all opacity-0 group-hover:opacity-100"
+                  >
+                    <X size={12} />
+                  </button>
+
+                  <div className="flex justify-between items-start mb-1 pr-4">
                     <span className={`text-xs font-bold ${n.isRead ? 'text-slate-400' : 'text-cyan-400'} uppercase tracking-tight`}>
                         {n.title}
                     </span>
@@ -151,6 +176,13 @@ const NotificationDropdown: React.FC = () => {
                       <div className="mt-2">
                         <span className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-900/30 text-cyan-400 text-[10px] font-bold uppercase rounded border border-cyan-500/30 group-hover:bg-cyan-900/50 transition-colors">
                             <ExternalLink size={10} /> Join Mission
+                        </span>
+                      </div>
+                  )}
+                  {['game_start', 'turn_execution', 'move_reminder'].includes(n.type) && (
+                      <div className="mt-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-900/30 text-emerald-400 text-[10px] font-bold uppercase rounded border border-emerald-500/30 group-hover:bg-emerald-900/50 transition-colors">
+                            <ExternalLink size={10} /> View Mission
                         </span>
                       </div>
                   )}

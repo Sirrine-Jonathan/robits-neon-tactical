@@ -46,6 +46,7 @@ import {
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { useAuth } from "../contexts/AuthContext";
 import { API_BASE_URL } from "../../constants";
+import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
@@ -69,7 +70,9 @@ const BattleArena: React.FC<{
   onStartGame?: () => void;
   history?: any[];
   hasLockedMoves?: boolean;
+  lockedMoves?: Command[];
   playerLockStatus?: any[];
+  gameName?: string | null;
   onReset?: () => void;
   onTerminate?: () => void;
 }> = ({
@@ -83,7 +86,9 @@ const BattleArena: React.FC<{
   onStartGame,
   history,
   hasLockedMoves,
+  lockedMoves,
   playerLockStatus,
+  gameName,
   onReset,
   onTerminate,
 }) => {
@@ -95,6 +100,23 @@ const BattleArena: React.FC<{
   const [isReplaying, setIsReplaying] = useState(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
+
+  // Toast for lock status
+  const prevLockStatusRef = React.useRef<any[]>([]);
+  React.useEffect(() => {
+      if (isMultiplayer && playerLockStatus && playerLockStatus.length > prevLockStatusRef.current.length) {
+          const newLocks = playerLockStatus.filter(p => !prevLockStatusRef.current.some(prev => prev.playerId === p.playerId));
+          newLocks.forEach(lock => {
+              if (serverBattle) {
+                const player = [serverBattle.playerRobot, ...serverBattle.enemies].find(r => r.id === lock.playerId);
+                if (player && player.id !== serverBattle.playerRobot.id) {
+                    toast.info(`${player.name} locked their moves.`);
+                }
+              }
+          });
+      }
+      prevLockStatusRef.current = playerLockStatus || [];
+  }, [playerLockStatus, serverBattle, isMultiplayer]);
 
   // Local state to prevent replay jitter
   const [battle, setBattle] = useState<BattleState>(serverBattle);
@@ -368,11 +390,16 @@ const BattleArena: React.FC<{
           const errData = await response.json();
           throw new Error(errData.message || "Failed to submit moves");
         }
-        const data = await response.json();
-        setCommandQueue([]);
-        if (!data.turnExecuted) {
-          setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
-        }
+        if (response.ok) {
+          const data = await response.json();
+          setCommandQueue([]);
+          if (isMultiplayer) {
+            toast.success("Moves locked in. Waiting for opponents.");
+          }
+          if (!data.turnExecuted) {
+            setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
+          }
+        } else {
       } catch (err: any) {
         setBattle((p) => ({ ...p!, phase: "PROGRAMMING" }));
         alert(err.message);
@@ -542,6 +569,9 @@ const BattleArena: React.FC<{
         case "ROTATOR_CW":
         case "ROTATOR_CCW":
           return "ROTATOR: Re-orients robot.";
+        case "INSTANT_ROTATOR_CW":
+        case "INSTANT_ROTATOR_CCW":
+          return "INSTANT ROTATOR: Re-orients immediately on contact.";
         case "PUSHER":
           return "PUSHER: Displacement at turn end.";
         case "WARP":
@@ -572,29 +602,38 @@ const BattleArena: React.FC<{
     dir?: Direction,
     extra?: any,
     turnCount?: number,
-    hasCoin?: boolean
+    hasCoin?: boolean,
+    isOccupied?: boolean,
+    pos?: Position // Add pos parameter
   ) => {
     const size = "60%";
+    const stableRandom = pos ? (pos.x * 7 + pos.y * 13) % 40 / 10 : 0; // Stable 0-4s delay based on coordinates
+
     switch (type) {
       case "CONVEYOR":
       case "EXPRESS_CONVEYOR":
         const isExpress = type === "EXPRESS_CONVEYOR";
         return (
           <div
-            className={isExpress ? "text-cyan-400" : "text-emerald-400"}
+            className={`w-full h-full overflow-hidden flex items-center justify-center ${isExpress ? "text-cyan-400" : "text-emerald-400"}`}
             style={{
               transform: `rotate(${dir! * 90}deg)`,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-              justifyContent: "center",
             }}
           >
-            <Triangle size="25%" fill="currentColor" />
-            <Triangle size="25%" fill="currentColor" />
-            {isExpress && <Triangle size="25%" fill="currentColor" />}
+            <div 
+                className="flex flex-col items-center animate-conveyor-scroll"
+                style={{ 
+                    animationDuration: '4s', // 4s / 5 rows = 800ms per row
+                    animationDelay: `-${stableRandom}s` // Use stable coordinate-based offset
+                }} 
+            >
+                {[...Array(10)].map((_, i) => (
+                    <div key={i} className="flex gap-1 h-6 items-center flex-shrink-0">
+                        <Triangle size={isExpress ? 8 : 12} fill="currentColor" />
+                        {isExpress && <Triangle size={8} fill="currentColor" />}
+                    </div>
+                ))}
+            </div>
           </div>
         );
       case "COIN_SPAWNER":
@@ -632,6 +671,10 @@ const BattleArena: React.FC<{
         return <RefreshCw size={size} className="text-fuchsia-500" />;
       case "ROTATOR_CCW":
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
+      case "INSTANT_ROTATOR_CW":
+        return <RefreshCw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_3s_linear_infinite]'}`} />;
+      case "INSTANT_ROTATOR_CCW":
+        return <RefreshCcw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_3s_linear_infinite_reverse]'}`} />;
       case "PUSHER":
         return (
           <MoveRight
@@ -761,7 +804,7 @@ const BattleArena: React.FC<{
             activePlayerId={activeReplayId || undefined}
           />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
-            <BattleStatus battle={battle} />
+            <BattleStatus battle={battle} gameName={gameName} />
             <TransformWrapper
               initialScale={1}
               minScale={0.5}
@@ -803,7 +846,10 @@ const BattleArena: React.FC<{
                       </button>
                       <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
                       <button
-                        onClick={() => setShowQuitConfirm(true)}
+                        onClick={() => {
+                            if (isMultiplayer) onQuit();
+                            else setShowQuitConfirm(true);
+                        }}
                         aria-label="Quit"
                         className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
                       >
@@ -894,7 +940,9 @@ const BattleArena: React.FC<{
                                         h.dir,
                                         { ...h }, // Pass full hazard object
                                         battle.turnCount,
-                                        isCoin
+                                        isCoin,
+                                        isPlayer || !!enemyRobot,
+                                        pos // Pass current tile position
                                       )}
                                     </div>
                                   ))}
@@ -1109,7 +1157,10 @@ const BattleArena: React.FC<{
             </h3>
             <div className="flex flex-col gap-2">
               <button
-                onClick={() => setShowQuitConfirm(true)}
+                onClick={() => {
+                    if (isMultiplayer) onQuit();
+                    else setShowQuitConfirm(true);
+                }}
                 className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"
               >
                 <div className="p-1.5 bg-slate-900 rounded text-cyan-400 group-hover:text-cyan-300 transition-colors">
@@ -1164,6 +1215,7 @@ const BattleArena: React.FC<{
         executeTurn={executeTurn}
         battle={battle}
         isGameOver={isGameOver}
+        lockedMoves={lockedMoves}
       />
 
       {/* Quit Confirmation Modal */}

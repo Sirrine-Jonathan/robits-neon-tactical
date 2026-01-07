@@ -91,6 +91,13 @@
             animation: scanline 4s linear infinite;
             pointer-events: none;
         }
+        @keyframes conveyor-scroll {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-50%); }
+        }
+        .animate-conveyor-scroll {
+            animation: conveyor-scroll 1s linear infinite;
+        }
     </style>
     <!-- Vite will inject the main script tag here based on the build config -->
     <!-- Explicitly adding script tag for src/main.tsx -->

@@ -110,7 +110,10 @@ export const handler: Handler = async (event) => {
       })
       .from(schema.games)
       .leftJoin(schema.gamePlayers, eq(schema.games.gameId, schema.gamePlayers.gameId))
-      .where(or(eq(schema.games.status, 'waiting'), eq(schema.games.status, 'active')))
+      .where(and(
+        or(eq(schema.games.status, 'waiting'), eq(schema.games.status, 'active')),
+        eq(schema.games.isSingleplayer, false)
+      ))
       .groupBy(schema.games.gameId, schema.games.name, schema.games.status, schema.games.currentTurn, schema.games.createdAt);
 
     // 3. Get games where current user is a participant

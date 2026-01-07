@@ -45,7 +45,14 @@ export const handler = async (event) => {
     }
     // Extract gameId from path parameters
     const pathParts = event.path.split('/');
-    const gameId = parseInt(pathParts[pathParts.length - 1]); // Assuming /get-game-state/{gameId}
+    const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
+    let gameId;
+    if (gameIdParam === 'arcade') {
+        gameId = userId * -1;
+    }
+    else {
+        gameId = parseInt(gameIdParam);
+    }
     if (isNaN(gameId)) {
         return {
             statusCode: 400,
@@ -77,6 +84,8 @@ export const handler = async (event) => {
         // Check if the current turn is actually "ready" but hasn't executed yet.
         const currentTurnMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn)));
         const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
+        const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
+        const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
         // Map lock status for all players to display in Scoreboard
         const playerLockStatus = currentTurnMoves.map(m => ({
             playerId: m.playerId.toString(),
@@ -168,6 +177,7 @@ export const handler = async (event) => {
                 gameStatus: game.status,
                 isSingleplayer: game.isSingleplayer,
                 hasLockedMoves: hasLockedMoves,
+                lockedMoves: lockedMoves,
                 playerLockStatus: playerLockStatus,
                 outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                 currentTurn: game.currentTurn,

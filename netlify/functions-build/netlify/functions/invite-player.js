@@ -104,7 +104,7 @@ export const handler = async (event) => {
             userId: targetUserId,
             type: "invite",
             title: "Mission Invite",
-            message: `Operator ${requesterName} has invited you to join Game #${gameId}.`,
+            message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
             payload: JSON.stringify({ gameId, inviterId: requesterId }),
         });
         return {
