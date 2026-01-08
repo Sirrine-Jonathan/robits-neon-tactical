@@ -1,7 +1,7 @@
 {
-  "name": "Robits Tactical Arena",
+  "name": "Robits: Turn-Based Tactical Programming Game",
   "short_name": "Robits",
-  "description": "A tactical robot arena game.",
+  "description": "Program your Robit's movements to outmaneuver rivals in a challenging race for coins.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#020617",
