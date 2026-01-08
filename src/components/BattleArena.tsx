@@ -188,6 +188,9 @@ const BattleArena: React.FC<{
   }, [battle]);
 
   const [replayIndex, setReplayIndex] = useState<number>(-1);
+  const [currentCommandIndex, setCurrentCommandIndex] = useState<number>(-1);
+  const [completedPlayerIds, setCompletedPlayerIds] = useState<string[]>([]);
+  const [lastProgrammedMoves, setLastProgrammedMoves] = useState<Record<string, Command[]>>({});
   const lastProcessedTurnRef = React.useRef<number>(battle?.turnCount || 0);
   const isReplayingRef = React.useRef<boolean>(false);
 
@@ -204,11 +207,19 @@ const BattleArena: React.FC<{
     isReplayingRef.current = true;
     setIsReplaying(true);
     setBattle((prev) => ({ ...prev!, phase: "EXECUTION" }));
+    setCompletedPlayerIds([]);
 
     for (let i = 0; i < log.length; i++) {
       const snapshot = log[i];
       setReplayIndex(i);
+      
+      const prevActiveId = i > 0 ? log[i-1].activePlayerId : null;
+      if (prevActiveId && prevActiveId !== snapshot.activePlayerId) {
+          setCompletedPlayerIds(prev => [...new Set([...prev, prevActiveId])]);
+      }
+
       setActiveReplayId(snapshot.activePlayerId || null);
+      setCurrentCommandIndex(snapshot.commandIndex !== undefined ? snapshot.commandIndex : -1);
 
       if (snapshot.commandType === "COIN" || snapshot.reason.includes("Collect") || snapshot.reason.includes("Spawn Collect")) {
           const activeRobot = snapshot.robots.find((r: any) => r.id === snapshot.activePlayerId);
@@ -243,6 +254,8 @@ const BattleArena: React.FC<{
     isReplayingRef.current = false;
     setReplayIndex(-1);
     setActiveReplayId(null);
+    setCurrentCommandIndex(-1);
+    setCompletedPlayerIds([]);
     setBattle(finalState);
   };
 
@@ -263,6 +276,17 @@ const BattleArena: React.FC<{
       if (turnFromServer > lastProcessedTurnRef.current) {
         if (executionLog && executionLog.length > 0) {
           lastProcessedTurnRef.current = turnFromServer;
+          
+          // Set programmed moves for replay
+          const turnData = history?.find(h => h.turnNumber === turnFromServer - 1);
+          if (turnData && turnData.movesData) {
+              const progMoves: Record<string, Command[]> = {};
+              turnData.movesData.forEach((md: any) => {
+                  progMoves[md.playerId] = md.moves;
+              });
+              setLastProgrammedMoves(progMoves);
+          }
+
           await playTurnExecution(executionLog, serverBattle);
         } else {
           setBattle(serverBattle);
@@ -283,7 +307,7 @@ const BattleArena: React.FC<{
     };
 
     syncLive();
-  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves]);
+  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
@@ -298,6 +322,16 @@ const BattleArena: React.FC<{
     const turnData = history?.find((h) => h.turnNumber === turnNum);
     if (turnData) {
       setCurrentViewTurn(turnNum);
+
+      // Set programmed moves for replay
+      if (turnData.movesData) {
+          const progMoves: Record<string, Command[]> = {};
+          turnData.movesData.forEach((md: any) => {
+              progMoves[md.playerId] = md.moves;
+          });
+          setLastProgrammedMoves(progMoves);
+      }
+
       const firstSnapshot = turnData.executionLog[0];
       const baseBattle: BattleState = {
         ...serverBattle,
@@ -405,7 +439,13 @@ const BattleArena: React.FC<{
       }
       return;
     }
+    const aiSequences: Record<string, CommandType[]> = {};
+    const progMoves: Record<string, Command[]> = {
+        [battle.playerRobot.id]: commandQueue
+    };
+    setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
+    
     let pRobot = { ...battle.playerRobot };
     let enemies = [...battle.enemies];
     let currentCoins = [...battle.coins];
@@ -413,7 +453,7 @@ const BattleArena: React.FC<{
     const isTest =
       new URLSearchParams(window.location.search).get("test") === "true";
     setBattle((p) => ({ ...p!, isThinking: true }));
-    const aiSequences: Record<string, CommandType[]> = {};
+    
     for (const enemy of enemies) {
       const res = await getEnemyMove(
         {
@@ -426,18 +466,22 @@ const BattleArena: React.FC<{
         enemy.id
       );
       aiSequences[enemy.id] = res.commands;
+      progMoves[enemy.id] = res.commands.map(type => ({ id: Math.random().toString(36), type }));
+      setLastProgrammedMoves({...progMoves});
     }
     setBattle((p) => ({ ...p!, isThinking: false }));
     const localSnapshots: any[] = [];
     const pushLocalSnapshot = (
       reason: string,
       activeId?: string,
-      type?: string
+      type?: string,
+      cmdIdx?: number
     ) => {
       localSnapshots.push({
         reason,
         activePlayerId: activeId,
         commandType: type,
+        commandIndex: cmdIdx,
         robots: [pRobot, ...enemies].map((r) => ({ ...r })),
         coins: [...currentCoins],
       });
@@ -459,16 +503,16 @@ const BattleArena: React.FC<{
         if (robot.skipCommandFlag) {
           console.log(`[SIM] Skipping command for ${robot.id}`);
           robot.skipCommandFlag = false;
-          pushLocalSnapshot("Skipped", robot.id, "SKIP");
+          pushLocalSnapshot("Skipped", robot.id, "SKIP", m);
           continue;
         }
 
         if (cmd.type === CommandType.TURN_LEFT) {
           robot.facing = (robot.facing + 3) % 4;
-          pushLocalSnapshot("Turned Left", robot.id, cmd.type);
+          pushLocalSnapshot("Turned Left", robot.id, cmd.type, m);
         } else if (cmd.type === CommandType.TURN_RIGHT) {
           robot.facing = (robot.facing + 1) % 4;
-          pushLocalSnapshot("Turned Right", robot.id, cmd.type);
+          pushLocalSnapshot("Turned Right", robot.id, cmd.type, m);
         } else if (cmd.type === CommandType.MOVE_FORWARD) {
           const delta = DIRECTIONS[robot.facing];
           processRobotMove(
@@ -481,10 +525,10 @@ const BattleArena: React.FC<{
               coins: currentCoins,
               isTest,
             },
-            pushLocalSnapshot
+            (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type, m)
           );
         } else if (cmd.type === CommandType.STAY) {
-          pushLocalSnapshot("Stayed", robot.id, cmd.type);
+          pushLocalSnapshot("Stayed", robot.id, cmd.type, m);
         }
         if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
       }
@@ -805,6 +849,9 @@ const BattleArena: React.FC<{
             battle={battle}
             playerLockStatus={playerLockStatus}
             activePlayerId={activeReplayId || undefined}
+            programmedMoves={lastProgrammedMoves}
+            currentCommandIndex={currentCommandIndex}
+            completedPlayerIds={completedPlayerIds}
           />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} gameName={gameName} />

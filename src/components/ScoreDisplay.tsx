@@ -1,17 +1,30 @@
 import React from "react";
-import { Coins, Lock } from "lucide-react";
-import { BattleState } from "../../types"; // Assuming types.ts is at the root of src, adjust if needed
+import {
+  Coins,
+  Lock,
+  ArrowUp,
+  RotateCcw,
+  RotateCw,
+  Circle,
+} from "lucide-react";
+import { BattleState, Command, CommandType } from "../../types";
 
 interface ScoreDisplayProps {
   battle: BattleState;
   playerLockStatus?: any[];
   activePlayerId?: string;
+  programmedMoves?: Record<string, Command[]>;
+  currentCommandIndex?: number;
+  completedPlayerIds?: string[];
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   battle,
   playerLockStatus,
   activePlayerId,
+  programmedMoves,
+  currentCommandIndex = -1,
+  completedPlayerIds = [],
 }) => {
   const getColorHex = (color: string) => {
     switch (color) {
@@ -54,6 +67,67 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     };
   };
 
+  const CommandIcon: React.FC<{
+    type: CommandType;
+    size?: number;
+    className?: string;
+  }> = ({ type, size = 10, className }) => {
+    switch (type) {
+      case CommandType.MOVE_FORWARD:
+        return <ArrowUp size={size} className={className} />;
+      case CommandType.TURN_LEFT:
+        return <RotateCcw size={size} className={className} />;
+      case CommandType.TURN_RIGHT:
+        return <RotateCw size={size} className={className} />;
+      case CommandType.STAY:
+        return <Circle size={size} className={className} />;
+      default:
+        return null;
+    }
+  };
+
+  const renderMoves = (robotId: string) => {
+    if (battle.phase !== "EXECUTION" || !programmedMoves) return null;
+    
+    // Ensure we are working with an object for programmedMoves
+    const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
+    const moves = (progMovesObj as Record<string, Command[]>)[robotId];
+    
+    if (!moves || !Array.isArray(moves) || moves.length === 0) return null;
+
+    const isActiveRobot = robotId === activePlayerId;
+    const isCompleted = completedPlayerIds.includes(robotId);
+
+    return (
+      <div className="flex justify-center gap-0.5 mt-1 pb-1">
+        {moves.map((move, idx) => {
+          let state: "executed" | "executing" | "pending" = "pending";
+          if (isCompleted) {
+            state = "executed";
+          } else if (isActiveRobot) {
+            if (idx < currentCommandIndex) state = "executed";
+            else if (idx === currentCommandIndex) state = "executing";
+          }
+
+          return (
+            <div
+              key={move.id || idx}
+              className={`p-0.5 rounded-sm border transition-all duration-300 ${
+                state === "executing"
+                  ? "bg-cyan-500 border-cyan-300 text-slate-950 scale-110 z-10 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
+                  : state === "executed"
+                  ? "bg-slate-800 border-slate-700 text-slate-600 opacity-40"
+                  : "bg-slate-950 border-slate-800 text-slate-400"
+              }`}
+            >
+              <CommandIcon type={move.type} />
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div className="grid grid-cols-4 gap-1 flex-shrink-0">
       <div
@@ -91,6 +165,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
           <Coins size={12} /> {battle.playerRobot.coins}
         </div>
+        {renderMoves(battle.playerRobot.id)}
       </div>
       {battle.enemies.map((enemy) => (
         <div
@@ -127,6 +202,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
             <Coins size={12} /> {enemy.coins}
           </div>
+          {renderMoves(enemy.id)}
         </div>
       ))}
     </div>
