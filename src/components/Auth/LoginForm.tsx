@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { loginUser } from "../../services/authService";
 import { useAuth } from "../../contexts/AuthContext";
 import { Home, LogIn, Eye, EyeOff } from "lucide-react";
+import { pushToDataLayer } from "../../utils/gtm";
 
 interface LoginFormProps {
   onLoginSuccess?: () => void; // Callback for successful login
@@ -30,6 +31,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 
       // Use the login function from context to update both token and user state
       login(response.token, response.user);
+      
+      pushToDataLayer({
+        event: 'login_success',
+        method: 'email'
+      });
 
       if (onLoginSuccess) {
         onLoginSuccess();

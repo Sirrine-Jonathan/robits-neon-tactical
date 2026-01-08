@@ -1,12 +1,11 @@
 // src/components/Auth/RegisterForm.tsx
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
-import { useNavigate } from 'react-router-dom'; // Assuming react-router-dom is used for navigation
-import { Eye, EyeOff } from 'lucide-react';
+import { Home, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { pushToDataLayer } from '../../utils/gtm';
 
 interface RegisterFormProps {
-  onRegisterSuccess?: () => void; // Callback for successful registration
-}
 
 const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const [username, setUsername] = useState('');
@@ -23,9 +22,14 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
     setError(null);
     setIsLoading(true);
 
-    try {
+      try {
       await registerUser({ username, email, password });
-      alert('Registration successful! Please check your email to verify your account.'); // User feedback
+      
+      pushToDataLayer({
+        event: 'registration_success',
+        method: 'email'
+      });
+
       if (onRegisterSuccess) {
         onRegisterSuccess();
       } else {
