@@ -1,7 +1,7 @@
 {
   "name": "Robits: Turn-Based Tactical Programming Game",
   "short_name": "Robits",
-  "description": "A turn-based tactical robot combat game featuring modular customization and a Gemini-powered AI opponent.",
+  "description": "Program and customize your ultimate Robit to outsmart rivals in tactical arena combat. Features Gemini-powered AI.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#020617",
