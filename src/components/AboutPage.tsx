@@ -19,10 +19,12 @@ import {
   Coins,
   BrickWall,
 } from "lucide-react";
+import Nav from "./Nav";
 
 const AboutPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center overflow-y-auto">
+      <Nav />
       <div className="max-w-4xl w-full space-y-8 md:space-y-12 mb-12">
         {/* Header */}
         <div className="text-center space-y-4">

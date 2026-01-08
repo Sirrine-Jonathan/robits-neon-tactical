@@ -53,7 +53,7 @@ export const MainMenuUI: React.FC<{
             Queue up 7 commands—Move, Turn, or Stay. Watch as the field
             transforms! Navigate treacherous
             <span className="text-slate-200 font-bold"> Hazards</span> like
-            Conveyors, Warps, and Scramblers. Be the first to collect 50 credits
+            Conveyors, Warps, and Scramblers. Be the first to collect 10 credits
             to claim victory.
           </p>
         </div>

@@ -45,7 +45,7 @@ export async function executeMultiplayerTurn(
 
   const executionLog: any[] = [];
 
-  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string) => {
+  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number) => {
     const winner = robots.find(r => r.coins >= COINS_TO_WIN);
     if (winner) gameStatus = 'completed';
 
@@ -53,6 +53,7 @@ export async function executeMultiplayerTurn(
       reason,
       activePlayerId,
       commandType,
+      commandIndex,
       gameStatus,
       robots: robots.map((r) => ({
         id: r.id,
@@ -80,20 +81,21 @@ export async function executeMultiplayerTurn(
 
     const playerMoves: Command[] = JSON.parse(moveData.moves);
 
-    for (const cmd of playerMoves) {
+    for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
+      const cmd = playerMoves[cmdIdx];
       if (cmd.type === CommandType.TURN_LEFT) {
         robot.facing = (robot.facing + 3) % 4;
-        pushSnapshot(`Turned Left`, robot.id, cmd.type);
+        pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
       } else if (cmd.type === CommandType.TURN_RIGHT) {
         robot.facing = (robot.facing + 1) % 4;
-        pushSnapshot(`Turned Right`, robot.id, cmd.type);
+        pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
       } else if (cmd.type === CommandType.MOVE_FORWARD) {
         const delta = DIRECTIONS[robot.facing];
         processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
             walls, hazards, allRobots: robots, coins: currentCoins, isTest
-        }, pushSnapshot);
+        }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
       } else if (cmd.type === CommandType.STAY) {
-        pushSnapshot(`Stayed`, robot.id, cmd.type);
+        pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
       }
 
       if (robot.coins >= COINS_TO_WIN) {

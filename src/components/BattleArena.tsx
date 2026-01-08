@@ -54,6 +54,7 @@ import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./Accordion";
 import { HazardIntelContent } from "./HazardIntelContent";
+import AdOverlay from "./AdOverlay";
 import { processRobotMove, applyEndOfTurnRules } from "../game/rules";
 
 // --- Battle Arena Component ---
@@ -100,6 +101,8 @@ const BattleArena: React.FC<{
   const [isReplaying, setIsReplaying] = useState(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
+  const [showAd, setShowAd] = useState(false);
+  const lastAdTurnRef = React.useRef<number>(0);
 
   // Toast for lock status
   const prevLockStatusRef = React.useRef<any[]>([]);
@@ -256,7 +259,28 @@ const BattleArena: React.FC<{
     setActiveReplayId(null);
     setCurrentCommandIndex(-1);
     setCompletedPlayerIds([]);
-    setBattle(finalState);
+
+    // Logic to show ad between execution and next programming phase
+    const shouldShowAd = !user?.isPremiumUser && (finalState.turnCount - lastAdTurnRef.current >= 3);
+    
+    if (shouldShowAd) {
+      setShowAd(true);
+      lastAdTurnRef.current = finalState.turnCount;
+      // We will call setBattle(finalState) inside handleCloseAd
+      setPendingFinalState(finalState);
+    } else {
+      setBattle(finalState);
+    }
+  };
+
+  const [pendingFinalState, setPendingFinalState] = useState<BattleState | null>(null);
+
+  const handleCloseAd = () => {
+    setShowAd(false);
+    if (pendingFinalState) {
+      setBattle(pendingFinalState);
+      setPendingFinalState(null);
+    }
   };
 
   if (!battle) {
@@ -1303,6 +1327,12 @@ const BattleArena: React.FC<{
             </div>
           </div>
         </div>
+      )}
+      {showAd && (
+        <AdOverlay 
+          onClose={handleCloseAd} 
+          isPremium={user?.isPremiumUser} 
+        />
       )}
     </div>
   );
