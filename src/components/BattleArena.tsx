@@ -387,19 +387,18 @@ const BattleArena: React.FC<{
           return;
         }
         if (!response.ok) {
-          const errData = await response.json();
-          throw new Error(errData.message || "Failed to submit moves");
+          const errorData = await response.json();
+          throw new Error(errorData.message || "Failed to submit moves");
         }
-        if (response.ok) {
-          const data = await response.json();
-          setCommandQueue([]);
-          if (isMultiplayer) {
-            toast.success("Moves locked in. Waiting for opponents.");
-          }
-          if (!data.turnExecuted) {
-            setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
-          }
-        } else {
+
+        const data = await response.json();
+        setCommandQueue([]);
+        if (isMultiplayer) {
+          toast.success("Moves locked in. Waiting for opponents.");
+        }
+        if (!data.turnExecuted) {
+          setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
+        }
       } catch (err: any) {
         setBattle((p) => ({ ...p!, phase: "PROGRAMMING" }));
         alert(err.message);
@@ -623,8 +622,8 @@ const BattleArena: React.FC<{
             <div 
                 className="flex flex-col items-center animate-conveyor-scroll"
                 style={{ 
-                    animationDuration: '4s', // 4s / 5 rows = 800ms per row
-                    animationDelay: `-${stableRandom}s` // Use stable coordinate-based offset
+                    animationDuration: '16s', // 16s / 5 rows = 3.2s per row (half speed again)
+                    animationDelay: `-${stableRandom * 4}s` // Scale delay to new duration
                 }} 
             >
                 {[...Array(10)].map((_, i) => (
@@ -672,9 +671,9 @@ const BattleArena: React.FC<{
       case "ROTATOR_CCW":
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       case "INSTANT_ROTATOR_CW":
-        return <RefreshCw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_3s_linear_infinite]'}`} />;
+        return <RefreshCw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_6s_linear_infinite]'}`} />;
       case "INSTANT_ROTATOR_CCW":
-        return <RefreshCcw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_3s_linear_infinite_reverse]'}`} />;
+        return <RefreshCcw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_6s_linear_infinite_reverse]'}`} />;
       case "PUSHER":
         return (
           <MoveRight
@@ -1216,6 +1215,7 @@ const BattleArena: React.FC<{
         battle={battle}
         isGameOver={isGameOver}
         lockedMoves={lockedMoves}
+        isMultiplayer={isMultiplayer}
       />
 
       {/* Quit Confirmation Modal */}

@@ -10,9 +10,10 @@ export function ProgramCommands({
   battle,
   isGameOver,
   lockedMoves,
+  isMultiplayer,
 }) {
   const displayQueue = lockedMoves || commandQueue;
-  const isLocked = !!lockedMoves || battle.phase === "ENVIRONMENT";
+  const isLocked = isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT");
 
   return (
     <div className="w-full max-w-7xl mt-2 bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
