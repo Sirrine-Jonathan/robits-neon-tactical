@@ -49,9 +49,9 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
     *   `VITE_ADS_ENABLED`: Set to `true` to enable AdSense integration.
 *   `VITE_ADS_PUBLISHER_ID`: Your Google AdSense Publisher ID (without `ca-pub-` prefix).
 *   `VITE_ADS_AD_SLOT`: The ad slot ID for the AdOverlay component.
+*   `VITE_GTM_ID`: Your Google Tag Manager Container ID (e.g., `GTM-XXXXXX`).
 
-4.  **Run the development server:**
-    ```bash
+ 4.  **Run the development server:**    ```bash
     npm run run
     ```
     *This runs `netlify dev`, which spins up both the Vite frontend and the Netlify Functions backend locally.*
