@@ -1,0 +1,101 @@
+// src/components/Nav.tsx
+import React from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
+import { Home, Users, User, LogOut, Cpu } from "lucide-react";
+import NotificationDropdown from "./NotificationDropdown";
+
+const Nav: React.FC = () => {
+  const { isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const leftNavItems = [
+    { path: "/", label: "HOME", icon: <Home size={18} />, alwaysShow: true },
+    {
+      path: "/arcade",
+      label: "ARCADE",
+      icon: <Cpu size={18} />,
+      alwaysShow: true,
+    },
+    {
+      path: "/lobby",
+      label: "LOBBY",
+      icon: <Users size={18} />,
+      alwaysShow: false,
+    },
+  ];
+
+  const filteredLeftItems = leftNavItems.filter(
+    (item) => item.alwaysShow || isAuthenticated
+  );
+
+  const handleLogout = () => {
+    logout();
+    navigate("/");
+  };
+
+  return (
+    <nav className="w-full max-w-4xl mx-auto mb-6 flex items-center justify-between p-2 bg-slate-900/50 border border-slate-800 rounded-lg backdrop-blur-sm shadow-xl">
+      <div className="flex gap-1">
+        {filteredLeftItems.map((item) => {
+          const isActive = location.pathname === item.path;
+          return (
+            <button
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+                isActive
+                  ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                  : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
+              }`}
+            >
+              {item.icon}
+              <span className="hidden sm:inline">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-1">
+        {isAuthenticated ? (
+          <>
+            <NotificationDropdown />
+            <button
+              onClick={() => navigate("/profile")}
+              className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+                location.pathname === "/profile"
+                  ? "bg-fuchsia-500 text-slate-950 shadow-[0_0_10px_rgba(217,70,239,0.5)]"
+                  : "text-slate-400 hover:text-fuchsia-400 hover:bg-slate-800/50"
+              }`}
+            >
+              <User size={18} />
+              <span className="hidden sm:inline">PROFILE</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
+            >
+              <LogOut size={18} />
+              <span className="hidden sm:inline">LOGOUT</span>
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={() => navigate("/login")}
+            className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+              location.pathname === "/login"
+                ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
+            }`}
+          >
+            <Users size={18} />
+            <span>LOGIN</span>
+          </button>
+        )}
+      </div>
+    </nav>
+  );
+};
+
+export default Nav;

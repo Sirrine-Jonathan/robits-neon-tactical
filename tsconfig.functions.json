@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./netlify/functions-build",
+    "rootDir": "./",
+    "module": "CommonJS",
+    "target": "ES2020",
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowSyntheticDefaultImports": true,
+    "allowImportingTsExtensions": false
+  },
+  "include": ["netlify/functions/**/*.ts", "db/schema.ts", "src/game/**/*.ts", "types.ts", "constants.ts"],
+  "exclude": ["node_modules", "dist"]
+}
