@@ -8,4 +8,4 @@ Disallow: /profile
 Disallow: /reset-password
 Disallow: /verify-email
 
-Sitemap: https://www.robits.fun/sitemap.xml
+Sitemap: https://robits.fun/sitemap.xml
