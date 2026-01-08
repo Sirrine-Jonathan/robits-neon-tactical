@@ -1,7 +1,7 @@
 {
-  "name": "Robits Tactical Arena",
+  "name": "Robits: Neon Tactical",
   "short_name": "Robits",
-  "description": "A tactical robot arena game.",
+  "description": "A turn-based tactical robot combat game featuring modular customization and a Gemini-powered AI opponent.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#020617",
