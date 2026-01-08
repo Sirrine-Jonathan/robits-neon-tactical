@@ -127,7 +127,7 @@
       if ("%VITE_ADS_ENABLED%" === "true") {
         const script = document.createElement('script');
         script.async = true;
-        script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-YOUR_PUB_ID";
+        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-${"%VITE_ADS_PUBLISHER_ID%"}`;
         script.crossOrigin = "anonymous";
         document.head.appendChild(script);
       }

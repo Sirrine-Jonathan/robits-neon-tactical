@@ -10,6 +10,8 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
   const [countdown, setCountdown] = useState(5);
   const [canClose, setCanClose] = useState(false);
   const adsEnabled = import.meta.env.VITE_ADS_ENABLED === 'true';
+  const publisherId = import.meta.env.VITE_ADS_PUBLISHER_ID || '1113625656789279';
+  const adSlot = import.meta.env.VITE_ADS_AD_SLOT || 'YOUR_AD_SLOT';
 
   useEffect(() => {
     if (!adsEnabled) return;
@@ -41,8 +43,8 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
           {/* AdSense Unit */}
           <ins className="adsbygoogle"
                style={{ display: 'block', width: '100%', height: '100%' }}
-               data-ad-client="ca-pub-YOUR_PUB_ID"
-               data-ad-slot="YOUR_AD_SLOT"
+               data-ad-client={`ca-pub-${publisherId}`}
+               data-ad-slot={adSlot}
                data-ad-format="auto"
                data-full-width-responsive="true"></ins>
           

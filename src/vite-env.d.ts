@@ -2,7 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_ADS_ENABLED: string;
-  // add more env variables here...
+  readonly VITE_ADS_PUBLISHER_ID: string;
+  readonly VITE_ADS_AD_SLOT: string;
 }
 
 interface ImportMeta {
