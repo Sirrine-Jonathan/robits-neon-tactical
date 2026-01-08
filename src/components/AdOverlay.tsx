@@ -9,8 +9,10 @@ interface AdOverlayProps {
 const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
   const [countdown, setCountdown] = useState(5);
   const [canClose, setCanClose] = useState(false);
+  const adsEnabled = import.meta.env.VITE_ADS_ENABLED === 'true';
 
   useEffect(() => {
+    if (!adsEnabled) return;
     // Initialize Google AdSense
     try {
       (window as any).adsbygoogle = (window as any).adsbygoogle || [];
@@ -18,7 +20,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
     } catch (e) {
       console.error("AdSense error:", e);
     }
-  }, []);
+  }, [adsEnabled]);
 
   useEffect(() => {
     if (countdown > 0) {
@@ -29,7 +31,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
     }
   }, [countdown]);
 
-  if (isPremium) return null;
+  if (isPremium || !adsEnabled) return null;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
@@ -75,9 +77,9 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
                 <p className="text-[9px] text-slate-500 font-bold uppercase">Remove all tactical interruptions</p>
             </div>
           </div>
-          <button className="text-[10px] bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded font-black uppercase transition-colors">
+          {/* <button className="text-[10px] bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded font-black uppercase transition-colors">
             Go Ad-Free
-          </button>
+          </button> */}
         </div>
 
         {/* Close Button / Countdown */}

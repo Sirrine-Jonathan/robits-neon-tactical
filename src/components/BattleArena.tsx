@@ -261,7 +261,8 @@ const BattleArena: React.FC<{
     setCompletedPlayerIds([]);
 
     // Logic to show ad between execution and next programming phase
-    const shouldShowAd = !user?.isPremiumUser && (finalState.turnCount - lastAdTurnRef.current >= 3);
+    const adsEnabled = import.meta.env.VITE_ADS_ENABLED === 'true';
+    const shouldShowAd = adsEnabled && !user?.isPremiumUser && (finalState.turnCount - lastAdTurnRef.current >= 3);
     
     if (shouldShowAd) {
       setShowAd(true);
