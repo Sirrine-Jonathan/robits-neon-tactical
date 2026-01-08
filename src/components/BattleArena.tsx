@@ -612,6 +612,7 @@ const BattleArena: React.FC<{
       case "CONVEYOR":
       case "EXPRESS_CONVEYOR":
         const isExpress = type === "EXPRESS_CONVEYOR";
+        const iconSize = isExpress ? 10 : 16;
         return (
           <div
             className={`w-full h-full overflow-hidden flex items-center justify-center ${isExpress ? "text-cyan-400" : "text-emerald-400"}`}
@@ -620,16 +621,19 @@ const BattleArena: React.FC<{
             }}
           >
             <div 
-                className="flex flex-col items-center animate-conveyor-scroll"
+                className="flex flex-col items-center gap-[3px] animate-conveyor-scroll"
                 style={{ 
-                    animationDuration: '16s', // 16s / 5 rows = 3.2s per row (half speed again)
-                    animationDelay: `-${stableRandom * 4}s` // Scale delay to new duration
+                    animationDuration: '16s',
+                    animationDelay: `-${stableRandom * 4}s`,
+                    willChange: 'transform',
                 }} 
             >
-                {[...Array(10)].map((_, i) => (
-                    <div key={i} className="flex gap-1 h-6 items-center flex-shrink-0">
-                        <Triangle size={isExpress ? 8 : 12} fill="currentColor" />
-                        {isExpress && <Triangle size={8} fill="currentColor" />}
+                {[...Array(30)].map((_, i) => (
+                    <div key={i} className="flex gap-1 flex-shrink-0">
+                        <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
+                        {isExpress && (
+                            <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
+                        )}
                     </div>
                 ))}
             </div>

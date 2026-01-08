@@ -92,8 +92,8 @@
             pointer-events: none;
         }
         @keyframes conveyor-scroll {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(-50%); }
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(0, -50%, 0); }
         }
         .animate-conveyor-scroll {
             animation: conveyor-scroll 1s linear infinite;
