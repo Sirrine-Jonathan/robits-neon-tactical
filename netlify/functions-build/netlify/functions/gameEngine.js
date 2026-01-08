@@ -65,7 +65,7 @@ async function executeMultiplayerTurn(game, players, moves) {
         .filter((m) => m.lockedAt)
         .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
     const executionLog = [];
-    const pushSnapshot = (reason, activePlayerId, commandType) => {
+    const pushSnapshot = (reason, activePlayerId, commandType, commandIndex) => {
         const winner = robots.find(r => r.coins >= constants_1.COINS_TO_WIN);
         if (winner)
             gameStatus = 'completed';
@@ -73,6 +73,7 @@ async function executeMultiplayerTurn(game, players, moves) {
             reason,
             activePlayerId,
             commandType,
+            commandIndex,
             gameStatus,
             robots: robots.map((r) => ({
                 id: r.id,
@@ -98,23 +99,24 @@ async function executeMultiplayerTurn(game, players, moves) {
         if (!robot)
             continue;
         const playerMoves = JSON.parse(moveData.moves);
-        for (const cmd of playerMoves) {
+        for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
+            const cmd = playerMoves[cmdIdx];
             if (cmd.type === types_1.CommandType.TURN_LEFT) {
                 robot.facing = (robot.facing + 3) % 4;
-                pushSnapshot(`Turned Left`, robot.id, cmd.type);
+                pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
             }
             else if (cmd.type === types_1.CommandType.TURN_RIGHT) {
                 robot.facing = (robot.facing + 1) % 4;
-                pushSnapshot(`Turned Right`, robot.id, cmd.type);
+                pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
             }
             else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
                 const delta = constants_1.DIRECTIONS[robot.facing];
                 (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
                     walls, hazards, allRobots: robots, coins: currentCoins, isTest
-                }, pushSnapshot);
+                }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
             }
             else if (cmd.type === types_1.CommandType.STAY) {
-                pushSnapshot(`Stayed`, robot.id, cmd.type);
+                pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
             }
             if (robot.coins >= constants_1.COINS_TO_WIN) {
                 gameStatus = 'completed';

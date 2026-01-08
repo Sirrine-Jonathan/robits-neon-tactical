@@ -6,6 +6,8 @@ import { Home, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { pushToDataLayer } from '../../utils/gtm';
 
 interface RegisterFormProps {
+  onRegisterSuccess?: () => void;
+}
 
 const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const [username, setUsername] = useState('');
