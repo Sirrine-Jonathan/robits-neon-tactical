@@ -1,3 +1,7 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sendVerificationEmail = sendVerificationEmail;
+exports.sendPasswordResetEmail = sendPasswordResetEmail;
 // Or use a dedicated email SDK like Resend, SendGrid, etc.
 // --- Configuration ---
 // For Netlify's transactional email, you might use their API or a webhook.
@@ -19,7 +23,7 @@ const APP_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:8888";
  * @param token The verification token.
  * @returns Promise<boolean> - True if email sending was initiated successfully, false otherwise.
  */
-export async function sendVerificationEmail(email, token) {
+async function sendVerificationEmail(email, token) {
     const verificationLink = `${APP_BASE_URL}/verify-email?token=${token}`;
     const subject = "Verify your Robits email address";
     const bodyHtml = `
@@ -88,7 +92,7 @@ export async function sendVerificationEmail(email, token) {
  * @param token The password reset token.
  * @returns Promise<boolean> - True if email sending was initiated successfully, false otherwise.
  */
-export async function sendPasswordResetEmail(email, token) {
+async function sendPasswordResetEmail(email, token) {
     const resetLink = `${APP_BASE_URL}/reset-password?token=${token}`;
     const subject = "Robits Password Reset Request";
     const bodyHtml = `

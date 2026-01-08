@@ -1,19 +1,58 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import { eq, and } from "drizzle-orm";
-import jwt from "jsonwebtoken";
-import { processTurnExecution } from "./gameEngine.js";
-import { getEnemyMove } from "../../services/geminiService.js";
-import { Team } from "../../types.js";
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const gameEngine_1 = require("./gameEngine");
+const geminiService_1 = require("../../services/geminiService");
+const types_1 = require("../../types");
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
+const db = (0, neon_http_1.drizzle)(sql, { schema });
 const JWT_SECRET = process.env.JWT_SECRET;
 const PLAYER_MAX_COMMANDS = 7;
-export const handler = async (event) => {
+const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
             statusCode: 405,
@@ -34,7 +73,7 @@ export const handler = async (event) => {
     try {
         if (!JWT_SECRET)
             throw new Error("JWT Secret missing");
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
         userId = decoded.userId;
     }
     catch (error) {
@@ -53,7 +92,7 @@ export const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
-        const gamePlayer = (await db.select().from(schema.gamePlayers).where(and(eq(schema.gamePlayers.gameId, gameId), eq(schema.gamePlayers.userId, userId))).limit(1))[0];
+        const gamePlayer = (await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gamePlayers.userId, userId))).limit(1))[0];
         if (!gamePlayer) {
             return {
                 statusCode: 403,
@@ -61,7 +100,7 @@ export const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
-        const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+        const game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
         if (!game) {
             return { statusCode: 400, body: JSON.stringify({ message: "Game does not exist." }) };
         }
@@ -78,7 +117,7 @@ export const handler = async (event) => {
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
         const now = new Date();
         const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
-        const existingMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.playerId, gamePlayer.id), eq(schema.gameMoves.turnNumber, turnNumber)));
+        const existingMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gameMoves.playerId, gamePlayer.id), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, turnNumber)));
         if (!isTimeout) {
             if (moves.length > PLAYER_MAX_COMMANDS) {
                 return { statusCode: 400, body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
@@ -93,7 +132,7 @@ export const handler = async (event) => {
                 });
             }
         }
-        const allPlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+        const allPlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         // --- SINGLEPLAYER AI LOGIC ---
         if (game.isSingleplayer) {
             const bots = allPlayers.filter(p => p.userId === null);
@@ -105,9 +144,9 @@ export const handler = async (event) => {
             }));
             for (const bot of bots) {
                 // Only generate moves if they don't already exist for this turn (to prevent duplicates on retry)
-                const botMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.playerId, bot.id), eq(schema.gameMoves.turnNumber, turnNumber)));
+                const botMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.playerId, bot.id), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, turnNumber)));
                 if (botMoves.length === 0) {
-                    const res = await getEnemyMove({
+                    const res = await (0, geminiService_1.getEnemyMove)({
                         gridSize: gameSettings.gridSize,
                         playerRobot: robots.find(r => r.id === gamePlayer.id.toString()),
                         enemies: robots, // Include all robots so bot can find itself
@@ -116,7 +155,7 @@ export const handler = async (event) => {
                         hazards: gameSettings.hazards,
                         turnCount: game.currentTurn,
                         phase: 'PROGRAMMING',
-                        turn: Team.PLAYER,
+                        turn: types_1.Team.PLAYER,
                         isThinking: false,
                         isTest: gameSettings.isTest
                     }, bot.id.toString());
@@ -131,12 +170,12 @@ export const handler = async (event) => {
             }
         }
         // ------------------------------
-        const submittedMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, turnNumber)));
+        const submittedMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, turnNumber)));
         console.log(`[LOCK ${gameId} T${turnNumber}] Slot ${gamePlayer.team} submitted. Total: ${submittedMoves.length}/${allPlayers.length}`);
         let turnExecuted = false;
         if (submittedMoves.length === allPlayers.length || isTimeout) {
             console.log(`[LOCK ${gameId} T${turnNumber}] All slots locked. Processing...`);
-            turnExecuted = await processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves);
+            turnExecuted = await (0, gameEngine_1.processTurnExecution)(db, gameId, turnNumber, allPlayers, submittedMoves);
             if (turnExecuted) {
                 const notificationValues = allPlayers
                     .filter(p => p.userId !== null)
@@ -172,3 +211,4 @@ export const handler = async (event) => {
         };
     }
 };
+exports.handler = handler;

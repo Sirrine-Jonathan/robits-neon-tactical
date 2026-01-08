@@ -1,22 +1,61 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js"; // Adjust import path if schema.js is elsewhere
-import { eq } from "drizzle-orm";
-import crypto from "crypto"; // For generating tokens
-import { sendPasswordResetEmail } from "./emailService.js"; // Import the email service
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema")); // Adjust import path if schema.js is elsewhere
+const drizzle_orm_1 = require("drizzle-orm");
+const crypto_1 = __importDefault(require("crypto")); // For generating tokens
+const emailService_1 = require("./emailService"); // Import the email service
 // --- Database Connection ---
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql);
+const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
+const db = (0, neon_http_1.drizzle)(sql);
 // --- Configuration ---
 const PASSWORD_RESET_TOKEN_EXPIRY_HOURS = 1; // Token validity period for password reset
 // --- Helper to generate a secure random token ---
 const generateToken = (length = 32) => {
-    return crypto.randomBytes(length).toString("hex");
+    return crypto_1.default.randomBytes(length).toString("hex");
 };
-export const handler = async (event) => {
+const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
             statusCode: 405,
@@ -38,7 +77,7 @@ export const handler = async (event) => {
         const userResult = await db
             .select()
             .from(schema.users)
-            .where(eq(schema.users.email, email))
+            .where((0, drizzle_orm_1.eq)(schema.users.email, email))
             .limit(1);
         const user = userResult[0];
         if (!user) {
@@ -63,9 +102,9 @@ export const handler = async (event) => {
             resetToken,
             resetTokenExpiresAt,
         })
-            .where(eq(schema.users.userId, user.userId)); // Use userId for safety
+            .where((0, drizzle_orm_1.eq)(schema.users.userId, user.userId)); // Use userId for safety
         // Send password reset email
-        const emailSent = await sendPasswordResetEmail(email, resetToken);
+        const emailSent = await (0, emailService_1.sendPasswordResetEmail)(email, resetToken);
         if (!emailSent) {
             console.warn(`Password reset email failed to send for user ${user.username} (${email}).`);
             // User is still technically processed, but email sending failed.
@@ -91,3 +130,4 @@ export const handler = async (event) => {
         };
     }
 };
+exports.handler = handler;

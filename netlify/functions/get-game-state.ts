@@ -1,11 +1,11 @@
 import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
+import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types.js"; 
-import { processTurnExecution } from "./gameEngine.js";
+import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types"; 
+import { processTurnExecution } from "./gameEngine";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");

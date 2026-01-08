@@ -1,6 +1,6 @@
 // src/game/boardGenerator.ts
-import { Hazard, Position, Direction } from "../../types.js";
-import { GRID_SIZE, DIRECTIONS, isSamePos } from "../../constants.js";
+import { Hazard, Position, Direction } from "../../types";
+import { GRID_SIZE, DIRECTIONS, isSamePos } from "../../constants";
 
 export const generateBoardElements = (isTest: boolean = false) => {
     const walls: Position[] = [];

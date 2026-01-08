@@ -1,13 +1,16 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.TEST_SCENARIOS = void 0;
 // src/game/testScenarios.ts
-import { Team, Direction } from "../../types.js";
-export const TEST_SCENARIOS = {
+const types_1 = require("../../types");
+exports.TEST_SCENARIOS = {
     "conveyor-chain": {
         playerRobot: {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 0, y: 0 },
-            facing: Direction.SOUTH,
-            team: Team.PLAYER,
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -15,10 +18,10 @@ export const TEST_SCENARIOS = {
             skipCommandFlag: false,
         },
         hazards: [
-            { type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
-            { type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH },
-            { type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST },
-            { type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH },
+            { type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: types_1.Direction.SOUTH },
+            { type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: types_1.Direction.SOUTH },
+            { type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: types_1.Direction.EAST },
+            { type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: types_1.Direction.SOUTH },
         ],
         walls: [],
         coins: [],
@@ -28,8 +31,8 @@ export const TEST_SCENARIOS = {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 0, y: 0 },
-            facing: Direction.EAST,
-            team: Team.PLAYER,
+            facing: types_1.Direction.EAST,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -45,8 +48,8 @@ export const TEST_SCENARIOS = {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 0, y: 0 },
-            facing: Direction.SOUTH,
-            team: Team.PLAYER,
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -65,8 +68,8 @@ export const TEST_SCENARIOS = {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 0, y: 0 },
-            facing: Direction.SOUTH,
-            team: Team.PLAYER,
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -85,8 +88,8 @@ export const TEST_SCENARIOS = {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 5, y: 5 },
-            facing: Direction.SOUTH,
-            team: Team.PLAYER,
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -102,8 +105,8 @@ export const TEST_SCENARIOS = {
             id: "guest-player",
             name: "GUEST_OP",
             position: { x: 0, y: 0 },
-            facing: Direction.EAST,
-            team: Team.PLAYER,
+            facing: types_1.Direction.EAST,
+            team: types_1.Team.PLAYER,
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -111,8 +114,8 @@ export const TEST_SCENARIOS = {
             skipCommandFlag: false,
         },
         hazards: [
-            { type: "EXPRESS_CONVEYOR", pos: { x: 1, y: 0 }, dir: Direction.EAST },
-            { type: "CONVEYOR", pos: { x: 3, y: 0 }, dir: Direction.EAST },
+            { type: "EXPRESS_CONVEYOR", pos: { x: 1, y: 0 }, dir: types_1.Direction.EAST },
+            { type: "CONVEYOR", pos: { x: 3, y: 0 }, dir: types_1.Direction.EAST },
         ],
         walls: [],
         coins: [],

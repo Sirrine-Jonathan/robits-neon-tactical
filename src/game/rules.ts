@@ -1,6 +1,6 @@
 // src/game/rules.ts
-import { RobotState, Direction, Hazard, Position } from "../../types.js";
-import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants.js";
+import { RobotState, Direction, Hazard, Position } from "../../types";
+import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants";
 
 /**
  * Basic collision check.

@@ -1,12 +1,49 @@
-import { CommandType, } from "../../types.js";
-import { DIRECTIONS, COINS_TO_WIN } from "../../constants.js";
-import * as schema from "../../db/schema.js";
-import { eq, and } from "drizzle-orm";
-import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules.js";
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.executeMultiplayerTurn = executeMultiplayerTurn;
+exports.processTurnExecution = processTurnExecution;
+const types_1 = require("../../types");
+const constants_1 = require("../../constants");
+const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
+const rules_1 = require("../../src/game/rules");
 /**
  * Executes a full turn for a multiplayer game using shared rules.
  */
-export async function executeMultiplayerTurn(game, players, moves) {
+async function executeMultiplayerTurn(game, players, moves) {
     const gameSettings = JSON.parse(game.settings);
     const isTest = gameSettings.isTest || false;
     let currentCoins = [...(gameSettings.coins || [])];
@@ -29,7 +66,7 @@ export async function executeMultiplayerTurn(game, players, moves) {
         .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
     const executionLog = [];
     const pushSnapshot = (reason, activePlayerId, commandType) => {
-        const winner = robots.find(r => r.coins >= COINS_TO_WIN);
+        const winner = robots.find(r => r.coins >= constants_1.COINS_TO_WIN);
         if (winner)
             gameStatus = 'completed';
         executionLog.push({
@@ -62,24 +99,24 @@ export async function executeMultiplayerTurn(game, players, moves) {
             continue;
         const playerMoves = JSON.parse(moveData.moves);
         for (const cmd of playerMoves) {
-            if (cmd.type === CommandType.TURN_LEFT) {
+            if (cmd.type === types_1.CommandType.TURN_LEFT) {
                 robot.facing = (robot.facing + 3) % 4;
                 pushSnapshot(`Turned Left`, robot.id, cmd.type);
             }
-            else if (cmd.type === CommandType.TURN_RIGHT) {
+            else if (cmd.type === types_1.CommandType.TURN_RIGHT) {
                 robot.facing = (robot.facing + 1) % 4;
                 pushSnapshot(`Turned Right`, robot.id, cmd.type);
             }
-            else if (cmd.type === CommandType.MOVE_FORWARD) {
-                const delta = DIRECTIONS[robot.facing];
-                processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
+            else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
+                const delta = constants_1.DIRECTIONS[robot.facing];
+                (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
                     walls, hazards, allRobots: robots, coins: currentCoins, isTest
                 }, pushSnapshot);
             }
-            else if (cmd.type === CommandType.STAY) {
+            else if (cmd.type === types_1.CommandType.STAY) {
                 pushSnapshot(`Stayed`, robot.id, cmd.type);
             }
-            if (robot.coins >= COINS_TO_WIN) {
+            if (robot.coins >= constants_1.COINS_TO_WIN) {
                 gameStatus = 'completed';
                 break;
             }
@@ -87,7 +124,7 @@ export async function executeMultiplayerTurn(game, players, moves) {
     }
     // 4. End of Turn Rules
     if (gameStatus !== 'completed') {
-        applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest }, pushSnapshot);
+        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest }, pushSnapshot);
     }
     return {
         updatedRobots: robots.map((r) => {
@@ -104,8 +141,8 @@ export async function executeMultiplayerTurn(game, players, moves) {
 /**
  * Orchestrates the full turn execution process.
  */
-export async function processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves) {
-    const latestGame = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+async function processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves) {
+    const latestGame = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
     if (!latestGame || latestGame.currentTurn !== turnNumber) {
         console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
         return false;
@@ -125,7 +162,7 @@ export async function processTurnExecution(db, gameId, turnNumber, allPlayers, s
         settings: JSON.stringify(settings),
         executionLog: JSON.stringify(executionLog)
     })
-        .where(and(eq(schema.games.gameId, gameId), eq(schema.games.currentTurn, turnNumber)))
+        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.gameId, gameId), (0, drizzle_orm_1.eq)(schema.games.currentTurn, turnNumber)))
         .returning({ updatedId: schema.games.gameId });
     if (atomicUpdate.length === 0) {
         console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
@@ -134,7 +171,7 @@ export async function processTurnExecution(db, gameId, turnNumber, allPlayers, s
     for (const update of updatedRobots) {
         await db.update(schema.gamePlayers)
             .set({ robotState: JSON.stringify(update.robotState) })
-            .where(eq(schema.gamePlayers.id, update.dbId));
+            .where((0, drizzle_orm_1.eq)(schema.gamePlayers.id, update.dbId));
     }
     const orderedMoves = executionOrder.map((m) => {
         const p = allPlayers.find(ap => ap.id === m.playerId);

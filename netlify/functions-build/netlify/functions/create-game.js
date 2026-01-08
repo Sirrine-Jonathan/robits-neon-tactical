@@ -1,12 +1,51 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import jwt from "jsonwebtoken";
-import { generateBoardElements } from "../../src/game/boardGenerator.js";
-import { GRID_SIZE } from "../../constants.js";
-import { Team, Direction } from "../../types.js";
-import { generateGameName } from "./utils/nameGenerator.js";
-export const handler = async (event) => {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema"));
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const boardGenerator_1 = require("../../src/game/boardGenerator");
+const constants_1 = require("../../constants");
+const types_1 = require("../../types");
+const nameGenerator_1 = require("./utils/nameGenerator");
+const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
             statusCode: 405,
@@ -41,7 +80,7 @@ export const handler = async (event) => {
             console.error("JWT_SECRET is not defined in the environment.");
             throw new Error("JWT Secret missing");
         }
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
         userId = decoded.userId;
         username = decoded.username;
     }
@@ -54,13 +93,13 @@ export const handler = async (event) => {
         };
     }
     try {
-        const sql = neon(dbUrl);
-        const db = drizzle(sql);
+        const sql = (0, serverless_1.neon)(dbUrl);
+        const db = (0, neon_http_1.drizzle)(sql);
         const isTest = event.queryStringParameters?.test === "true";
         // 2. Generate Board
-        const { walls, coins, hazards } = generateBoardElements(isTest);
+        const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
         const boardSettings = {
-            gridSize: GRID_SIZE,
+            gridSize: constants_1.GRID_SIZE,
             walls,
             coins,
             hazards,
@@ -71,7 +110,7 @@ export const handler = async (event) => {
         let attempts = 0;
         while (true) {
             try {
-                const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
+                const name = (0, nameGenerator_1.generateGameName)() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
                 const newGame = await db.insert(schema.games).values({
                     status: 'waiting',
                     currentTurn: 1,
@@ -96,10 +135,10 @@ export const handler = async (event) => {
         // 4. Add Creator as Player 1
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
-            team: Team.PLAYER,
+            team: types_1.Team.PLAYER,
             name: username, // Use username from token
             position: { x: 0, y: 0 }, // Player 1 start
-            facing: Direction.SOUTH,
+            facing: types_1.Direction.SOUTH,
             maxHp: 100,
             currentHp: 100,
             coins: 0,
@@ -133,3 +172,4 @@ export const handler = async (event) => {
         };
     }
 };
+exports.handler = handler;

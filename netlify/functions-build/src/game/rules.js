@@ -1,14 +1,20 @@
-import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants.js";
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.isOccupiedByAnother = isOccupiedByAnother;
+exports.processRobotMove = processRobotMove;
+exports.resolveInstantHazards = resolveInstantHazards;
+exports.applyEndOfTurnRules = applyEndOfTurnRules;
+const constants_1 = require("../../constants");
 /**
  * Basic collision check.
  */
-export function isOccupiedByAnother(pos, currentRobotId, allRobots) {
-    return allRobots.some((r) => r.id !== currentRobotId && isSamePos(r.position, pos));
+function isOccupiedByAnother(pos, currentRobotId, allRobots) {
+    return allRobots.some((r) => r.id !== currentRobotId && (0, constants_1.isSamePos)(r.position, pos));
 }
 /**
  * The core movement and instant-hazard resolution loop.
  */
-export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
+function processRobotMove(robot, targetPos, gameState, onSnapshot) {
     console.log(`[RULES] processRobotMove START for ${robot.id} (${robot.name}). Current: ${robot.position.x},${robot.position.y}. Target: ${targetPos.x},${targetPos.y}. SkipFlag: ${robot.skipCommandFlag}`);
     if (robot.skipCommandFlag) {
         console.log(`[RULES] Skipping move for robot ${robot.id} at ${robot.position.x},${robot.position.y}`);
@@ -19,12 +25,12 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
     const { walls, hazards, allRobots, coins, isTest } = gameState;
     const nextPos = { ...targetPos };
     // 1. Initial Collision & Wall Check
-    const isWall = walls.some((w) => isSamePos(w, nextPos));
+    const isWall = walls.some((w) => (0, constants_1.isSamePos)(w, nextPos));
     const isOccupied = isOccupiedByAnother(nextPos, robot.id, allRobots);
     const inBounds = nextPos.x >= 0 &&
-        nextPos.x < GRID_SIZE &&
+        nextPos.x < constants_1.GRID_SIZE &&
         nextPos.y >= 0 &&
-        nextPos.y < GRID_SIZE;
+        nextPos.y < constants_1.GRID_SIZE;
     if (!inBounds || isWall || isOccupied) {
         console.log(`[RULES] Move BLOCKED for ${robot.name}: target ${nextPos.x},${nextPos.y}. InBounds: ${inBounds}, Wall: ${isWall}, Occupied: ${isOccupied}`);
         return { success: false };
@@ -34,7 +40,7 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
     onSnapshot(`Moved to ${robot.position.x},${robot.position.y}`, robot.id, "MOVE");
     // Helper to collect coins at current position
     const collectCoin = () => {
-        const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
+        const coinIdx = coins.findIndex((c) => (0, constants_1.isSamePos)(c, robot.position));
         if (coinIdx !== -1) {
             robot.coins += 1;
             coins.splice(coinIdx, 1);
@@ -47,7 +53,7 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
     collectCoin();
     resolveInstantHazards(robot, gameState, onSnapshot);
     // 4. Instant Shock
-    const shock = hazards.find((h) => isSamePos(h.pos, robot.position) && h.type === "SHOCK");
+    const shock = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position) && h.type === "SHOCK");
     if (shock) {
         robot.skipCommandFlag = true;
         onSnapshot(`System Shock`, robot.id, "SHOCK");
@@ -57,11 +63,11 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
 /**
  * Recursively resolves instant hazards (Conveyors, Slicks, Warps, Instant Rotators).
  */
-export function resolveInstantHazards(robot, gameState, onSnapshot) {
+function resolveInstantHazards(robot, gameState, onSnapshot) {
     const { walls, hazards, allRobots, coins, isTest } = gameState;
     // Helper to collect coins at current position
     const collectCoin = () => {
-        const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
+        const coinIdx = coins.findIndex((c) => (0, constants_1.isSamePos)(c, robot.position));
         if (coinIdx !== -1) {
             robot.coins += 1;
             coins.splice(coinIdx, 1);
@@ -71,8 +77,8 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
         return false;
     };
     let loopCount = 0;
-    while (loopCount < GRID_SIZE * 2) {
-        const hazard = hazards.find((h) => isSamePos(h.pos, robot.position));
+    while (loopCount < constants_1.GRID_SIZE * 2) {
+        const hazard = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position));
         if (!hazard)
             break;
         let movedThisCycle = false;
@@ -81,10 +87,10 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
             let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
             // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
             const t1Pos = {
-                x: robot.position.x + DIRECTIONS[currentDir].dx,
-                y: robot.position.y + DIRECTIONS[currentDir].dy,
+                x: robot.position.x + constants_1.DIRECTIONS[currentDir].dx,
+                y: robot.position.y + constants_1.DIRECTIONS[currentDir].dy,
             };
-            const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
+            const t1Hazard = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, t1Pos));
             if (t1Hazard &&
                 (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")) {
                 if (t1Hazard.dir === currentDir) {
@@ -95,20 +101,20 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
                 }
                 else {
                     distanceToMove = 1;
-                    loopCount = GRID_SIZE * 3;
+                    loopCount = constants_1.GRID_SIZE * 3;
                 }
             }
             for (let i = 0; i < distanceToMove; i++) {
-                const delta = DIRECTIONS[currentDir];
+                const delta = constants_1.DIRECTIONS[currentDir];
                 const cTarget = {
                     x: robot.position.x + delta.dx,
                     y: robot.position.y + delta.dy,
                 };
                 if (cTarget.x >= 0 &&
-                    cTarget.x < GRID_SIZE &&
+                    cTarget.x < constants_1.GRID_SIZE &&
                     cTarget.y >= 0 &&
-                    cTarget.y < GRID_SIZE &&
-                    !walls.some((w) => isSamePos(w, cTarget)) &&
+                    cTarget.y < constants_1.GRID_SIZE &&
+                    !walls.some((w) => (0, constants_1.isSamePos)(w, cTarget)) &&
                     !isOccupiedByAnother(cTarget, robot.id, allRobots)) {
                     robot.position = cTarget;
                     movedThisCycle = true;
@@ -120,16 +126,16 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
             }
         }
         else if (hazard.type === "SLICK") {
-            const delta = DIRECTIONS[robot.facing];
+            const delta = constants_1.DIRECTIONS[robot.facing];
             const sTarget = {
                 x: robot.position.x + delta.dx,
                 y: robot.position.y + delta.dy,
             };
             if (sTarget.x >= 0 &&
-                sTarget.x < GRID_SIZE &&
+                sTarget.x < constants_1.GRID_SIZE &&
                 sTarget.y >= 0 &&
-                sTarget.y < GRID_SIZE &&
-                !walls.some((w) => isSamePos(w, sTarget)) &&
+                sTarget.y < constants_1.GRID_SIZE &&
+                !walls.some((w) => (0, constants_1.isSamePos)(w, sTarget)) &&
                 !isOccupiedByAnother(sTarget, robot.id, allRobots)) {
                 robot.position = sTarget;
                 movedThisCycle = true;
@@ -139,8 +145,8 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
         }
         else if (hazard.type === "WARP") {
             const availableWarps = hazards.filter((h) => h.type === "WARP" &&
-                !isSamePos(h.pos, robot.position) &&
-                !allRobots.some((r) => isSamePos(r.position, h.pos)));
+                !(0, constants_1.isSamePos)(h.pos, robot.position) &&
+                !allRobots.some((r) => (0, constants_1.isSamePos)(r.position, h.pos)));
             if (availableWarps.length > 0) {
                 const destination = isTest
                     ? availableWarps[0]
@@ -168,7 +174,7 @@ export function resolveInstantHazards(robot, gameState, onSnapshot) {
 /**
  * Handles end-of-turn global and positional hazards.
  */
-export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
+function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     const { walls, hazards, turnCount, coins, isTest } = gameState;
     console.log(`[RULES] applyEndOfTurnRules START for turn ${turnCount}. Robots: ${robots
         .map((r) => `${r.id}:${r.position.x},${r.position.y}`)
@@ -182,7 +188,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     }
     // Helper to collect coins
     const collectForRobot = (robot) => {
-        const idx = coins.findIndex((c) => isSamePos(c, robot.position));
+        const idx = coins.findIndex((c) => (0, constants_1.isSamePos)(c, robot.position));
         if (idx !== -1) {
             robot.coins += 1;
             coins.splice(idx, 1);
@@ -191,19 +197,19 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     };
     // 1. Pushers
     for (const robot of robots) {
-        const h = hazards.find((h) => isSamePos(h.pos, robot.position) && h.type === "PUSHER");
+        const h = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position) && h.type === "PUSHER");
         if (h) {
-            const delta = DIRECTIONS[h.dir];
+            const delta = constants_1.DIRECTIONS[h.dir];
             const pTarget = {
                 x: robot.position.x + delta.dx,
                 y: robot.position.y + delta.dy,
             };
             if (pTarget.x >= 0 &&
-                pTarget.x < GRID_SIZE &&
+                pTarget.x < constants_1.GRID_SIZE &&
                 pTarget.y >= 0 &&
-                pTarget.y < GRID_SIZE &&
-                !walls.some((w) => isSamePos(w, pTarget)) &&
-                !robots.some((r) => isSamePos(r.position, pTarget))) {
+                pTarget.y < constants_1.GRID_SIZE &&
+                !walls.some((w) => (0, constants_1.isSamePos)(w, pTarget)) &&
+                !robots.some((r) => (0, constants_1.isSamePos)(r.position, pTarget))) {
                 robot.position = pTarget;
                 onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER");
                 collectForRobot(robot);
@@ -213,7 +219,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     }
     // 2. Rotators
     for (const robot of robots) {
-        const h = hazards.find((h) => isSamePos(h.pos, robot.position) &&
+        const h = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position) &&
             (h.type === "ROTATOR" ||
                 h.type === "ROTATOR_CW" ||
                 h.type === "ROTATOR_CCW"));
@@ -229,7 +235,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     }
     // 3. Scramblers
     for (const robot of robots) {
-        const h = hazards.find((h) => isSamePos(h.pos, robot.position) && h.type === "SCRAMBLER");
+        const h = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position) && h.type === "SCRAMBLER");
         if (h) {
             robot.facing = isTest
                 ? ((robot.facing + 1) % 4)
@@ -244,8 +250,8 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
             const dx = magnet.pos.x - robot.position.x;
             const dy = magnet.pos.y - robot.position.y;
             if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
-                if (!robots.some((r) => isSamePos(r.position, magnet.pos)) &&
-                    !walls.some((w) => isSamePos(w, magnet.pos))) {
+                if (!robots.some((r) => (0, constants_1.isSamePos)(r.position, magnet.pos)) &&
+                    !walls.some((w) => (0, constants_1.isSamePos)(w, magnet.pos))) {
                     robot.position = { ...magnet.pos };
                     onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
                     collectForRobot(robot);
@@ -268,8 +274,8 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                 if (nextTurn % h.interval === 0)
                     h.nextSpawnTurn = nextTurn;
             }
-            const isOccupied = robots.some(r => isSamePos(r.position, h.pos));
-            const hasCoin = coins.some(c => isSamePos(c, h.pos));
+            const isOccupied = robots.some(r => (0, constants_1.isSamePos)(r.position, h.pos));
+            const hasCoin = coins.some(c => (0, constants_1.isSamePos)(c, h.pos));
             // State Machine
             if (h.waitingForClear) {
                 if (!isOccupied) {
@@ -283,7 +289,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                         // Try to spawn
                         if (isOccupied) {
                             // Collect immediately
-                            const robot = robots.find(r => isSamePos(r.position, h.pos));
+                            const robot = robots.find(r => (0, constants_1.isSamePos)(r.position, h.pos));
                             if (robot) {
                                 robot.coins += 1;
                                 onSnapshot(`Spawn Collect`, robot.id, "COIN");

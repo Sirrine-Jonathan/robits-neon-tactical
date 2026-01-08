@@ -6,11 +6,11 @@ import {
   CommandType,
   Command,
   Team,
-} from "../../types.js";
-import { DIRECTIONS, isSamePos, GRID_SIZE, COINS_TO_WIN } from "../../constants.js";
-import * as schema from "../../db/schema.js";
+} from "../../types";
+import { DIRECTIONS, isSamePos, GRID_SIZE, COINS_TO_WIN } from "../../constants";
+import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
-import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules.js";
+import { processRobotMove, applyEndOfTurnRules } from "../../src/game/rules";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.

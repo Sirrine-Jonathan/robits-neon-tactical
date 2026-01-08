@@ -1,7 +1,7 @@
 import { schedule } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
+import * as schema from "../../db/schema";
 import { eq, and, notInArray, like } from "drizzle-orm";
 
 if (!process.env.NETLIFY_DATABASE_URL) {

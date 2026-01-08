@@ -1,17 +1,56 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import { eq, and, like } from "drizzle-orm";
-import jwt from "jsonwebtoken";
-import { Team } from "../../types.js";
-import { processTurnExecution } from "./gameEngine.js";
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const types_1 = require("../../types");
+const gameEngine_1 = require("./gameEngine");
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
+const db = (0, neon_http_1.drizzle)(sql, { schema });
 const JWT_SECRET = process.env.JWT_SECRET;
-export const handler = async (event) => {
+const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
             statusCode: 405,
@@ -33,7 +72,7 @@ export const handler = async (event) => {
     try {
         if (!JWT_SECRET)
             throw new Error("JWT Secret missing");
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
         userId = decoded.userId;
     }
     catch (error) {
@@ -62,7 +101,7 @@ export const handler = async (event) => {
     }
     try {
         // 2. Fetch game details
-        let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+        let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
         if (!game) {
             return {
                 statusCode: 404,
@@ -71,7 +110,7 @@ export const handler = async (event) => {
             };
         }
         // 3. Check if user is a participant
-        const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+        const gamePlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
         if (!currentUserPlayer) {
             return {
@@ -82,7 +121,7 @@ export const handler = async (event) => {
         }
         // --- PROACTIVE EXECUTION CHECK ---
         // Check if the current turn is actually "ready" but hasn't executed yet.
-        const currentTurnMoves = await db.select().from(schema.gameMoves).where(and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn)));
+        const currentTurnMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, game.currentTurn)));
         const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
         const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
         const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
@@ -97,11 +136,11 @@ export const handler = async (event) => {
         if ((currentTurnMoves.length === gamePlayers.length || isTimeout) &&
             (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
             console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
-            const executed = await processTurnExecution(db, gameId, game.currentTurn, gamePlayers, currentTurnMoves);
+            const executed = await (0, gameEngine_1.processTurnExecution)(db, gameId, game.currentTurn, gamePlayers, currentTurnMoves);
             if (executed) {
                 console.log(`[SYNC ${gameId}] Turn executed successfully.`);
                 // Re-fetch the game after execution to get the NEW currentTurn and executionLog
-                game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+                game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
             }
         }
         // ---------------------------------
@@ -125,16 +164,16 @@ export const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
-        const playerRobot = { ...playerRobotRaw, team: Team.PLAYER };
+        const playerRobot = { ...playerRobotRaw, team: types_1.Team.PLAYER };
         const enemies = robots
             .filter(r => r.userId !== userId) // This will include bots where userId is null
             .map(r => ({
             ...r,
-            team: Team.ENEMY
+            team: types_1.Team.ENEMY
         }));
         const battleState = {
             gridSize: gameSettings.gridSize,
-            turn: Team.PLAYER, // Always PLAYER in programming phase for the current user
+            turn: types_1.Team.PLAYER, // Always PLAYER in programming phase for the current user
             phase: "PROGRAMMING", // Always start in programming phase when loading
             isThinking: false,
             playerRobot: playerRobot,
@@ -152,7 +191,7 @@ export const handler = async (event) => {
             movesData: schema.turnResults.movesData
         })
             .from(schema.turnResults)
-            .where(eq(schema.turnResults.gameId, gameId))
+            .where((0, drizzle_orm_1.eq)(schema.turnResults.gameId, gameId))
             .orderBy(schema.turnResults.turnNumber);
         // 6. Fetch outstanding invites
         // We look for notifications with type 'invite' and payload containing the gameId
@@ -162,8 +201,8 @@ export const handler = async (event) => {
             userId: schema.notifications.userId
         })
             .from(schema.notifications)
-            .leftJoin(schema.users, eq(schema.notifications.userId, schema.users.userId))
-            .where(and(eq(schema.notifications.type, "invite"), like(schema.notifications.payload, `%"gameId":${gameId}%`)));
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.notifications.userId, schema.users.userId))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.notifications.type, "invite"), (0, drizzle_orm_1.like)(schema.notifications.payload, `%"gameId":${gameId}%`)));
         // Filter out users who have already joined
         const joinedUserIds = new Set(gamePlayers.map(p => p.userId).filter(id => id !== null));
         const outstandingInvites = invites.filter(i => !joinedUserIds.has(i.userId));
@@ -203,3 +242,4 @@ export const handler = async (event) => {
         };
     }
 };
+exports.handler = handler;

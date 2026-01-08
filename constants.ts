@@ -1,4 +1,4 @@
-import { Position } from './types.js';
+import { Position } from './types';
 
 // API Base URL for Netlify Functions
 // When using Netlify Dev, API calls should target /.netlify/functions/

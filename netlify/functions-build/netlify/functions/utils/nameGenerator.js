@@ -1,4 +1,7 @@
-export const ADJECTIVES = [
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.generateGameName = exports.NOUNS = exports.ADJECTIVES = void 0;
+exports.ADJECTIVES = [
     "Neon", "Cyber", "Tactical", "Electric", "Quantum", "Galactic",
     "Orbital", "Rogue", "Mecha", "Zero", "Null", "Binary",
     "Sonic", "Radiant", "Solar", "Lunar", "Void", "Hyper",
@@ -11,7 +14,7 @@ export const ADJECTIVES = [
     "Kinetic", "Potential", "Magnetic", "Gravitational", "Thermal",
     "Cryo", "Pyro", "Hydro", "Aero", "Geo", "Bio", "Techno"
 ];
-export const NOUNS = [
+exports.NOUNS = [
     "Robits", "Circuits", "Vectors", "Glitches", "Protocols",
     "Drifters", "Raiders", "Hackers", "Systems", "Cores",
     "Nodes", "Signals", "Pulses", "Sparks", "Bolts", "Gears",
@@ -25,8 +28,9 @@ export const NOUNS = [
     "Keyboards", "Mice", "Controllers", "Joysticks", "Gamepads",
     "Buttons", "Switches", "Levers", "Knobs", "Dials", "Sliders"
 ];
-export const generateGameName = () => {
-    const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
-    const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+const generateGameName = () => {
+    const adj = exports.ADJECTIVES[Math.floor(Math.random() * exports.ADJECTIVES.length)];
+    const noun = exports.NOUNS[Math.floor(Math.random() * exports.NOUNS.length)];
     return `${adj} ${noun}`;
 };
+exports.generateGameName = generateGameName;

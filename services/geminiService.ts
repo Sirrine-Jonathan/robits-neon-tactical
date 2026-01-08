@@ -1,5 +1,5 @@
-import { BattleState, CommandType } from "../types.js";
-import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../constants.js";
+import { BattleState, CommandType } from "../types";
+import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../constants";
 
 const COMMANDS = [
   CommandType.MOVE_FORWARD,

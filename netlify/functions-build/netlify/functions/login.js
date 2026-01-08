@@ -1,10 +1,49 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import { eq } from "drizzle-orm";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken"; // Assuming jsonwebtoken is installed
-export const handler = async (event) => {
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
+const bcryptjs_1 = __importDefault(require("bcryptjs"));
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken")); // Assuming jsonwebtoken is installed
+const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
             statusCode: 405,
@@ -30,8 +69,8 @@ export const handler = async (event) => {
         };
     }
     try {
-        const sql = neon(dbUrl);
-        const db = drizzle(sql);
+        const sql = (0, serverless_1.neon)(dbUrl);
+        const db = (0, neon_http_1.drizzle)(sql);
         const { email, password } = JSON.parse(event.body || "{}");
         // Basic validation
         if (!email || !password) {
@@ -45,7 +84,7 @@ export const handler = async (event) => {
         const userResult = await db
             .select()
             .from(schema.users)
-            .where(eq(schema.users.email, email))
+            .where((0, drizzle_orm_1.eq)(schema.users.email, email))
             .limit(1);
         const user = userResult[0];
         if (!user) {
@@ -56,7 +95,7 @@ export const handler = async (event) => {
             };
         }
         // Compare passwords
-        const passwordMatch = await bcrypt.compare(password, user.passwordHash);
+        const passwordMatch = await bcryptjs_1.default.compare(password, user.passwordHash);
         if (!passwordMatch) {
             return {
                 statusCode: 401,
@@ -65,7 +104,7 @@ export const handler = async (event) => {
             };
         }
         // Generate JWT
-        const token = jwt.sign({
+        const token = jsonwebtoken_1.default.sign({
             userId: user.userId,
             email: user.email,
             username: user.username,
@@ -102,3 +141,4 @@ export const handler = async (event) => {
         };
     }
 };
+exports.handler = handler;

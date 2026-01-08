@@ -1,18 +1,57 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
-import * as schema from "../../db/schema.js";
-import { eq } from "drizzle-orm";
-import jwt from "jsonwebtoken";
-import { generateBoardElements } from "../../src/game/boardGenerator.js";
-import { GRID_SIZE } from "../../constants.js";
-import { Team, Direction } from "../../types.js";
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.handler = void 0;
+const neon_http_1 = require("drizzle-orm/neon-http");
+const serverless_1 = require("@neondatabase/serverless");
+const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const boardGenerator_1 = require("../../src/game/boardGenerator");
+const constants_1 = require("../../constants");
+const types_1 = require("../../types");
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
+const db = (0, neon_http_1.drizzle)(sql, { schema });
 const JWT_SECRET = process.env.JWT_SECRET;
-export const handler = async (event) => {
+const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return { statusCode: 405, body: "Method Not Allowed" };
     }
@@ -26,7 +65,7 @@ export const handler = async (event) => {
     try {
         if (!JWT_SECRET)
             throw new Error("JWT Secret missing");
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
         userId = decoded.userId;
         username = decoded.username;
     }
@@ -38,14 +77,14 @@ export const handler = async (event) => {
         const isTest = event.queryStringParameters?.test === "true";
         console.log(`[ARCADE] Resetting session for User ${userId}. Test: ${isTest}`);
         // 1. Wipe everything related to this specific arcade ID
-        await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, arcadeGameId));
-        await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, arcadeGameId));
-        await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, arcadeGameId));
-        await db.delete(schema.games).where(eq(schema.games.gameId, arcadeGameId));
+        await db.delete(schema.turnResults).where((0, drizzle_orm_1.eq)(schema.turnResults.gameId, arcadeGameId));
+        await db.delete(schema.gameMoves).where((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, arcadeGameId));
+        await db.delete(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, arcadeGameId));
+        await db.delete(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, arcadeGameId));
         // 2. Re-initialize immediately using centralized board generator
-        const { walls, coins, hazards } = generateBoardElements(isTest);
+        const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
         const boardSettings = {
-            gridSize: GRID_SIZE,
+            gridSize: constants_1.GRID_SIZE,
             walls,
             coins,
             hazards,
@@ -60,8 +99,8 @@ export const handler = async (event) => {
             settings: JSON.stringify(boardSettings)
         });
         const initialRobotState = {
-            id: `player-${userId}`, team: Team.PLAYER, name: username,
-            position: { x: 0, y: 0 }, facing: Direction.SOUTH,
+            id: `player-${userId}`, team: types_1.Team.PLAYER, name: username,
+            position: { x: 0, y: 0 }, facing: types_1.Direction.SOUTH,
             maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({
@@ -69,14 +108,14 @@ export const handler = async (event) => {
             robotState: JSON.stringify(initialRobotState)
         });
         const botConfigs = [
-            { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: Direction.SOUTH },
-            { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange", facing: Direction.NORTH },
-            { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple", facing: Direction.NORTH }
+            { name: "SIGMA", pos: { x: constants_1.GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: types_1.Direction.SOUTH },
+            { name: "OMEGA", pos: { x: 0, y: constants_1.GRID_SIZE - 1 }, color: "orange", facing: types_1.Direction.NORTH },
+            { name: "DELTA", pos: { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 }, color: "purple", facing: types_1.Direction.NORTH }
         ];
         for (let i = 0; i < botConfigs.length; i++) {
             const config = botConfigs[i];
             const botState = {
-                id: `bot-${i}`, team: Team.ENEMY, name: config.name,
+                id: `bot-${i}`, team: types_1.Team.ENEMY, name: config.name,
                 position: config.pos, facing: config.facing,
                 maxHp: 100, currentHp: 100, coins: 0, color: config.color, skipCommandFlag: false
             };
@@ -96,3 +135,4 @@ export const handler = async (event) => {
         return { statusCode: 500, body: error.message };
     }
 };
+exports.handler = handler;
