@@ -56,6 +56,7 @@ import { Accordion } from "./Accordion";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { processRobotMove, applyEndOfTurnRules } from "../game/rules";
+import { pushToDataLayer } from "../utils/gtm";
 
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
@@ -591,6 +592,21 @@ const BattleArena: React.FC<{
       )
     : null;
   const isGameOver = !!winningRobot;
+
+  // Track game win event
+  React.useEffect(() => {
+    if (isGameOver && winningRobot) {
+      const isPlayerWin = winningRobot.team === Team.PLAYER;
+      pushToDataLayer({
+        event: isMultiplayer ? 'multiplayer-game-ended' : 'arcade-game-ended',
+        result: isPlayerWin ? 'win' : 'loss',
+        winner: winningRobot.name,
+        gameId: gameId || 'arcade',
+        turnCount: battle?.turnCount,
+      });
+    }
+  }, [isGameOver, winningRobot, isMultiplayer, gameId, battle?.turnCount]);
+
   const resetGame = () => {
     if (isMultiplayer) navigate("/lobby");
     else if (onReset) {

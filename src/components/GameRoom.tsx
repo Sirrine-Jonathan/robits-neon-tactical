@@ -7,6 +7,7 @@ import PlayerSearch, { UserSearchResult } from './PlayerSearch';
 import { BattleState } from '../../types';
 import { API_BASE_URL } from '../../constants';
 import { toast } from 'sonner';
+import { pushToDataLayer } from '../utils/gtm';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -192,6 +193,11 @@ const GameRoom: React.FC = () => {
       if (response.ok) {
           toast.success(`Invite sent to ${user.username}`);
           setOutstandingInvites(prev => [...prev, user.username]);
+          pushToDataLayer({
+            event: 'multiplayer-invite-sent',
+            gameId,
+            targetUser: user.username
+          });
       } else {
           const err = await response.json();
           toast.error(err.message || "Failed to invite player.");
