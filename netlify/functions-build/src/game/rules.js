@@ -45,7 +45,31 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
     };
     // Initial Move Collection
     collectCoin();
-    // 2. Instant Hazards Recursive Loop (Conveyor, Slick, Warp)
+    resolveInstantHazards(robot, gameState, onSnapshot);
+    // 4. Instant Shock
+    const shock = hazards.find((h) => isSamePos(h.pos, robot.position) && h.type === "SHOCK");
+    if (shock) {
+        robot.skipCommandFlag = true;
+        onSnapshot(`System Shock`, robot.id, "SHOCK");
+    }
+    return { success: true };
+}
+/**
+ * Recursively resolves instant hazards (Conveyors, Slicks, Warps, Instant Rotators).
+ */
+export function resolveInstantHazards(robot, gameState, onSnapshot) {
+    const { walls, hazards, allRobots, coins, isTest } = gameState;
+    // Helper to collect coins at current position
+    const collectCoin = () => {
+        const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
+        if (coinIdx !== -1) {
+            robot.coins += 1;
+            coins.splice(coinIdx, 1);
+            onSnapshot(`Collected Coin`, robot.id, "COIN");
+            return true;
+        }
+        return false;
+    };
     let loopCount = 0;
     while (loopCount < GRID_SIZE * 2) {
         const hazard = hazards.find((h) => isSamePos(h.pos, robot.position));
@@ -58,29 +82,22 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
             // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
             const t1Pos = {
                 x: robot.position.x + DIRECTIONS[currentDir].dx,
-                y: robot.position.y + DIRECTIONS[currentDir].dy
+                y: robot.position.y + DIRECTIONS[currentDir].dy,
             };
-            const t1Hazard = hazards.find(h => isSamePos(h.pos, t1Pos));
-            if (t1Hazard && (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")) {
+            const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
+            if (t1Hazard &&
+                (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")) {
                 if (t1Hazard.dir === currentDir) {
-                    // SAME DIRECTION: Momentum carries through
-                    // If Express -> Standard: total 3. (1 to T1 + 2 more)
-                    // If Express -> Express: total 4. (1 to T1 + 3 more)
                     distanceToMove = 1 + (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
                 }
-                else if (((t1Hazard.dir + 2) % 4) === currentDir) {
-                    // OPPOSITE: Friction reduces push. 
-                    // Express (2) - Standard (1) = 1 tile push onto the belt.
+                else if ((t1Hazard.dir + 2) % 4 === currentDir) {
                     distanceToMove = Math.max(0, distanceToMove - (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1));
                 }
                 else {
-                    // PERPENDICULAR: Express only pushes 1 tile onto the belt.
                     distanceToMove = 1;
-                    // Stop further recursive evaluation this cycle so the robot stays on the second belt
                     loopCount = GRID_SIZE * 3;
                 }
             }
-            // Execute the calculated distance
             for (let i = 0; i < distanceToMove; i++) {
                 const delta = DIRECTIONS[currentDir];
                 const cTarget = {
@@ -138,8 +155,6 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
         else if (hazard.type === "INSTANT_ROTATOR_CW") {
             robot.facing = (robot.facing + 1) % 4;
             onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
-            // We don't set movedThisCycle = true because we didn't change tiles.
-            // We want the loop to break so we don't spin infinitely.
         }
         else if (hazard.type === "INSTANT_ROTATOR_CCW") {
             robot.facing = (robot.facing + 3) % 4;
@@ -149,17 +164,9 @@ export function processRobotMove(robot, targetPos, gameState, onSnapshot) {
             break;
         loopCount++;
     }
-    // 4. Instant Shock
-    const shock = hazards.find((h) => isSamePos(h.pos, robot.position) && h.type === "SHOCK");
-    if (shock) {
-        robot.skipCommandFlag = true;
-        onSnapshot(`System Shock`, robot.id, "SHOCK");
-    }
-    return { success: true };
 }
 /**
  * Handles end-of-turn global and positional hazards.
- * Order: 1. Pushers, 2. Rotators, 3. Scramblers, 4. Magnets, 5. Spawners
  */
 export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
     const { walls, hazards, turnCount, coins, isTest } = gameState;
@@ -200,6 +207,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                 robot.position = pTarget;
                 onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER");
                 collectForRobot(robot);
+                resolveInstantHazards(robot, { ...gameState, allRobots: robots }, onSnapshot);
             }
         }
     }
@@ -241,6 +249,7 @@ export function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                     robot.position = { ...magnet.pos };
                     onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
                     collectForRobot(robot);
+                    resolveInstantHazards(robot, { ...gameState, allRobots: robots }, onSnapshot);
                 }
             }
         });
