@@ -1,22 +1,59 @@
-# Robits: Neon Tactical
+# Robits: Turn-Based Tactical Programming Game
 
 [![Netlify Status](https://api.netlify.com/api/v1/badges/71dd0a2d-6acc-4d89-8425-9f9212ea890a/deploy-status)](https://app.netlify.com/projects/robits/deploys)
 
 <img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
 
-# Run and deploy your AI Studio app
+**Robits** is a competitive turn-based strategy game where logic is your weapon. Program your Robit's movement sequences, navigate treacherous arena hazards, and outsmart your rivals in a high-speed race for coins.
 
-This contains everything you need to run your app locally.
+Available now at **[Robits.fun](https://www.robits.fun)**.
 
-View your app in AI Studio: https://ai.studio/apps/drive/11VdtsKQOMGZ4aZ2Vh-b703Hets6qFoW6
+## 🎮 Game Features
 
-## Run Locally
+*   **Tactical Programming:** Plan 7 moves ahead using a visual queue of commands (Move, Turn, Stay).
+*   **Arena Hazards:** Navigate dynamic threats like Conveyor Belts, Rotators, Pushers, and Instant-Kill Pits.
+*   **Game Modes:**
+    *   **Arcade:** Test your skills against advanced AI bots in a persistent solo campaign.
+    *   **Multiplayer:** Challenge friends or random opponents in real-time turn-based duels.
+*   **Progression:** Earn wins to unlock cosmetic upgrades and climb the leaderboards.
+*   **PWA Support:** Install as a native-like app on mobile or desktop for seamless play.
 
-**Prerequisites:**  Node.js
+## 🛠️ Tech Stack
 
+*   **Frontend:** React, TypeScript, Vite, Tailwind CSS
+*   **Backend:** Netlify Functions (Serverless Node.js)
+*   **Database:** Neon (Serverless PostgreSQL) with Drizzle ORM
+*   **Authentication:** Custom JWT auth via Netlify Functions
+*   **Deployment:** Netlify
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## 🚀 Running Locally
+
+1.  **Clone the repository:**
+    ```bash
+    git clone https://github.com/Sirrine-Jonathan/robits-neon-tactical.git
+    cd robits-neon-tactical
+    ```
+
+2.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
+
+3.  **Environment Setup:**
+    Copy `.env.example` to `.env` and fill in your credentials:
+    ```bash
+    cp .env.example .env
+    ```
+    *   `NETLIFY_DATABASE_URL`: Your Neon PostgreSQL connection string (pooled).
+    *   `JWT_SECRET`: A secure random string for signing tokens.
+    *   `VITE_ADS_ENABLED`: Set to `true` to enable AdSense integration.
+
+4.  **Run the development server:**
+    ```bash
+    npm run run
+    ```
+    *This runs `netlify dev`, which spins up both the Vite frontend and the Netlify Functions backend locally.*
+
+## 📜 License
+
+All rights reserved.
