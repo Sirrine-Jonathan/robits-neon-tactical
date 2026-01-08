@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Disallow crawling game-specific instances and protected routes
+Disallow: /game/
+Disallow: /lobby
+Disallow: /profile
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://www.robits.fun/sitemap.xml
