@@ -2,12 +2,11 @@ import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
-import jwt from "jsonwebtoken";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
 import { generateGameName } from "./utils/nameGenerator";
+import { verifyNeonToken } from "./utils/auth";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -19,7 +18,6 @@ export const handler: Handler = async (event) => {
   }
 
   const dbUrl = process.env.NETLIFY_DATABASE_URL;
-  const JWT_SECRET = process.env.JWT_SECRET;
   if (!dbUrl) {
     console.error("NETLIFY_DATABASE_URL is not set.");
     return {
@@ -40,17 +38,15 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
   let username: string;
 
   try {
-    if (!JWT_SECRET) {
-      console.error("JWT_SECRET is not defined in the environment.");
-      throw new Error("JWT Secret missing");
-    }
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
-    username = decoded.username;
+    // Neon token might not have username, or it might be in 'name'. 
+    // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
+    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", { error: error.message });
     return {

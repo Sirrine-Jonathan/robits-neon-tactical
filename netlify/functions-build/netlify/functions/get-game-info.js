@@ -32,22 +32,18 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const neon_http_1 = require("drizzle-orm/neon-http");
 const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const auth_1 = require("./utils/auth");
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
 const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
 const db = (0, neon_http_1.drizzle)(sql, { schema });
-const JWT_SECRET = process.env.JWT_SECRET;
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -59,9 +55,7 @@ const handler = async (event) => {
     }
     const token = authHeader.split(" ")[1];
     try {
-        if (!JWT_SECRET)
-            throw new Error("JWT Secret missing");
-        jsonwebtoken_1.default.verify(token, JWT_SECRET);
+        await (0, auth_1.verifyNeonToken)(token);
     }
     catch (error) {
         return { statusCode: 401, body: "Invalid token" };

@@ -11,9 +11,6 @@ import { Toaster } from "sonner";
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
 import LoginForm from "./components/Auth/LoginForm";
-import ForgotPasswordForm from "./components/Auth/ForgotPasswordForm";
-import ResetPasswordForm from "./components/Auth/ResetPasswordForm";
-import VerifyEmailPage from "./components/Auth/VerifyEmailPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GameManager from "./components/GameManager";
 
@@ -45,9 +42,6 @@ const AppRoutesContent: React.FC = () => {
           {/* Public Authentication Routes */}
           <Route path="/register" element={<RegisterForm />} />
           <Route path="/login" element={<LoginForm />} />
-          <Route path="/forgot-password" element={<ForgotPasswordForm />} />
-          <Route path="/reset-password" element={<ResetPasswordForm />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           {/* Public Info Routes */}
           <Route path="/about" element={<AboutPage />} />

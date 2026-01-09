@@ -3,27 +3,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.notifications = exports.turnResults = exports.gameMoves = exports.gamePlayers = exports.games = exports.users = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
 /**
- * The `users` table stores all user account information, including credentials,
- * verification status, and subscription details.
+ * The `users` table stores user profile information linked to Neon Auth.
+ * Authentication (password, verification) is handled by Neon.
  */
 exports.users = (0, pg_core_1.pgTable)("users", {
-    // Core user identifiers. `userId` is the property name in TypeScript.
-    userId: (0, pg_core_1.serial)("user_id").primaryKey(),
+    // Neon Auth User ID (UUID string)
+    userId: (0, pg_core_1.text)("user_id").primaryKey(),
     username: (0, pg_core_1.varchar)("username", { length: 255 }).notNull(),
     email: (0, pg_core_1.varchar)("email", { length: 255 }).notNull(),
-    // Authentication
-    passwordHash: (0, pg_core_1.text)("password_hash").notNull(),
-    // Email verification fields
-    emailVerified: (0, pg_core_1.boolean)("email_verified").default(false).notNull(),
-    verificationToken: (0, pg_core_1.text)("verification_token"),
-    verificationTokenExpiresAt: (0, pg_core_1.timestamp)("verification_token_expires_at", {
-        withTimezone: true,
-    }),
-    // Password reset fields
-    resetToken: (0, pg_core_1.text)("reset_token"),
-    resetTokenExpiresAt: (0, pg_core_1.timestamp)("reset_token_expires_at", {
-        withTimezone: true,
-    }),
     // Subscription/Premium status
     isPremiumUser: (0, pg_core_1.boolean)("is_premium_user").default(false).notNull(),
     premiumExpiresAt: (0, pg_core_1.timestamp)("premium_expires_at", { withTimezone: true }),
@@ -48,7 +35,7 @@ exports.games = (0, pg_core_1.pgTable)("games", {
     // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
     status: (0, pg_core_1.varchar)("status", { length: 50 }).notNull().default("waiting"),
     isSingleplayer: (0, pg_core_1.boolean)("is_singleplayer").default(false).notNull(),
-    ownerId: (0, pg_core_1.integer)("owner_id").references(() => exports.users.userId), // For singleplayer games
+    ownerId: (0, pg_core_1.text)("owner_id").references(() => exports.users.userId), // For singleplayer games
     currentTurn: (0, pg_core_1.integer)("current_turn").notNull().default(1),
     // JSON string storing board configuration (walls, coins, hazards) and game rules
     settings: (0, pg_core_1.text)("settings").default("{}").notNull(),
@@ -64,7 +51,7 @@ exports.games = (0, pg_core_1.pgTable)("games", {
 exports.gamePlayers = (0, pg_core_1.pgTable)("game_players", {
     id: (0, pg_core_1.serial)("id").primaryKey(),
     gameId: (0, pg_core_1.integer)("game_id").references(() => exports.games.gameId, { onDelete: "cascade" }).notNull(),
-    userId: (0, pg_core_1.integer)("user_id").references(() => exports.users.userId), // Null for bots
+    userId: (0, pg_core_1.text)("user_id").references(() => exports.users.userId), // Null for bots
     // 'PLAYER' or 'ENEMY' (though mostly PLAYER for this table)
     team: (0, pg_core_1.varchar)("team", { length: 20 }).default("PLAYER").notNull(),
     // JSON string: { position: {x,y}, facing: 0-3, hp: 100, coins: 0, color: '...' }
@@ -102,7 +89,7 @@ exports.turnResults = (0, pg_core_1.pgTable)("turn_results", {
  */
 exports.notifications = (0, pg_core_1.pgTable)("notifications", {
     id: (0, pg_core_1.serial)("id").primaryKey(),
-    userId: (0, pg_core_1.integer)("user_id").references(() => exports.users.userId, { onDelete: "cascade" }).notNull(),
+    userId: (0, pg_core_1.text)("user_id").references(() => exports.users.userId, { onDelete: "cascade" }).notNull(),
     // Type of notification: 'invite', 'game_start', 'turn_execution', 'move_reminder'
     type: (0, pg_core_1.varchar)("type", { length: 50 }).notNull(),
     title: (0, pg_core_1.text)("title").notNull(),

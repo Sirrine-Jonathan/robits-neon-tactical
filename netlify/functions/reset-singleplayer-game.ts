@@ -2,19 +2,18 @@ import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
-import jwt from "jsonwebtoken";
+import { eq, and } from "drizzle-orm";
+import { verifyNeonToken } from "./utils/auth";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
+import { generateGameName } from "./utils/nameGenerator";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql, { schema });
-
-const JWT_SECRET = process.env.JWT_SECRET;
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -27,31 +26,41 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
   let username: string;
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
-    username = decoded.username;
+    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
   } catch (error) {
     return { statusCode: 401, body: "Invalid token" };
   }
 
   try {
-    const arcadeGameId = userId * -1;
-    const isTest = event.queryStringParameters?.test === "true";
+    // Find the existing active arcade game to "reset" (or cancel and create new)
+    const existingGame = (await db.select().from(schema.games).where(
+        and(
+            eq(schema.games.ownerId, userId),
+            eq(schema.games.isSingleplayer, true),
+            eq(schema.games.status, 'active')
+        )
+    ).limit(1))[0];
 
+    const isTest = event.queryStringParameters?.test === "true";
     console.log(`[ARCADE] Resetting session for User ${userId}. Test: ${isTest}`);
 
-    // 1. Wipe everything related to this specific arcade ID
-    await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, arcadeGameId));
-    await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, arcadeGameId));
-    await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, arcadeGameId));
-    await db.delete(schema.games).where(eq(schema.games.gameId, arcadeGameId));
+    // If existing game found, terminate it (or delete it to save space, but cancelling is safer for history)
+    // Actually, 'reset' usually implies wiping clean.
+    if (existingGame) {
+        const gameId = existingGame.gameId;
+        await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, gameId));
+        await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, gameId));
+        await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+        await db.delete(schema.games).where(eq(schema.games.gameId, gameId));
+    }
 
-    // 2. Re-initialize immediately using centralized board generator
+    // 2. Re-initialize immediately
     const { walls, coins, hazards } = generateBoardElements(isTest);
     const boardSettings = { 
         gridSize: GRID_SIZE, 
@@ -60,15 +69,19 @@ export const handler: Handler = async (event) => {
         hazards, 
         isTest 
     };
+    
+    const name = generateGameName();
 
-    await db.insert(schema.games).values({
-        gameId: arcadeGameId,
+    const newGame = await db.insert(schema.games).values({
         status: 'active',
         isSingleplayer: true,
         ownerId: userId,
         currentTurn: 1,
-        settings: JSON.stringify(boardSettings)
-    });
+        settings: JSON.stringify(boardSettings),
+        name: `${name} (Arcade)`
+    }).returning();
+
+    const gameId = newGame[0].gameId;
 
     const initialRobotState: RobotState = {
         id: `player-${userId}`, team: Team.PLAYER, name: username,
@@ -77,7 +90,7 @@ export const handler: Handler = async (event) => {
     };
 
     await db.insert(schema.gamePlayers).values({
-        gameId: arcadeGameId, userId, team: "PLAYER_1",
+        gameId: gameId, userId, team: "PLAYER_1",
         robotState: JSON.stringify(initialRobotState)
     });
 
@@ -95,14 +108,14 @@ export const handler: Handler = async (event) => {
             maxHp: 100, currentHp: 100, coins: 0, color: config.color, skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({
-            gameId: arcadeGameId, userId: null, team: `BOT_${i + 1}`,
+            gameId: gameId, userId: null, team: `BOT_${i + 1}`,
             robotState: JSON.stringify(botState)
         });
     }
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ message: "Arcade session reset successfully.", gameId: arcadeGameId }),
+      body: JSON.stringify({ message: "Arcade session reset successfully.", gameId: gameId }),
       headers: { "Content-Type": "application/json" },
     };
 

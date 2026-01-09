@@ -127,15 +127,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           )}
         </button>
       </form>
-      <div className="mt-4 text-center text-sm text-slate-400">
-        Forgot your password?{" "}
-        <button
-          onClick={() => navigate("/forgot-password")}
-          className="text-cyan-400 hover:underline"
-        >
-          Reset Password
-        </button>
-      </div>
       <div className="mt-2 text-center text-sm text-slate-400">
         Don't have an account?{" "}
         <button

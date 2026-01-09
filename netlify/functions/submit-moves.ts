@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
-import jwt from "jsonwebtoken";
+import { verifyNeonToken } from "./utils/auth";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../types";
@@ -14,7 +14,6 @@ if (!process.env.NETLIFY_DATABASE_URL) {
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql, { schema });
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const PLAYER_MAX_COMMANDS = 7; 
 
 export const handler: Handler = async (event) => {
@@ -36,11 +35,10 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
   } catch (error) {
     return {

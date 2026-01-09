@@ -23,12 +23,6 @@ test.describe("Multiplayer Game Flow", () => {
         await hostPage.getByLabel("Email Address").fill(hostEmail);
         await hostPage.getByLabel("Password").fill(password);
         await hostPage.getByRole("button", { name: "Sign Up" }).click();
-        await expect(hostPage).toHaveURL("/login", { timeout: 20000 });
-        
-        console.log("Logging in Host...");
-        await hostPage.getByLabel("Email Address").fill(hostEmail);
-        await hostPage.getByLabel("Password").fill(password);
-        await hostPage.getByRole("button", { name: "Log In" }).click();
         await expect(hostPage).toHaveURL("/lobby", { timeout: 20000 });
     });
 
@@ -39,12 +33,6 @@ test.describe("Multiplayer Game Flow", () => {
         await guestPage.getByLabel("Email Address").fill(guestEmail);
         await guestPage.getByLabel("Password").fill(password);
         await guestPage.getByRole("button", { name: "Sign Up" }).click();
-        await expect(guestPage).toHaveURL("/login", { timeout: 20000 });
-
-        console.log("Logging in Guest...");
-        await guestPage.getByLabel("Email Address").fill(guestEmail);
-        await guestPage.getByLabel("Password").fill(password);
-        await guestPage.getByRole("button", { name: "Log In" }).click();
         await expect(guestPage).toHaveURL("/lobby", { timeout: 20000 });
     });
 
@@ -110,7 +98,7 @@ test.describe("Multiplayer Game Flow", () => {
 
         console.log("Submitting Host moves...");
         await hostPage.getByRole("button", { name: "EXECUTE" }).click();
-        await expect(hostPage.getByText(/SIGNAL LOCKED/i)).toBeVisible({ timeout: 10000 });
+        await expect(hostPage.getByText(/COMMANDS LOCKED/i)).toBeVisible({ timeout: 10000 });
 
         console.log("Submitting Guest moves...");
         await guestPage.getByRole("button", { name: "EXECUTE" }).click();

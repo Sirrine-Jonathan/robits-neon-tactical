@@ -32,19 +32,16 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const neon_http_1 = require("drizzle-orm/neon-http");
 const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
 const types_1 = require("../../types");
 const nameGenerator_1 = require("./utils/nameGenerator");
+const auth_1 = require("./utils/auth");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -54,7 +51,6 @@ const handler = async (event) => {
         };
     }
     const dbUrl = process.env.NETLIFY_DATABASE_URL;
-    const JWT_SECRET = process.env.JWT_SECRET;
     if (!dbUrl) {
         console.error("NETLIFY_DATABASE_URL is not set.");
         return {
@@ -76,13 +72,11 @@ const handler = async (event) => {
     let userId;
     let username;
     try {
-        if (!JWT_SECRET) {
-            console.error("JWT_SECRET is not defined in the environment.");
-            throw new Error("JWT Secret missing");
-        }
-        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
+        const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
-        username = decoded.username;
+        // Neon token might not have username, or it might be in 'name'. 
+        // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
+        username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
     }
     catch (error) {
         console.warn("Authentication failed: Invalid token.", { error: error.message });

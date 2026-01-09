@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
+import { useAuth } from '../../contexts/AuthContext';
 import { Home, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { pushToDataLayer } from '../../utils/gtm';
 
@@ -18,6 +19,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate(); // Hook for navigation
+  const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,18 +27,30 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
     setIsLoading(true);
 
       try {
-      await registerUser({ username, email, password });
+      const response = await registerUser({ username, email, password });
       
-      pushToDataLayer({
-        event: 'registration_success',
-        method: 'email'
-      });
+      if (response.verificationRequired) {
+          // Show verification message
+          setError(null);
+          alert("Registration successful! Please check your email to verify your account before logging in.");
+          navigate('/login');
+          return;
+      }
 
-      if (onRegisterSuccess) {
-        onRegisterSuccess();
-      } else {
-        // Optionally redirect to login or a pending verification page
-        navigate('/login'); 
+      if (response.token && response.user) {
+          login(response.token, response.user);
+
+          pushToDataLayer({
+            event: 'registration_success',
+            method: 'email'
+          });
+
+          if (onRegisterSuccess) {
+            onRegisterSuccess();
+          } else {
+            // Redirect to lobby
+            navigate('/lobby'); 
+          }
       }
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');

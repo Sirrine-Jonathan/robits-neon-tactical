@@ -1,39 +1,38 @@
 // src/services/authService.ts
-import { API_BASE_URL } from "../../constants"; // Assuming API_BASE_URL is defined in constants.ts
+import { API_BASE_URL } from "../../constants";
+import { createInternalNeonAuth } from '@neondatabase/neon-js/auth';
 
-// --- API Endpoints ---
-const AUTH_API_BASE = API_BASE_URL.replace(/\/$/, ""); // Ensure no trailing slash
+// --- Configuration ---
+const AUTH_API_BASE = API_BASE_URL.replace(/\/$/, "");
+const NEON_AUTH_URL = import.meta.env.VITE_NEON_AUTH_URL;
 
-/**
- * Checks if a JWT token is expired.
- * @param {string} token - The JWT token to check.
- * @returns {boolean} - True if expired or invalid, false otherwise.
- */
-export const isTokenExpired = (token: string | null): boolean => {
-  if (!token) return true;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    if (!payload.exp) return false; // If no exp claim, assume valid (or handle as needed)
-    const now = Math.floor(Date.now() / 1000);
-    return payload.exp < now;
-  } catch (e) {
-    return true; // Invalid token format
-  }
-};
+if (!NEON_AUTH_URL) {
+  console.error("VITE_NEON_AUTH_URL is not set!");
+}
+
+// createInternalNeonAuth gives us access to getJWTToken which we need for our backend
+const neonAuth = createInternalNeonAuth(NEON_AUTH_URL || "");
+const client = neonAuth.adapter; // The BetterAuth client
 
 // --- Helper for fetch requests ---
 const fetchWithJson = async (url: string, options?: RequestInit) => {
+  const token = getAuthToken();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options?.headers || {}),
+  } as any;
+
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers || {}),
-    },
+    headers,
     ...options,
   });
 
   if (!response.ok) {
     if (response.status === 401) {
-      // Throw a specific error that components can catch to trigger logout
       throw new Error("UNAUTHORIZED");
     }
     let errorData;
@@ -42,7 +41,6 @@ const fetchWithJson = async (url: string, options?: RequestInit) => {
       try {
         errorData = JSON.parse(text);
       } catch {
-        // If not JSON (e.g. 502 HTML page), use text or status
         errorData = { message: text || response.statusText };
       }
     } catch (e) {
@@ -59,73 +57,140 @@ const fetchWithJson = async (url: string, options?: RequestInit) => {
 // --- Authentication Service Functions ---
 
 /**
- * Registers a new user.
- * @param {object} userData - User registration data { username, email, password }.
- * @returns {Promise<object>} - Response from the registration API.
+ * Syncs the authenticated Neon user with our internal database.
+ * Ensures a user record exists and returns the full profile.
+ */
+export const syncUserWithBackend = async (token: string) => {
+  const response = await fetch(`${AUTH_API_BASE}/auth-sync`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`
+    }
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Failed to sync user: ${text}`);
+  }
+
+  return response.json();
+};
+
+/**
+ * Registers a new user via Neon Auth and syncs with backend.
  */
 export const registerUser = async (userData: {
   username: string;
   email: string;
   password: string;
 }) => {
-  return fetchWithJson(`${AUTH_API_BASE}/register`, {
-    // Note: .ts/.js depends on your Netlify build output
-    method: "POST",
-    body: JSON.stringify(userData),
+  console.log("Attempting registration for:", userData.email);
+
+  // 1. Sign up with Neon (BetterAuth)
+  const response = await client.signUp.email({
+    email: userData.email,
+    password: userData.password,
+    name: userData.username
   });
+
+  console.log("Neon Registration Response:", response);
+
+  const { data, error } = response;
+
+  if (error) {
+      console.error("Registration Error:", error);
+      throw new Error(error.message || "Registration failed");
+  }
+  
+  const validSession = data?.session || data?.token;
+
+  if (!validSession) {
+    console.warn("Registration successful (API), but no session. User object:", data?.user);
+    return {
+        verificationRequired: true,
+        user: data?.user || null,
+        token: null
+    };
+  }
+
+  // 2. Get JWT Token
+  let token = await neonAuth.getJWTToken();
+  if (!token && typeof data?.token === 'string') {
+      token = data.token;
+  }
+  
+  if (!token) throw new Error("Failed to retrieve JWT token.");
+  
+  setAuthToken(token);
+
+  // 3. Sync with our backend
+  const syncResult = await syncUserWithBackend(token);
+  
+  return { 
+    user: syncResult.user, 
+    token,
+    verificationRequired: false
+  };
 };
 
 /**
- * Logs in a user.
- * @param {object} credentials - User login credentials { email, password }.
- * @returns {Promise<object>} - Response containing token and user info.
+ * Logs in a user via Neon Auth.
  */
 export const loginUser = async (credentials: {
   email: string;
   password: string;
 }) => {
-  return fetchWithJson(`${AUTH_API_BASE}/login`, {
-    method: "POST",
-    body: JSON.stringify(credentials),
+  // 1. Sign in with Neon (BetterAuth)
+  const response = await client.signIn.email({
+    email: credentials.email,
+    password: credentials.password,
   });
+  
+  console.log("Neon Login Response:", response);
+
+  const { data, error } = response;
+
+  if (error) {
+      console.error("Neon Login Error:", error);
+      throw new Error(error.message || "Login failed");
+  }
+  
+  const validSession = data?.session || data?.token;
+
+  if (!validSession) {
+      console.warn("Neon Login Success but No Session:", data);
+      if (data?.user) {
+          throw new Error("Login successful, but session not created. Please verify your email address.");
+      }
+      throw new Error(`No session created. Response: ${JSON.stringify(data)}`);
+  }
+
+  // 2. Get JWT Token
+  let token = await neonAuth.getJWTToken();
+  if (!token && typeof data?.token === 'string') {
+      token = data.token;
+  }
+  
+  if (!token) throw new Error("Failed to retrieve JWT token.");
+
+  setAuthToken(token);
+
+  // 3. Sync/Fetch profile
+  const syncResult = await syncUserWithBackend(token);
+  return { 
+    user: syncResult.user, 
+    token 
+  };
 };
 
-/**
- * Requests a password reset email.
- * @param {string} email - User's email address.
- * @returns {Promise<object>} - Response from the password reset API.
- */
-export const requestPasswordReset = async (email: string) => {
-  return fetchWithJson(`${AUTH_API_BASE}/forgot-password`, {
-    method: "POST",
-    body: JSON.stringify({ email }),
-  });
-};
-
-/**
- * Resets the user's password.
- * @param {object} resetData - Password reset data { token, newPassword, confirmPassword }.
- * @returns {Promise<object>} - Response from the reset password API.
- */
-export const resetUserPassword = async (resetData: {
-  token: string;
-  newPassword: string;
-  confirmPassword: string;
-}) => {
-  return fetchWithJson(`${AUTH_API_BASE}/reset-password`, {
-    method: "POST",
-    body: JSON.stringify(resetData),
-  });
-};
-
-/**
- * Verifies a user's email address.
- * @param {string} token - The verification token.
- * @returns {Promise<object>} - Response from the verify email API.
- */
-export const verifyUserEmail = async (token: string) => {
-  // Verify email uses a GET request with token as a query parameter
-  return fetchWithJson(`${AUTH_API_BASE}/verify-email?token=${token}`);
+export const logoutUser = async () => {
+  try {
+    await client.signOut();
+  } catch (e) {
+    console.warn("Neon signOut failed", e);
+  }
+  removeAuthToken();
 };
 
 // --- Helper functions for JWT/Auth State Management ---
@@ -149,22 +214,37 @@ export const removeAuthToken = () => {
   }
 };
 
+/**
+ * Decodes the JWT to get basic info (expiry, sub).
+ * Note: Full user profile should be fetched from backend or context.
+ */
 export const getUserInfo = (): any | null => {
   const token = getAuthToken();
   if (!token || isTokenExpired(token)) return null;
 
   try {
-    const payload = JSON.parse(atob(token.split(".")[1])); // Decode JWT payload
+    const payload = JSON.parse(atob(token.split(".")[1]));
     return {
-      userId: payload.userId,
-      username: payload.username,
+      userId: payload.sub,
       email: payload.email,
-      isPremiumUser: payload.isPremium,
     };
   } catch (e) {
-    console.error("Failed to decode JWT or retrieve user info:", e);
+    console.error("Failed to decode JWT:", e);
     return null;
   }
 };
 
-// Add a function to check token expiration if needed, or handle it in API calls.
+export const isTokenExpired = (token: string | null): boolean => {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (!payload.exp) return false;
+    const now = Math.floor(Date.now() / 1000);
+    return payload.exp < now;
+  } catch (e) {
+    return true;
+  }
+};
+
+// Re-export this for other services to use authenticated fetch
+export const authenticatedFetch = fetchWithJson;

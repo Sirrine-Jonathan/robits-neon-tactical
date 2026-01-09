@@ -2,19 +2,18 @@ import type { Handler } from "@netlify/functions";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
-import jwt from "jsonwebtoken";
+import { eq, and } from "drizzle-orm";
+import { verifyNeonToken } from "./utils/auth";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
+import { generateGameName } from "./utils/nameGenerator";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql, { schema });
-
-const JWT_SECRET = process.env.JWT_SECRET;
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -27,39 +26,47 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
   let username: string;
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
-    username = decoded.username;
+    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
   } catch (error) {
     return { statusCode: 401, body: "Invalid token" };
   }
 
   try {
-    const arcadeGameId = userId * -1;
-
-    let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, arcadeGameId)).limit(1))[0];
+    // Find existing active arcade game
+    let game = (await db.select().from(schema.games).where(
+        and(
+            eq(schema.games.ownerId, userId),
+            eq(schema.games.isSingleplayer, true),
+            eq(schema.games.status, 'active')
+        )
+    ).limit(1))[0];
 
     if (!game) {
-        console.log(`[ARCADE] Initializing first-time session for User ${userId} with ID ${arcadeGameId}`);
+        console.log(`[ARCADE] Initializing new session for User ${userId}`);
         
         const isTest = event.queryStringParameters?.test === "true";
         const { walls, coins, hazards } = generateBoardElements(isTest);
         const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest };
 
-        // Create the unique arcade row
-        await db.insert(schema.games).values({
-            gameId: arcadeGameId,
+        // Create new game
+        const name = generateGameName(); // or specific arcade name
+        const newGame = await db.insert(schema.games).values({
             status: 'active',
             isSingleplayer: true,
             ownerId: userId,
             currentTurn: 1,
-            settings: JSON.stringify(boardSettings)
-        });
+            settings: JSON.stringify(boardSettings),
+            name: `${name} (Arcade)`
+        }).returning();
+        
+        game = newGame[0];
+        const gameId = game.gameId;
 
         // Add Player 1
         const initialRobotState: RobotState = {
@@ -76,7 +83,7 @@ export const handler: Handler = async (event) => {
         };
 
         await db.insert(schema.gamePlayers).values({
-            gameId: arcadeGameId,
+            gameId: gameId,
             userId,
             team: "PLAYER_1",
             robotState: JSON.stringify(initialRobotState)
@@ -104,7 +111,7 @@ export const handler: Handler = async (event) => {
                 skipCommandFlag: false
             };
             await db.insert(schema.gamePlayers).values({
-                gameId: arcadeGameId, userId: null, team: `BOT_${i + 1}`,
+                gameId: gameId, userId: null, team: `BOT_${i + 1}`,
                 robotState: JSON.stringify(botState)
             });
         }
@@ -112,7 +119,7 @@ export const handler: Handler = async (event) => {
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ gameId: arcadeGameId }),
+      body: JSON.stringify({ gameId: game.gameId }),
       headers: { "Content-Type": "application/json" },
     };
 

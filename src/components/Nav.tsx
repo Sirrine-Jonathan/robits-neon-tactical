@@ -74,6 +74,7 @@ const Nav: React.FC = () => {
             </button>
             <button
               onClick={handleLogout}
+              aria-label="Logout"
               className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
             >
               <LogOut size={18} />

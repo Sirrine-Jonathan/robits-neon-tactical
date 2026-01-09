@@ -10,32 +10,16 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * The `users` table stores all user account information, including credentials,
- * verification status, and subscription details.
+ * The `users` table stores user profile information linked to Neon Auth.
+ * Authentication (password, verification) is handled by Neon.
  */
 export const users = pgTable(
   "users",
   {
-    // Core user identifiers. `userId` is the property name in TypeScript.
-    userId: serial("user_id").primaryKey(),
+    // Neon Auth User ID (UUID string)
+    userId: text("user_id").primaryKey(),
     username: varchar("username", { length: 255 }).notNull(),
     email: varchar("email", { length: 255 }).notNull(),
-
-    // Authentication
-    passwordHash: text("password_hash").notNull(),
-
-    // Email verification fields
-    emailVerified: boolean("email_verified").default(false).notNull(),
-    verificationToken: text("verification_token"),
-    verificationTokenExpiresAt: timestamp("verification_token_expires_at", {
-      withTimezone: true,
-    }),
-
-    // Password reset fields
-    resetToken: text("reset_token"),
-    resetTokenExpiresAt: timestamp("reset_token_expires_at", {
-      withTimezone: true,
-    }),
 
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
@@ -63,18 +47,18 @@ export const games = pgTable("games", {
   // Thematic identifier name (e.g., "Heavenly Freakazoids")
   name: varchar("name", { length: 255 }).unique(),
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
-      status: varchar("status", { length: 50 }).notNull().default("waiting"),
-      isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
-      ownerId: integer("owner_id").references(() => users.userId), // For singleplayer games
-      currentTurn: integer("current_turn").notNull().default(1),
-      // JSON string storing board configuration (walls, coins, hazards) and game rules
-      settings: text("settings").default("{}").notNull(),
-      // JSON string: Array of state snapshots for the last turn's execution
-      executionLog: text("execution_log"),
-      lastTurnAt: timestamp("last_turn_at", { withTimezone: true }).defaultNow().notNull(),
-      createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-      updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  });
+  status: varchar("status", { length: 50 }).notNull().default("waiting"),
+  isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
+  ownerId: text("owner_id").references(() => users.userId), // For singleplayer games
+  currentTurn: integer("current_turn").notNull().default(1),
+  // JSON string storing board configuration (walls, coins, hazards) and game rules
+  settings: text("settings").default("{}").notNull(),
+  // JSON string: Array of state snapshots for the last turn's execution
+  executionLog: text("execution_log"),
+  lastTurnAt: timestamp("last_turn_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 /**
  * The `game_players` table links users to games and stores their specific robot state.
@@ -82,7 +66,7 @@ export const games = pgTable("games", {
 export const gamePlayers = pgTable("game_players", {
   id: serial("id").primaryKey(),
   gameId: integer("game_id").references(() => games.gameId, { onDelete: "cascade" }).notNull(),
-  userId: integer("user_id").references(() => users.userId), // Null for bots
+  userId: text("user_id").references(() => users.userId), // Null for bots
   
   // 'PLAYER' or 'ENEMY' (though mostly PLAYER for this table)
   team: varchar("team", { length: 20 }).default("PLAYER").notNull(),
@@ -132,7 +116,7 @@ export const turnResults = pgTable("turn_results", {
  */
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
   // Type of notification: 'invite', 'game_start', 'turn_execution', 'move_reminder'
   type: varchar("type", { length: 50 }).notNull(),
   title: text("title").notNull(),

@@ -1,7 +1,6 @@
 // src/contexts/AuthContext.tsx
 import React, { createContext, useState, useContext, useEffect, ReactNode, useMemo } from 'react';
-import { getUserInfo, getAuthToken, removeAuthToken, setAuthToken as setTokenInStorage } from '../services/authService';
-import { AUTH_TOKEN_STORAGE_KEY, API_BASE_URL } from '../../constants';
+import { getAuthToken, removeAuthToken, setAuthToken as setTokenInStorage, syncUserWithBackend, logoutUser } from '../services/authService';
 
 interface User {
   userId: string;
@@ -37,6 +36,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Function to clear user state and token
   const logout = () => {
+    logoutUser(); // Call service to sign out from Neon
     removeAuthToken(); // Remove token from localStorage
     setTokenState(null);
     setUserState(null);
@@ -49,27 +49,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Effect to check for existing token on app load
   useEffect(() => {
-    const storedToken = getAuthToken();
-    if (storedToken) {
-      setTokenState(storedToken);
-      try {
-        // getUserInfo decodes the JWT payload. Assumes JWT structure and validity.
-        // If token is invalid/expired, getUserInfo should ideally return null or throw.
-        const decodedUser = getUserInfo(); 
-        if (decodedUser) {
-          setUserState(decodedUser);
-        } else {
-          console.warn("Stored token is invalid or expired.");
-          logout(); // Clear invalid token and user state
+    const initAuth = async () => {
+      const storedToken = getAuthToken();
+      if (storedToken) {
+        try {
+          // Verify token and fetch full user profile from backend
+          const data = await syncUserWithBackend(storedToken);
+          if (data && data.user) {
+            setTokenState(storedToken);
+            setUserState(data.user);
+          } else {
+            console.warn("User sync failed or invalid response.");
+            logout();
+          }
+        } catch (e) {
+          console.error("Failed to sync user session:", e);
+          logout(); 
         }
-      } catch (e) {
-        console.error("Failed to decode JWT or retrieve user info:", e);
-        logout(); // Clear invalid token on error
       }
-    }
-    // Ensure loading is set to false once initial check is complete, regardless of outcome
-    setIsLoading(false); 
-  }, []); // Empty dependency array means this runs once on mount
+      setIsLoading(false);
+    };
+
+    initAuth();
+  }, []); 
 
   const isAuthenticated = useMemo(() => !!user && !!token, [user, token]);
 

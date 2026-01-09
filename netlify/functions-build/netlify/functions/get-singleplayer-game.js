@@ -32,25 +32,22 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const neon_http_1 = require("drizzle-orm/neon-http");
 const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const auth_1 = require("./utils/auth");
 const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
 const types_1 = require("../../types");
+const nameGenerator_1 = require("./utils/nameGenerator");
 if (!process.env.NETLIFY_DATABASE_URL) {
     throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
 const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
 const db = (0, neon_http_1.drizzle)(sql, { schema });
-const JWT_SECRET = process.env.JWT_SECRET;
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -63,32 +60,33 @@ const handler = async (event) => {
     let userId;
     let username;
     try {
-        if (!JWT_SECRET)
-            throw new Error("JWT Secret missing");
-        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
+        const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
-        username = decoded.username;
+        username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
     }
     catch (error) {
         return { statusCode: 401, body: "Invalid token" };
     }
     try {
-        const arcadeGameId = userId * -1;
-        let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, arcadeGameId)).limit(1))[0];
+        // Find existing active arcade game
+        let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
         if (!game) {
-            console.log(`[ARCADE] Initializing first-time session for User ${userId} with ID ${arcadeGameId}`);
+            console.log(`[ARCADE] Initializing new session for User ${userId}`);
             const isTest = event.queryStringParameters?.test === "true";
             const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
             const boardSettings = { gridSize: constants_1.GRID_SIZE, walls, coins, hazards, isTest };
-            // Create the unique arcade row
-            await db.insert(schema.games).values({
-                gameId: arcadeGameId,
+            // Create new game
+            const name = (0, nameGenerator_1.generateGameName)(); // or specific arcade name
+            const newGame = await db.insert(schema.games).values({
                 status: 'active',
                 isSingleplayer: true,
                 ownerId: userId,
                 currentTurn: 1,
-                settings: JSON.stringify(boardSettings)
-            });
+                settings: JSON.stringify(boardSettings),
+                name: `${name} (Arcade)`
+            }).returning();
+            game = newGame[0];
+            const gameId = game.gameId;
             // Add Player 1
             const initialRobotState = {
                 id: `player-${userId}`,
@@ -103,7 +101,7 @@ const handler = async (event) => {
                 skipCommandFlag: false
             };
             await db.insert(schema.gamePlayers).values({
-                gameId: arcadeGameId,
+                gameId: gameId,
                 userId,
                 team: "PLAYER_1",
                 robotState: JSON.stringify(initialRobotState)
@@ -129,14 +127,14 @@ const handler = async (event) => {
                     skipCommandFlag: false
                 };
                 await db.insert(schema.gamePlayers).values({
-                    gameId: arcadeGameId, userId: null, team: `BOT_${i + 1}`,
+                    gameId: gameId, userId: null, team: `BOT_${i + 1}`,
                     robotState: JSON.stringify(botState)
                 });
             }
         }
         return {
             statusCode: 200,
-            body: JSON.stringify({ gameId: arcadeGameId }),
+            body: JSON.stringify({ gameId: game.gameId }),
             headers: { "Content-Type": "application/json" },
         };
     }

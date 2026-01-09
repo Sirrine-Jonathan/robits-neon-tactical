@@ -3,15 +3,13 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and, or, inArray, desc } from "drizzle-orm";
-import jwt from "jsonwebtoken";
+import { verifyNeonToken } from "./utils/auth";
 
 if (!process.env.NETLIFY_DATABASE_URL) {
   throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
 }
 const sql = neon(process.env.NETLIFY_DATABASE_URL);
 const db = drizzle(sql, { schema });
-
-const JWT_SECRET = process.env.JWT_SECRET;
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -33,11 +31,10 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
   } catch (error) {
     return {

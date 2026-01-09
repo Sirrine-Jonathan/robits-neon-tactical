@@ -32,16 +32,13 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const neon_http_1 = require("drizzle-orm/neon-http");
 const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const auth_1 = require("./utils/auth");
 const gameEngine_1 = require("./gameEngine");
 const geminiService_1 = require("../../services/geminiService");
 const types_1 = require("../../types");
@@ -50,7 +47,6 @@ if (!process.env.NETLIFY_DATABASE_URL) {
 }
 const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
 const db = (0, neon_http_1.drizzle)(sql, { schema });
-const JWT_SECRET = process.env.JWT_SECRET;
 const PLAYER_MAX_COMMANDS = 7;
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
@@ -71,9 +67,7 @@ const handler = async (event) => {
     const token = authHeader.split(" ")[1];
     let userId;
     try {
-        if (!JWT_SECRET)
-            throw new Error("JWT Secret missing");
-        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
+        const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
     }
     catch (error) {
