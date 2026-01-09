@@ -28,24 +28,28 @@ export type SnapshotCallback = (
  * The core movement and instant-hazard resolution loop.
  */
 export function processRobotMove(
-    robot: RobotState,
-    targetPos: Position,
-    gameState: {
-        walls: Position[],
-        hazards: Hazard[],
-        allRobots: RobotState[],
-        coins: Position[],
-        isTest?: boolean
-    },
-    onSnapshot: SnapshotCallback
+  robot: RobotState,
+  targetPos: Position,
+  gameState: {
+    walls: Position[];
+    hazards: Hazard[];
+    allRobots: RobotState[];
+    coins: Position[];
+    isTest?: boolean;
+  },
+  onSnapshot: SnapshotCallback
 ): { success: boolean } {
-    console.log(`[RULES] processRobotMove START for ${robot.id} (${robot.name}). Current: ${robot.position.x},${robot.position.y}. Target: ${targetPos.x},${targetPos.y}. SkipFlag: ${robot.skipCommandFlag}`);
-    if (robot.skipCommandFlag) {
-        console.log(`[RULES] Skipping move for robot ${robot.id} at ${robot.position.x},${robot.position.y}`);
-        robot.skipCommandFlag = false;
-        onSnapshot(`Skipped`, robot.id, "SKIP");
-        return { success: true };
-    }
+  console.log(
+    `[RULES] processRobotMove START for ${robot.id} (${robot.name}). Current: ${robot.position.x},${robot.position.y}. Target: ${targetPos.x},${targetPos.y}. SkipFlag: ${robot.skipCommandFlag}`
+  );
+  if (robot.skipCommandFlag) {
+    console.log(
+      `[RULES] Skipping move for robot ${robot.id} at ${robot.position.x},${robot.position.y}`
+    );
+    robot.skipCommandFlag = false;
+    onSnapshot(`Skipped`, robot.id, "SKIP");
+    return { success: true };
+  }
 
   const { walls, hazards, allRobots, coins, isTest } = gameState;
   const nextPos = { ...targetPos };
@@ -109,15 +113,15 @@ export function processRobotMove(
  * Recursively resolves instant hazards (Conveyors, Slicks, Warps, Instant Rotators).
  */
 export function resolveInstantHazards(
-    robot: RobotState,
-    gameState: {
-        walls: Position[],
-        hazards: Hazard[],
-        allRobots: RobotState[],
-        coins: Position[],
-        isTest?: boolean
-    },
-    onSnapshot: SnapshotCallback
+  robot: RobotState,
+  gameState: {
+    walls: Position[];
+    hazards: Hazard[];
+    allRobots: RobotState[];
+    coins: Position[];
+    isTest?: boolean;
+  },
+  onSnapshot: SnapshotCallback
 ) {
   const { walls, hazards, allRobots, coins, isTest } = gameState;
 
@@ -137,14 +141,15 @@ export function resolveInstantHazards(
   while (loopCount < GRID_SIZE * 2) {
     let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
 
-    const instantHazardsOnTile = hazards.filter((h) =>
-      isSamePos(h.pos, robot.position) &&
-      (h.type === "CONVEYOR" ||
-        h.type === "EXPRESS_CONVEYOR" ||
-        h.type === "SLICK" ||
-        h.type === "WARP" ||
-        h.type === "INSTANT_ROTATOR_CW" ||
-        h.type === "INSTANT_ROTATOR_CCW")
+    const instantHazardsOnTile = hazards.filter(
+      (h) =>
+        isSamePos(h.pos, robot.position) &&
+        (h.type === "CONVEYOR" ||
+          h.type === "EXPRESS_CONVEYOR" ||
+          h.type === "SLICK" ||
+          h.type === "WARP" ||
+          h.type === "INSTANT_ROTATOR_CW" ||
+          h.type === "INSTANT_ROTATOR_CCW")
     );
 
     if (instantHazardsOnTile.length === 0) break; // No instant hazards on current tile, break out
@@ -253,17 +258,19 @@ export function resolveInstantHazards(
       } else if (hazard.type === "INSTANT_ROTATOR_CW") {
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 1) % 4;
-        if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
-            changedStateThisIteration = true;
-            onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
+        if (originalFacing !== robot.facing) {
+          // Only mark as changed if actual rotation occurred
+          changedStateThisIteration = false;
+          onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
         }
         collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
       } else if (hazard.type === "INSTANT_ROTATOR_CCW") {
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 3) % 4;
-        if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
-            changedStateThisIteration = true;
-            onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
+        if (originalFacing !== robot.facing) {
+          // Only mark as changed if actual rotation occurred
+          changedStateThisIteration = false;
+          onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
         }
         collectCoin(); // Check for coin after rotation
       }
@@ -298,7 +305,9 @@ export function applyEndOfTurnRules(
   // 0. Reset ephemeral status flags (e.g. Shock)
   for (const robot of robots) {
     if (robot.skipCommandFlag) {
-      console.log(`[RULES] Resetting skipCommandFlag for ${robot.id} at end of turn.`);
+      console.log(
+        `[RULES] Resetting skipCommandFlag for ${robot.id} at end of turn.`
+      );
       robot.skipCommandFlag = false;
     }
   }
@@ -335,7 +344,11 @@ export function applyEndOfTurnRules(
         robot.position = pTarget;
         onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER");
         collectForRobot(robot);
-        resolveInstantHazards(robot, { ...gameState, allRobots: robots }, onSnapshot);
+        resolveInstantHazards(
+          robot,
+          { ...gameState, allRobots: robots },
+          onSnapshot
+        );
       }
     }
   }
@@ -386,7 +399,11 @@ export function applyEndOfTurnRules(
           robot.position = { ...magnet.pos };
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
           collectForRobot(robot);
-          resolveInstantHazards(robot, { ...gameState, allRobots: robots }, onSnapshot);
+          resolveInstantHazards(
+            robot,
+            { ...gameState, allRobots: robots },
+            onSnapshot
+          );
         }
       }
     });
@@ -397,54 +414,54 @@ export function applyEndOfTurnRules(
   let spawned = false;
   hazards.forEach((h) => {
     if (h.type === "COIN_SPAWNER" && h.interval) {
-        // Initialize state if missing
-        if (h.nextSpawnTurn === undefined) {
-            h.nextSpawnTurn = nextTurn + h.interval - (nextTurn % h.interval);
-            // Fix: If nextTurn % interval is 0, we spawn NOW?
-            // If using modulo logic previously: spawn when nextTurn % interval === 0.
-            // So default nextSpawnTurn should be the next multiple of interval.
-            if (nextTurn % h.interval === 0) h.nextSpawnTurn = nextTurn; 
-        }
+      // Initialize state if missing
+      if (h.nextSpawnTurn === undefined) {
+        h.nextSpawnTurn = nextTurn + h.interval - (nextTurn % h.interval);
+        // Fix: If nextTurn % interval is 0, we spawn NOW?
+        // If using modulo logic previously: spawn when nextTurn % interval === 0.
+        // So default nextSpawnTurn should be the next multiple of interval.
+        if (nextTurn % h.interval === 0) h.nextSpawnTurn = nextTurn;
+      }
 
-        const isOccupied = robots.some(r => isSamePos(r.position, h.pos));
-        const hasCoin = coins.some(c => isSamePos(c, h.pos));
+      const isOccupied = robots.some((r) => isSamePos(r.position, h.pos));
+      const hasCoin = coins.some((c) => isSamePos(c, h.pos));
 
-        // State Machine
-        if (h.waitingForClear) {
-            if (!isOccupied) {
-                h.waitingForClear = false;
-                h.nextSpawnTurn = nextTurn + h.interval;
-            }
-        } else {
-            if (nextTurn >= h.nextSpawnTurn) {
-                if (!hasCoin) {
-                    // Try to spawn
-                    if (isOccupied) {
-                        // Collect immediately
-                        const robot = robots.find(r => isSamePos(r.position, h.pos));
-                        if (robot) {
-                            robot.coins += 1;
-                            onSnapshot(`Spawn Collect`, robot.id, "COIN");
-                            spawned = true;
-                        }
-                        // Enter waiting state
-                        h.waitingForClear = true;
-                    } else {
-                        // Spawn coin
-                        coins.push({ ...h.pos });
-                        spawned = true;
-                        h.nextSpawnTurn = nextTurn + h.interval;
-                    }
-                } else {
-                    // Coin exists, postpone spawn turn check until coin is gone?
-                    // Or just wait. nextSpawnTurn stays passed.
-                    // effectively waiting for coin to be cleared.
-                    // Once coin is cleared, nextTurn >= nextSpawnTurn is still true.
-                    // So it will spawn immediately next turn. 
-                    // This seems correct (spawner is "charged").
-                }
-            }
+      // State Machine
+      if (h.waitingForClear) {
+        if (!isOccupied) {
+          h.waitingForClear = false;
+          h.nextSpawnTurn = nextTurn + h.interval;
         }
+      } else {
+        if (nextTurn >= h.nextSpawnTurn) {
+          if (!hasCoin) {
+            // Try to spawn
+            if (isOccupied) {
+              // Collect immediately
+              const robot = robots.find((r) => isSamePos(r.position, h.pos));
+              if (robot) {
+                robot.coins += 1;
+                onSnapshot(`Spawn Collect`, robot.id, "COIN");
+                spawned = true;
+              }
+              // Enter waiting state
+              h.waitingForClear = true;
+            } else {
+              // Spawn coin
+              coins.push({ ...h.pos });
+              spawned = true;
+              h.nextSpawnTurn = nextTurn + h.interval;
+            }
+          } else {
+            // Coin exists, postpone spawn turn check until coin is gone?
+            // Or just wait. nextSpawnTurn stays passed.
+            // effectively waiting for coin to be cleared.
+            // Once coin is cleared, nextTurn >= nextSpawnTurn is still true.
+            // So it will spawn immediately next turn.
+            // This seems correct (spawner is "charged").
+          }
+        }
+      }
     }
   });
   if (spawned) onSnapshot("Spawned Coins", undefined, "SPAWN");

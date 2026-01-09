@@ -147,6 +147,11 @@ const GameRoom: React.FC = () => {
           throw new Error(errData.message || "Failed to start game");
       }
       setGameStatus('active');
+      pushToDataLayer({
+        event: 'game_started',
+        game_mode: 'multiplayer',
+        gameId
+      });
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -328,7 +333,14 @@ const GameRoom: React.FC = () => {
 
           <div className="flex flex-col gap-3">
             <button
-              onClick={() => setEnteredArenaEarly(true)}
+              onClick={() => {
+                setEnteredArenaEarly(true);
+                pushToDataLayer({
+                  event: 'tactical_interface_entered',
+                  gameId,
+                  role: gameState?.playerRobot.role
+                });
+              }}
               className="w-full bg-slate-800 hover:bg-slate-700 text-cyan-400 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
             >
               Enter Tactical Interface

@@ -259,6 +259,16 @@ const BattleArena: React.FC<{
         }
       }
 
+      if (["SHOCK", "CONVEYOR", "SLICK", "WARP", "ROTATOR", "PUSHER", "MAGNET", "SCRAMBLER"].includes(snapshot.commandType)) {
+        pushToDataLayer({
+          event: 'hazard_encountered',
+          hazard_type: snapshot.commandType,
+          robot_id: snapshot.activePlayerId,
+          gameId: gameId || "arcade",
+          turnNumber: battle?.turnCount
+        });
+      }
+
       setBattle((prev) => {
         if (!prev) return null;
         const updatedPlayerRobot = snapshot.robots.find(
@@ -378,14 +388,18 @@ const BattleArena: React.FC<{
 
     if (turnNum === -1) {
       setCurrentViewTurn(-1);
-
       setBattle(serverBattle);
-
       return;
     }
     const turnData = history?.find((h) => h.turnNumber === turnNum);
     if (turnData) {
       setCurrentViewTurn(turnNum);
+      
+      pushToDataLayer({
+        event: 'archive_turn_viewed',
+        turnNumber: turnNum,
+        gameId: gameId || "unknown"
+      });
 
       // Set programmed moves for replay
       if (turnData.movesData) {
@@ -491,6 +505,12 @@ const BattleArena: React.FC<{
 
         const data = await response.json();
         setCommandQueue([]);
+        pushToDataLayer({
+          event: 'turn_submitted',
+          gameId: gameId || "unknown",
+          turnNumber: battle.turnCount,
+          game_mode: 'multiplayer'
+        });
         if (isMultiplayer) {
           toast.success("Moves locked in. Waiting for opponents.");
         }
@@ -508,6 +528,12 @@ const BattleArena: React.FC<{
       [battle.playerRobot.id]: commandQueue,
     };
     setLastProgrammedMoves(progMoves);
+    pushToDataLayer({
+      event: 'turn_submitted',
+      gameId: gameId || "arcade",
+      turnNumber: battle.turnCount,
+      game_mode: 'arcade'
+    });
     setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
 
     let pRobot = { ...battle.playerRobot };
@@ -996,7 +1022,10 @@ const BattleArena: React.FC<{
                         <Maximize size={16} />
                       </button>
                       <button
-                        onClick={() => setShowMobileIntel(true)}
+                        onClick={() => {
+                          setShowMobileIntel(true);
+                          pushToDataLayer({ event: 'hazard_intel_viewed', location: 'mobile_modal' });
+                        }}
                         aria-label="Intel"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                       >
@@ -1304,6 +1333,7 @@ const BattleArena: React.FC<{
                         navigate("/lobby");
                       }
                     } else {
+                      pushToDataLayer({ event: 'game_rebooted', game_mode: 'arcade' });
                       resetGame();
                     }
                   }}
@@ -1338,6 +1368,7 @@ const BattleArena: React.FC<{
                 href="/about"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => pushToDataLayer({ event: 'manual_opened', location: 'sidebar' })}
                 className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
               >
                 <div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors">

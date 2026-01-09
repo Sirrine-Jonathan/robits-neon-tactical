@@ -54,6 +54,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
       }
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');
+      pushToDataLayer({
+        event: 'auth_error',
+        error_type: 'registration_failed',
+        error_message: err.message || 'unknown'
+      });
     } finally {
       setIsLoading(false);
     }

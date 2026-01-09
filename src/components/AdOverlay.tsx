@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, ExternalLink, ShieldCheck, Zap } from "lucide-react";
+import { pushToDataLayer } from "../utils/gtm";
 
 interface AdOverlayProps {
   onClose: () => void;
@@ -19,6 +20,11 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
     try {
       (window as any).adsbygoogle = (window as any).adsbygoogle || [];
       (window as any).adsbygoogle.push({});
+      
+      pushToDataLayer({
+        event: 'ad_impression',
+        ad_format: 'interstitial_overlay'
+      });
     } catch (e) {
       console.error("AdSense error:", e);
     }
@@ -79,9 +85,19 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
                 <p className="text-[9px] text-slate-500 font-bold uppercase">Remove all tactical interruptions</p>
             </div>
           </div>
-          {/* <button className="text-[10px] bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded font-black uppercase transition-colors">
+          <button 
+            onClick={() => {
+              pushToDataLayer({
+                event: 'premium_upgrade_click',
+                location: 'ad_overlay'
+              });
+              // Placeholder for future billing integration
+              alert("Premium upgrade coming soon! This will remove all ads.");
+            }}
+            className="text-[10px] bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-3 py-1.5 rounded font-black uppercase transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_10px_rgba(232,121,249,0.3)]"
+          >
             Go Ad-Free
-          </button> */}
+          </button>
         </div>
 
         {/* Close Button / Countdown */}

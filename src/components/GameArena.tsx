@@ -8,6 +8,7 @@ import { generateBoardElements } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE } from '../../constants';
 import { Team, Direction, BattleState } from '../../types';
+import { pushToDataLayer } from '../utils/gtm';
 
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
@@ -99,6 +100,11 @@ const GameArena: React.FC = () => {
                     });
                     if (!response.ok) throw new Error("Failed to initialize arcade session");
                     const data = await response.json();
+                    pushToDataLayer({
+                      event: 'game_started',
+                      game_mode: 'arcade',
+                      gameId: data.gameId
+                    });
                     navigate(`/game/${data.gameId}${isTest ? '?test=true' : ''}`);
                 } catch (err: any) {
                     setError(err.message);
@@ -122,6 +128,11 @@ const GameArena: React.FC = () => {
     const newState = createNewState();
     setLocalBattle(newState);
     localStorage.setItem('guest_arcade_state', JSON.stringify(newState));
+    pushToDataLayer({
+      event: 'game_started',
+      game_mode: 'arcade',
+      gameId: 'guest-session'
+    });
   };
 
   const handleQuit = () => navigate('/');

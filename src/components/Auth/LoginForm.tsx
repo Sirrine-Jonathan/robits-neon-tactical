@@ -45,6 +45,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
       }
     } catch (err: any) {
       setError(err.message || "Login failed. Please check your credentials.");
+      pushToDataLayer({
+        event: 'auth_error',
+        error_type: 'login_failed',
+        error_message: err.message || 'unknown'
+      });
       // Ensure token and user are cleared if login fails after a previous valid session
       // This might be implicitly handled by AuthContext's logout on token expiry,
       // but explicit clear on failed login attempt can be safer if needed.
