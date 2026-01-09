@@ -258,18 +258,20 @@ export function resolveInstantHazards(
       } else if (hazard.type === "INSTANT_ROTATOR_CW") {
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 1) % 4;
+        // mark this false always, because letting it be true means that the same rotation
+        // will take effect over and over
+        changedStateThisIteration = false;
         if (originalFacing !== robot.facing) {
-          // Only mark as changed if actual rotation occurred
-          changedStateThisIteration = false;
           onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
         }
         collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
       } else if (hazard.type === "INSTANT_ROTATOR_CCW") {
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 3) % 4;
+        // mark this false always, because letting it be true means that the same rotation
+        // will take effect over and over
+        changedStateThisIteration = false;
         if (originalFacing !== robot.facing) {
-          // Only mark as changed if actual rotation occurred
-          changedStateThisIteration = false;
           onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
         }
         collectCoin(); // Check for coin after rotation

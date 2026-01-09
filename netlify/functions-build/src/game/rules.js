@@ -183,8 +183,9 @@ function resolveInstantHazards(robot, gameState, onSnapshot) {
             else if (hazard.type === "INSTANT_ROTATOR_CW") {
                 const originalFacing = robot.facing;
                 robot.facing = (robot.facing + 1) % 4;
-                if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
-                    changedStateThisIteration = true;
+                if (originalFacing !== robot.facing) {
+                    // Only mark as changed if actual rotation occurred
+                    changedStateThisIteration = false;
                     onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
                 }
                 collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
@@ -192,8 +193,9 @@ function resolveInstantHazards(robot, gameState, onSnapshot) {
             else if (hazard.type === "INSTANT_ROTATOR_CCW") {
                 const originalFacing = robot.facing;
                 robot.facing = (robot.facing + 3) % 4;
-                if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
-                    changedStateThisIteration = true;
+                if (originalFacing !== robot.facing) {
+                    // Only mark as changed if actual rotation occurred
+                    changedStateThisIteration = false;
                     onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
                 }
                 collectCoin(); // Check for coin after rotation
@@ -307,8 +309,8 @@ function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                 if (nextTurn % h.interval === 0)
                     h.nextSpawnTurn = nextTurn;
             }
-            const isOccupied = robots.some(r => (0, constants_1.isSamePos)(r.position, h.pos));
-            const hasCoin = coins.some(c => (0, constants_1.isSamePos)(c, h.pos));
+            const isOccupied = robots.some((r) => (0, constants_1.isSamePos)(r.position, h.pos));
+            const hasCoin = coins.some((c) => (0, constants_1.isSamePos)(c, h.pos));
             // State Machine
             if (h.waitingForClear) {
                 if (!isOccupied) {
@@ -322,7 +324,7 @@ function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                         // Try to spawn
                         if (isOccupied) {
                             // Collect immediately
-                            const robot = robots.find(r => (0, constants_1.isSamePos)(r.position, h.pos));
+                            const robot = robots.find((r) => (0, constants_1.isSamePos)(r.position, h.pos));
                             if (robot) {
                                 robot.coins += 1;
                                 onSnapshot(`Spawn Collect`, robot.id, "COIN");
@@ -343,7 +345,7 @@ function applyEndOfTurnRules(robots, gameState, onSnapshot) {
                         // Or just wait. nextSpawnTurn stays passed.
                         // effectively waiting for coin to be cleared.
                         // Once coin is cleared, nextTurn >= nextSpawnTurn is still true.
-                        // So it will spawn immediately next turn. 
+                        // So it will spawn immediately next turn.
                         // This seems correct (spawner is "charged").
                     }
                 }

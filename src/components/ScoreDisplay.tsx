@@ -89,7 +89,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderMoves = (robotId: string) => {
     if (battle.phase !== "EXECUTION" || !programmedMoves) return null;
     
-    // Ensure we are working with an object for programmedMoves
     const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
     const moves = (progMovesObj as Record<string, Command[]>)[robotId];
     
@@ -99,39 +98,81 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     const isCompleted = completedPlayerIds.includes(robotId);
 
     return (
-      <div className="flex justify-center gap-0.5 mt-1 pb-1">
-        {moves.map((move, idx) => {
-          let state: "executed" | "executing" | "pending" = "pending";
-          if (isCompleted) {
-            state = "executed";
-          } else if (isActiveRobot) {
-            if (idx < currentCommandIndex) state = "executed";
-            else if (idx === currentCommandIndex) state = "executing";
-          }
+      <div className="mt-1.5 pb-1 w-full">
+        {/* Desktop: Full move list */}
+        <div className="hidden md:flex justify-center flex-wrap gap-0.5 max-w-full px-0.5">
+          {moves.map((move, idx) => {
+            let state: "executed" | "executing" | "pending" = "pending";
+            if (isCompleted) state = "executed";
+            else if (isActiveRobot) {
+              if (idx < currentCommandIndex) state = "executed";
+              else if (idx === currentCommandIndex) state = "executing";
+            }
 
-          return (
-            <div
-              key={move.id || idx}
-              className={`p-0.5 rounded-sm border transition-all duration-300 ${
-                state === "executing"
-                  ? "bg-cyan-500 border-cyan-300 text-slate-950 scale-110 z-10 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
-                  : state === "executed"
-                  ? "bg-slate-800 border-slate-700 text-slate-600 opacity-40"
-                  : "bg-slate-950 border-slate-800 text-slate-400"
-              }`}
-            >
-              <CommandIcon type={move.type} />
+            return (
+              <div
+                key={move.id || idx}
+                className={`p-0.5 rounded-sm border transition-all duration-300 flex-shrink-0 ${
+                  state === "executing"
+                    ? "bg-cyan-500 border-cyan-300 text-slate-950 scale-110 z-10 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
+                    : state === "executed"
+                    ? "bg-slate-800 border-slate-700 text-slate-600 opacity-40"
+                    : "bg-slate-950 border-slate-800 text-slate-400"
+                }`}
+              >
+                <CommandIcon type={move.type} size={10} />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mobile: Active move with context */}
+        <div className="flex md:hidden justify-center items-center h-6 gap-1.5">
+          {isActiveRobot && currentCommandIndex >= 0 ? (
+            <>
+              {/* Previous Move */}
+              <div className="text-slate-500 opacity-40 scale-75">
+                {currentCommandIndex > 0 ? (
+                  <CommandIcon type={moves[currentCommandIndex - 1].type} size={10} />
+                ) : (
+                  <div className="w-2.5" />
+                )}
+              </div>
+              
+              {/* Current Move */}
+              <div className="bg-cyan-500 text-slate-950 p-1 rounded border border-cyan-300 shadow-[0_0_12px_rgba(6,182,212,0.6)] z-10 scale-110">
+                <CommandIcon type={moves[currentCommandIndex].type} size={12} />
+              </div>
+
+              {/* Next Move */}
+              <div className="text-slate-400 opacity-40 scale-75">
+                {currentCommandIndex < moves.length - 1 ? (
+                  <CommandIcon type={moves[currentCommandIndex + 1].type} size={10} />
+                ) : (
+                  <div className="w-2.5" />
+                )}
+              </div>
+            </>
+          ) : isCompleted ? (
+            <div className="text-[8px] font-black text-slate-600 uppercase tracking-tighter opacity-50">
+              COMPLETE
             </div>
-          );
-        })}
+          ) : (
+            <div className="flex gap-0.5 opacity-20">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="w-1 h-1 rounded-full bg-slate-500 animate-pulse" style={{ animationDelay: `${i * 200}ms` }} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="grid grid-cols-4 gap-1 flex-shrink-0">
+    <div className="grid grid-cols-4 gap-0.5 md:gap-1 flex-shrink-0">
       <div
-        className={`bg-slate-900 border-b-4 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 ${
           battle.playerRobot.id === activePlayerId ? "animate-pulse" : ""
         }`}
         style={{
@@ -140,8 +181,8 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         }}
       >
         {getLockInfo(battle.playerRobot.id) && (
-          <div className="absolute top-1 right-1 text-emerald-500">
-            <Lock size={10} />
+          <div className="absolute top-0.5 right-0.5 text-emerald-500">
+            <Lock size={8} className="md:w-[10px] md:h-[10px]" />
             <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
               SIGNAL ENCRYPTED
               <br />
@@ -154,23 +195,25 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         )}
         <div
-          className="text-[12px] font-bold tracking-tighter uppercase leading-none mb-1"
+          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1"
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
-          <span className="font-orbitron text-[13px] mr-1">
+          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
             {getRobotSymbol(battle.playerRobot.name)}
           </span>
-          {battle.playerRobot.name}
+          <span className="truncate inline-block max-w-[40px] md:max-w-none">
+            {battle.playerRobot.name}
+          </span>
         </div>
-        <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
-          <Coins size={12} /> {battle.playerRobot.coins}
+        <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
+          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}
         </div>
         {renderMoves(battle.playerRobot.id)}
       </div>
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-4 p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 ${
             enemy.id === activePlayerId ? "animate-pulse" : ""
           }`}
           style={{
@@ -179,8 +222,8 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           }}
         >
           {getLockInfo(enemy.id) && (
-            <div className="absolute top-1 right-1 text-emerald-500">
-              <Lock size={10} />
+            <div className="absolute top-0.5 right-0.5 text-emerald-500">
+              <Lock size={8} className="md:w-[10px] md:h-[10px]" />
               <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
                 SIGNAL ENCRYPTED
                 <br />
@@ -191,16 +234,18 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             </div>
           )}
           <div
-            className={`text-[12px] font-bold tracking-tighter uppercase leading-none mb-1`}
+            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1`}
             style={{ color: getColorHex(enemy.color) }}
           >
-            <span className="font-orbitron text-[13px] mr-1">
+            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
               {getRobotSymbol(enemy.name)}
             </span>
-            {enemy.name}
+            <span className="truncate inline-block max-w-[40px] md:max-w-none">
+              {enemy.name}
+            </span>
           </div>
-          <div className="text-base font-bold flex items-center justify-center gap-1 leading-none">
-            <Coins size={12} /> {enemy.coins}
+          <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
+            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}
           </div>
           {renderMoves(enemy.id)}
         </div>
