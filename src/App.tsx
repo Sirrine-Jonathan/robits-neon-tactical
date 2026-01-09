@@ -4,7 +4,6 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
-  useLocation,
 } from "react-router-dom";
 import { Toaster } from "sonner";
 
@@ -68,10 +67,74 @@ const AppRoutesContent: React.FC = () => {
 
 // Main App Entry
 export default function RootApp() {
+  const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setShowInstallBanner(true);
+      console.log('beforeinstallprompt event fired!');
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) {
+      return;
+    }
+
+    const promptEvent = deferredPrompt as any; // Cast to any to access prompt()
+    promptEvent.prompt();
+
+    const { outcome } = await promptEvent.userChoice;
+    console.log(`User response to the install prompt: ${outcome}`);
+
+    if (outcome === 'accepted') {
+      console.log('User accepted the PWA install prompt');
+    } else {
+      console.log('User dismissed the PWA install prompt');
+    }
+
+    setDeferredPrompt(null);
+    setShowInstallBanner(false);
+  };
+
+  const handleDismissInstallBanner = () => {
+    setShowInstallBanner(false);
+    setDeferredPrompt(null); // Allow it to be re-triggered if conditions met again
+  };
+
+
   return (
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
+        {showInstallBanner && (
+          <div className="p-2 bg-blue-600 text-white flex flex-col sm:flex-row items-center sm:justify-between z-50 relative">
+            <span className="text-sm sm:text-base text-center sm:text-left">Install Robits for a better experience!</span>
+            <div className="flex flex-col sm:flex-row mt-2 sm:mt-0 gap-2 w-full sm:w-auto">
+              <button
+                onClick={handleInstallClick}
+                className="w-full sm:w-auto px-3 py-1 rounded bg-white text-blue-600 font-bold"
+              >
+                Install
+              </button>
+              <button
+                onClick={handleDismissInstallBanner}
+                className="w-full sm:w-auto px-3 py-1 rounded bg-transparent border border-white text-white"
+              >
+                No Thanks
+              </button>
+            </div>
+          </div>
+        )}
         <AppRoutesContent />
       </Router>
     </AuthProvider>

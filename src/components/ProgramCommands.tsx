@@ -69,8 +69,8 @@ export function ProgramCommands({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex gap-2 relative">
-          <div className="grid grid-cols-4 gap-1 flex-grow">
+        <div className="flex flex-col gap-2 relative lg:flex-row">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 flex-grow">
             <button
               disabled={
                 isLocked ||
@@ -128,7 +128,7 @@ export function ProgramCommands({
               battle.phase !== "PROGRAMMING" ||
               isGameOver
             }
-            className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
+            className="w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
           >
             {isLocked ? "LOCKED" : "EXECUTE"}
           </button>

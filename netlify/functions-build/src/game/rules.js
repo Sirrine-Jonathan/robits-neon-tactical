@@ -78,96 +78,129 @@ function resolveInstantHazards(robot, gameState, onSnapshot) {
     };
     let loopCount = 0;
     while (loopCount < constants_1.GRID_SIZE * 2) {
-        const hazard = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, robot.position));
-        if (!hazard)
-            break;
-        let movedThisCycle = false;
-        if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
-            const currentDir = hazard.dir;
-            let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
-            // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
-            const t1Pos = {
-                x: robot.position.x + constants_1.DIRECTIONS[currentDir].dx,
-                y: robot.position.y + constants_1.DIRECTIONS[currentDir].dy,
-            };
-            const t1Hazard = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, t1Pos));
-            if (t1Hazard &&
-                (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")) {
-                if (t1Hazard.dir === currentDir) {
-                    distanceToMove = 1 + (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
+        let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
+        const instantHazardsOnTile = hazards.filter((h) => (0, constants_1.isSamePos)(h.pos, robot.position) &&
+            (h.type === "CONVEYOR" ||
+                h.type === "EXPRESS_CONVEYOR" ||
+                h.type === "SLICK" ||
+                h.type === "WARP" ||
+                h.type === "INSTANT_ROTATOR_CW" ||
+                h.type === "INSTANT_ROTATOR_CCW"));
+        if (instantHazardsOnTile.length === 0)
+            break; // No instant hazards on current tile, break out
+        for (const hazard of instantHazardsOnTile) {
+            if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
+                const currentDir = hazard.dir;
+                let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
+                // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
+                const t1Pos = {
+                    x: robot.position.x + constants_1.DIRECTIONS[currentDir].dx,
+                    y: robot.position.y + constants_1.DIRECTIONS[currentDir].dy,
+                };
+                const t1Hazard = hazards.find((h) => (0, constants_1.isSamePos)(h.pos, t1Pos));
+                if (t1Hazard &&
+                    (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")) {
+                    if (t1Hazard.dir === currentDir) {
+                        distanceToMove = 1 + (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
+                    }
+                    else if ((t1Hazard.dir + 2) % 4 === currentDir) {
+                        distanceToMove = Math.max(0, distanceToMove - (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1));
+                    }
+                    else {
+                        distanceToMove = 1;
+                        // This logic allows other hazards on the tile to potentially affect the robot.
+                    }
                 }
-                else if ((t1Hazard.dir + 2) % 4 === currentDir) {
-                    distanceToMove = Math.max(0, distanceToMove - (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1));
-                }
-                else {
-                    distanceToMove = 1;
-                    loopCount = constants_1.GRID_SIZE * 3;
+                for (let i = 0; i < distanceToMove; i++) {
+                    const originalPos = { ...robot.position };
+                    const delta = constants_1.DIRECTIONS[currentDir];
+                    const cTarget = {
+                        x: robot.position.x + delta.dx,
+                        y: robot.position.y + delta.dy,
+                    };
+                    if (cTarget.x >= 0 &&
+                        cTarget.x < constants_1.GRID_SIZE &&
+                        cTarget.y >= 0 &&
+                        cTarget.y < constants_1.GRID_SIZE &&
+                        !walls.some((w) => (0, constants_1.isSamePos)(w, cTarget)) &&
+                        !isOccupiedByAnother(cTarget, robot.id, allRobots)) {
+                        robot.position = cTarget;
+                        changedStateThisIteration = true;
+                        onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
+                        collectCoin();
+                    }
+                    else {
+                        // If collision or wall, stop conveyor movement
+                        if (!(0, constants_1.isSamePos)(originalPos, robot.position)) {
+                            // Only break the conveyor's movement sequence if some movement occurred
+                            // and then was blocked.
+                        }
+                        break; // Break out of this conveyor's for loop
+                    }
                 }
             }
-            for (let i = 0; i < distanceToMove; i++) {
-                const delta = constants_1.DIRECTIONS[currentDir];
-                const cTarget = {
+            else if (hazard.type === "SLICK") {
+                const originalPos = { ...robot.position };
+                const delta = constants_1.DIRECTIONS[robot.facing];
+                const sTarget = {
                     x: robot.position.x + delta.dx,
                     y: robot.position.y + delta.dy,
                 };
-                if (cTarget.x >= 0 &&
-                    cTarget.x < constants_1.GRID_SIZE &&
-                    cTarget.y >= 0 &&
-                    cTarget.y < constants_1.GRID_SIZE &&
-                    !walls.some((w) => (0, constants_1.isSamePos)(w, cTarget)) &&
-                    !isOccupiedByAnother(cTarget, robot.id, allRobots)) {
-                    robot.position = cTarget;
-                    movedThisCycle = true;
-                    onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
+                if (sTarget.x >= 0 &&
+                    sTarget.x < constants_1.GRID_SIZE &&
+                    sTarget.y >= 0 &&
+                    sTarget.y < constants_1.GRID_SIZE &&
+                    !walls.some((w) => (0, constants_1.isSamePos)(w, sTarget)) &&
+                    !isOccupiedByAnother(sTarget, robot.id, allRobots)) {
+                    robot.position = sTarget;
+                    changedStateThisIteration = true;
+                    onSnapshot(`Oil Slide`, robot.id, "SLICK");
                     collectCoin();
                 }
-                else
-                    break;
             }
-        }
-        else if (hazard.type === "SLICK") {
-            const delta = constants_1.DIRECTIONS[robot.facing];
-            const sTarget = {
-                x: robot.position.x + delta.dx,
-                y: robot.position.y + delta.dy,
-            };
-            if (sTarget.x >= 0 &&
-                sTarget.x < constants_1.GRID_SIZE &&
-                sTarget.y >= 0 &&
-                sTarget.y < constants_1.GRID_SIZE &&
-                !walls.some((w) => (0, constants_1.isSamePos)(w, sTarget)) &&
-                !isOccupiedByAnother(sTarget, robot.id, allRobots)) {
-                robot.position = sTarget;
-                movedThisCycle = true;
-                onSnapshot(`Oil Slide`, robot.id, "SLICK");
-                collectCoin();
+            else if (hazard.type === "WARP") {
+                const availableWarps = hazards.filter((h) => h.type === "WARP" &&
+                    !(0, constants_1.isSamePos)(h.pos, robot.position) &&
+                    !allRobots.some((r) => (0, constants_1.isSamePos)(r.position, h.pos)));
+                if (availableWarps.length > 0) {
+                    const destination = isTest
+                        ? availableWarps[0]
+                        : availableWarps[Math.floor(Math.random() * availableWarps.length)];
+                    const originalPos = { ...robot.position };
+                    robot.position = { ...destination.pos };
+                    onSnapshot(`Teleported`, robot.id, "WARP");
+                    collectCoin();
+                    if (!(0, constants_1.isSamePos)(originalPos, robot.position)) {
+                        changedStateThisIteration = true;
+                        // After a warp, we consider this recursive instant hazard resolution complete.
+                        // The robot has warped; any new hazards at the destination will be processed
+                        // in subsequent game steps (e.g., next turn or next command).
+                        loopCount = constants_1.GRID_SIZE * 2; // Force break out of the while loop
+                        break; // Break out of the 'for (const hazard of instantHazardsOnTile)' loop
+                    }
+                }
             }
-        }
-        else if (hazard.type === "WARP") {
-            const availableWarps = hazards.filter((h) => h.type === "WARP" &&
-                !(0, constants_1.isSamePos)(h.pos, robot.position) &&
-                !allRobots.some((r) => (0, constants_1.isSamePos)(r.position, h.pos)));
-            if (availableWarps.length > 0) {
-                const destination = isTest
-                    ? availableWarps[0]
-                    : availableWarps[Math.floor(Math.random() * availableWarps.length)];
-                robot.position = { ...destination.pos };
-                movedThisCycle = true;
-                onSnapshot(`Teleported`, robot.id, "WARP");
-                collectCoin();
-                break; // Consumption
+            else if (hazard.type === "INSTANT_ROTATOR_CW") {
+                const originalFacing = robot.facing;
+                robot.facing = (robot.facing + 1) % 4;
+                if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
+                    changedStateThisIteration = true;
+                    onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
+                }
+                collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
             }
-        }
-        else if (hazard.type === "INSTANT_ROTATOR_CW") {
-            robot.facing = (robot.facing + 1) % 4;
-            onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
-        }
-        else if (hazard.type === "INSTANT_ROTATOR_CCW") {
-            robot.facing = (robot.facing + 3) % 4;
-            onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
-        }
-        if (!movedThisCycle)
-            break;
+            else if (hazard.type === "INSTANT_ROTATOR_CCW") {
+                const originalFacing = robot.facing;
+                robot.facing = (robot.facing + 3) % 4;
+                if (originalFacing !== robot.facing) { // Only mark as changed if actual rotation occurred
+                    changedStateThisIteration = true;
+                    onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
+                }
+                collectCoin(); // Check for coin after rotation
+            }
+        } // End of for (const hazard of instantHazardsOnTile)
+        if (!changedStateThisIteration)
+            break; // If no state change after processing all hazards on tile, no more recursive effects
         loopCount++;
     }
 }

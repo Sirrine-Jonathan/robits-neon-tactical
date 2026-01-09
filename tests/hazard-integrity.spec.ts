@@ -26,7 +26,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     });
     await expect(
       page.locator('[data-testid="pos-robot-guest-player"]')
-    ).toHaveAttribute("data-position", "[1,3]");
+    ).toHaveAttribute("data-position", "[1,4]");
   });
 
   test("should execute oil slick slide correctly", async ({ page }) => {

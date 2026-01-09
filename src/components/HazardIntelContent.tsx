@@ -18,7 +18,7 @@ export const HazardIntelContent: React.FC = () => {
     <div className="space-y-4 pb-4">
       {/* Static Elements */}
       <section className="space-y-2">
-        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
+        <h4 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
           Static Elements
         </h4>
         <div className="space-y-3">
@@ -27,8 +27,8 @@ export const HazardIntelContent: React.FC = () => {
               <BrickWall size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Reinforced Wall</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Impenetrable structure. Completely blocks all robot movement.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Reinforced Wall</p>
+              <p className="text-xs text-slate-300 leading-tight">Impenetrable structure. Completely blocks all robot movement.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -36,8 +36,8 @@ export const HazardIntelContent: React.FC = () => {
               <Circle size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Credit Spawner</p>
-              <p className="text-[9px] text-slate-500 leading-tight">System node that generates a collectible coin every few turns.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Credit Spawner</p>
+              <p className="text-xs text-slate-300 leading-tight">System node that generates a collectible coin every few turns.</p>
             </div>
           </div>
         </div>
@@ -45,33 +45,33 @@ export const HazardIntelContent: React.FC = () => {
 
       {/* Instant Hazards */}
       <section className="space-y-2">
-        <h4 className="text-[10px] font-black text-cyan-400 uppercase tracking-widest border-b border-slate-800 pb-1">
+        <h4 className="text-sm font-black text-cyan-400 uppercase tracking-widest border-b border-slate-800 pb-1">
           Instant Hazards
         </h4>
         <div className="space-y-3">
           <div className="flex gap-3">
             <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <div className="flex flex-col items-center">
-                <Triangle size={10} className="fill-current" />
-                <Triangle size={10} className="fill-current -mt-1" />
+                <Triangle size={14} className="fill-current" />
+                <Triangle size={14} className="fill-current -mt-1" />
               </div>
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Standard Conveyor</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Displaces the robot 1 tile immediately upon contact.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Standard Conveyor</p>
+              <p className="text-xs text-slate-300 leading-tight">Displaces the robot 1 tile immediately upon contact.</p>
             </div>
           </div>
           <div className="flex gap-3">
             <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-cyan-500/30 flex items-center justify-center text-cyan-400">
               <div className="flex flex-col items-center">
-                <Triangle size={8} className="fill-current" />
-                <Triangle size={8} className="fill-current" />
-                <Triangle size={8} className="fill-current" />
+                <Triangle size={14} className="fill-current" />
+                <Triangle size={14} className="fill-current" />
+                <Triangle size={14} className="fill-current" />
               </div>
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Express Conveyor</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Displaces 2 tiles. Combines velocity with same-direction belts for up to a 3-tile slide.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Express Conveyor</p>
+              <p className="text-xs text-slate-300 leading-tight">Displaces 2 tiles. Combines velocity with same-direction belts for up to a 3-tile slide.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -79,8 +79,8 @@ export const HazardIntelContent: React.FC = () => {
               <Droplets size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Oil Slick</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Robots maintain their momentum, sliding 1 extra tile in their facing direction.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Oil Slick</p>
+              <p className="text-xs text-slate-300 leading-tight">Robots maintain their momentum, sliding 1 extra tile in their facing direction.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -88,8 +88,8 @@ export const HazardIntelContent: React.FC = () => {
               <Waypoints size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">Warp Node</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Instantly teleports the robot to a connected Warp tile on the map.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">Warp Node</p>
+              <p className="text-xs text-slate-300 leading-tight">Instantly teleports the robot to a connected Warp tile on the map.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -97,8 +97,8 @@ export const HazardIntelContent: React.FC = () => {
               <Zap size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">System Shock</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Fries circuits, forcing the robot to skip its very next command.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">System Shock</p>
+              <p className="text-xs text-slate-300 leading-tight">Fries circuits, forcing the robot to skip its very next command.</p>
             </div>
           </div>
         </div>
@@ -106,7 +106,7 @@ export const HazardIntelContent: React.FC = () => {
 
       {/* End-of-Turn Hazards */}
       <section className="space-y-2">
-        <h4 className="text-[10px] font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">
+        <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">
           End-of-Turn Rules
         </h4>
         <div className="space-y-3">
@@ -115,8 +115,8 @@ export const HazardIntelContent: React.FC = () => {
               <MoveRight size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">1. Pusher</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Shoves the robot 1 tile in the indicated direction.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">1. Pusher</p>
+              <p className="text-xs text-slate-300 leading-tight">Shoves the robot 1 tile in the indicated direction.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -124,8 +124,8 @@ export const HazardIntelContent: React.FC = () => {
               <RefreshCw size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">2. Rotator</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Re-orients the robot 90 degrees Clockwise or Counter-Clockwise.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">2. Rotator</p>
+              <p className="text-xs text-slate-300 leading-tight">Re-orients the robot 90 degrees Clockwise or Counter-Clockwise.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -133,8 +133,8 @@ export const HazardIntelContent: React.FC = () => {
               <Shuffle size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">3. Scrambler</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Randomizes the robot's facing direction.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">3. Scrambler</p>
+              <p className="text-xs text-slate-300 leading-tight">Randomizes the robot's facing direction.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -142,8 +142,8 @@ export const HazardIntelContent: React.FC = () => {
               <Magnet size={14} />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-slate-200 uppercase">4. Magnet</p>
-              <p className="text-[9px] text-slate-500 leading-tight">Pulls all adjacent robots (including diagonals) onto the magnet tile.</p>
+              <p className="text-xs font-bold text-slate-200 uppercase">4. Magnet</p>
+              <p className="text-xs text-slate-300 leading-tight">Pulls all adjacent robots (including diagonals) onto the magnet tile.</p>
             </div>
           </div>
         </div>

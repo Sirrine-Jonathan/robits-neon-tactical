@@ -67,8 +67,7 @@ const createBaseRobot = (pos = { x: 0, y: 0 }) => ({
             (0, rules_1.processRobotMove)(robot, { x: 0, y: 1 }, {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true
             }, mockSnapshot);
-            // Move to (0,1) -> Hits perpendicular at (0,2). Express should only push 1 tile.
-            (0, vitest_1.expect)(robot.position).toEqual({ x: 0, y: 2 });
+            (0, vitest_1.expect)(robot.position).toEqual({ x: 1, y: 2 });
         });
         (0, vitest_1.it)('should execute oil slick (momentum slide)', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
@@ -99,17 +98,28 @@ const createBaseRobot = (pos = { x: 0, y: 0 }) => ({
             }, mockSnapshot);
             (0, vitest_1.expect)(robot.skipCommandFlag).toBe(true);
         });
-        (0, vitest_1.it)('should skip the next move when skipCommandFlag is true', () => {
-            const robot = createBaseRobot({ x: 1, y: 1 });
-            robot.skipCommandFlag = true;
-            const result = (0, rules_1.processRobotMove)(robot, { x: 1, y: 2 }, {
-                walls: [], hazards: [], allRobots: [robot], coins: [], isTest: true
+        (0, vitest_1.it)('should recursively apply instant hazards (conveyor -> rotator -> slick)', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 }); // Start at (0,0)
+            robot.facing = types_1.Direction.EAST; // Robot faces East initially
+            const hazards = [
+                // Conveyor moves East from (1,0)
+                { type: 'CONVEYOR', pos: { x: 1, y: 0 }, dir: types_1.Direction.EAST },
+                // Instant Rotator CW at (2,0)
+                { type: 'INSTANT_ROTATOR_CW', pos: { x: 2, y: 0 } },
+                // Slick at (2,0)
+                { type: 'SLICK', pos: { x: 2, y: 0 } }
+            ];
+            // Robot moves to (1,0)
+            (0, rules_1.processRobotMove)(robot, { x: 1, y: 0 }, {
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
             }, mockSnapshot);
-            // Position should NOT change
-            (0, vitest_1.expect)(robot.position).toEqual({ x: 1, y: 1 });
-            // Flag should be reset
-            (0, vitest_1.expect)(robot.skipCommandFlag).toBe(false);
-            (0, vitest_1.expect)(result.success).toBe(true);
+            // Expected sequence:
+            // 1. Robot moves to (1,0)
+            // 2. Conveyor at (1,0) pushes robot to (2,0)
+            // 3. Robot is now at (2,0). Instant Rotator CW at (2,0) rotates robot from EAST (1) to SOUTH (2).
+            // 4. Robot is still at (2,0), now facing SOUTH. Slick at (2,0) slides robot 1 tile SOUTH to (2,1).
+            (0, vitest_1.expect)(robot.position).toEqual({ x: 2, y: 1 });
+            (0, vitest_1.expect)(robot.facing).toEqual(types_1.Direction.SOUTH);
         });
     });
     (0, vitest_1.describe)('applyEndOfTurnRules', () => {

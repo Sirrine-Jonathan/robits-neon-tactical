@@ -15,3 +15,16 @@ root.render(
     <App /> {/* This renders the RootApp component, which contains AuthProvider and AppRoutes */}
   </React.StrictMode>
 );
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(registration => {
+        console.log('SW registered: ', registration);
+      })
+      .catch(registrationError => {
+        console.log('SW registration failed: ', registrationError);
+      });
+  });
+}
