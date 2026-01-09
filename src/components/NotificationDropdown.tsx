@@ -33,7 +33,8 @@ const NotificationDropdown: React.FC = () => {
         const data = await res.json();
         setNotifications(data.notifications || []);
         setUnreadCount(
-          (data.notifications || []).filter((n: Notification) => !n.isRead).length
+          (data.notifications || []).filter((n: Notification) => !n.isRead)
+            .length
         );
       }
     } catch (err) {
@@ -97,18 +98,23 @@ const NotificationDropdown: React.FC = () => {
     if (!n.isRead) {
       markAsRead([n.id]);
     }
-    
+
     if (n.payload) {
-        try {
-            const data = JSON.parse(n.payload);
-            // Handle navigation for invite, game_start, and turn_execution
-            if (['invite', 'game_start', 'turn_execution', 'move_reminder'].includes(n.type) && data.gameId) {
-                navigate(`/game/${data.gameId}`);
-                setIsOpen(false);
-            }
-        } catch (e) {
-            console.error("Invalid payload", e);
+      try {
+        const data = JSON.parse(n.payload);
+        // Handle navigation for invite, game_start, and turn_execution
+        if (
+          ["invite", "game_start", "turn_execution", "move_reminder"].includes(
+            n.type
+          ) &&
+          data.gameId
+        ) {
+          navigate(`/game/${data.gameId}`);
+          setIsOpen(false);
         }
+      } catch (e) {
+        console.error("Invalid payload", e);
+      }
     }
   };
 
@@ -125,7 +131,10 @@ const NotificationDropdown: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 mx-auto mt-2 w-[calc(100%-2rem)] max-w-lg sm:w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute mt-2 z-[100] overflow-hidden
+                w-[90vw] max-w-[calc(100vw-2rem)] left-1/2 -translate-x-1/2 /* Mobile Centered & Width */
+                sm:w-80 sm:right-0 sm:left-auto sm:translate-x-0 /* Desktop Fixed Width & Right-aligned */
+                bg-slate-900 border border-slate-700 rounded-lg shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Notifications
@@ -151,10 +160,12 @@ const NotificationDropdown: React.FC = () => {
                   key={n.id}
                   onClick={() => handleNotificationClick(n)}
                   className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative ${
-                    n.isRead ? "bg-slate-900 opacity-60" : "bg-slate-800/30 hover:bg-slate-800/60"
+                    n.isRead
+                      ? "bg-slate-900 opacity-60"
+                      : "bg-slate-800/30 hover:bg-slate-800/60"
                   }`}
                 >
-                  <button 
+                  <button
                     onClick={(e) => dismissNotification(e, n.id)}
                     className="absolute top-2 right-2 p-1 text-slate-600 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all opacity-0 group-hover:opacity-100"
                   >
@@ -162,29 +173,36 @@ const NotificationDropdown: React.FC = () => {
                   </button>
 
                   <div className="flex justify-between items-start mb-1 pr-4">
-                    <span className={`text-xs font-bold ${n.isRead ? 'text-slate-400' : 'text-cyan-400'} uppercase tracking-tight`}>
-                        {n.title}
+                    <span
+                      className={`text-xs font-bold ${n.isRead ? "text-slate-400" : "text-cyan-400"} uppercase tracking-tight`}
+                    >
+                      {n.title}
                     </span>
                     <span className="text-[10px] text-slate-600 font-mono">
-                        {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(n.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 mb-2 leading-relaxed font-rajdhani">
                     {n.message}
                   </p>
-                  {n.type === 'invite' && (
-                      <div className="mt-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-900/30 text-cyan-400 text-[10px] font-bold uppercase rounded border border-cyan-500/30 group-hover:bg-cyan-900/50 transition-colors">
-                            <ExternalLink size={10} /> Join Mission
-                        </span>
-                      </div>
+                  {n.type === "invite" && (
+                    <div className="mt-2">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-900/30 text-cyan-400 text-[10px] font-bold uppercase rounded border border-cyan-500/30 group-hover:bg-cyan-900/50 transition-colors">
+                        <ExternalLink size={10} /> Join Mission
+                      </span>
+                    </div>
                   )}
-                  {['game_start', 'turn_execution', 'move_reminder'].includes(n.type) && (
-                      <div className="mt-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-900/30 text-emerald-400 text-[10px] font-bold uppercase rounded border border-emerald-500/30 group-hover:bg-emerald-900/50 transition-colors">
-                            <ExternalLink size={10} /> View Mission
-                        </span>
-                      </div>
+                  {["game_start", "turn_execution", "move_reminder"].includes(
+                    n.type
+                  ) && (
+                    <div className="mt-2">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-900/30 text-emerald-400 text-[10px] font-bold uppercase rounded border border-emerald-500/30 group-hover:bg-emerald-900/50 transition-colors">
+                        <ExternalLink size={10} /> View Mission
+                      </span>
+                    </div>
                   )}
                 </div>
               ))
