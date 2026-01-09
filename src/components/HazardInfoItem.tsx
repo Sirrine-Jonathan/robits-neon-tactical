@@ -26,8 +26,8 @@ const HazardInfoItem: React.FC<HazardInfoItemProps> = ({
         {icon}
       </div>
       <div>
-        <p className="text-xs font-bold text-slate-200 uppercase">{title}</p>
-        <p className="text-xs text-slate-300 leading-tight">{description}</p>
+        <p className="text-lg font-bold text-slate-200 uppercase">{title}</p>
+        <p className="text-slate-300 leading-tight">{description}</p>
       </div>
     </div>
   );

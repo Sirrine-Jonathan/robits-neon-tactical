@@ -108,18 +108,30 @@ const BattleArena: React.FC<{
   // Toast for lock status
   const prevLockStatusRef = React.useRef<any[]>([]);
   React.useEffect(() => {
-      if (isMultiplayer && playerLockStatus && playerLockStatus.length > prevLockStatusRef.current.length) {
-          const newLocks = playerLockStatus.filter(p => !prevLockStatusRef.current.some(prev => prev.playerId === p.playerId));
-          newLocks.forEach(lock => {
-              if (serverBattle) {
-                const player = [serverBattle.playerRobot, ...serverBattle.enemies].find(r => r.id === lock.playerId);
-                if (player && player.id !== serverBattle.playerRobot.id) {
-                    toast.info(`${player.name} locked their moves.`);
-                }
-              }
-          });
-      }
-      prevLockStatusRef.current = playerLockStatus || [];
+    if (
+      isMultiplayer &&
+      playerLockStatus &&
+      playerLockStatus.length > prevLockStatusRef.current.length
+    ) {
+      const newLocks = playerLockStatus.filter(
+        (p) =>
+          !prevLockStatusRef.current.some(
+            (prev) => prev.playerId === p.playerId
+          )
+      );
+      newLocks.forEach((lock) => {
+        if (serverBattle) {
+          const player = [
+            serverBattle.playerRobot,
+            ...serverBattle.enemies,
+          ].find((r) => r.id === lock.playerId);
+          if (player && player.id !== serverBattle.playerRobot.id) {
+            toast.info(`${player.name} locked their moves.`);
+          }
+        }
+      });
+    }
+    prevLockStatusRef.current = playerLockStatus || [];
   }, [playerLockStatus, serverBattle, isMultiplayer]);
 
   // Local state to prevent replay jitter
@@ -137,33 +149,37 @@ const BattleArena: React.FC<{
     Record<string, number>
   >({});
 
-  const [coinEffects, setCoinEffects] = useState<{id: string, pos: Position}[]>([]);
+  const [coinEffects, setCoinEffects] = useState<
+    { id: string; pos: Position }[]
+  >([]);
 
   const playCoinSound = () => {
     try {
-        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(800, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
-        gain.gain.setValueAtTime(0.1, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.3);
+      const ctx = new (
+        window.AudioContext || (window as any).webkitAudioContext
+      )();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(800, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
     } catch (e) {
-        console.error("Audio play failed", e);
+      console.error("Audio play failed", e);
     }
   };
 
   const triggerCoinAnimation = (pos: Position) => {
-      const id = Math.random().toString(36);
-      setCoinEffects(prev => [...prev, { id, pos }]);
-      setTimeout(() => {
-          setCoinEffects(prev => prev.filter(e => e.id !== id));
-      }, 1000);
+    const id = Math.random().toString(36);
+    setCoinEffects((prev) => [...prev, { id, pos }]);
+    setTimeout(() => {
+      setCoinEffects((prev) => prev.filter((e) => e.id !== id));
+    }, 1000);
   };
 
   // Helper to calculate the shortest rotation to a new facing
@@ -194,7 +210,9 @@ const BattleArena: React.FC<{
   const [replayIndex, setReplayIndex] = useState<number>(-1);
   const [currentCommandIndex, setCurrentCommandIndex] = useState<number>(-1);
   const [completedPlayerIds, setCompletedPlayerIds] = useState<string[]>([]);
-  const [lastProgrammedMoves, setLastProgrammedMoves] = useState<Record<string, Command[]>>({});
+  const [lastProgrammedMoves, setLastProgrammedMoves] = useState<
+    Record<string, Command[]>
+  >({});
   const lastProcessedTurnRef = React.useRef<number>(battle?.turnCount || 0);
   const isReplayingRef = React.useRef<boolean>(false);
 
@@ -216,21 +234,29 @@ const BattleArena: React.FC<{
     for (let i = 0; i < log.length; i++) {
       const snapshot = log[i];
       setReplayIndex(i);
-      
-      const prevActiveId = i > 0 ? log[i-1].activePlayerId : null;
+
+      const prevActiveId = i > 0 ? log[i - 1].activePlayerId : null;
       if (prevActiveId && prevActiveId !== snapshot.activePlayerId) {
-          setCompletedPlayerIds(prev => [...new Set([...prev, prevActiveId])]);
+        setCompletedPlayerIds((prev) => [...new Set([...prev, prevActiveId])]);
       }
 
       setActiveReplayId(snapshot.activePlayerId || null);
-      setCurrentCommandIndex(snapshot.commandIndex !== undefined ? snapshot.commandIndex : -1);
+      setCurrentCommandIndex(
+        snapshot.commandIndex !== undefined ? snapshot.commandIndex : -1
+      );
 
-      if (snapshot.commandType === "COIN" || snapshot.reason.includes("Collect") || snapshot.reason.includes("Spawn Collect")) {
-          const activeRobot = snapshot.robots.find((r: any) => r.id === snapshot.activePlayerId);
-          if (activeRobot) {
-              playCoinSound();
-              triggerCoinAnimation(activeRobot.position);
-          }
+      if (
+        snapshot.commandType === "COIN" ||
+        snapshot.reason.includes("Collect") ||
+        snapshot.reason.includes("Spawn Collect")
+      ) {
+        const activeRobot = snapshot.robots.find(
+          (r: any) => r.id === snapshot.activePlayerId
+        );
+        if (activeRobot) {
+          playCoinSound();
+          triggerCoinAnimation(activeRobot.position);
+        }
       }
 
       setBattle((prev) => {
@@ -262,9 +288,12 @@ const BattleArena: React.FC<{
     setCompletedPlayerIds([]);
 
     // Logic to show ad between execution and next programming phase
-    const adsEnabled = import.meta.env.VITE_ADS_ENABLED === 'true';
-    const shouldShowAd = adsEnabled && !user?.isPremiumUser && (finalState.turnCount - lastAdTurnRef.current >= 3);
-    
+    const adsEnabled = import.meta.env.VITE_ADS_ENABLED === "true";
+    const shouldShowAd =
+      adsEnabled &&
+      !user?.isPremiumUser &&
+      finalState.turnCount - lastAdTurnRef.current >= 3;
+
     if (shouldShowAd) {
       setShowAd(true);
       lastAdTurnRef.current = finalState.turnCount;
@@ -275,7 +304,8 @@ const BattleArena: React.FC<{
     }
   };
 
-  const [pendingFinalState, setPendingFinalState] = useState<BattleState | null>(null);
+  const [pendingFinalState, setPendingFinalState] =
+    useState<BattleState | null>(null);
 
   const handleCloseAd = () => {
     setShowAd(false);
@@ -302,15 +332,17 @@ const BattleArena: React.FC<{
       if (turnFromServer > lastProcessedTurnRef.current) {
         if (executionLog && executionLog.length > 0) {
           lastProcessedTurnRef.current = turnFromServer;
-          
+
           // Set programmed moves for replay
-          const turnData = history?.find(h => h.turnNumber === turnFromServer - 1);
+          const turnData = history?.find(
+            (h) => h.turnNumber === turnFromServer - 1
+          );
           if (turnData && turnData.movesData) {
-              const progMoves: Record<string, Command[]> = {};
-              turnData.movesData.forEach((md: any) => {
-                  progMoves[md.playerId] = md.moves;
-              });
-              setLastProgrammedMoves(progMoves);
+            const progMoves: Record<string, Command[]> = {};
+            turnData.movesData.forEach((md: any) => {
+              progMoves[md.playerId] = md.moves;
+            });
+            setLastProgrammedMoves(progMoves);
           }
 
           await playTurnExecution(executionLog, serverBattle);
@@ -333,7 +365,13 @@ const BattleArena: React.FC<{
     };
 
     syncLive();
-  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history]);
+  }, [
+    serverBattle?.turnCount,
+    executionLog,
+    currentViewTurn,
+    hasLockedMoves,
+    history,
+  ]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
@@ -351,11 +389,11 @@ const BattleArena: React.FC<{
 
       // Set programmed moves for replay
       if (turnData.movesData) {
-          const progMoves: Record<string, Command[]> = {};
-          turnData.movesData.forEach((md: any) => {
-              progMoves[md.playerId] = md.moves;
-          });
-          setLastProgrammedMoves(progMoves);
+        const progMoves: Record<string, Command[]> = {};
+        turnData.movesData.forEach((md: any) => {
+          progMoves[md.playerId] = md.moves;
+        });
+        setLastProgrammedMoves(progMoves);
       }
 
       const firstSnapshot = turnData.executionLog[0];
@@ -467,11 +505,11 @@ const BattleArena: React.FC<{
     }
     const aiSequences: Record<string, CommandType[]> = {};
     const progMoves: Record<string, Command[]> = {
-        [battle.playerRobot.id]: commandQueue
+      [battle.playerRobot.id]: commandQueue,
     };
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
-    
+
     let pRobot = { ...battle.playerRobot };
     let enemies = [...battle.enemies];
     let currentCoins = [...battle.coins];
@@ -479,7 +517,7 @@ const BattleArena: React.FC<{
     const isTest =
       new URLSearchParams(window.location.search).get("test") === "true";
     setBattle((p) => ({ ...p!, isThinking: true }));
-    
+
     for (const enemy of enemies) {
       const res = await getEnemyMove(
         {
@@ -492,8 +530,11 @@ const BattleArena: React.FC<{
         enemy.id
       );
       aiSequences[enemy.id] = res.commands;
-      progMoves[enemy.id] = res.commands.map(type => ({ id: Math.random().toString(36), type }));
-      setLastProgrammedMoves({...progMoves});
+      progMoves[enemy.id] = res.commands.map((type) => ({
+        id: Math.random().toString(36),
+        type,
+      }));
+      setLastProgrammedMoves({ ...progMoves });
     }
     setBattle((p) => ({ ...p!, isThinking: false }));
     const localSnapshots: any[] = [];
@@ -551,7 +592,8 @@ const BattleArena: React.FC<{
               coins: currentCoins,
               isTest,
             },
-            (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type, m)
+            (reason, activeId, type) =>
+              pushLocalSnapshot(reason, activeId, type, m)
           );
         } else if (cmd.type === CommandType.STAY) {
           pushLocalSnapshot("Stayed", robot.id, cmd.type, m);
@@ -598,10 +640,10 @@ const BattleArena: React.FC<{
     if (isGameOver && winningRobot) {
       const isPlayerWin = winningRobot.team === Team.PLAYER;
       pushToDataLayer({
-        event: isMultiplayer ? 'multiplayer-game-ended' : 'arcade-game-ended',
-        result: isPlayerWin ? 'win' : 'loss',
+        event: isMultiplayer ? "multiplayer-game-ended" : "arcade-game-ended",
+        result: isPlayerWin ? "win" : "loss",
         winner: winningRobot.name,
-        gameId: gameId || 'arcade',
+        gameId: gameId || "arcade",
         turnCount: battle?.turnCount,
       });
     }
@@ -691,7 +733,7 @@ const BattleArena: React.FC<{
     pos?: Position // Add pos parameter
   ) => {
     const size = "60%";
-    const stableRandom = pos ? (pos.x * 7 + pos.y * 13) % 40 / 10 : 0; // Stable 0-4s delay based on coordinates
+    const stableRandom = pos ? ((pos.x * 7 + pos.y * 13) % 40) / 10 : 0; // Stable 0-4s delay based on coordinates
 
     switch (type) {
       case "CONVEYOR":
@@ -705,22 +747,30 @@ const BattleArena: React.FC<{
               transform: `rotate(${dir! * 90}deg)`,
             }}
           >
-            <div 
-                className="flex flex-col items-center gap-[3px] animate-conveyor-scroll"
-                style={{ 
-                    animationDuration: '16s',
-                    animationDelay: `-${stableRandom * 4}s`,
-                    willChange: 'transform',
-                }} 
+            <div
+              className="flex flex-col items-center gap-[3px] animate-conveyor-scroll"
+              style={{
+                animationDuration: "16s",
+                animationDelay: `-${stableRandom * 4}s`,
+                willChange: "transform",
+              }}
             >
-                {[...Array(30)].map((_, i) => (
-                    <div key={i} className="flex gap-1 flex-shrink-0">
-                        <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
-                        {isExpress && (
-                            <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
-                        )}
-                    </div>
-                ))}
+              {[...Array(30)].map((_, i) => (
+                <div key={i} className="flex gap-1 flex-shrink-0">
+                  <Triangle
+                    size={iconSize}
+                    fill="currentColor"
+                    strokeWidth={1}
+                  />
+                  {isExpress && (
+                    <Triangle
+                      size={iconSize}
+                      fill="currentColor"
+                      strokeWidth={1}
+                    />
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         );
@@ -728,25 +778,32 @@ const BattleArena: React.FC<{
         const interval = extra?.interval;
         const nextSpawnTurn = extra?.nextSpawnTurn;
         const waitingForClear = extra?.waitingForClear;
-        
+
         let turnsLeft;
         if (waitingForClear) {
-            turnsLeft = interval; // Show full interval or some indicator?
+          turnsLeft = interval; // Show full interval or some indicator?
         } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
-             turnsLeft = Math.max(0, nextSpawnTurn - (turnCount + 1)); 
-             // turnCount is current turn. Next turn is turnCount+1.
-             // If nextSpawnTurn is 5. turnCount is 4. Next is 5. 5-5 = 0.
-             // If turnCount is 1. Next is 2. 5-2 = 3.
+          turnsLeft = Math.max(0, nextSpawnTurn - (turnCount + 1));
+          // turnCount is current turn. Next turn is turnCount+1.
+          // If nextSpawnTurn is 5. turnCount is 4. Next is 5. 5-5 = 0.
+          // If turnCount is 1. Next is 2. 5-2 = 3.
         } else if (interval && turnCount !== undefined) {
-             // Fallback for legacy/initial
-             turnsLeft = (interval - (turnCount % interval)) % interval;
+          // Fallback for legacy/initial
+          turnsLeft = (interval - (turnCount % interval)) % interval;
         }
 
         return (
           <div className="flex items-center justify-center relative w-full h-full">
-            <Circle size="75%" className={waitingForClear ? "text-red-500/50" : "text-yellow-600/50"} />
+            <Circle
+              size="75%"
+              className={
+                waitingForClear ? "text-red-500/50" : "text-yellow-600/50"
+              }
+            />
             {!hasCoin && interval !== undefined && turnsLeft !== undefined && (
-              <span className={`absolute text-[10px] md:text-xs font-bold ${waitingForClear ? "text-red-500" : "text-yellow-500"}`}>
+              <span
+                className={`absolute text-[10px] md:text-xs font-bold ${waitingForClear ? "text-red-500" : "text-yellow-500"}`}
+              >
                 {waitingForClear ? "wait" : turnsLeft}
               </span>
             )}
@@ -760,9 +817,19 @@ const BattleArena: React.FC<{
       case "ROTATOR_CCW":
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       case "INSTANT_ROTATOR_CW":
-        return <RefreshCw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_6s_linear_infinite]'}`} />;
+        return (
+          <RefreshCw
+            size={size}
+            className={`text-cyan-400 ${isOccupied ? "" : "animate-[spin_6s_linear_infinite]"}`}
+          />
+        );
       case "INSTANT_ROTATOR_CCW":
-        return <RefreshCcw size={size} className={`text-cyan-400 ${isOccupied ? '' : 'animate-[spin_6s_linear_infinite_reverse]'}`} />;
+        return (
+          <RefreshCcw
+            size={size}
+            className={`text-cyan-400 ${isOccupied ? "" : "animate-[spin_6s_linear_infinite_reverse]"}`}
+          />
+        );
       case "PUSHER":
         return (
           <MoveRight
@@ -938,8 +1005,8 @@ const BattleArena: React.FC<{
                       <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
                       <button
                         onClick={() => {
-                            if (isMultiplayer) onQuit();
-                            else setShowQuitConfirm(true);
+                          if (isMultiplayer) onQuit();
+                          else setShowQuitConfirm(true);
                         }}
                         aria-label="Quit"
                         className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
@@ -950,7 +1017,7 @@ const BattleArena: React.FC<{
                   </div>
                   {showMobileIntel && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm lg:hidden">
-                      <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-2xl w-full max-w-xs overflow-hidden">
+                      <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-2xl w-full overflow-hidden">
                         <div className="flex items-center justify-between p-3 border-b border-slate-800 bg-slate-900/50">
                           <h3 className="text-sm font-black text-cyan-400 uppercase tracking-widest flex items-center gap-2">
                             <Cpu size={16} /> Hazard Intel
@@ -1049,7 +1116,8 @@ const BattleArena: React.FC<{
                                         battle.playerRobot.id
                                       ] || battle.playerRobot.facing * 90
                                     }deg)`,
-                                    filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
+                                    filter:
+                                      "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
                                   }}
                                 >
                                   <span
@@ -1064,15 +1132,15 @@ const BattleArena: React.FC<{
                                         battle.playerRobot.color === "cyan"
                                           ? "#06b6d4"
                                           : battle.playerRobot.color ===
-                                            "fuchsia"
-                                          ? "#e879f9"
-                                          : battle.playerRobot.color ===
-                                            "orange"
-                                          ? "#fb923c"
-                                          : battle.playerRobot.color ===
-                                            "purple"
-                                          ? "#a855f7"
-                                          : battle.playerRobot.color,
+                                              "fuchsia"
+                                            ? "#e879f9"
+                                            : battle.playerRobot.color ===
+                                                "orange"
+                                              ? "#fb923c"
+                                              : battle.playerRobot.color ===
+                                                  "purple"
+                                                ? "#a855f7"
+                                                : battle.playerRobot.color,
                                       borderRadius: "50% 50% 15% 15%",
                                       clipPath:
                                         "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
@@ -1102,7 +1170,8 @@ const BattleArena: React.FC<{
                                       robotVisualDegrees[enemyRobot.id] ||
                                       enemyRobot.facing * 90
                                     }deg)`,
-                                    filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
+                                    filter:
+                                      "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
                                   }}
                                 >
                                   <span
@@ -1117,12 +1186,12 @@ const BattleArena: React.FC<{
                                         enemyRobot.color === "cyan"
                                           ? "#06b6d4"
                                           : enemyRobot.color === "fuchsia"
-                                          ? "#e879f9"
-                                          : enemyRobot.color === "orange"
-                                          ? "#fb923c"
-                                          : enemyRobot.color === "purple"
-                                          ? "#a855f7"
-                                          : enemyRobot.color,
+                                            ? "#e879f9"
+                                            : enemyRobot.color === "orange"
+                                              ? "#fb923c"
+                                              : enemyRobot.color === "purple"
+                                                ? "#a855f7"
+                                                : enemyRobot.color,
                                       borderRadius: "50% 50% 15% 15%",
                                       clipPath:
                                         "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
@@ -1142,15 +1211,21 @@ const BattleArena: React.FC<{
                                   </div>
                                 </div>
                               )}
-                              
-                              {coinEffects.map(effect => isSamePos(effect.pos, pos) && (
-                                <div 
-                                    key={effect.id}
-                                    className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center animate-out fade-out slide-out-to-top-8 duration-1000 fill-mode-forwards"
-                                >
-                                    <Coins size="80%" className="text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]" />
-                                </div>
-                              ))}
+
+                              {coinEffects.map(
+                                (effect) =>
+                                  isSamePos(effect.pos, pos) && (
+                                    <div
+                                      key={effect.id}
+                                      className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center animate-out fade-out slide-out-to-top-8 duration-1000 fill-mode-forwards"
+                                    >
+                                      <Coins
+                                        size="80%"
+                                        className="text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
+                                      />
+                                    </div>
+                                  )
+                              )}
 
                               {activeTile &&
                                 isSamePos(activeTile, pos) &&
@@ -1249,8 +1324,8 @@ const BattleArena: React.FC<{
             <div className="flex flex-col gap-2">
               <button
                 onClick={() => {
-                    if (isMultiplayer) onQuit();
-                    else setShowQuitConfirm(true);
+                  if (isMultiplayer) onQuit();
+                  else setShowQuitConfirm(true);
                 }}
                 className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold transition-all border border-slate-700 hover:border-cyan-500/50 group w-full"
               >
@@ -1318,9 +1393,11 @@ const BattleArena: React.FC<{
               <LogOut size={32} className="text-red-500" />
             </div>
             <div>
-              <h2 className="text-2xl font-orbitron font-black text-white uppercase tracking-widest">Terminate Session?</h2>
+              <h2 className="text-2xl font-orbitron font-black text-white uppercase tracking-widest">
+                Terminate Session?
+              </h2>
               <p className="text-slate-400 text-sm mt-2 font-rajdhani">
-                {isMultiplayer 
+                {isMultiplayer
                   ? "Are you sure you want to leave the match? You can reconnect if the session is still active."
                   : "Are you sure you want to quit? This will PERMANENTLY delete your single-player progress."}
               </p>
@@ -1346,10 +1423,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {showAd && (
-        <AdOverlay 
-          onClose={handleCloseAd} 
-          isPremium={user?.isPremiumUser} 
-        />
+        <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />
       )}
     </div>
   );
