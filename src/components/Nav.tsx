@@ -36,7 +36,7 @@ const Nav: React.FC = () => {
   };
 
   return (
-    <nav className="w-full max-w-4xl mx-auto mb-6 flex items-center justify-between p-2 bg-slate-900/50 border border-slate-800 rounded-lg backdrop-blur-sm shadow-xl">
+    <nav className="w-full max-w-4xl mx-auto mb-6 flex items-center justify-between p-2 bg-slate-900/50 border border-slate-800 rounded-lg backdrop-blur-sm shadow-xl sm:flex-wrap">
       <div className="flex gap-1">
         {filteredLeftItems.map((item) => {
           const isActive = location.pathname === item.path;
@@ -44,7 +44,7 @@ const Nav: React.FC = () => {
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
-              className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+              className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 isActive
                   ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                   : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
@@ -63,7 +63,7 @@ const Nav: React.FC = () => {
             <NotificationDropdown />
             <button
               onClick={() => navigate("/profile")}
-              className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+              className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 location.pathname === "/profile"
                   ? "bg-fuchsia-500 text-slate-950 shadow-[0_0_10px_rgba(217,70,239,0.5)]"
                   : "text-slate-400 hover:text-fuchsia-400 hover:bg-slate-800/50"
@@ -75,7 +75,7 @@ const Nav: React.FC = () => {
             <button
               onClick={handleLogout}
               aria-label="Logout"
-              className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
+              className="flex items-center gap-2 px-2 py-2 sm:px-4 text-slate-400 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
             >
               <LogOut size={18} />
               <span className="hidden sm:inline">LOGOUT</span>
@@ -84,14 +84,14 @@ const Nav: React.FC = () => {
         ) : (
           <button
             onClick={() => navigate("/login")}
-            className={`flex items-center gap-2 px-4 py-2 rounded font-orbitron font-bold text-xs transition-all ${
+            className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
               location.pathname === "/login"
                 ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                 : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
             }`}
           >
             <Users size={18} />
-            <span>LOGIN</span>
+            <span className="hidden sm:inline">LOGIN</span>
           </button>
         )}
       </div>
