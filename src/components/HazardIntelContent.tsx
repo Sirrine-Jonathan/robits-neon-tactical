@@ -12,6 +12,7 @@ import {
   Waypoints,
   Zap,
 } from "lucide-react";
+import HazardInfoItem from "./HazardInfoItem"; // Import the new component
 
 export const HazardIntelContent: React.FC = () => {
   return (
@@ -22,24 +23,19 @@ export const HazardIntelContent: React.FC = () => {
           Static Elements
         </h4>
         <div className="space-y-3">
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-slate-700 flex items-center justify-center text-slate-500">
-              <BrickWall size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Reinforced Wall</p>
-              <p className="text-xs text-slate-300 leading-tight">Impenetrable structure. Completely blocks all robot movement.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-yellow-900/30 flex items-center justify-center text-yellow-600">
-              <Circle size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Credit Spawner</p>
-              <p className="text-xs text-slate-300 leading-tight">System node that generates a collectible coin every few turns.</p>
-            </div>
-          </div>
+          <HazardInfoItem
+            icon={<BrickWall size={14} />}
+            iconTextColor="text-slate-500"
+            title="Reinforced Wall"
+            description="Impenetrable structure. Completely blocks all robot movement."
+          />
+          <HazardInfoItem
+            icon={<Circle size={14} />}
+            iconBorderColor="border-yellow-900/30"
+            iconTextColor="text-yellow-600"
+            title="Credit Spawner"
+            description="System node that generates a collectible coin every few turns."
+          />
         </div>
       </section>
 
@@ -49,58 +45,52 @@ export const HazardIntelContent: React.FC = () => {
           Instant Hazards
         </h4>
         <div className="space-y-3">
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <HazardInfoItem
+            icon={
               <div className="flex flex-col items-center">
                 <Triangle size={14} className="fill-current" />
                 <Triangle size={14} className="fill-current -mt-1" />
               </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Standard Conveyor</p>
-              <p className="text-xs text-slate-300 leading-tight">Displaces the robot 1 tile immediately upon contact.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            }
+            iconBorderColor="border-emerald-500/30"
+            iconTextColor="text-emerald-400"
+            title="Standard Conveyor"
+            description="Displaces the robot 1 tile immediately upon contact."
+          />
+          <HazardInfoItem
+            icon={
               <div className="flex flex-col items-center">
                 <Triangle size={14} className="fill-current" />
                 <Triangle size={14} className="fill-current" />
                 <Triangle size={14} className="fill-current" />
               </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Express Conveyor</p>
-              <p className="text-xs text-slate-300 leading-tight">Displaces 2 tiles. Combines velocity with same-direction belts for up to a 3-tile slide.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <Droplets size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Oil Slick</p>
-              <p className="text-xs text-slate-300 leading-tight">Robots maintain their momentum, sliding 1 extra tile in their facing direction.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-              <Waypoints size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">Warp Node</p>
-              <p className="text-xs text-slate-300 leading-tight">Instantly teleports the robot to a connected Warp tile on the map.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-yellow-500/30 flex items-center justify-center text-yellow-400">
-              <Zap size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">System Shock</p>
-              <p className="text-xs text-slate-300 leading-tight">Fries circuits, forcing the robot to skip its very next command.</p>
-            </div>
-          </div>
+            }
+            iconBorderColor="border-cyan-500/30"
+            iconTextColor="text-cyan-400"
+            title="Express Conveyor"
+            description="Displaces 2 tiles. Combines velocity with same-direction belts for up to a 3-tile slide."
+          />
+          <HazardInfoItem
+            icon={<Droplets size={14} />}
+            iconBorderColor="border-blue-500/30"
+            iconTextColor="text-blue-400"
+            title="Oil Slick"
+            description="Robots maintain their momentum, sliding 1 extra tile in their facing direction."
+          />
+          <HazardInfoItem
+            icon={<Waypoints size={14} />}
+            iconBorderColor="border-indigo-500/30"
+            iconTextColor="text-indigo-400"
+            title="Warp Node"
+            description="Instantly teleports the robot to a connected Warp tile on the map."
+          />
+          <HazardInfoItem
+            icon={<Zap size={14} />}
+            iconBorderColor="border-yellow-500/30"
+            iconTextColor="text-yellow-400"
+            title="System Shock"
+            description="Fries circuits, forcing the robot to skip its very next command."
+          />
         </div>
       </section>
 
@@ -110,42 +100,34 @@ export const HazardIntelContent: React.FC = () => {
           End-of-Turn Rules
         </h4>
         <div className="space-y-3">
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-rose-500/30 flex items-center justify-center text-rose-400">
-              <MoveRight size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">1. Pusher</p>
-              <p className="text-xs text-slate-300 leading-tight">Shoves the robot 1 tile in the indicated direction.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-fuchsia-500/30 flex items-center justify-center text-fuchsia-400">
-              <RefreshCw size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">2. Rotator</p>
-              <p className="text-xs text-slate-300 leading-tight">Re-orients the robot 90 degrees Clockwise or Counter-Clockwise.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-orange-500/30 flex items-center justify-center text-orange-400">
-              <Shuffle size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">3. Scrambler</p>
-              <p className="text-xs text-slate-300 leading-tight">Randomizes the robot's facing direction.</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <div className="flex-shrink-0 w-8 h-8 bg-slate-950 rounded border border-purple-500/30 flex items-center justify-center text-purple-400">
-              <Magnet size={14} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-200 uppercase">4. Magnet</p>
-              <p className="text-xs text-slate-300 leading-tight">Pulls all adjacent robots (including diagonals) onto the magnet tile.</p>
-            </div>
-          </div>
+          <HazardInfoItem
+            icon={<MoveRight size={14} />}
+            iconBorderColor="border-rose-500/30"
+            iconTextColor="text-rose-400"
+            title="1. Pusher"
+            description="Shoves the robot 1 tile in the indicated direction."
+          />
+          <HazardInfoItem
+            icon={<RefreshCw size={14} />}
+            iconBorderColor="border-fuchsia-500/30"
+            iconTextColor="text-fuchsia-400"
+            title="2. Rotator"
+            description="Re-orients the robot 90 degrees Clockwise or Counter-Clockwise."
+          />
+          <HazardInfoItem
+            icon={<Shuffle size={14} />}
+            iconBorderColor="border-orange-500/30"
+            iconTextColor="text-orange-400"
+            title="3. Scrambler"
+            description="Randomizes the robot's facing direction."
+          />
+          <HazardInfoItem
+            icon={<Magnet size={14} />}
+            iconBorderColor="border-purple-500/30"
+            iconTextColor="text-purple-400"
+            title="4. Magnet"
+            description="Pulls all adjacent robots (including diagonals) onto the magnet tile."
+          />
         </div>
       </section>
     </div>
