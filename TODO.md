@@ -48,3 +48,4 @@
 - [x] Improve phase execution commands display mobile responsiveness
 - [x] Improve Hazard intel font color contrast and size (increase)
 - [x] Make notifications display mobile responsive
+- [ ] Improve PWA offline capabilities by enhancing service worker caching.

@@ -6,6 +6,7 @@ import {
   Route,
 } from "react-router-dom";
 import { Toaster } from "sonner";
+import { Info } from "lucide-react"; // Import Info icon
 
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
@@ -22,6 +23,7 @@ import AboutPage from "./components/AboutPage";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
+import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
@@ -69,6 +71,7 @@ const AppRoutesContent: React.FC = () => {
 export default function RootApp() {
   const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [showPWAInfoModal, setShowPWAInfoModal] = useState(false); // New state for info modal
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -106,36 +109,34 @@ export default function RootApp() {
     setShowInstallBanner(false);
   };
 
-  const handleDismissInstallBanner = () => {
-    setShowInstallBanner(false);
-    setDeferredPrompt(null); // Allow it to be re-triggered if conditions met again
-  };
-
+  // Removed handleDismissInstallBanner as it's no longer needed with simplified UI
+  // Instead, the banner disappears after user interaction with the native prompt
 
   return (
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
         {showInstallBanner && (
-          <div className="p-2 bg-blue-600 text-white flex flex-col sm:flex-row items-center sm:justify-between z-50 relative">
-            <span className="text-sm sm:text-base text-center sm:text-left">Install Robits for a better experience!</span>
-            <div className="flex flex-col sm:flex-row mt-2 sm:mt-0 gap-2 w-full sm:w-auto">
+          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-center sm:justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+            <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider">Install Robits PWA</span>
+            <div className="flex items-center gap-2">
               <button
                 onClick={handleInstallClick}
-                className="w-full sm:w-auto px-3 py-1 rounded bg-white text-blue-600 font-bold"
+                className="px-4 py-2 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition-all transform hover:scale-105 active:scale-95 neon-glow-cyan text-xs sm:text-sm"
               >
-                Install
+                INSTALL
               </button>
               <button
-                onClick={handleDismissInstallBanner}
-                className="w-full sm:w-auto px-3 py-1 rounded bg-transparent border border-white text-white"
+                onClick={() => setShowPWAInfoModal(true)}
+                className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
               >
-                No Thanks
+                <Info size={20} />
               </button>
             </div>
           </div>
         )}
         <AppRoutesContent />
+        <PWAInfoModal isOpen={showPWAInfoModal} onClose={() => setShowPWAInfoModal(false)} />
       </Router>
     </AuthProvider>
   );
