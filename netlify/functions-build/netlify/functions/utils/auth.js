@@ -1,38 +1,40 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.verifyNeonToken = void 0;
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const jwks_rsa_1 = __importDefault(require("jwks-rsa"));
-const client = (0, jwks_rsa_1.default)({
-    jwksUri: process.env.NEON_AUTH_JWKS_URL || "",
-});
-function getKey(header, callback) {
-    client.getSigningKey(header.kid, function (err, key) {
-        if (err) {
-            callback(err, null);
-            return;
-        }
-        const signingKey = key?.getPublicKey();
-        callback(null, signingKey);
-    });
+const jose_1 = require("jose");
+const jwksUrlStr = process.env.NEON_AUTH_JWKS_URL;
+if (!jwksUrlStr) {
+    console.error("NEON_AUTH_JWKS_URL environment variable is not set!");
+}
+// Initialize JWKS function only if URL is present to avoid runtime errors on module load if config is missing
+let JWKS = null;
+try {
+    if (jwksUrlStr) {
+        JWKS = (0, jose_1.createRemoteJWKSet)(new URL(jwksUrlStr));
+    }
+}
+catch (e) {
+    console.error("Invalid NEON_AUTH_JWKS_URL:", e);
 }
 /**
- * Verifies the Neon Auth JWT token.
+ * Verifies the Neon Auth JWT token using 'jose'.
+ * Supports EdDSA (Ed25519) keys used by Neon/BetterAuth.
  * @param token The Bearer token string.
  * @returns Promise resolving to the decoded token payload if valid.
  */
-const verifyNeonToken = (token) => {
-    return new Promise((resolve, reject) => {
-        jsonwebtoken_1.default.verify(token, getKey, {}, (err, decoded) => {
-            if (err) {
-                return reject(err);
-            }
-            // Map sub to userId for compatibility/clarity
-            resolve({ ...decoded, userId: decoded.sub });
+const verifyNeonToken = async (token) => {
+    if (!JWKS) {
+        throw new Error("Server configuration error: JWKS URL is missing or invalid.");
+    }
+    try {
+        const { payload } = await (0, jose_1.jwtVerify)(token, JWKS, {
+            clockTolerance: 3600 // Allow 1 hour of clock skew
         });
-    });
+        return { ...payload, userId: payload.sub };
+    }
+    catch (err) {
+        console.error("Token verification failed (jose):", err);
+        throw err;
+    }
 };
 exports.verifyNeonToken = verifyNeonToken;

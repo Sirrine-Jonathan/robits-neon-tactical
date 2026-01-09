@@ -34,28 +34,19 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
-const neon_http_1 = require("drizzle-orm/neon-http");
-const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
 const types_1 = require("../../types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const auth_1 = require("./utils/auth");
+const db_1 = require("./utils/db");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
             statusCode: 405,
             body: JSON.stringify({ message: "Method Not Allowed" }),
             headers: { "Content-Type": "application/json" },
-        };
-    }
-    const dbUrl = process.env.NETLIFY_DATABASE_URL;
-    if (!dbUrl) {
-        console.error("NETLIFY_DATABASE_URL is not set.");
-        return {
-            statusCode: 500,
-            body: JSON.stringify({ message: "Server configuration error: Database URL missing." }),
         };
     }
     // 1. Authentication
@@ -87,8 +78,7 @@ const handler = async (event) => {
         };
     }
     try {
-        const sql = (0, serverless_1.neon)(dbUrl);
-        const db = (0, neon_http_1.drizzle)(sql);
+        const db = (0, db_1.getDbClient)();
         const isTest = event.queryStringParameters?.test === "true";
         // 2. Generate Board
         const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);

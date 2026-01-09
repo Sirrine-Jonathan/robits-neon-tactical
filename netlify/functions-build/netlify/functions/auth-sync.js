@@ -34,11 +34,10 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
-const neon_http_1 = require("drizzle-orm/neon-http");
-const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const db_1 = require("./utils/db");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -46,10 +45,6 @@ const handler = async (event) => {
             body: JSON.stringify({ message: "Method Not Allowed" }),
             headers: { "Content-Type": "application/json" },
         };
-    }
-    const dbUrl = process.env.NETLIFY_DATABASE_URL;
-    if (!dbUrl) {
-        return { statusCode: 500, body: JSON.stringify({ message: "DB Config Error" }) };
     }
     // 1. Verify Token
     const authHeader = event.headers.authorization || event.headers.Authorization;
@@ -63,12 +58,11 @@ const handler = async (event) => {
     }
     catch (e) {
         console.error("Token verification failed:", e);
-        return { statusCode: 401, body: JSON.stringify({ message: "Invalid token" }) };
+        return { statusCode: 401, body: JSON.stringify({ message: "Invalid token", error: e.message || e }) };
     }
-    const { sub: userId, email, name, picture } = userClaims;
-    const sql = (0, serverless_1.neon)(dbUrl);
-    const db = (0, neon_http_1.drizzle)(sql);
+    const { sub: userId, email, name } = userClaims;
     try {
+        const db = (0, db_1.getDbClient)();
         // 2. Check if user exists
         const existingUser = await db.select().from(schema.users).where((0, drizzle_orm_1.eq)(schema.users.userId, userId)).limit(1);
         if (existingUser.length > 0) {

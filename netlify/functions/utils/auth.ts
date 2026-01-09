@@ -38,7 +38,7 @@ export const verifyNeonToken = async (token: string): Promise<VerifiedUser> => {
       const { payload } = await jwtVerify(token, JWKS, {
           clockTolerance: 3600 // Allow 1 hour of clock skew
       });
-      return { ...payload, userId: payload.sub } as VerifiedUser;
+      return { ...payload, userId: payload.sub } as unknown as VerifiedUser;
   } catch (err) {
       console.error("Token verification failed (jose):", err);
       throw err;

@@ -34,18 +34,12 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
-const neon_http_1 = require("drizzle-orm/neon-http");
-const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const types_1 = require("../../types");
 const gameEngine_1 = require("./gameEngine");
 const auth_1 = require("./utils/auth");
-if (!process.env.NETLIFY_DATABASE_URL) {
-    throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
-const db = (0, neon_http_1.drizzle)(sql, { schema });
+const db_1 = require("./utils/db");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
@@ -76,35 +70,36 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
-    // Extract gameId from path parameters
-    const pathParts = event.path.split('/');
-    const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
-    let gameId;
-    if (gameIdParam === 'arcade') {
-        // Find active singleplayer game for this user
-        const activeGame = await db.query.games.findFirst({
-            where: (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))
-        });
-        if (!activeGame) {
+    try {
+        const db = (0, db_1.getDbClient)();
+        // Extract gameId from path parameters
+        const pathParts = event.path.split('/');
+        const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
+        let gameId;
+        if (gameIdParam === 'arcade') {
+            // Find active singleplayer game for this user
+            const activeGame = await db.query.games.findFirst({
+                where: (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))
+            });
+            if (!activeGame) {
+                return {
+                    statusCode: 404,
+                    body: JSON.stringify({ message: "No active arcade game found." }),
+                    headers: { "Content-Type": "application/json" },
+                };
+            }
+            gameId = activeGame.gameId;
+        }
+        else {
+            gameId = parseInt(gameIdParam);
+        }
+        if (isNaN(gameId)) {
             return {
-                statusCode: 404,
-                body: JSON.stringify({ message: "No active arcade game found." }),
+                statusCode: 400,
+                body: JSON.stringify({ message: "Invalid Game ID provided." }),
                 headers: { "Content-Type": "application/json" },
             };
         }
-        gameId = activeGame.gameId;
-    }
-    else {
-        gameId = parseInt(gameIdParam);
-    }
-    if (isNaN(gameId)) {
-        return {
-            statusCode: 400,
-            body: JSON.stringify({ message: "Invalid Game ID provided." }),
-            headers: { "Content-Type": "application/json" },
-        };
-    }
-    try {
         // 2. Fetch game details
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
         if (!game) {

@@ -34,8 +34,6 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
-const neon_http_1 = require("drizzle-orm/neon-http");
-const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
@@ -43,11 +41,7 @@ const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
 const types_1 = require("../../types");
 const nameGenerator_1 = require("./utils/nameGenerator");
-if (!process.env.NETLIFY_DATABASE_URL) {
-    throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
-const db = (0, neon_http_1.drizzle)(sql, { schema });
+const db_1 = require("./utils/db");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -68,6 +62,7 @@ const handler = async (event) => {
         return { statusCode: 401, body: "Invalid token" };
     }
     try {
+        const db = (0, db_1.getDbClient)();
         // Find existing active arcade game
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
         if (!game) {

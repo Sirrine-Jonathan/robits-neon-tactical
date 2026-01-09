@@ -34,22 +34,15 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
-const neon_http_1 = require("drizzle-orm/neon-http");
-const serverless_1 = require("@neondatabase/serverless");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
-if (!process.env.NETLIFY_DATABASE_URL) {
-    throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = (0, serverless_1.neon)(process.env.NETLIFY_DATABASE_URL);
-const db = (0, neon_http_1.drizzle)(sql, { schema });
+const db_1 = require("./utils/db");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
             statusCode: 405,
             body: JSON.stringify({ message: "Method Not Allowed" }),
-            headers: { "Content-Type": "application/json" },
         };
     }
     // 1. Authentication
@@ -73,6 +66,7 @@ const handler = async (event) => {
         };
     }
     try {
+        const db = (0, db_1.getDbClient)();
         const query = event.queryStringParameters?.q;
         if (!query || query.length < 2) {
             return {

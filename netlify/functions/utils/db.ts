@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
+import * as schema from "../../../db/schema";
 
 export const getDatabaseUrl = () => {
     let dbUrl = process.env.NETLIFY_DATABASE_URL;
@@ -28,5 +29,5 @@ export const getDatabaseUrl = () => {
 export const getDbClient = () => {
     const url = getDatabaseUrl();
     const sql = neon(url);
-    return drizzle(sql);
+    return drizzle(sql, { schema });
 };
