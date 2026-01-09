@@ -1,4 +1,4 @@
-# TODO
+# TODO - For each task, ensure mobile responsiveness is taken into account and that `npm run check` passes.
 
 # Communication - read each and decide for yourself what needs to be done first as some require the completion of others. Mark each complete as you finish it
 
