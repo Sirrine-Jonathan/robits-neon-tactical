@@ -1,17 +1,8 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
-import jwt from "jsonwebtoken";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
-
-const JWT_SECRET = process.env.JWT_SECRET;
+import { verifyNeonToken } from "./utils/auth";
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -24,18 +15,18 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
-  let userId: number;
+  let userId: string;
 
   try {
-    if (!JWT_SECRET) throw new Error("JWT Secret missing");
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
   } catch (error) {
     return { statusCode: 401, body: "Invalid token" };
   }
 
   try {
-    const arcadeGameId = userId * -1;
+    const db = getDbClient();
+    const arcadeGameId = parseInt(userId.replace(/\D/g, '').substring(0, 8)) * -1; // Construct unique-ish ID from UUID digits
 
     // 1. Wipe everything related to this specific arcade ID
     await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, arcadeGameId));

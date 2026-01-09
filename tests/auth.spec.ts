@@ -46,6 +46,34 @@ test.describe("Authentication Flow", () => {
       // Verify we are redirected to login
       await expect(page).toHaveURL(/\/login/);
     });
+
+    await test.step("Cleanup Test User", async () => {
+        // Log back in to get a fresh token for deletion
+        await page.getByLabel("Email Address").fill(email);
+        await page.getByLabel("Password").fill(password);
+        await page.getByRole("button", { name: "Log In" }).click();
+        await expect(page).toHaveURL(/\/lobby/);
+
+        // Execute delete request from the browser context where the token is stored/available
+        const deleteResponse = await page.evaluate(async () => {
+            const token = localStorage.getItem('authToken');
+            if (!token) return { ok: false, message: "No token found" };
+            
+            const response = await fetch('/.netlify/functions/test-delete-user', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            return { ok: response.ok, status: response.status, message: await response.text() };
+        });
+
+        if (!deleteResponse.ok) {
+            console.error("Failed to delete test user:", deleteResponse);
+        } else {
+            console.log("Test user deleted successfully.");
+        }
+    });
   });
 
   test("should reject login with invalid credentials", async ({ page }) => {

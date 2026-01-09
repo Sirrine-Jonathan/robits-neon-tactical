@@ -1,20 +1,14 @@
 import { schedule } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq, and, notInArray, like } from "drizzle-orm";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { eq, and, like } from "drizzle-orm";
+import { getDbClient } from "./utils/db";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
   console.log("Running turn timeout check...");
   
   try {
+    const db = getDbClient();
     const now = new Date();
     const activeGames = await db.query.games.findMany({
       where: eq(schema.games.status, "active"),

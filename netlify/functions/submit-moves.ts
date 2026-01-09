@@ -1,18 +1,11 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../types";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { getDbClient } from "./utils/db";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -49,6 +42,7 @@ export const handler: Handler = async (event) => {
   }
 
   try {
+    const db = getDbClient();
     const { gameId, turnNumber, moves } = JSON.parse(event.body || "{}");
 
     if (!gameId || turnNumber === undefined || !Array.isArray(moves)) {

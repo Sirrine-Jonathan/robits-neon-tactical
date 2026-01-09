@@ -1,15 +1,8 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -17,7 +10,7 @@ export const handler: Handler = async (event) => {
   }
 
   // Auth optional? No, typically authenticated users view it.
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return { statusCode: 401, body: "Unauthorized" };
   }
@@ -38,6 +31,7 @@ export const handler: Handler = async (event) => {
   }
 
   try {
+    const db = getDbClient();
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (!game) {
       return { statusCode: 404, body: JSON.stringify({ message: "Game not found" }) };

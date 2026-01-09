@@ -1,6 +1,4 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
@@ -8,12 +6,7 @@ import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
 import { generateGameName } from "./utils/nameGenerator";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -38,6 +31,7 @@ export const handler: Handler = async (event) => {
   }
 
   try {
+    const db = getDbClient();
     // Find the existing active arcade game to "reset" (or cancel and create new)
     const existingGame = (await db.select().from(schema.games).where(
         and(

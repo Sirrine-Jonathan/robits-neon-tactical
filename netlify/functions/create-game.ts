@@ -1,12 +1,11 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
 import { RobotState, Team, Direction } from "../../types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -14,15 +13,6 @@ export const handler: Handler = async (event) => {
       statusCode: 405,
       body: JSON.stringify({ message: "Method Not Allowed" }),
       headers: { "Content-Type": "application/json" },
-    };
-  }
-
-  const dbUrl = process.env.NETLIFY_DATABASE_URL;
-  if (!dbUrl) {
-    console.error("NETLIFY_DATABASE_URL is not set.");
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ message: "Server configuration error: Database URL missing." }),
     };
   }
 
@@ -57,8 +47,7 @@ export const handler: Handler = async (event) => {
   }
 
   try {
-    const sql = neon(dbUrl);
-    const db = drizzle(sql);
+    const db = getDbClient();
 
     const isTest = event.queryStringParameters?.test === "true";
 

@@ -1,15 +1,8 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema }); // Pass schema to drizzle
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -53,6 +46,8 @@ export const handler: Handler = async (event) => {
   }
 
   try {
+    const db = getDbClient();
+
     // 1.5 Auto-terminate games older than 3 days
     const threeDaysAgo = new Date();
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);

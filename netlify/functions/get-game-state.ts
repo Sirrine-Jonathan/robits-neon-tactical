@@ -1,17 +1,10 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
-import { BattleState, RobotState, Direction, Team, Hazard, Position } from "../../types"; 
+import { BattleState, RobotState, Team } from "../../types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -46,42 +39,44 @@ export const handler: Handler = async (event) => {
     };
   }
 
-  // Extract gameId from path parameters
-  const pathParts = event.path.split('/');
-  const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
-
-  let gameId: number;
-  if (gameIdParam === 'arcade') {
-      // Find active singleplayer game for this user
-      const activeGame = await db.query.games.findFirst({
-        where: and(
-            eq(schema.games.ownerId, userId),
-            eq(schema.games.isSingleplayer, true),
-            eq(schema.games.status, 'active')
-        )
-      });
-      
-      if (!activeGame) {
-           return {
-            statusCode: 404,
-            body: JSON.stringify({ message: "No active arcade game found." }),
-            headers: { "Content-Type": "application/json" },
-          };
-      }
-      gameId = activeGame.gameId;
-  } else {
-      gameId = parseInt(gameIdParam);
-  }
-
-  if (isNaN(gameId)) {
-    return {
-      statusCode: 400,
-      body: JSON.stringify({ message: "Invalid Game ID provided." }),
-      headers: { "Content-Type": "application/json" },
-    };
-  }
-
   try {
+    const db = getDbClient();
+
+    // Extract gameId from path parameters
+    const pathParts = event.path.split('/');
+    const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
+
+    let gameId: number;
+    if (gameIdParam === 'arcade') {
+        // Find active singleplayer game for this user
+        const activeGame = await db.query.games.findFirst({
+          where: and(
+              eq(schema.games.ownerId, userId),
+              eq(schema.games.isSingleplayer, true),
+              eq(schema.games.status, 'active')
+          )
+        });
+        
+        if (!activeGame) {
+             return {
+              statusCode: 404,
+              body: JSON.stringify({ message: "No active arcade game found." }),
+              headers: { "Content-Type": "application/json" },
+            };
+        }
+        gameId = activeGame.gameId;
+    } else {
+        gameId = parseInt(gameIdParam);
+    }
+
+    if (isNaN(gameId)) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ message: "Invalid Game ID provided." }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
+
     // 2. Fetch game details
     let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
 

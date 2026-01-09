@@ -112,5 +112,26 @@ test.describe("Multiplayer Game Flow", () => {
         
         console.log("Multiplayer turn executed successfully!");
     });
+
+    await test.step("Cleanup Users", async () => {
+        const cleanupUser = async (page: any, label: string) => {
+            console.log(`Cleaning up ${label}...`);
+            const result = await page.evaluate(async () => {
+                 const token = localStorage.getItem('authToken');
+                 if (!token) return { ok: false, message: "No token" };
+                 const res = await fetch('/.netlify/functions/test-delete-user', {
+                     method: 'POST',
+                     headers: { 'Authorization': `Bearer ${token}` }
+                 });
+                 return { ok: res.ok, msg: await res.text() };
+            });
+            if (result.ok) console.log(`${label} deleted.`);
+            else console.error(`Failed to delete ${label}:`, result.msg);
+        };
+
+        // Host is likely still logged in or we can use their context
+        await cleanupUser(hostPage, "Host");
+        await cleanupUser(guestPage, "Guest");
+    });
   });
 });

@@ -1,10 +1,8 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
-import { generateGameName } from "./utils/nameGenerator"; // Reuse name generator for usernames if needed?
+import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -13,11 +11,6 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({ message: "Method Not Allowed" }),
       headers: { "Content-Type": "application/json" },
     };
-  }
-
-  const dbUrl = process.env.NETLIFY_DATABASE_URL;
-  if (!dbUrl) {
-    return { statusCode: 500, body: JSON.stringify({ message: "DB Config Error" }) };
   }
 
   // 1. Verify Token
@@ -35,12 +28,11 @@ export const handler: Handler = async (event) => {
     return { statusCode: 401, body: JSON.stringify({ message: "Invalid token", error: e.message || e }) };
   }
 
-  const { sub: userId, email, name, picture } = userClaims;
-
-  const sql = neon(dbUrl);
-  const db = drizzle(sql);
+  const { sub: userId, email, name } = userClaims;
 
   try {
+    const db = getDbClient();
+
     // 2. Check if user exists
     const existingUser = await db.select().from(schema.users).where(eq(schema.users.userId, userId)).limit(1);
 

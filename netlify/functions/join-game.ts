@@ -1,17 +1,10 @@
 import type { Handler } from "@netlify/functions";
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { RobotState, Team, Direction } from "../../types"; // Import RobotState etc. from root types.ts
 import { GRID_SIZE } from "../../constants"; // Import GRID_SIZE
-
-if (!process.env.NETLIFY_DATABASE_URL) {
-  throw new Error("NETLIFY_DATABASE_URL environment variable is not set.");
-}
-const sql = neon(process.env.NETLIFY_DATABASE_URL);
-const db = drizzle(sql, { schema });
+import { getDbClient } from "./utils/db";
 
 // Max players allowed in a game (increased to 4)
 const MAX_PLAYERS = 4;
@@ -52,6 +45,7 @@ export const handler: Handler = async (event) => {
   }
 
   try {
+    const db = getDbClient();
     const { gameId } = JSON.parse(event.body || "{}");
 
     if (!gameId) {
