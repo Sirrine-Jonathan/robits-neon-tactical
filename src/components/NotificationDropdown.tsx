@@ -125,7 +125,7 @@ const NotificationDropdown: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 mx-auto mt-2 w-full max-w-sm sm:w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute left-0 right-0 mx-auto mt-2 w-[calc(100%-2rem)] max-w-lg sm:w-80 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Notifications
