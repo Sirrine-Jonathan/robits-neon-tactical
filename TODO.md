@@ -48,4 +48,5 @@
 - [x] Improve phase execution commands display mobile responsiveness
 - [x] Improve Hazard intel font color contrast and size (increase)
 - [x] Make notifications display mobile responsive
-- [ ] Improve PWA offline capabilities by enhancing service worker caching.
+- [x] Improve PWA offline capabilities by enhancing service worker caching.
+- [ ] Without altering how the game works, ensure documentation accurately teaches all aspects of the game. Seems like execution order of turn based hazards is not explained. Also, ensure it's explained that the execution order of each player is in the order of who locked in their turns first. We should clearly indicate who's moves will be executed first by reordering the players in the ScoreDisplay as their moves are locked in. In doing this, we lose the fact that the client user is always on the left, so we need another clear way to indicate to the user which piece is theirs. Currently they rely on knowing their username and connecting that to the player piece icon (also there is a color coordination which helps). We can make it easier for them by further heighlighting their piece. Possibly via a gold border/highlight of some sort.
