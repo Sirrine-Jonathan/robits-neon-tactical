@@ -126,3 +126,28 @@ export const notifications = pgTable("notifications", {
   isRead: boolean("is_read").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * The `defect_reports` table stores user-submitted bug reports.
+ */
+export const defectReports = pgTable("defect_reports", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").references(() => users.userId), // Nullable for anonymous reports
+  description: text("description").notNull(),
+  stepsToReproduce: text("steps_to_reproduce"),
+  gameId: integer("game_id").references(() => games.gameId), // Optional context
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  status: varchar("status", { length: 50 }).default("open").notNull(),
+});
+
+/**
+ * The `feedback` table stores user survey responses.
+ */
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").references(() => users.userId), // Nullable for anonymous feedback
+  rating: integer("rating").notNull(), // 1-5 star rating
+  comment: text("comment"),
+  surveyId: varchar("survey_id", { length: 50 }).notNull(), // e.g., "post_first_game"
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -6,7 +6,7 @@ import {
   Route,
 } from "react-router-dom";
 import { Toaster } from "sonner";
-import { Info } from "lucide-react"; // Import Info icon
+import { Info, X } from "lucide-react"; // Import Info and X icons
 
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
@@ -24,6 +24,8 @@ import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
+import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
+import AdminDashboard from "./components/Admin/AdminDashboard";
 
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
@@ -56,6 +58,11 @@ const AppRoutesContent: React.FC = () => {
             <Route path="/profile/:username" element={<ProfilePage />} />
           </Route>
 
+          {/* Admin Routes */}
+          <Route element={<ProtectedAdminRoute />}>
+            <Route path="/admin/*" element={<AdminDashboard />} />
+          </Route>
+
           {/* Root Route */}
           <Route
             path="/"
@@ -77,7 +84,11 @@ export default function RootApp() {
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e);
-      setShowInstallBanner(true);
+      
+      const dismissedUntil = localStorage.getItem('pwa_install_dismissed_until');
+      if (!dismissedUntil || Date.now() > parseInt(dismissedUntil)) {
+        setShowInstallBanner(true);
+      }
       console.log('beforeinstallprompt event fired!');
     };
 
@@ -109,16 +120,20 @@ export default function RootApp() {
     setShowInstallBanner(false);
   };
 
-  // Removed handleDismissInstallBanner as it's no longer needed with simplified UI
-  // Instead, the banner disappears after user interaction with the native prompt
+  const handleDismissInstallBanner = () => {
+    setShowInstallBanner(false);
+    // Dismiss for 7 days
+    const nextWeek = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    localStorage.setItem('pwa_install_dismissed_until', nextWeek.toString());
+  };
 
   return (
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
         {showInstallBanner && (
-          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-center sm:justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
-            <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider">Install Robits PWA</span>
+          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+            <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
             <div className="flex items-center gap-2">
               <button
                 onClick={handleInstallClick}
@@ -129,8 +144,16 @@ export default function RootApp() {
               <button
                 onClick={() => setShowPWAInfoModal(true)}
                 className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                title="PWA Info"
               >
                 <Info size={20} />
+              </button>
+              <button
+                onClick={handleDismissInstallBanner}
+                className="p-2 rounded-full bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors ml-2"
+                aria-label="Dismiss"
+              >
+                <X size={20} />
               </button>
             </div>
           </div>

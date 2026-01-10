@@ -2,6 +2,7 @@ import React from "react";
 import { Cpu, Users, Zap, Shield, Target, Info } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
+import FeedbackButton from "./FeedbackButton";
 
 // --- MainMenu UI Component ---
 export const MainMenuUI: React.FC<{
@@ -107,13 +108,16 @@ export const MainMenuUI: React.FC<{
           INITIALIZE ARCADE MODE
         </button>
 
-        <a
-          href="/about"
-          className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
-        >
-          <Info size={14} className="group-hover:animate-pulse" />
-          Access Tactical Manual
-        </a>
+        <div className="flex items-center gap-8">
+            <a
+            href="/about"
+            className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
+            >
+            <Info size={14} className="group-hover:animate-pulse" />
+            Access Tactical Manual
+            </a>
+            <FeedbackButton variant="footer" />
+        </div>
       </div>
     </div>
   );

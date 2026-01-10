@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.notifications = exports.turnResults = exports.gameMoves = exports.gamePlayers = exports.games = exports.users = void 0;
+exports.feedback = exports.defectReports = exports.notifications = exports.turnResults = exports.gameMoves = exports.gamePlayers = exports.games = exports.users = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
 /**
  * The `users` table stores user profile information linked to Neon Auth.
@@ -97,5 +97,28 @@ exports.notifications = (0, pg_core_1.pgTable)("notifications", {
     // JSON string for related data (e.g., { gameId: 123 })
     payload: (0, pg_core_1.text)("payload"),
     isRead: (0, pg_core_1.boolean)("is_read").default(false).notNull(),
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+/**
+ * The `defect_reports` table stores user-submitted bug reports.
+ */
+exports.defectReports = (0, pg_core_1.pgTable)("defect_reports", {
+    id: (0, pg_core_1.serial)("id").primaryKey(),
+    userId: (0, pg_core_1.text)("user_id").references(() => exports.users.userId), // Nullable for anonymous reports
+    description: (0, pg_core_1.text)("description").notNull(),
+    stepsToReproduce: (0, pg_core_1.text)("steps_to_reproduce"),
+    gameId: (0, pg_core_1.integer)("game_id").references(() => exports.games.gameId), // Optional context
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("open").notNull(),
+});
+/**
+ * The `feedback` table stores user survey responses.
+ */
+exports.feedback = (0, pg_core_1.pgTable)("feedback", {
+    id: (0, pg_core_1.serial)("id").primaryKey(),
+    userId: (0, pg_core_1.text)("user_id").references(() => exports.users.userId), // Nullable for anonymous feedback
+    rating: (0, pg_core_1.integer)("rating").notNull(), // 1-5 star rating
+    comment: (0, pg_core_1.text)("comment"),
+    surveyId: (0, pg_core_1.varchar)("survey_id", { length: 50 }).notNull(), // e.g., "post_first_game"
     createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

@@ -153,6 +153,22 @@ const GameArena: React.FC = () => {
     navigate('/');
   };
 
+class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: any}> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, error };
+  }
+  render() {
+    if (this.state.hasError) {
+      return <div className="text-red-500 bg-white p-4">CRASH: {this.state.error?.message} {JSON.stringify(this.state.error?.stack)}</div>;
+    }
+    return this.props.children;
+  }
+}
+
   // --- 3. Render Priority ---
   // If we have a scenario, render it IMMEDIATELY and skip all other logic
   if (scenario) {
@@ -166,6 +182,7 @@ const GameArena: React.FC = () => {
       
       return (
         <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
+          <ErrorBoundary>
           <BattleArena 
             onQuit={handleQuit} 
             onTerminate={handleTerminate}
@@ -177,6 +194,7 @@ const GameArena: React.FC = () => {
             isMultiplayer={false}
             onReset={() => {}}
           />
+          </ErrorBoundary>
         </div>
       );
   }

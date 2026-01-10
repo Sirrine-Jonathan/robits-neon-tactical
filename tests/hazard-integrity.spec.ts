@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Hazard Integrity (Scenario-Based)", () => {
   const setupScenario = async (page: any, name: string) => {
-    await page.goto(`/arcade?scenario=${name}`);
+    await page.goto(`/arcade?scenario=${name}&test=true`);
     // Wait for neural link initialization to complete
     await page.waitForSelector('[data-neural-link="ready"]', {
       timeout: 20000,

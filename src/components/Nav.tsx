@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Home, Users, User, LogOut, Cpu } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
+import FeedbackButton from "./FeedbackButton";
 
 const Nav: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
@@ -58,6 +59,7 @@ const Nav: React.FC = () => {
       </div>
 
       <div className="flex gap-1">
+        <FeedbackButton label="REPORT" />
         {isAuthenticated ? (
           <>
             <NotificationDropdown />

@@ -15,7 +15,6 @@ import {
   DIRECTIONS,
   isSamePos,
   PLAYER_MAX_COMMANDS,
-  BOT_MAX_COMMANDS,
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
 } from "../../constants.ts";
@@ -57,6 +56,8 @@ import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { processRobotMove, applyEndOfTurnRules } from "../game/rules";
 import { pushToDataLayer } from "../utils/gtm";
+import FeedbackButton from "./FeedbackButton.tsx";
+import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
@@ -94,7 +95,7 @@ const BattleArena: React.FC<{
   onReset,
   onTerminate,
 }) => {
-  const { token, logout, user } = useAuth();
+  const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [showQuitConfirm, setShowQuitConfirm] = useState(false); // State for quit confirmation modal
@@ -104,6 +105,7 @@ const BattleArena: React.FC<{
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);
+  const [showSurvey, setShowSurvey] = useState(false);
 
   // Toast for lock status
   const prevLockStatusRef = React.useRef<any[]>([]);
@@ -259,13 +261,24 @@ const BattleArena: React.FC<{
         }
       }
 
-      if (["SHOCK", "CONVEYOR", "SLICK", "WARP", "ROTATOR", "PUSHER", "MAGNET", "SCRAMBLER"].includes(snapshot.commandType)) {
+      if (
+        [
+          "SHOCK",
+          "CONVEYOR",
+          "SLICK",
+          "WARP",
+          "ROTATOR",
+          "PUSHER",
+          "MAGNET",
+          "SCRAMBLER",
+        ].includes(snapshot.commandType)
+      ) {
         pushToDataLayer({
-          event: 'hazard_encountered',
+          event: "hazard_encountered",
           hazard_type: snapshot.commandType,
           robot_id: snapshot.activePlayerId,
           gameId: gameId || "arcade",
-          turnNumber: battle?.turnCount
+          turnNumber: battle?.turnCount,
         });
       }
 
@@ -287,7 +300,11 @@ const BattleArena: React.FC<{
           coins: snapshot.coins,
         };
       });
-      await new Promise((r) => setTimeout(r, MOVE_ANIMATION_DELAY));
+      const isTest =
+        new URLSearchParams(window.location.search).get("test") === "true";
+      await new Promise((r) =>
+        setTimeout(r, isTest ? 100 : MOVE_ANIMATION_DELAY)
+      );
     }
 
     setIsReplaying(false);
@@ -394,11 +411,11 @@ const BattleArena: React.FC<{
     const turnData = history?.find((h) => h.turnNumber === turnNum);
     if (turnData) {
       setCurrentViewTurn(turnNum);
-      
+
       pushToDataLayer({
-        event: 'archive_turn_viewed',
+        event: "archive_turn_viewed",
         turnNumber: turnNum,
-        gameId: gameId || "unknown"
+        gameId: gameId || "unknown",
       });
 
       // Set programmed moves for replay
@@ -506,10 +523,10 @@ const BattleArena: React.FC<{
         const data = await response.json();
         setCommandQueue([]);
         pushToDataLayer({
-          event: 'turn_submitted',
+          event: "turn_submitted",
           gameId: gameId || "unknown",
           turnNumber: battle.turnCount,
-          game_mode: 'multiplayer'
+          game_mode: "multiplayer",
         });
         if (isMultiplayer) {
           toast.success("Moves locked in. Waiting for opponents.");
@@ -529,10 +546,10 @@ const BattleArena: React.FC<{
     };
     setLastProgrammedMoves(progMoves);
     pushToDataLayer({
-      event: 'turn_submitted',
+      event: "turn_submitted",
       gameId: gameId || "arcade",
       turnNumber: battle.turnCount,
-      game_mode: 'arcade'
+      game_mode: "arcade",
     });
     setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
 
@@ -672,8 +689,49 @@ const BattleArena: React.FC<{
         gameId: gameId || "arcade",
         turnCount: battle?.turnCount,
       });
+
+      // Survey Logic
+      const checkSurvey = async () => {
+        const surveyId = "post_first_game";
+        const localDone = localStorage.getItem(`survey_completed_${surveyId}`);
+        if (localDone) return;
+
+        // Delay slightly to let the "WINS!" screen appear first
+        setTimeout(async () => {
+          if (isAuthenticated) {
+            try {
+              const res = await fetch(
+                `${API_BASE_URL}/check-survey-status?surveyId=${surveyId}`,
+                {
+                  headers: { Authorization: `Bearer ${token}` },
+                }
+              );
+              if (res.ok) {
+                const data = await res.json();
+                if (!data.completed) {
+                  setShowSurvey(true);
+                }
+              }
+            } catch (e) {
+              console.error("Survey check failed", e);
+            }
+          } else {
+            // Guest: Show if not done locally
+            setShowSurvey(true);
+          }
+        }, 1500);
+      };
+      checkSurvey();
     }
-  }, [isGameOver, winningRobot, isMultiplayer, gameId, battle?.turnCount]);
+  }, [
+    isGameOver,
+    winningRobot,
+    isMultiplayer,
+    gameId,
+    battle?.turnCount,
+    isAuthenticated,
+    token,
+  ]);
 
   const resetGame = () => {
     if (isMultiplayer) navigate("/lobby");
@@ -1024,7 +1082,10 @@ const BattleArena: React.FC<{
                       <button
                         onClick={() => {
                           setShowMobileIntel(true);
-                          pushToDataLayer({ event: 'hazard_intel_viewed', location: 'mobile_modal' });
+                          pushToDataLayer({
+                            event: "hazard_intel_viewed",
+                            location: "mobile_modal",
+                          });
                         }}
                         aria-label="Intel"
                         className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
@@ -1333,7 +1394,10 @@ const BattleArena: React.FC<{
                         navigate("/lobby");
                       }
                     } else {
-                      pushToDataLayer({ event: 'game_rebooted', game_mode: 'arcade' });
+                      pushToDataLayer({
+                        event: "game_rebooted",
+                        game_mode: "arcade",
+                      });
                       resetGame();
                     }
                   }}
@@ -1368,7 +1432,12 @@ const BattleArena: React.FC<{
                 href="/about"
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => pushToDataLayer({ event: 'manual_opened', location: 'sidebar' })}
+                onClick={() =>
+                  pushToDataLayer({
+                    event: "manual_opened",
+                    location: "sidebar",
+                  })
+                }
                 className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
               >
                 <div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors">
@@ -1376,6 +1445,7 @@ const BattleArena: React.FC<{
                 </div>
                 BATTLE MANUAL
               </a>
+              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
             </div>
           </div>
 
@@ -1456,6 +1526,11 @@ const BattleArena: React.FC<{
       {showAd && (
         <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />
       )}
+      <PostGameSurveyModal
+        isOpen={showSurvey}
+        onClose={() => setShowSurvey(false)}
+        surveyId="post_first_game"
+      />
     </div>
   );
 };
