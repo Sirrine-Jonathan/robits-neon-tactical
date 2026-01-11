@@ -1,14 +1,16 @@
 import React from "react";
-import { Cpu, Users, Zap, Shield, Target, Info } from "lucide-react";
+import { Cpu, Users, Zap, Shield, Target, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
+import { useAuth } from "../contexts/AuthContext";
 
 // --- MainMenu UI Component ---
 export const MainMenuUI: React.FC<{
   isAuthenticated: boolean;
 }> = ({ isAuthenticated }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
@@ -108,7 +110,7 @@ export const MainMenuUI: React.FC<{
           INITIALIZE ARCADE MODE
         </button>
 
-        <div className="flex items-center gap-8">
+        <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8">
             <a
             href="/about"
             className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
@@ -117,6 +119,15 @@ export const MainMenuUI: React.FC<{
             Access Tactical Manual
             </a>
             <FeedbackButton variant="footer" />
+            {user?.username === "Enirrisky" && (
+              <button
+                onClick={() => navigate("/admin")}
+                className="flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors uppercase text-xs font-black tracking-widest group"
+              >
+                <ShieldAlert size={14} className="group-hover:animate-pulse" />
+                Admin Command
+              </button>
+            )}
         </div>
       </div>
     </div>
