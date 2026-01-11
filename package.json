@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "build-functions": "tsc --project tsconfig.functions.json",
     "db:push": "drizzle-kit push",
-    "test": "cross-env CI=true playwright test",
+    "db:cleanup-users": "npx tsx scripts/cleanup-test-users.ts",
+    "test": "run-s --continue-on-error test:e2e db:cleanup-users",
+    "test:e2e": "cross-env CI=true playwright test",
     "test:ui": "playwright test --ui",
     "test:unit": "vitest run",
     "check": "run-s build build-functions test:unit test"
