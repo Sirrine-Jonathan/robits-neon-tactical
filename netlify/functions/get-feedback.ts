@@ -29,8 +29,25 @@ export const handler: Handler = async (event) => {
 
     const db = getDbClient();
     
-    // Check if user is admin (Enirrisky)
-    const user = await db.select().from(schema.users).where(eq(schema.users.userId, userId)).limit(1);
+    // Check if user is admin (Enirrisky) with retry
+    let user;
+    let retries = 3;
+    while (retries > 0) {
+        try {
+            user = await db.select().from(schema.users).where(eq(schema.users.userId, userId)).limit(1);
+            break;
+        } catch (e: any) {
+            console.error(`Attempt ${4 - retries} failed:`, e.message);
+            if (retries === 1) throw e;
+            if (e.message.includes('ConnectTimeoutError') || e.message.includes('fetch failed') || e.code === 'ECONNRESET') {
+                console.log(`DB connection failed, retrying...`);
+                retries--;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            } else {
+                throw e;
+            }
+        }
+    }
 
     if (!user || user.length === 0 || user[0].username !== "Enirrisky") {
       return {

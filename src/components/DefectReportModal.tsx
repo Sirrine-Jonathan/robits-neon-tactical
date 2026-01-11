@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Bug, Send } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
 import { useAuth } from '../contexts/AuthContext';
@@ -58,8 +59,8 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="relative max-w-md w-full bg-slate-900 border border-red-500/30 rounded-xl overflow-hidden shadow-2xl animate-in zoom-in duration-200">
         <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950/50">
           <div className="flex items-center gap-2 text-red-400">
@@ -122,6 +123,8 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 };
 
 export default DefectReportModal;

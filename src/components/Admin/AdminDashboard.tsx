@@ -29,6 +29,7 @@ const AdminDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'defects' | 'feedback'>('defects');
   const [defects, setDefects] = useState<DefectReport[]>([]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [userCount, setUserCount] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchData = async () => {
@@ -38,19 +39,24 @@ const AdminDashboard: React.FC = () => {
 
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [defectsRes, feedbackRes] = await Promise.all([
+      const [defectsRes, feedbackRes, statsRes] = await Promise.all([
         fetch('/.netlify/functions/get-defects', { headers }),
-        fetch('/.netlify/functions/get-feedback', { headers })
+        fetch('/.netlify/functions/get-feedback', { headers }),
+        fetch('/.netlify/functions/get-admin-stats', { headers })
       ]);
 
       if (!defectsRes.ok) throw new Error("Failed to fetch defects");
       if (!feedbackRes.ok) throw new Error("Failed to fetch feedback");
+      // Stats might fail non-critically, but let's log it
+      if (!statsRes.ok) console.warn("Failed to fetch admin stats");
 
       const defectsData = await defectsRes.json();
       const feedbackData = await feedbackRes.json();
+      const statsData = statsRes.ok ? await statsRes.json() : { totalUsers: 0 };
 
       setDefects(defectsData);
       setFeedback(feedbackData);
+      setUserCount(statsData.totalUsers);
     } catch (error) {
       console.error("Admin fetch error:", error);
       toast.error("Failed to load admin data");
@@ -83,9 +89,16 @@ const AdminDashboard: React.FC = () => {
               <h1 className="text-4xl font-black font-orbitron text-red-500 uppercase tracking-widest">
                 Admin Command
               </h1>
-              <p className="text-slate-500 uppercase tracking-widest text-sm">
-                Restricted Access: Level 5 // Enirrisky
-              </p>
+              <div className="flex items-center gap-3 text-sm">
+                <p className="text-slate-500 uppercase tracking-widest">
+                  Restricted Access: Level 5 // Enirrisky
+                </p>
+                {userCount !== null && (
+                    <span className="bg-slate-800 text-cyan-400 px-2 py-0.5 rounded font-mono font-bold border border-cyan-500/30">
+                        USERS: {userCount}
+                    </span>
+                )}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-4">
