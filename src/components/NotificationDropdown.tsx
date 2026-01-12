@@ -167,9 +167,9 @@ const NotificationDropdown: React.FC = () => {
                 >
                   <button
                     onClick={(e) => dismissNotification(e, n.id)}
-                    className="absolute top-2 right-2 p-1 text-slate-600 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all opacity-0 group-hover:opacity-100"
+                    className="absolute top-2 right-2 p-1 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all z-10"
                   >
-                    <X size={12} />
+                    <X size={14} />
                   </button>
 
                   <div className="flex justify-between items-start mb-1 pr-4">
