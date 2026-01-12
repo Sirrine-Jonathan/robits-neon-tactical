@@ -79,8 +79,17 @@ const NotificationDropdown: React.FC = () => {
 
   const dismissNotification = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation(); // Prevent card click
+
+    // Optimistically update UI
+    const previousNotifications = [...notifications];
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setUnreadCount((prev) => {
+      const isUnread = previousNotifications.find((n) => n.id === id && !n.isRead);
+      return isUnread ? Math.max(0, prev - 1) : prev;
+    });
+
     try {
-      await fetch(`${API_BASE_URL}/dismiss-notification`, {
+      const res = await fetch(`${API_BASE_URL}/dismiss-notification`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -88,9 +97,17 @@ const NotificationDropdown: React.FC = () => {
         },
         body: JSON.stringify({ notificationId: id }),
       });
-      fetchNotifications();
+      
+      if (!res.ok) throw new Error("Failed to dismiss");
+      
+      // No need to fetchNotifications if successful, we are already up to date
     } catch (err) {
       console.error("Failed to dismiss notification", err);
+      // Revert optimistic update
+      setNotifications(previousNotifications);
+      setUnreadCount(
+          previousNotifications.filter((n) => !n.isRead).length
+      );
     }
   };
 
