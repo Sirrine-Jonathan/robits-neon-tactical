@@ -123,13 +123,22 @@ export const generateBoardElements = (isTest: boolean = false) => {
     }
 
     // Warps
-    for (let i = 0; i < 3; i++) {
+    // We want between 2 and 3 pairs of warps (4 to 6 total nodes).
+    const warpPairs = Math.floor(Math.random() * 2) + 2; // Random int: 2 or 3
+    let warpsAdded = 0;
+    let warpAttempts = 0;
+
+    while (warpsAdded < warpPairs && warpAttempts < 200) {
       const p1 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
       const p2 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
-      if (!occupied(p1) && !occupied(p2)) {
+      
+      // Ensure distinct positions and not occupied
+      if (!isSamePos(p1, p2) && !occupied(p1) && !occupied(p2)) {
         hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
         hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
+        warpsAdded++;
       }
+      warpAttempts++;
     }
 
     // 4. Fill remaining empty spots with random hazards
