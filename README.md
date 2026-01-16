@@ -26,6 +26,8 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
 *   **Authentication:** Custom JWT auth via Netlify Functions
 *   **Deployment:** Netlify
 
+See [ENVIRONMENT_WORKFLOW.md](./ENVIRONMENT_WORKFLOW.md) for details on managing Dev/Prod environments and database migrations.
+
 ## 🚀 Running Locally
 
 1.  **Clone the repository:**
