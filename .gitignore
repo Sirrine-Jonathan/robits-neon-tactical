@@ -30,5 +30,6 @@ playwright-report
 test-results
 .env
 .env.prod
+.env.dev
 
 playwright-report/
