@@ -51,7 +51,7 @@ import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
-import { Accordion } from "./Accordion";
+import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { processRobotMove, applyEndOfTurnRules } from "../game/rules";

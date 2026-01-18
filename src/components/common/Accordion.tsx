@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { pushToDataLayer } from "../utils/gtm";
+import { pushToDataLayer } from "../../utils/gtm";
 
 interface AccordionProps {
   title: string;
@@ -25,8 +25,8 @@ export const Accordion: React.FC<AccordionProps> = ({
           setIsOpen(nextState);
           if (nextState) {
             pushToDataLayer({
-              event: 'accordion_opened',
-              title: title
+              event: "accordion_opened",
+              title: title,
             });
           }
         }}
