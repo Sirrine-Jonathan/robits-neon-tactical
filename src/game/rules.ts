@@ -341,6 +341,7 @@ export function resolveMagnets(
   onSnapshot: SnapshotCallback
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
+  const magnets = hazards.filter((h) => h.type === "MAGNET");
 
   // Helper to collect coins
   const collectForRobot = (robot: RobotState) => {
@@ -360,7 +361,6 @@ export function resolveMagnets(
     }
   };
 
-  const magnets = hazards.filter((h) => h.type === "MAGNET");
   magnets.forEach((magnet) => {
     allRobots.forEach((robot) => {
       const dx = magnet.pos.x - robot.position.x;
