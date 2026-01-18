@@ -11,7 +11,7 @@ interface Game {
   name?: string;
   status: string;
   currentTurn: number;
-  players: number; // Count of players
+  playersCount: number; // Count of players from API
   createdAt: string;
 }
 
