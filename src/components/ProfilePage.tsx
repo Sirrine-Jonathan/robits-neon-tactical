@@ -15,12 +15,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
-
-interface Game {
-  gameId: number;
-  status: string;
-  currentTurn: number;
-}
+import GameCard, { GameCardData } from "./GameCard";
 
 interface PlayerRanking {
   username: string;
@@ -50,7 +45,7 @@ const ProfilePage: React.FC = () => {
   const isOwnProfile = !routeUsername || (user && user.username === routeUsername);
   const targetUsername = isOwnProfile ? user?.username : routeUsername;
 
-  const [myGames, setMyGames] = useState<Game[]>([]);
+  const [myGames, setMyGames] = useState<GameCardData[]>([]);
   const [history, setHistory] = useState<HistoryGame[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [joinedAt, setJoinedAt] = useState<string | null>(null);
@@ -256,31 +251,14 @@ const ProfilePage: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="grid gap-3">
                   {myGames.map((game) => (
-                    <button
+                    <GameCard
                       key={game.gameId}
-                      onClick={() => navigate(`/game/${game.gameId}`)}
-                      className="w-full flex items-center justify-between p-3 bg-slate-900 border border-slate-800 rounded-lg hover:border-fuchsia-500/50 transition-all group"
-                    >
-                      <div className="flex items-center gap-4 text-left">
-                        <div className="w-10 h-10 rounded bg-slate-950 flex items-center justify-center text-fuchsia-500 font-black border border-slate-800 group-hover:border-fuchsia-500/30 transition-colors">
-                          #{game.gameId}
-                        </div>
-                        <div>
-                          <div className="text-sm font-bold text-slate-200">
-                            {game.status === 'waiting' ? 'WAITING FOR PLAYERS' : 'TACTICAL ARENA'}
-                          </div>
-                          <div className="text-[10px] text-slate-500 uppercase font-bold">
-                            Turn {game.currentTurn} • {game.status}
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight
-                        className="text-slate-700 group-hover:text-fuchsia-500 transition-colors"
-                        size={20}
-                      />
-                    </button>
+                      game={game}
+                      isJoined={true}
+                      onAction={() => navigate(`/game/${game.gameId}`)}
+                    />
                   ))}
                 </div>
               )}
