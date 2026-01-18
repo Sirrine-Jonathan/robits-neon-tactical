@@ -13,6 +13,8 @@ interface Game {
   currentTurn: number;
   playersCount: number; // Count of players from API
   createdAt: string;
+  lastTurnAt?: string;
+  hostName?: string;
 }
 
 const Lobby: React.FC = () => {
@@ -173,14 +175,24 @@ const Lobby: React.FC = () => {
                   {myGames.map((game) => (
                     <div
                       key={game.gameId}
-                      className="bg-slate-900 border border-fuchsia-500/30 p-4 rounded-lg flex justify-between items-center hover:border-fuchsia-500 transition-colors shadow-[0_0_15px_rgba(217,70,239,0.1)]"
+                      className="bg-slate-900 border border-fuchsia-500/30 p-4 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-fuchsia-500 transition-colors shadow-[0_0_15px_rgba(217,70,239,0.1)]"
                     >
-                      <div>
-                        <div className="font-bold text-fuchsia-100 text-lg uppercase tracking-tight">
-                          {game.name || `Match #${game.gameId}`}
+                      <div className="flex-grow">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="font-bold text-fuchsia-100 text-lg uppercase tracking-tight">
+                            {game.name || `Match #${game.gameId}`}
+                          </div>
+                          {game.hostName && (
+                            <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700">
+                              HOST: {game.hostName}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-xs text-slate-400 uppercase tracking-wider font-bold">
-                          Turn {game.currentTurn} •{" "}
+                        <div className="text-xs text-slate-400 uppercase tracking-wider font-bold flex flex-wrap gap-x-3 gap-y-1">
+                          <span>Turn {game.currentTurn}</span>
+                          <span className="text-slate-600">•</span>
+                          <span>{game.playersCount}/4 Ops</span>
+                          <span className="text-slate-600">•</span>
                           <span
                             className={
                               game.status === "active"
@@ -190,11 +202,19 @@ const Lobby: React.FC = () => {
                           >
                             {game.status}
                           </span>
+                          {game.lastTurnAt && (
+                            <>
+                              <span className="text-slate-600">•</span>
+                              <span title={new Date(game.lastTurnAt).toLocaleString()}>
+                                Last Act: {new Date(game.lastTurnAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                       <button
                         onClick={() => navigate(`/game/${game.gameId}`)}
-                        className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-6 py-2 rounded font-black transition-all transform active:scale-95"
+                        className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-6 py-2 rounded font-black transition-all transform active:scale-95 w-full md:w-auto"
                       >
                         RE-ENTER
                       </button>
