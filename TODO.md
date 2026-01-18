@@ -13,3 +13,6 @@
 - [x] When viewing games in the lobby, players will want to see how many players of the allotted amount have joined the game.
 - [x] Let's get at least 4 warps spawning for every board. There are definately enough empty tiles that we can fit some more warps, no more than 6, though.
 - [x] use useTransition to animate the hiding of the 'Tactical Planning' section during the execution phase.
+- [ ] The notifications dropdown appears below the cards in the "Stats & Details" section when on the profile page. The notification dropdown should appear above all elements
+- [ ] Search the project for usages of the native javascript functions alert, and confirm. We should be using a custom modal for these so that they match the look and feel of the game/app (see src\components\common\Modal.tsx).
+- [ ] There looks to be a placeholder for a user profile pic or something by "Active Operator" in the profile section. I'd like to update that to be a custimization section for the player's ship/robot that would be used in the game. They should be able to choose options for 3 attributes, color, shape, and symbol. The section they choose should be used within the game AND throughout the UI wherever this player is displayed. This will require changes to the database. This is a large task so, it should be done an a feature branch off of 'dev'.
