@@ -168,7 +168,7 @@ export const handler: Handler = async (event) => {
         
         if (turnExecuted) {
              const notificationValues = allPlayers
-                 .filter(p => p.userId !== null)
+                 .filter(p => p.userId !== null && p.userId !== userId)
                  .map(p => ({
                      userId: p.userId!,
                      type: "turn_execution",

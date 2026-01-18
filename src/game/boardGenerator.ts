@@ -93,7 +93,13 @@ export const generateBoardElements = (isTest: boolean = false) => {
       }
     };
 
-    addHazards("COIN_SPAWNER", 12, () => ({ interval: Math.random() > 0.5 ? 5 : 7 }));
+    addHazards("COIN_SPAWNER", 12, () => {
+      const interval = Math.random() > 0.5 ? 5 : 7;
+      return { 
+          interval: interval,
+          spawnOffset: Math.floor(Math.random() * interval) 
+      };
+    });
     addHazards("EXPRESS_CONVEYOR", 8, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("CONVEYOR", 10, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));

@@ -104,30 +104,29 @@ const GameRoom: React.FC = () => {
     };
   }, [gameId, isAuthenticated, navigate, token, gameStatus]);
 
-  const handleJoinGame = async () => {
-      try {
-          const response = await fetch(`${API_BASE_URL}/join-game`, {
-              method: 'POST',
-              headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${token}`
-              },
-              body: JSON.stringify({ gameId: parseInt(gameId!) })
-          });
-          if (response.ok) {
-              toast.success("Joined game!");
-              setPublicGameInfo(null); // Clear public info to trigger re-fetch of full state
-              window.location.reload(); // Simple reload to get full state or re-trigger useEffect
-          } else {
-              const err = await response.json();
-              toast.error(err.message);
-          }
-      } catch (e) {
-          toast.error("Failed to join.");
-      }
+  const handleLeaveGame = async () => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/leave-game`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ gameId: parseInt(gameId!) })
+        });
+        if (response.ok) {
+            toast.success("You have left the game.");
+            navigate('/lobby');
+        } else {
+            const err = await response.json();
+            toast.error(err.message);
+        }
+    } catch (e) {
+        toast.error("Failed to leave the game.");
+    }
   };
 
-  const handleQuitGame = () => {
+  const handleBackToLobby = () => {
     // In multiplayer, quitting might involve marking player as disconnected
     // For now, simply navigate back to lobby
     navigate('/lobby');
@@ -359,7 +358,7 @@ const GameRoom: React.FC = () => {
                   INITIALIZE BATTLE
                 </button>
                 <button
-                  onClick={handleQuitGame}
+                  onClick={handleBackToLobby}
                   className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest py-2"
                 >
                   Return to Lobby
@@ -381,9 +380,14 @@ const GameRoom: React.FC = () => {
           </div>
           
           {!isHost && (
-            <button onClick={handleQuitGame} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
-                Leave Room
-            </button>
+            <div className="flex flex-col gap-3 border-t border-slate-800 pt-6">
+                <button onClick={handleLeaveGame} className="w-full bg-red-900/50 hover:bg-red-800/50 text-red-400 font-bold py-3 rounded border border-red-500/30 transition-all uppercase tracking-widest text-xs">
+                    Leave Game
+                </button>
+                <button onClick={handleBackToLobby} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
+                    Back to Lobby
+                </button>
+            </div>
           )}
         </div>
         <Modal
@@ -449,8 +453,8 @@ const GameRoom: React.FC = () => {
 
   return (
     <BattleArena 
-        onQuit={handleQuitGame} 
-        onTerminate={handleQuitGame}
+        onQuit={handleBackToLobby} 
+        onTerminate={handleBackToLobby}
         battle={gameState}
         setBattle={setGameState}
         isMultiplayer={true} 
