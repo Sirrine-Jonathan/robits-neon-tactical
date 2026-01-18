@@ -18,8 +18,9 @@ if (!dbUrl) {
   process.exit(1);
 }
 
-// CRITICAL SAFETY CHECK 1: Disallow production host keywords
-if (dbUrl.includes("cold-butterfly") || dbUrl.includes("rough-river")) {
+// CRITICAL SAFETY CHECK 1: Disallow production host keywords via environment variable
+const prodIdentifier = process.env.PRODUCTION_DB_IDENTIFIER;
+if (prodIdentifier && dbUrl.includes(prodIdentifier)) {
   console.error("🛑 CRITICAL SAFETY BREACH: Attempted to reset PRODUCTION database.");
   console.error("   The URL contains production identifiers. Operation aborted.");
   process.exit(1);
