@@ -106,6 +106,7 @@ const BattleArena: React.FC<{
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);
   const [showSurvey, setShowSurvey] = useState(false);
+  const [isPending, startTransition] = React.useTransition();
 
   // Toast for lock status
   const prevLockStatusRef = React.useRef<any[]>([]);
@@ -496,7 +497,9 @@ const BattleArena: React.FC<{
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
     if (isMultiplayer) {
-      setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
+      startTransition(() => {
+        setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
+      });
       try {
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
@@ -532,10 +535,14 @@ const BattleArena: React.FC<{
           toast.success("Moves locked in. Waiting for opponents.");
         }
         if (!data.turnExecuted) {
-          setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
+          startTransition(() => {
+            setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any }));
+          });
         }
       } catch (err: any) {
-        setBattle((p) => ({ ...p!, phase: "PROGRAMMING" }));
+        startTransition(() => {
+          setBattle((p) => ({ ...p!, phase: "PROGRAMMING" }));
+        });
         alert(err.message);
       }
       return;
@@ -551,7 +558,9 @@ const BattleArena: React.FC<{
       turnNumber: battle.turnCount,
       game_mode: "arcade",
     });
-    setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
+    startTransition(() => {
+      setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
+    });
 
     let pRobot = { ...battle.playerRobot };
     let enemies = [...battle.enemies];
@@ -1484,6 +1493,7 @@ const BattleArena: React.FC<{
         isGameOver={isGameOver}
         lockedMoves={lockedMoves}
         isMultiplayer={isMultiplayer}
+        isPending={isPending}
       />
 
       {/* Quit Confirmation Modal */}

@@ -11,12 +11,14 @@ export function ProgramCommands({
   isGameOver,
   lockedMoves,
   isMultiplayer,
+  isPending,
 }) {
   const displayQueue = lockedMoves || commandQueue;
-  const isLocked = isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT");
+  const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
 
   // On mobile, we hide the planning panel during execution to give more room for the board animations
-  const isExecuting = battle.phase === "EXECUTION" || battle.phase === "ENVIRONMENT";
+  // We also hide it when isPending is true to start the animation immediately
+  const isExecuting = battle.phase === "EXECUTION" || battle.phase === "ENVIRONMENT" || isPending;
 
   return (
     <div 
@@ -31,7 +33,7 @@ export function ProgramCommands({
         <div className="flex justify-between items-center mb-2 px-1">
           <div className="text-[10px] font-black text-cyan-400 uppercase tracking-[0.2em] flex items-center gap-2">
             {isLocked && (
-              <span className="text-fuchsia-500 animate-pulse">COMMANDS LOCKED //</span>
+              <span className="text-fuchsia-500 animate-pulse">{isPending ? "INITIALIZING..." : "COMMANDS LOCKED //"}</span>
             )}
             Tactical Planning: Turn {battle.turnCount}
           </div>
@@ -141,7 +143,7 @@ export function ProgramCommands({
               }
               className="w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
             >
-              {isLocked ? "LOCKED" : "EXECUTE"}
+              {isPending ? "PROCESSING..." : (isLocked ? "LOCKED" : "EXECUTE")}
             </button>
           </div>
         </div>
