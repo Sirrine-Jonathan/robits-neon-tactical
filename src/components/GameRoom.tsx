@@ -8,6 +8,7 @@ import { BattleState } from '../../types';
 import { API_BASE_URL } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
+import Modal from './common/Modal';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -26,6 +27,7 @@ const GameRoom: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
+  const [showTerminateModal, setShowTerminateModal] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
@@ -159,11 +161,12 @@ const GameRoom: React.FC = () => {
     }
   };
 
-  const handleTerminateGame = async () => {
-    if (!window.confirm("Are you sure you want to terminate this match? This will cancel the game for everyone.")) {
-        return;
-    }
-    
+  const handleTerminateGame = () => {
+    setShowTerminateModal(true);
+  };
+
+  const confirmTerminate = async () => {
+    setShowTerminateModal(false);
     setIsLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/terminate-game`, {
@@ -383,6 +386,31 @@ const GameRoom: React.FC = () => {
             </button>
           )}
         </div>
+        <Modal
+          isOpen={showTerminateModal}
+          onClose={() => setShowTerminateModal(false)}
+          title={<span className="text-red-500 font-black uppercase">Terminate Session?</span>}
+        >
+          <div className="p-6 text-center space-y-4">
+            <p className="text-slate-300 text-sm">
+              Are you sure you want to terminate this match? This will cancel the game for everyone and cannot be undone.
+            </p>
+            <div className="flex gap-2 justify-center">
+              <button
+                onClick={() => setShowTerminateModal(false)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded font-bold uppercase text-xs"
+              >
+                Abort
+              </button>
+              <button
+                onClick={confirmTerminate}
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded font-bold uppercase text-xs"
+              >
+                Confirm Termination
+              </button>
+            </div>
+          </div>
+        </Modal>
       </div>
     );
   }
