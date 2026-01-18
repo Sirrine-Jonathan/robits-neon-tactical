@@ -5,23 +5,13 @@ import { useAuth } from "../contexts/AuthContext";
 import { Play, Plus, RefreshCw, Users } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import Nav from "./Nav";
-
-interface Game {
-  gameId: number;
-  name?: string;
-  status: string;
-  currentTurn: number;
-  playersCount: number; // Count of players from API
-  createdAt: string;
-  lastTurnAt?: string;
-  hostName?: string;
-}
+import GameCard, { GameCardData } from "./GameCard";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
-  const [availableGames, setAvailableGames] = useState<Game[]>([]);
-  const [myGames, setMyGames] = useState<Game[]>([]);
+  const [availableGames, setAvailableGames] = useState<GameCardData[]>([]);
+  const [myGames, setMyGames] = useState<GameCardData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -173,52 +163,12 @@ const Lobby: React.FC = () => {
                 </h2>
                 <div className="grid gap-3">
                   {myGames.map((game) => (
-                    <div
+                    <GameCard
                       key={game.gameId}
-                      className="bg-slate-900 border border-fuchsia-500/30 p-4 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-fuchsia-500 transition-colors shadow-[0_0_15px_rgba(217,70,239,0.1)]"
-                    >
-                      <div className="flex-grow">
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="font-bold text-fuchsia-100 text-lg uppercase tracking-tight">
-                            {game.name || `Match #${game.gameId}`}
-                          </div>
-                          {game.hostName && (
-                            <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700">
-                              HOST: {game.hostName}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-400 uppercase tracking-wider font-bold flex flex-wrap gap-x-3 gap-y-1">
-                          <span>Turn {game.currentTurn}</span>
-                          <span className="text-slate-600">•</span>
-                          <span>{game.playersCount}/4 Ops</span>
-                          <span className="text-slate-600">•</span>
-                          <span
-                            className={
-                              game.status === "active"
-                                ? "text-emerald-400"
-                                : "text-yellow-400"
-                            }
-                          >
-                            {game.status}
-                          </span>
-                          {game.lastTurnAt && (
-                            <>
-                              <span className="text-slate-600">•</span>
-                              <span title={new Date(game.lastTurnAt).toLocaleString()}>
-                                Last Act: {new Date(game.lastTurnAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => navigate(`/game/${game.gameId}`)}
-                        className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white px-6 py-2 rounded font-black transition-all transform active:scale-95 w-full md:w-auto"
-                      >
-                        RE-ENTER
-                      </button>
-                    </div>
+                      game={game}
+                      isJoined={true}
+                      onAction={() => navigate(`/game/${game.gameId}`)}
+                    />
                   ))}
                 </div>
               </div>
@@ -237,25 +187,12 @@ const Lobby: React.FC = () => {
               ) : (
                 <div className="grid gap-3">
                   {availableGames.map((game) => (
-                    <div
+                    <GameCard
                       key={game.gameId}
-                      className="bg-slate-900 border border-slate-800 p-4 rounded-lg flex justify-between items-center hover:border-cyan-500/50 transition-colors"
-                    >
-                      <div>
-                        <div className="font-bold text-cyan-100 text-lg uppercase tracking-tight">
-                          {game.name || `Match #${game.gameId}`}
-                        </div>
-                        <div className="text-xs text-slate-400 uppercase tracking-wider font-bold">
-                          {game.playersCount}/4 Operators • Waiting
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleJoinGame(game.gameId)}
-                        className="bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white px-6 py-2 rounded font-black transition-all transform active:scale-95"
-                      >
-                        JOIN
-                      </button>
-                    </div>
+                      game={game}
+                      isJoined={false}
+                      onAction={() => handleJoinGame(game.gameId)}
+                    />
                   ))}
                 </div>
               )}
