@@ -20,8 +20,11 @@ export function ProgramCommands({
 
   return (
     <div 
-      className={`w-full max-w-7xl transition-all duration-500 ease-in-out overflow-hidden
-        ${isExecuting ? "max-h-0 opacity-0 mt-0 pointer-events-none md:max-h-[500px] md:opacity-100 md:mt-2 md:pointer-events-auto" : "max-h-[500px] opacity-100 mt-2"}
+      className={`w-full max-w-7xl transition-all duration-500 ease-in-out flex-shrink-0
+        ${isExecuting 
+          ? "max-h-0 opacity-0 mt-0 pointer-events-none overflow-hidden md:max-h-none md:opacity-100 md:mt-2 md:pointer-events-auto md:overflow-visible" 
+          : "max-h-[500px] opacity-100 mt-2 overflow-hidden md:max-h-none md:overflow-visible"
+        }
       `}
     >
       <div className="bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
