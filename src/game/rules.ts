@@ -107,7 +107,15 @@ export function processRobotMove(
   // Initial Move Collection
   collectCoin();
 
-  resolveInstantHazards(robot, gameState, onSnapshot);
+  let moveDir: Direction | undefined;
+  const dx = nextPos.x - prevPos.x;
+  const dy = nextPos.y - prevPos.y;
+  if (dx === 1 && dy === 0) moveDir = Direction.EAST;
+  else if (dx === -1 && dy === 0) moveDir = Direction.WEST;
+  else if (dy === 1 && dx === 0) moveDir = Direction.SOUTH;
+  else if (dy === -1 && dx === 0) moveDir = Direction.NORTH;
+
+  resolveInstantHazards(robot, gameState, onSnapshot, moveDir);
 
   // 4. Instant Shock
   const shock = hazards.find(
@@ -152,7 +160,8 @@ export function resolveInstantHazards(
     isTest?: boolean;
     turnCount: number;
   },
-  onSnapshot: SnapshotCallback
+  onSnapshot: SnapshotCallback,
+  incomingDirection?: Direction
 ) {
   const { walls, hazards, allRobots, coins, isTest, turnCount } = gameState;
 
@@ -176,6 +185,7 @@ export function resolveInstantHazards(
     return false;
   };
 
+  let currentMomentum = incomingDirection;
   let loopCount = 0;
   while (loopCount < GRID_SIZE * 2) {
     let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
@@ -242,6 +252,7 @@ export function resolveInstantHazards(
             onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
             checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
             collectCoin();
+            currentMomentum = currentDir;
           } else {
             // If collision or wall, stop conveyor movement
             if (!isSamePos(originalPos, robot.position)) {
@@ -253,7 +264,10 @@ export function resolveInstantHazards(
         }
       } else if (hazard.type === "SLICK") {
         const originalPos = { ...robot.position };
-        const delta = DIRECTIONS[robot.facing];
+        // Use momentum if available, otherwise fallback to facing
+        const slideDir =
+          currentMomentum !== undefined ? currentMomentum : robot.facing;
+        const delta = DIRECTIONS[slideDir];
         const sTarget = {
           x: robot.position.x + delta.dx,
           y: robot.position.y + delta.dy,
@@ -271,6 +285,7 @@ export function resolveInstantHazards(
           onSnapshot(`Oil Slide`, robot.id, "SLICK");
           checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
           collectCoin();
+          currentMomentum = slideDir;
         }
       } else if (hazard.type === "WARP") {
         const availableWarps = hazards.filter(
@@ -288,6 +303,7 @@ export function resolveInstantHazards(
           onSnapshot(`Teleported`, robot.id, "WARP");
           checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
           collectCoin();
+          currentMomentum = undefined;
           if (!isSamePos(originalPos, robot.position)) {
             changedStateThisIteration = true;
             // After a warp, we consider this recursive instant hazard resolution complete.
@@ -373,11 +389,6 @@ export function resolveMagnets(
           robot.position = { ...magnet.pos };
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
           collectForRobot(robot);
-          resolveInstantHazards(
-            robot,
-            { ...gameState, allRobots, turnCount },
-            onSnapshot
-          );
         }
       }
     });
@@ -458,7 +469,8 @@ export function applyEndOfTurnRules(
         resolveInstantHazards(
           robot,
           { ...gameState, allRobots: robots },
-          onSnapshot
+          onSnapshot,
+          h.dir // Pass pusher direction
         );
       }
     }
