@@ -81,6 +81,9 @@ const handler = async (event) => {
                     userId: true,
                     username: true,
                     createdAt: true,
+                    robotColor: true,
+                    robotShape: true,
+                    robotSymbol: true,
                 },
             });
             if (!targetUserProfile) {
@@ -99,6 +102,9 @@ const handler = async (event) => {
                     userId: true,
                     username: true,
                     createdAt: true,
+                    robotColor: true,
+                    robotShape: true,
+                    robotSymbol: true,
                 },
             });
             if (!targetUserProfile) {
@@ -120,6 +126,9 @@ const handler = async (event) => {
                 body: JSON.stringify({
                     joinedAt: targetUserProfile.createdAt,
                     username: targetUserProfile.username,
+                    robotColor: targetUserProfile.robotColor,
+                    robotShape: targetUserProfile.robotShape,
+                    robotSymbol: targetUserProfile.robotSymbol,
                     stats: {
                         totalGames: 0,
                         gamesWon: 0,
@@ -144,13 +153,7 @@ const handler = async (event) => {
         const historyData = [];
         // Singleplayer stats
         const singleplayerCompleted = singleplayerGames.filter(g => g.status === 'completed');
-        // For singleplayer, if status is completed, the player won (usually). 
-        // Need to verify if 'completed' means win in singleplayer context. 
-        // BattleArena sets status='completed' when ANY robot gets coins.
-        // In singleplayer, if player gets coins -> win. If bot gets coins -> loss?
-        // We need to check who won in singleplayer too.
         let singleplayerWon = 0;
-        let singleplayerLost = 0; // or total played
         // Helper to calculate wins
         const calculateWins = async (gamesToCheck, isSingleplayer) => {
             const gameIds = gamesToCheck.map(g => g.gameId);
@@ -185,13 +188,10 @@ const handler = async (event) => {
                     ...p,
                     rank: index + 1
                 }));
-                // In singleplayer, user is PLAYER_1 (usually userId matches).
-                // In multiplayer, userId matches.
                 const userRank = rankedPlayers.find(p => p.userId === targetUserId)?.rank;
                 if (userRank === 1) {
                     wins++;
                 }
-                // For multiplayer history, we push to list
                 if (!isSingleplayer) {
                     historyData.push({
                         gameId: game.gameId,
@@ -210,11 +210,13 @@ const handler = async (event) => {
             body: JSON.stringify({
                 joinedAt: targetUserProfile.createdAt,
                 username: targetUserProfile.username,
+                robotColor: targetUserProfile.robotColor,
+                robotShape: targetUserProfile.robotShape,
+                robotSymbol: targetUserProfile.robotSymbol,
                 stats: {
-                    totalGames: multiplayerGames.length, // Only multiplayer count in main stats?
+                    totalGames: multiplayerGames.length,
                     gamesWon,
                     activeGamesCount,
-                    // New stats
                     singleplayer: {
                         total: singleplayerGames.length,
                         won: singleplayerWon

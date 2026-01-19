@@ -63,12 +63,14 @@ const handler = async (event) => {
     }
     try {
         const db = (0, db_1.getDbClient)();
+        // Fetch user customization
+        const userProfile = await db.query.users.findFirst({
+            where: (0, drizzle_orm_1.eq)(schema.users.userId, userId),
+        });
         // Find the existing active arcade game to "reset" (or cancel and create new)
         const existingGame = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
         const isTest = event.queryStringParameters?.test === "true";
         console.log(`[ARCADE] Resetting session for User ${userId}. Test: ${isTest}`);
-        // If existing game found, terminate it (or delete it to save space, but cancelling is safer for history)
-        // Actually, 'reset' usually implies wiping clean.
         if (existingGame) {
             const gameId = existingGame.gameId;
             await db.delete(schema.turnResults).where((0, drizzle_orm_1.eq)(schema.turnResults.gameId, gameId));
@@ -76,7 +78,6 @@ const handler = async (event) => {
             await db.delete(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
             await db.delete(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId));
         }
-        // 2. Re-initialize immediately
         const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
         const boardSettings = {
             gridSize: constants_1.GRID_SIZE,
@@ -96,9 +97,18 @@ const handler = async (event) => {
         }).returning();
         const gameId = newGame[0].gameId;
         const initialRobotState = {
-            id: `player-${userId}`, team: types_1.Team.PLAYER, name: username,
-            position: { x: 0, y: 0 }, facing: types_1.Direction.SOUTH,
-            maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
+            id: `player-${userId}`,
+            team: types_1.Team.PLAYER,
+            name: userProfile?.username || username,
+            position: { x: 0, y: 0 },
+            facing: types_1.Direction.SOUTH,
+            maxHp: 100,
+            currentHp: 100,
+            coins: 0,
+            color: userProfile?.robotColor || "cyan",
+            shape: userProfile?.robotShape || "default",
+            symbol: userProfile?.robotSymbol || "default",
+            skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({
             gameId: gameId, userId, team: "PLAYER_1",

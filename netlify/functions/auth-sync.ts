@@ -56,7 +56,10 @@ export const handler: Handler = async (event) => {
                 userId: userId,
                 email: email,
                 username: finalUsername,
-                isPremiumUser: false
+                isPremiumUser: false,
+                robotColor: "cyan",
+                robotShape: "default",
+                robotSymbol: "default"
             }).returning();
 
             return {

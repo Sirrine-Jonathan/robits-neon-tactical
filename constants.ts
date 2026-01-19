@@ -29,3 +29,29 @@ export const RESET_TOKEN_EXPIRY_HOURS = 1;
 export const SALT_ROUNDS = 10;
 
 // Other constants can be added here as needed.
+
+
+
+export const ROBOT_COLORS = [
+
+  { name: 'cyan', hex: '#06b6d4' },
+
+  { name: 'fuchsia', hex: '#e879f9' },
+
+  { name: 'orange', hex: '#fb923c' },
+
+  { name: 'purple', hex: '#a855f7' },
+
+  { name: 'emerald', hex: '#10b981' },
+
+  { name: 'rose', hex: '#f43f5e' },
+
+];
+
+
+
+export const ROBOT_SHAPES = ['default', 'circle', 'square', 'triangle', 'hexagon'];
+
+
+
+export const ROBOT_SYMBOLS = ['default', 'Σ', 'Ω', 'Δ', 'α', 'Ψ', 'Φ', 'Ξ'];

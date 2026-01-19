@@ -1,4 +1,7 @@
 import { User } from "lucide-react";
+import { ROBOT_COLORS } from "../../constants";
+
+const getColorHex = (color: string) => ROBOT_COLORS.find(c => c.name === color)?.hex || color;
 
 export function FieldStatus({ battle }) {
   return (
@@ -7,16 +10,7 @@ export function FieldStatus({ battle }) {
         <span
           className="text-xs font-bold leading-none"
           style={{
-            color:
-              battle.playerRobot.color === "cyan"
-                ? "#06b6d4"
-                : battle.playerRobot.color === "fuchsia"
-                ? "#e879f9"
-                : battle.playerRobot.color === "orange"
-                ? "#fb923c"
-                : battle.playerRobot.color === "purple"
-                ? "#a855f7"
-                : battle.playerRobot.color,
+            color: getColorHex(battle.playerRobot.color),
           }}
         >
           {battle.playerRobot.name}
@@ -37,14 +31,7 @@ export function FieldStatus({ battle }) {
             data-testid={`pos-${e.id}`}
             className="text-xs font-bold uppercase leading-none"
             style={{
-              color:
-                e.color === "cyan"
-                  ? "#06b6d4"
-                  : e.color === "fuchsia"
-                  ? "#e879f9"
-                  : e.color === "orange"
-                  ? "#fb923c"
-                  : "#a855f7",
+              color: getColorHex(e.color),
             }}
           >
             {e.name}

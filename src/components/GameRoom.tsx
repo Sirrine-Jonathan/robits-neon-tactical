@@ -9,6 +9,7 @@ import { API_BASE_URL } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
+import RobotPreview from './RobotPreview';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -248,8 +249,14 @@ const GameRoom: React.FC = () => {
                 <div className="text-xs text-slate-500 uppercase font-bold">Operators:</div>
                 <div className="flex flex-wrap gap-2">
                     {publicGameInfo.players.map((p: any, i: number) => (
-                        <div key={i} className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded border border-slate-800">
-                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                        <div key={i} className="flex items-center gap-2 bg-slate-900 px-2 py-1 rounded border border-slate-800">
+                            <RobotPreview
+                                color={p.color}
+                                shape={p.shape || "default"}
+                                symbol={p.symbol || "default"}
+                                username={p.username}
+                                size="xs"
+                            />
                             <span className="text-xs font-bold text-slate-300">{p.username}</span>
                         </div>
                     ))}
@@ -294,7 +301,13 @@ const GameRoom: React.FC = () => {
             <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
-                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                <RobotPreview
+                    color={p.color}
+                    shape={p.shape || "default"}
+                    symbol={p.symbol || "default"}
+                    username={p.name}
+                    size="sm"
+                />
                 <span className="font-bold">{p.name}</span>
                 {p.role === 'PLAYER_1' && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
               </div>

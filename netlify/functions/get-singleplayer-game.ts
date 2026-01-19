@@ -32,6 +32,12 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+
+    // Fetch user customization
+    const userProfile = await db.query.users.findFirst({
+        where: eq(schema.users.userId, userId),
+    });
+
     // Find existing active arcade game
     let game = (await db.select().from(schema.games).where(
         and(
@@ -66,13 +72,15 @@ export const handler: Handler = async (event) => {
         const initialRobotState: RobotState = {
             id: `player-${userId}`,
             team: Team.PLAYER,
-            name: username,
+            name: userProfile?.username || username,
             position: { x: 0, y: 0 },
             facing: Direction.SOUTH,
             maxHp: 100,
             currentHp: 100,
             coins: 0,
-            color: "cyan",
+            color: userProfile?.robotColor || "cyan",
+            shape: userProfile?.robotShape || "default",
+            symbol: userProfile?.robotSymbol || "default",
             skipCommandFlag: false
         };
 

@@ -17,61 +17,11 @@ import {
   PLAYER_MAX_COMMANDS,
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
+  ROBOT_COLORS,
 } from "../../constants.ts";
-import { getEnemyMove } from "../../services/geminiService";
-import {
-  Coins,
-  BrickWall,
-  User,
-  Waypoints,
-  MoveRight,
-  RefreshCw,
-  RefreshCcw,
-  Triangle,
-  Cpu,
-  Zap,
-  Droplets,
-  Circle,
-  Shuffle,
-  Magnet,
-  ZoomIn,
-  ZoomOut,
-  Maximize,
-  Info,
-  Logs,
-  X,
-  LogOut,
-} from "lucide-react";
-import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { useAuth } from "../contexts/AuthContext";
-import { API_BASE_URL } from "../../constants";
-import { toast } from "sonner";
-import ScoreDisplay from "./ScoreDisplay";
-import { Log } from "./Log";
-import { ProgramCommands } from "./ProgramCommands";
-import { FieldStatus } from "./FieldStatus";
-import { BattleStatus } from "./BattleStatus";
-import { Accordion } from "./common/Accordion.tsx";
-import { HazardIntelContent } from "./HazardIntelContent";
-import AdOverlay from "./AdOverlay";
-import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../game/rules";
-import { pushToDataLayer } from "../utils/gtm";
-import FeedbackButton from "./FeedbackButton.tsx";
-import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 
 const getColorHex = (colorName: string) => {
-  switch (colorName) {
-    case "cyan":
-      return "#06b6d4";
-    case "fuchsia":
-      return "#e879f9";
-    case "orange":
-      return "#fb923c";
-    case "purple":
-      return "#a855f7";
-    default:
-      return colorName; // Fallback for hex values
-  }
+  return ROBOT_COLORS.find(c => c.name === colorName)?.hex || colorName;
 };
 
 const getContrastingTextColor = (hexcolor: string) => {
@@ -262,6 +212,7 @@ const BattleArena: React.FC<{
   const isReplayingRef = React.useRef<boolean>(false);
 
   const getRobotSymbol = (robot: RobotState) => {
+    if (robot.symbol && robot.symbol !== 'default') return robot.symbol;
     const name = robot.name.toUpperCase();
     if (name === "SIGMA") return "Σ";
     if (name === "OMEGA") return "Ω";
@@ -1284,15 +1235,9 @@ const BattleArena: React.FC<{
                               {isPlayer && (
                                 <div
                                   data-testid={`robot-${battle.playerRobot.id}`}
-                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out flex items-center justify-center"
                                   style={{
-                                    transform: `translate(-50%, -50%) rotate(${
-                                      robotVisualDegrees[
-                                        battle.playerRobot.id
-                                      ] || battle.playerRobot.facing * 90
-                                    }deg)`,
-                                    filter:
-                                      "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
+                                    transform: `translate(-50%, -50%)`,
                                   }}
                                 >
                                   <span
@@ -1300,53 +1245,27 @@ const BattleArena: React.FC<{
                                     data-position={`[${battle.playerRobot.position.x},${battle.playerRobot.position.y}]`}
                                     className="hidden"
                                   />
-                                  <div
-                                    className="w-full h-full flex items-center justify-center"
-                                    style={{
-                                      backgroundColor:
-                                        battle.playerRobot.color === "cyan"
-                                          ? "#06b6d4"
-                                          : battle.playerRobot.color ===
-                                              "fuchsia"
-                                            ? "#e879f9"
-                                            : battle.playerRobot.color ===
-                                                "orange"
-                                              ? "#fb923c"
-                                              : battle.playerRobot.color ===
-                                                  "purple"
-                                                ? "#a855f7"
-                                                : battle.playerRobot.color,
-                                      borderRadius: "50% 50% 15% 15%",
-                                      clipPath:
-                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
-                                    }}
-                                  >
-                                    <span
-                                      className="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center"
-                                      style={{
-                                        transform: `rotate(-${
-                                          robotVisualDegrees[
-                                            battle.playerRobot.id
-                                          ] || battle.playerRobot.facing * 90
-                                        }deg)`,
-                                      }}
-                                    >
-                                      {getRobotSymbol(battle.playerRobot)}
-                                    </span>
-                                  </div>
+                                  <RobotPreview
+                                    color={battle.playerRobot.color}
+                                    shape={battle.playerRobot.shape || "default"}
+                                    symbol={battle.playerRobot.symbol || "default"}
+                                    username={battle.playerRobot.name}
+                                    size="full"
+                                    direction={
+                                      (robotVisualDegrees[
+                                        battle.playerRobot.id
+                                      ] || battle.playerRobot.facing * 90) / 90
+                                    }
+                                    glow={true}
+                                  />
                                 </div>
                               )}
                               {enemyRobot && (
                                 <div
                                   data-testid={`robot-${enemyRobot.id}`}
-                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
+                                  className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out flex items-center justify-center"
                                   style={{
-                                    transform: `translate(-50%, -50%) rotate(${
-                                      robotVisualDegrees[enemyRobot.id] ||
-                                      enemyRobot.facing * 90
-                                    }deg)`,
-                                    filter:
-                                      "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
+                                    transform: `translate(-50%, -50%)`,
                                   }}
                                 >
                                   <span
@@ -1354,36 +1273,17 @@ const BattleArena: React.FC<{
                                     data-position={`[${enemyRobot.position.x},${enemyRobot.position.y}]`}
                                     className="hidden"
                                   />
-                                  <div
-                                    className={`w-full h-full flex items-center justify-center`}
-                                    style={{
-                                      backgroundColor:
-                                        enemyRobot.color === "cyan"
-                                          ? "#06b6d4"
-                                          : enemyRobot.color === "fuchsia"
-                                            ? "#e879f9"
-                                            : enemyRobot.color === "orange"
-                                              ? "#fb923c"
-                                              : enemyRobot.color === "purple"
-                                                ? "#a855f7"
-                                                : enemyRobot.color,
-                                      borderRadius: "50% 50% 15% 15%",
-                                      clipPath:
-                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
-                                    }}
-                                  >
-                                    <span
-                                      className="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center"
-                                      style={{
-                                        transform: `rotate(-${
-                                          robotVisualDegrees[enemyRobot.id] ||
-                                          enemyRobot.facing * 90
-                                        }deg)`,
-                                      }}
-                                    >
-                                      {getRobotSymbol(enemyRobot)}
-                                    </span>
-                                  </div>
+                                  <RobotPreview
+                                    color={enemyRobot.color}
+                                    shape={enemyRobot.shape || "default"}
+                                    symbol={enemyRobot.symbol || "default"}
+                                    username={enemyRobot.name}
+                                    size="full"
+                                    direction={
+                                      (robotVisualDegrees[enemyRobot.id] ||
+                                        enemyRobot.facing * 90) / 90
+                                    }
+                                  />
                                 </div>
                               )}
 

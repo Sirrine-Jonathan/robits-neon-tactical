@@ -84,6 +84,10 @@ const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
+        // Fetch user customization
+        const userProfile = await db.query.users.findFirst({
+            where: (0, drizzle_orm_1.eq)(schema.users.userId, userId),
+        });
         // 2. Check game status and player count
         const game = (await db
             .select()
@@ -138,13 +142,15 @@ const handler = async (event) => {
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: types_1.Team.PLAYER,
-            name: username, // Use username from token
+            name: userProfile?.username || username,
             position: startPositions[playerIndex],
             facing: playerFacings[playerIndex],
             maxHp: 100,
             currentHp: 100,
             coins: 0,
-            color: playerColors[playerIndex],
+            color: userProfile?.robotColor || playerColors[playerIndex],
+            shape: userProfile?.robotShape || "default",
+            symbol: userProfile?.robotSymbol || "default",
             skipCommandFlag: false,
         };
         await db.insert(schema.gamePlayers).values({

@@ -7,7 +7,8 @@ import {
   RotateCw,
   Circle,
 } from "lucide-react";
-import { BattleState, Command, CommandType } from "../../types";
+import { BattleState, Command, CommandType, RobotState } from "../../types";
+import { ROBOT_COLORS } from "../../constants";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -26,32 +27,22 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   currentCommandIndex = -1,
   completedPlayerIds = [],
 }) => {
-  const getColorHex = (color: string) => {
-    switch (color) {
-      case "cyan":
-        return "#06b6d4";
-      case "fuchsia":
-        return "#e879f9";
-      case "orange":
-        return "#fb923c";
-      case "purple":
-        return "#a855f7";
-      default:
-        return color;
-    }
+  const getColorHex = (colorName: string) => {
+    return ROBOT_COLORS.find(c => c.name === colorName)?.hex || colorName;
   };
 
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
 
-  const getRobotSymbol = (name: string) => {
-    const n = name.toUpperCase();
+  const getRobotSymbol = (robot: RobotState) => {
+    if (robot.symbol && robot.symbol !== 'default') return robot.symbol;
+    const n = robot.name.toUpperCase();
     if (n === "SIGMA") return "Σ";
     if (n === "OMEGA") return "Ω";
     if (n === "DELTA") return "Δ";
     if (n === "ALPHA") return "α";
-    return name.charAt(0).toUpperCase();
+    return robot.name.charAt(0).toUpperCase();
   };
 
   const getActiveStyles = (robotId: string, color: string) => {
@@ -199,7 +190,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
           <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-            {getRobotSymbol(battle.playerRobot.name)}
+            {getRobotSymbol(battle.playerRobot)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
             {battle.playerRobot.name}
@@ -238,7 +229,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             style={{ color: getColorHex(enemy.color) }}
           >
             <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-              {getRobotSymbol(enemy.name)}
+              {getRobotSymbol(enemy)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
               {enemy.name}

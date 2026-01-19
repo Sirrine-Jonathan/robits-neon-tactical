@@ -109,12 +109,15 @@ const handler = async (event) => {
             status: schema.games.status,
             currentTurn: schema.games.currentTurn,
             createdAt: schema.games.createdAt,
+            lastTurnAt: schema.games.lastTurnAt,
             playersCount: (0, drizzle_orm_1.count)(schema.gamePlayers.id),
+            hostName: schema.users.username,
         })
             .from(schema.games)
             .leftJoin(schema.gamePlayers, (0, drizzle_orm_1.eq)(schema.games.gameId, schema.gamePlayers.gameId))
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.games.ownerId, schema.users.userId))
             .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.eq)(schema.games.status, 'waiting'), (0, drizzle_orm_1.eq)(schema.games.status, 'active')), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, false)))
-            .groupBy(schema.games.gameId, schema.games.name, schema.games.status, schema.games.currentTurn, schema.games.createdAt);
+            .groupBy(schema.games.gameId, schema.games.name, schema.games.status, schema.games.currentTurn, schema.games.createdAt, schema.games.lastTurnAt, schema.users.username);
         // 3. Get games where current user is a participant
         const userGames = await db
             .select({ gameId: schema.gamePlayers.gameId })

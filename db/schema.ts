@@ -32,6 +32,11 @@ export const users = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+
+    // Robot Customization
+    robotColor: varchar("robot_color", { length: 50 }).default("cyan").notNull(),
+    robotShape: varchar("robot_shape", { length: 50 }).default("default").notNull(),
+    robotSymbol: varchar("robot_symbol", { length: 50 }).default("default").notNull(),
   },
   (table) => ({
     uniqueEmail: unique("unique_email").on(table.email),

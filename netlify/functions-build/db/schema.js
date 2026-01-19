@@ -21,6 +21,10 @@ exports.users = (0, pg_core_1.pgTable)("users", {
     updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
+    // Robot Customization
+    robotColor: (0, pg_core_1.varchar)("robot_color", { length: 50 }).default("cyan").notNull(),
+    robotShape: (0, pg_core_1.varchar)("robot_shape", { length: 50 }).default("default").notNull(),
+    robotSymbol: (0, pg_core_1.varchar)("robot_symbol", { length: 50 }).default("default").notNull(),
 }, (table) => ({
     uniqueEmail: (0, pg_core_1.unique)("unique_email").on(table.email),
     uniqueUsername: (0, pg_core_1.unique)("unique_username").on(table.username),

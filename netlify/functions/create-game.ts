@@ -6,6 +6,7 @@ import { RobotState, Team, Direction } from "../../types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { eq } from "drizzle-orm";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -48,6 +49,11 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+
+    // Fetch user customization
+    const userProfile = await db.query.users.findFirst({
+        where: eq(schema.users.userId, userId),
+    });
 
     const isTest = event.queryStringParameters?.test === "true";
 
@@ -92,13 +98,15 @@ export const handler: Handler = async (event) => {
     const initialRobotState: RobotState = {
         id: "TEMP_ID", // Will be replaced by serial ID on fetch
         team: Team.PLAYER, 
-        name: username, // Use username from token
+        name: userProfile?.username || username, 
         position: { x: 0, y: 0 }, // Player 1 start
         facing: Direction.SOUTH,
         maxHp: 100,
         currentHp: 100,
         coins: 0,
-        color: "cyan",
+        color: userProfile?.robotColor || "cyan",
+        shape: userProfile?.robotShape || "default",
+        symbol: userProfile?.robotSymbol || "default",
         skipCommandFlag: false
     };
 

@@ -78,7 +78,9 @@ const handler = async (event) => {
             const state = JSON.parse(p.color || "{}"); // robotState is a string
             return {
                 username: p.username || (p.team.startsWith("BOT") ? p.team : "Unknown"),
-                color: state.color || "gray"
+                color: state.color || "gray",
+                shape: state.shape || "default",
+                symbol: state.symbol || "default"
             };
         });
         return {

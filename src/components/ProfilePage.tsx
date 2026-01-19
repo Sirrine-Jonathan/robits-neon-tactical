@@ -12,10 +12,17 @@ import {
   History,
   Trophy,
   Target,
+  Save,
+  RotateCw,
+  Palette,
+  Shapes,
+  Type,
 } from "lucide-react";
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL, ROBOT_COLORS, ROBOT_SHAPES, ROBOT_SYMBOLS } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import RobotPreview from "./RobotPreview";
+import { toast } from "sonner";
 
 interface PlayerRanking {
   username: string;
@@ -50,6 +57,10 @@ const ProfilePage: React.FC = () => {
   const [stats, setStats] = useState<Stats | null>(null);
   const [joinedAt, setJoinedAt] = useState<string | null>(null);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
+  const [robotColor, setRobotColor] = useState("cyan");
+  const [robotShape, setRobotShape] = useState("default");
+  const [robotSymbol, setRobotSymbol] = useState("default");
+  const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -94,6 +105,11 @@ const ProfilePage: React.FC = () => {
         setStats(statsData.stats);
         setJoinedAt(statsData.joinedAt);
         setProfileUsername(statsData.username || targetUsername);
+        
+        // Set robot customization from profile
+        if (statsData.robotColor) setRobotColor(statsData.robotColor);
+        if (statsData.robotShape) setRobotShape(statsData.robotShape);
+        if (statsData.robotSymbol) setRobotSymbol(statsData.robotSymbol);
       } catch (err) {
         console.error(err);
       } finally {
@@ -105,6 +121,35 @@ const ProfilePage: React.FC = () => {
       fetchProfileData();
     }
   }, [token, logout, navigate, routeUsername, isOwnProfile, targetUsername]);
+
+  const handleSaveCustomization = async () => {
+    if (!isOwnProfile || !token) return;
+    setIsSaving(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/update-profile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          robotColor,
+          robotShape,
+          robotSymbol,
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to update profile");
+      
+      const data = await response.json();
+      toast.success("Profile synced with command center.");
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to sync profile.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
@@ -130,17 +175,110 @@ const ProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
-            <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
-              <User
-                size={120}
-                className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />
-              <div className="absolute bottom-4 left-4 right-4 text-center">
-                <span className="text-xs font-black text-cyan-400 tracking-[0.3em] uppercase underline decoration-cyan-500/50 underline-offset-4">
-                  Active Operator
-                </span>
+            <div className="space-y-4">
+              <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
+                <RobotPreview
+                  color={robotColor}
+                  shape={robotShape}
+                  symbol={robotSymbol}
+                  username={profileUsername || user?.username}
+                  size="full"
+                  glow={true}
+                  className="p-12"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-40 pointer-events-none" />
+                <div className="absolute bottom-4 left-4 right-4 text-center">
+                  <span className="text-xs font-black text-cyan-400 tracking-[0.3em] uppercase underline decoration-cyan-500/50 underline-offset-4">
+                    Active Operator
+                  </span>
+                </div>
               </div>
+
+              {isOwnProfile && (
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-4 shadow-xl">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                      Customization
+                    </h3>
+                    <button
+                      onClick={handleSaveCustomization}
+                      disabled={isSaving}
+                      className="flex items-center gap-1.5 px-2 py-1 bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-700 text-slate-950 text-[10px] font-black uppercase rounded transition-all shadow-[0_0_10px_rgba(6,182,212,0.3)]"
+                    >
+                      <Save size={12} />
+                      {isSaving ? "Syncing..." : "Save"}
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {/* Color Picker */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1 text-[9px] font-bold text-slate-400 uppercase">
+                        <Palette size={10} /> Hull Color
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {ROBOT_COLORS.map((c) => (
+                          <button
+                            key={c.name}
+                            onClick={() => setRobotColor(c.name)}
+                            className={`w-6 h-6 rounded-full border-2 transition-all ${
+                              robotColor === c.name
+                                ? "border-white scale-110 shadow-[0_0_8px_rgba(255,255,255,0.5)]"
+                                : "border-transparent hover:scale-105"
+                            }`}
+                            style={{ backgroundColor: c.hex }}
+                            title={c.name}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Shape Picker */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1 text-[9px] font-bold text-slate-400 uppercase">
+                        <Shapes size={10} /> Chassis Type
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {ROBOT_SHAPES.map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => setRobotShape(s)}
+                            className={`px-2 py-1 rounded border text-[9px] font-bold uppercase transition-all ${
+                              robotShape === s
+                                ? "bg-slate-700 border-cyan-500 text-cyan-400"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-600"
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Symbol Picker */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1 text-[9px] font-bold text-slate-400 uppercase">
+                        <Type size={10} /> Identification Symbol
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {ROBOT_SYMBOLS.map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => setRobotSymbol(s)}
+                            className={`w-8 h-8 rounded border flex items-center justify-center font-orbitron font-black transition-all ${
+                              robotSymbol === s
+                                ? "bg-slate-700 border-fuchsia-500 text-fuchsia-400 scale-105"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-600"
+                            }`}
+                          >
+                            {s === 'default' ? (profileUsername || user?.username || '?').charAt(0).toUpperCase() : s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-4">

@@ -41,6 +41,7 @@ const types_1 = require("../../types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
+const drizzle_orm_1 = require("drizzle-orm");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -79,6 +80,10 @@ const handler = async (event) => {
     }
     try {
         const db = (0, db_1.getDbClient)();
+        // Fetch user customization
+        const userProfile = await db.query.users.findFirst({
+            where: (0, drizzle_orm_1.eq)(schema.users.userId, userId),
+        });
         const isTest = event.queryStringParameters?.test === "true";
         // 2. Generate Board
         const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
@@ -120,13 +125,15 @@ const handler = async (event) => {
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: types_1.Team.PLAYER,
-            name: username, // Use username from token
+            name: userProfile?.username || username,
             position: { x: 0, y: 0 }, // Player 1 start
             facing: types_1.Direction.SOUTH,
             maxHp: 100,
             currentHp: 100,
             coins: 0,
-            color: "cyan",
+            color: userProfile?.robotColor || "cyan",
+            shape: userProfile?.robotShape || "default",
+            symbol: userProfile?.robotSymbol || "default",
             skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({

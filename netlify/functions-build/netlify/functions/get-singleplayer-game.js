@@ -63,6 +63,10 @@ const handler = async (event) => {
     }
     try {
         const db = (0, db_1.getDbClient)();
+        // Fetch user customization
+        const userProfile = await db.query.users.findFirst({
+            where: (0, drizzle_orm_1.eq)(schema.users.userId, userId),
+        });
         // Find existing active arcade game
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
         if (!game) {
@@ -86,13 +90,15 @@ const handler = async (event) => {
             const initialRobotState = {
                 id: `player-${userId}`,
                 team: types_1.Team.PLAYER,
-                name: username,
+                name: userProfile?.username || username,
                 position: { x: 0, y: 0 },
                 facing: types_1.Direction.SOUTH,
                 maxHp: 100,
                 currentHp: 100,
                 coins: 0,
-                color: "cyan",
+                color: userProfile?.robotColor || "cyan",
+                shape: userProfile?.robotShape || "default",
+                symbol: userProfile?.robotSymbol || "default",
                 skipCommandFlag: false
             };
             await db.insert(schema.gamePlayers).values({
