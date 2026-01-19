@@ -18,9 +18,50 @@ import {
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
   ROBOT_COLORS,
-} from "../../constants.ts";
+} from "../../constants";
+import {
+  Coins,
+  BrickWall,
+  User,
+  Waypoints,
+  MoveRight,
+  RefreshCw,
+  RefreshCcw,
+  Triangle,
+  Cpu,
+  Zap,
+  Droplets,
+  Circle,
+  Shuffle,
+  Magnet,
+  ZoomIn,
+  ZoomOut,
+  Maximize,
+  Info,
+  Logs,
+  X,
+  LogOut,
+} from "lucide-react";
+import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import { useAuth } from "../contexts/AuthContext";
+import { API_BASE_URL } from "../../constants";
+import { toast } from "sonner";
+import ScoreDisplay from "./ScoreDisplay";
+import { Log } from "./Log";
+import { ProgramCommands } from "./ProgramCommands";
+import { FieldStatus } from "./FieldStatus";
+import { BattleStatus } from "./BattleStatus";
+import { Accordion } from "./common/Accordion.tsx";
+import { HazardIntelContent } from "./HazardIntelContent";
+import AdOverlay from "./AdOverlay";
+import RobotPreview from "./RobotPreview";
+import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../game/rules";
+import { pushToDataLayer } from "../utils/gtm";
+import FeedbackButton from "./FeedbackButton.tsx";
+import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 
 const getColorHex = (colorName: string) => {
+  if (!ROBOT_COLORS || !Array.isArray(ROBOT_COLORS)) return colorName;
   return ROBOT_COLORS.find(c => c.name === colorName)?.hex || colorName;
 };
 

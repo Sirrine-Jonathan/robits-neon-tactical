@@ -22,7 +22,9 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
   direction = 0,
   glow = false,
 }) => {
-  const colorHex = ROBOT_COLORS.find(c => c.name === color)?.hex || color;
+  const colorHex = (ROBOT_COLORS && Array.isArray(ROBOT_COLORS)) 
+    ? (ROBOT_COLORS.find(c => c.name === color)?.hex || color)
+    : color;
   
   const sizeClasses = {
     xs: 'w-4 h-4 text-[8px]',
@@ -35,8 +37,9 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
   };
 
   const getSymbol = () => {
-    if (!symbol || symbol === 'default') return username.charAt(0).toUpperCase();
-    return symbol;
+    if (symbol && symbol !== 'default') return symbol;
+    if (username && username.length > 0) return username.charAt(0).toUpperCase();
+    return '?';
   };
 
   const getShapeStyles = () => {

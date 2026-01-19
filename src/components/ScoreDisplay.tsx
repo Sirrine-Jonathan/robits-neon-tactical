@@ -28,6 +28,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   completedPlayerIds = [],
 }) => {
   const getColorHex = (colorName: string) => {
+    if (!ROBOT_COLORS || !Array.isArray(ROBOT_COLORS)) return colorName;
     return ROBOT_COLORS.find(c => c.name === colorName)?.hex || colorName;
   };
 

@@ -1,7 +1,10 @@
 import { User } from "lucide-react";
 import { ROBOT_COLORS } from "../../constants";
 
-const getColorHex = (color: string) => ROBOT_COLORS.find(c => c.name === color)?.hex || color;
+const getColorHex = (color: string) => {
+  if (!ROBOT_COLORS || !Array.isArray(ROBOT_COLORS)) return color;
+  return ROBOT_COLORS.find(c => c.name === color)?.hex || color;
+};
 
 export function FieldStatus({ battle }) {
   return (
