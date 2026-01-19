@@ -110,7 +110,20 @@ const handler = async (event) => {
             };
         }
         // 3. Check if user is a participant
-        const gamePlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
+        const gamePlayers = await db
+            .select({
+            id: schema.gamePlayers.id,
+            userId: schema.gamePlayers.userId,
+            team: schema.gamePlayers.team,
+            robotState: schema.gamePlayers.robotState,
+            customColor: schema.users.robotColor,
+            customShape: schema.users.robotShape,
+            customSymbol: schema.users.robotSymbol,
+            username: schema.users.username
+        })
+            .from(schema.gamePlayers)
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.gamePlayers.userId, schema.users.userId))
+            .where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
         if (!currentUserPlayer) {
             return {
@@ -133,10 +146,14 @@ const handler = async (event) => {
         const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
         const now = new Date();
         const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+        // Convert gamePlayers back to the format processTurnExecution expects if necessary, 
+        // but processTurnExecution needs the full objects from the table.
+        // Re-fetch raw players for the engine to be safe and simple.
+        const rawGamePlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         if ((currentTurnMoves.length === gamePlayers.length || isTimeout) &&
             (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
             console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
-            const executed = await (0, gameEngine_1.processTurnExecution)(db, gameId, game.currentTurn, gamePlayers, currentTurnMoves);
+            const executed = await (0, gameEngine_1.processTurnExecution)(db, gameId, game.currentTurn, rawGamePlayers, currentTurnMoves);
             if (executed) {
                 console.log(`[SYNC ${gameId}] Turn executed successfully.`);
                 // Re-fetch the game after execution to get the NEW currentTurn and executionLog
@@ -153,7 +170,12 @@ const handler = async (event) => {
                 ...robotState,
                 id: p.id.toString(), // Always use game_players.id as the canonical ID
                 userId: p.userId,
-                role: p.team
+                role: p.team,
+                // Override with latest customization if available
+                color: p.customColor || robotState.color,
+                shape: p.customShape || robotState.shape,
+                symbol: p.customSymbol || robotState.symbol,
+                name: p.username || robotState.name
             };
         });
         const playerRobotRaw = robots.find(r => r.userId === userId);

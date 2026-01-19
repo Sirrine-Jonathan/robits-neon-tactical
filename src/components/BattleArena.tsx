@@ -1289,7 +1289,7 @@ const BattleArena: React.FC<{
                                   <RobotPreview
                                     color={battle.playerRobot.color}
                                     shape={battle.playerRobot.shape || "default"}
-                                    symbol={battle.playerRobot.symbol || "default"}
+                                    symbol={getRobotSymbol(battle.playerRobot)}
                                     username={battle.playerRobot.name}
                                     size="full"
                                     direction={
@@ -1317,7 +1317,7 @@ const BattleArena: React.FC<{
                                   <RobotPreview
                                     color={enemyRobot.color}
                                     shape={enemyRobot.shape || "default"}
-                                    symbol={enemyRobot.symbol || "default"}
+                                    symbol={getRobotSymbol(enemyRobot)}
                                     username={enemyRobot.name}
                                     size="full"
                                     direction={

@@ -44,6 +44,8 @@ const GameArena: React.FC = () => {
             currentHp: 100,
             maxHp: 100,
             color: "cyan",
+            shape: "default",
+            symbol: "default",
             skipCommandFlag: false,
         },
         enemies: [
@@ -57,6 +59,8 @@ const GameArena: React.FC = () => {
             currentHp: 100,
             maxHp: 100,
             color: "fuchsia",
+            shape: "hexagon",
+            symbol: "default",
             skipCommandFlag: false,
           },
           {
@@ -69,6 +73,8 @@ const GameArena: React.FC = () => {
             currentHp: 100,
             maxHp: 100,
             color: "orange",
+            shape: "tank",
+            symbol: "default",
             skipCommandFlag: false,
           },
           {
@@ -81,6 +87,8 @@ const GameArena: React.FC = () => {
             currentHp: 100,
             maxHp: 100,
             color: "purple",
+            shape: "capsule",
+            symbol: "default",
             skipCommandFlag: false,
           },
         ],

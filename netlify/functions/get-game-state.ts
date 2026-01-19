@@ -89,7 +89,22 @@ export const handler: Handler = async (event) => {
     }
 
     // 3. Check if user is a participant
-    const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    // Using a join to fetch current user's customization along with robot state
+    const gamePlayers = await db
+        .select({
+            id: schema.gamePlayers.id,
+            userId: schema.gamePlayers.userId,
+            team: schema.gamePlayers.team,
+            robotState: schema.gamePlayers.robotState,
+            customColor: schema.users.robotColor,
+            customShape: schema.users.robotShape,
+            customSymbol: schema.users.robotSymbol,
+            username: schema.users.username
+        })
+        .from(schema.gamePlayers)
+        .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
+        .where(eq(schema.gamePlayers.gameId, gameId));
+
     const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
 
     if (!currentUserPlayer) {
@@ -124,7 +139,9 @@ export const handler: Handler = async (event) => {
         (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
         
         console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
-        const executed = await processTurnExecution(db, gameId, game.currentTurn, gamePlayers, currentTurnMoves);
+        // Re-fetch raw players for the engine because processTurnExecution expects the standard table objects
+        const rawGamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+        const executed = await processTurnExecution(db, gameId, game.currentTurn, rawGamePlayers, currentTurnMoves);
         if (executed) {
             console.log(`[SYNC ${gameId}] Turn executed successfully.`);
             // Re-fetch the game after execution to get the NEW currentTurn and executionLog
@@ -143,7 +160,12 @@ export const handler: Handler = async (event) => {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             userId: p.userId,
-            role: p.team
+            role: p.team,
+            // Override with latest customization if available
+            color: p.customColor || robotState.color,
+            shape: p.customShape || robotState.shape,
+            symbol: p.customSymbol || robotState.symbol,
+            name: p.username || robotState.name
         };
     });
 
@@ -189,8 +211,6 @@ export const handler: Handler = async (event) => {
             .orderBy(schema.turnResults.turnNumber);
 
             // 6. Fetch outstanding invites
-            // We look for notifications with type 'invite' and payload containing the gameId
-            // And ensure the user is NOT already in the game
             const invites = await db.select({
                 username: schema.users.username,
                 userId: schema.notifications.userId

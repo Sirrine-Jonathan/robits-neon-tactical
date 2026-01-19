@@ -9,7 +9,7 @@ export const ROBOT_COLORS = [
   { name: 'rose', hex: '#f43f5e' },
 ];
 
-export const ROBOT_SHAPES = ['default', 'circle', 'square', 'triangle', 'hexagon'];
+export const ROBOT_SHAPES = ['default', 'capsule', 'tank', 'shield', 'hexagon'];
 
 export const ROBOT_SYMBOLS = ['default', 'Σ', 'Ω', 'Δ', 'α', 'Ψ', 'Φ', 'Ξ'];
 
