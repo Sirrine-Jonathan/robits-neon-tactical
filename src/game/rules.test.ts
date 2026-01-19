@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { processRobotMove, applyEndOfTurnRules } from './rules';
+import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
 import { RobotState, Team, Direction, Hazard } from '../../types';
 
 const mockSnapshot = vi.fn();
@@ -143,27 +143,31 @@ describe('Hazard Logic Unit Tests', () => {
 
             // Expected sequence:
             // 1. Robot moves to (1,0)
-            // 2. Conveyor at (1,0) pushes robot to (2,0)
+            // 2. Conveyor at (1,0) pushes robot to (2,0). Momentum = EAST.
             // 3. Robot is now at (2,0). Instant Rotator CW at (2,0) rotates robot from EAST (1) to SOUTH (2).
-            // 4. Robot is still at (2,0), now facing SOUTH. Slick at (2,0) slides robot 1 tile SOUTH to (2,1).
+            // 4. Robot is still at (2,0). Slick at (2,0) slides robot using MOMENTUM (EAST) to (3,0).
+            //    (Momentum overrides facing for Slicks)
             
-            expect(robot.position).toEqual({ x: 2, y: 1 });
+            expect(robot.position).toEqual({ x: 3, y: 0 });
             expect(robot.facing).toEqual(Direction.SOUTH);
         });
     });
 
-    describe('applyEndOfTurnRules', () => {
+    describe('resolveMagnets', () => {
         it('should pull adjacent robots toward magnet', () => {
             const robot = createBaseRobot({ x: 1, y: 1 });
             const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 1, y: 2 } }];
             
-            applyEndOfTurnRules([robot], {
-                walls: [], hazards, turnCount: 1, coins: [], isTest: true
+            // Magnets are resolved via resolveMagnets, not applyEndOfTurnRules
+            resolveMagnets({
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 1, y: 2 });
         });
+    });
 
+    describe('applyEndOfTurnRules', () => {
         it('should rotate robot clockwise on CW rotator', () => {
             const robot = createBaseRobot({ x: 1, y: 1 });
             robot.facing = Direction.NORTH; // 0
