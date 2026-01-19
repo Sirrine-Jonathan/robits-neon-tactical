@@ -107,7 +107,15 @@ export function processRobotMove(
   // Initial Move Collection
   collectCoin();
 
-  resolveInstantHazards(robot, gameState, onSnapshot);
+  let moveDir: Direction | undefined;
+  const dx = nextPos.x - prevPos.x;
+  const dy = nextPos.y - prevPos.y;
+  if (dx === 1 && dy === 0) moveDir = Direction.EAST;
+  else if (dx === -1 && dy === 0) moveDir = Direction.WEST;
+  else if (dy === 1 && dx === 0) moveDir = Direction.SOUTH;
+  else if (dy === -1 && dx === 0) moveDir = Direction.NORTH;
+
+  resolveInstantHazards(robot, gameState, onSnapshot, moveDir);
 
   // 4. Instant Shock
   const shock = hazards.find(
@@ -380,10 +388,10 @@ export function resolveMagnets(
         ) {
           // Determine pull direction
           let pullDir: Direction | undefined;
-          if (dx === 1) pullDir = Direction.EAST;
-          else if (dx === -1) pullDir = Direction.WEST;
-          else if (dy === 1) pullDir = Direction.SOUTH;
-          else if (dy === -1) pullDir = Direction.NORTH;
+          if (dx === 1 && dy === 0) pullDir = Direction.EAST;
+          else if (dx === -1 && dy === 0) pullDir = Direction.WEST;
+          else if (dy === 1 && dx === 0) pullDir = Direction.SOUTH;
+          else if (dy === -1 && dx === 0) pullDir = Direction.NORTH;
 
           robot.position = { ...magnet.pos };
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
