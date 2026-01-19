@@ -54,10 +54,44 @@ import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
-import { processRobotMove, applyEndOfTurnRules } from "../game/rules";
+import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../game/rules";
 import { pushToDataLayer } from "../utils/gtm";
 import FeedbackButton from "./FeedbackButton.tsx";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
+
+const getColorHex = (colorName: string) => {
+  switch (colorName) {
+    case "cyan":
+      return "#06b6d4";
+    case "fuchsia":
+      return "#e879f9";
+    case "orange":
+      return "#fb923c";
+    case "purple":
+      return "#a855f7";
+    default:
+      return colorName; // Fallback for hex values
+  }
+};
+
+const getContrastingTextColor = (hexcolor: string) => {
+  if (hexcolor.startsWith("#")) {
+    hexcolor = hexcolor.slice(1);
+  }
+  if (hexcolor.length === 3) {
+    hexcolor = hexcolor
+      .split("")
+      .map(function (hex) {
+        return hex + hex;
+      })
+      .join("");
+  }
+  const r = parseInt(hexcolor.substring(0, 2), 16);
+  const g = parseInt(hexcolor.substring(2, 4), 16);
+  const b = parseInt(hexcolor.substring(4, 6), 16);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 128 ? "#000000" : "#FFFFFF";
+};
 
 // --- Battle Arena Component ---
 const BattleArena: React.FC<{
@@ -129,7 +163,15 @@ const BattleArena: React.FC<{
             ...serverBattle.enemies,
           ].find((r) => r.id === lock.playerId);
           if (player && player.id !== serverBattle.playerRobot.id) {
-            toast.info(`${player.name} locked their moves.`);
+            const bgColor = getColorHex(player.color);
+            const textColor = getContrastingTextColor(bgColor);
+            toast(`${player.name} locked their moves.`, {
+              style: {
+                backgroundColor: bgColor,
+                color: textColor,
+                border: "1px solid " + textColor,
+              },
+            });
           }
         }
       });
@@ -532,7 +574,15 @@ const BattleArena: React.FC<{
           game_mode: "multiplayer",
         });
         if (isMultiplayer) {
-          toast.success("Moves locked in. Waiting for opponents.");
+          const bgColor = getColorHex(battle.playerRobot.color);
+          const textColor = getContrastingTextColor(bgColor);
+          toast("Moves locked in. Waiting for opponents.", {
+            style: {
+              backgroundColor: bgColor,
+              color: textColor,
+              border: "1px solid " + textColor,
+            },
+          });
         }
         if (!data.turnExecuted) {
           startTransition(() => {
@@ -605,6 +655,18 @@ const BattleArena: React.FC<{
         coins: [...currentCoins],
       });
     };
+
+    // Update spawners at START of execution
+    updateSpawners(
+      {
+        hazards: currentHazards,
+        robots: [pRobot, ...enemies],
+        coins: currentCoins,
+        turnCount: battle.turnCount,
+      },
+      (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type)
+    );
+
     const allRobots = [pRobot, ...enemies];
     for (const robot of allRobots) {
       if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
@@ -643,6 +705,7 @@ const BattleArena: React.FC<{
               allRobots,
               coins: currentCoins,
               isTest,
+              turnCount: battle.turnCount,
             },
             (reason, activeId, type) =>
               pushLocalSnapshot(reason, activeId, type, m)
@@ -652,6 +715,19 @@ const BattleArena: React.FC<{
         }
         if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
       }
+      
+      // Check magnets after each robot's full sequence
+      resolveMagnets(
+        {
+          walls: battle.walls,
+          hazards: currentHazards,
+          allRobots,
+          coins: currentCoins,
+          isTest,
+          turnCount: battle.turnCount,
+        },
+        (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type)
+      );
     }
     if (!allRobots.some((r) => r.coins >= COINS_TO_WIN)) {
       applyEndOfTurnRules(
@@ -876,13 +952,11 @@ const BattleArena: React.FC<{
         if (waitingForClear) {
           turnsLeft = interval; // Show full interval or some indicator?
         } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
-          turnsLeft = Math.max(0, nextSpawnTurn - (turnCount + 1));
-          // turnCount is current turn. Next turn is turnCount+1.
-          // If nextSpawnTurn is 5. turnCount is 4. Next is 5. 5-5 = 0.
-          // If turnCount is 1. Next is 2. 5-2 = 3.
+          turnsLeft = Math.max(0, nextSpawnTurn - turnCount);
         } else if (interval && turnCount !== undefined) {
           // Fallback for legacy/initial
-          turnsLeft = (interval - (turnCount % interval)) % interval;
+          const offset = extra?.spawnOffset || 0;
+          turnsLeft = 1 + offset;
         }
 
         return (
@@ -895,7 +969,9 @@ const BattleArena: React.FC<{
             />
             {!hasCoin && interval !== undefined && turnsLeft !== undefined && (
               <span
-                className={`absolute text-[10px] md:text-xs font-bold ${waitingForClear ? "text-red-500" : "text-yellow-500"}`}
+                className={`absolute text-[10px] md:text-xs font-bold ${
+                  waitingForClear ? "text-red-500" : "text-yellow-500"
+                }`}
               >
                 {waitingForClear ? "wait" : turnsLeft}
               </span>

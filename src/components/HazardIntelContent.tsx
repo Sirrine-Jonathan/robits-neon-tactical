@@ -34,7 +34,7 @@ export const HazardIntelContent: React.FC = () => {
             iconBorderColor="border-yellow-900/30"
             iconTextColor="text-yellow-600"
             title="Credit Spawner"
-            description="System node that generates a collectible coin every few turns."
+            description="System node that generates a coin every few turns. If a robot is on the spawner when a coin is generated, it is collected automatically. The spawner's countdown will pause until the collecting robot moves off the tile."
           />
         </div>
       </section>
@@ -91,6 +91,13 @@ export const HazardIntelContent: React.FC = () => {
             title="System Shock"
             description="Fries circuits, forcing the robot to skip its very next command."
           />
+          <HazardInfoItem
+            icon={<Magnet size={14} />}
+            iconBorderColor="border-purple-500/30"
+            iconTextColor="text-purple-400"
+            title="Magnet"
+            description="Activates after each robot's full move sequence. Pulls all adjacent robots (including diagonals) onto the magnet tile."
+          />
         </div>
       </section>
 
@@ -120,13 +127,6 @@ export const HazardIntelContent: React.FC = () => {
             iconTextColor="text-orange-400"
             title="3. Scrambler"
             description="Randomizes the robot's facing direction."
-          />
-          <HazardInfoItem
-            icon={<Magnet size={14} />}
-            iconBorderColor="border-purple-500/30"
-            iconTextColor="text-purple-400"
-            title="4. Magnet"
-            description="Pulls all adjacent robots (including diagonals) onto the magnet tile."
           />
         </div>
       </section>

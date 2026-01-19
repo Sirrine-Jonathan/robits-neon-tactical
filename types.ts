@@ -74,6 +74,7 @@ export interface Hazard {
   isExpress?: boolean; // For CONVEYOR (legacy/alt)
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
+  spawnOffset?: number; // For COIN_SPAWNER logic
 }
 
 export interface BattleState {

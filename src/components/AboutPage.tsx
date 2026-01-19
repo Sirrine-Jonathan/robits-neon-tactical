@@ -94,13 +94,14 @@ const AboutPage: React.FC = () => {
               <p className="text-slate-400 text-sm md:text-base">
                 Watch the chaos unfold! All robots execute their commands
                 sequentially. If you locked in your moves first, you move first.
+                Magnets activate immediately after each robot completes its moves.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
                 After all moves are complete, the arena's hazards activate in a fixed order:
-                Pushers → Rotators → Scramblers → Magnets → Spawners.
+                Pushers → Rotators → Scramblers → Spawners.
               </p>
             </div>
           </div>
@@ -140,7 +141,7 @@ const AboutPage: React.FC = () => {
                         Credit Spawner
                     </h4>
                     <p className="text-xs md:text-sm text-slate-400 mt-1">
-                        Generates a new coin on its tile every few turns.
+                        Generates a new coin every few turns. If a robot is on the spawner at spawn time, it collects the coin and the spawner pauses until the tile is clear.
                     </p>
                     </div>
                 </div>
