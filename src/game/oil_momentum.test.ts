@@ -78,7 +78,7 @@ describe('Oil Momentum Logic', () => {
     });
 
     describe('Magnet -> Oil Slick', () => {
-        it('should NOT apply cardinal momentum on diagonal pull', () => {
+        it('should NOT slide when pulled onto a magnet tile that also has oil', () => {
             // Setup: Robot at (0,0) facing NORTH
             const robot = createBaseRobot({ x: 0, y: 0 }, Direction.NORTH);
             
@@ -94,12 +94,9 @@ describe('Oil Momentum Logic', () => {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            // Correct Behavior:
-            // Diagonal pull -> No cardinal momentum (undefined).
-            // Slick sees undefined momentum -> Uses facing (NORTH).
-            // Slides robot NORTH to (1,0).
-
-            expect(robot.position).toEqual({ x: 1, y: 0 });
+            // Correct Behavior (per user feedback):
+            // Magnet pulls to itself and robot STOPS there, even if there is oil.
+            expect(robot.position).toEqual({ x: 1, y: 1 });
         });
     });
 

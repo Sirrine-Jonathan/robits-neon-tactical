@@ -386,22 +386,9 @@ export function resolveMagnets(
           !allRobots.some((r) => isSamePos(r.position, magnet.pos)) &&
           !walls.some((w) => isSamePos(w, magnet.pos))
         ) {
-          // Determine pull direction
-          let pullDir: Direction | undefined;
-          if (dx === 1 && dy === 0) pullDir = Direction.EAST;
-          else if (dx === -1 && dy === 0) pullDir = Direction.WEST;
-          else if (dy === 1 && dx === 0) pullDir = Direction.SOUTH;
-          else if (dy === -1 && dx === 0) pullDir = Direction.NORTH;
-
           robot.position = { ...magnet.pos };
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
           collectForRobot(robot);
-          resolveInstantHazards(
-            robot,
-            { ...gameState, allRobots, turnCount },
-            onSnapshot,
-            pullDir
-          );
         }
       }
     });
