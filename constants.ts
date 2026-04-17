@@ -28,4 +28,22 @@ export const JWT_EXPIRES_IN = '1h';
 export const RESET_TOKEN_EXPIRY_HOURS = 1;
 export const SALT_ROUNDS = 10;
 
-// Other constants can be added here as needed.
+export const MAX_PLAYERS = 10;
+
+export const PLAYER_COLORS = [
+  { name: "cyan", hex: "#06b6d4" },
+  { name: "fuchsia", hex: "#e879f9" },
+  { name: "orange", hex: "#fb923c" },
+  { name: "purple", hex: "#a855f7" },
+  { name: "lime", hex: "#84cc16" },
+  { name: "yellow", hex: "#fde047" },
+  { name: "rose", hex: "#f43f5e" },
+  { name: "sky", hex: "#0ea5e9" },
+  { name: "amber", hex: "#f59e0b" },
+  { name: "emerald", hex: "#10b881" },
+];
+
+export const getColorHex = (colorName: string) => {
+  const color = PLAYER_COLORS.find((c) => c.name === colorName);
+  return color ? color.hex : colorName;
+};

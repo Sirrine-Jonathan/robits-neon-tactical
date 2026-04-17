@@ -3,11 +3,7 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { RobotState, Team, Direction } from "../../types"; // Import RobotState etc. from root types.ts
-import { GRID_SIZE } from "../../constants"; // Import GRID_SIZE
-import { getDbClient } from "./utils/db";
-
-// Max players allowed in a game (increased to 4)
-const MAX_PLAYERS = 4;
+import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -101,15 +97,25 @@ export const handler: Handler = async (event) => {
     }
 
     // 3. Add user as a player
-    // Define starting positions for up to 4 players
+    // Define starting positions for up to 10 players
     const startPositions = [
         { x: 0, y: 0 },
         { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
         { x: GRID_SIZE - 1, y: 0 },
-        { x: 0, y: GRID_SIZE - 1 }
+        { x: 0, y: GRID_SIZE - 1 },
+        { x: Math.floor(GRID_SIZE / 2) - 1, y: 0 },
+        { x: Math.floor(GRID_SIZE / 2), y: GRID_SIZE - 1 },
+        { x: 0, y: Math.floor(GRID_SIZE / 2) - 1 },
+        { x: GRID_SIZE - 1, y: Math.floor(GRID_SIZE / 2) },
+        { x: 2, y: 0 },
+        { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }
     ];
-    const playerColors = ["cyan", "fuchsia", "orange", "purple"];
-    const playerFacings = [Direction.SOUTH, Direction.NORTH, Direction.SOUTH, Direction.NORTH];
+    const playerColors = PLAYER_COLORS.map(c => c.name);
+    const playerFacings = [
+        Direction.SOUTH, Direction.NORTH, Direction.SOUTH, Direction.NORTH,
+        Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST,
+        Direction.SOUTH, Direction.NORTH
+    ];
 
     const playerIndex = playersInGame.length;
     const initialRobotState: RobotState = {
