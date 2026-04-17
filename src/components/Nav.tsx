@@ -14,7 +14,7 @@ const Nav: React.FC = () => {
   const leftNavItems = [
     { path: "/", label: "HOME", icon: <Home size={18} />, alwaysShow: true },
     {
-      path: "/arcade",
+      path: "/arcade?botCount=3",
       label: "ARCADE",
       icon: <Cpu size={18} />,
       alwaysShow: true,
@@ -40,7 +40,9 @@ const Nav: React.FC = () => {
     <nav className="w-full max-w-4xl mx-auto mb-6 flex items-center justify-between p-2 bg-slate-900/50 border border-slate-800 rounded-lg backdrop-blur-sm shadow-xl sm:flex-wrap relative z-50">
       <div className="flex gap-1">
         {filteredLeftItems.map((item) => {
-          const isActive = location.pathname === item.path;
+          const isActive = item.path.includes('?') 
+            ? location.pathname === item.path.split('?')[0]
+            : location.pathname === item.path;
           return (
             <button
               key={item.path}
