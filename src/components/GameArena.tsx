@@ -85,7 +85,8 @@ const GameArena: React.FC = () => {
                 try {
                     const isTest = queryParams.get("test") === "true";
                     const botCount = queryParams.get("botCount") || "3";
-                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}${isTest ? '&test=true' : ''}`, {
+                    const forceNew = queryParams.get("forceNew") === "true";
+                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}${forceNew ? '&forceNew=true' : ''}${isTest ? '&test=true' : ''}`, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
                     if (!response.ok) throw new Error("Failed to initialize arcade session");
@@ -102,7 +103,8 @@ const GameArena: React.FC = () => {
             };        initializeArcade();
     } else {
         const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
+        const forceNew = queryParams.get("forceNew") === "true";
+        if (saved && !forceNew) {
             try {
                 setLocalBattle(JSON.parse(saved));
             } catch (e) {

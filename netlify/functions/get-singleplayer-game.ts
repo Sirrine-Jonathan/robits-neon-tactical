@@ -32,6 +32,10 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const isTest = event.queryStringParameters?.test === "true";
+    const checkOnly = event.queryStringParameters?.checkOnly === "true";
+    const forceNew = event.queryStringParameters?.forceNew === "true";
+
     // Find existing active arcade game
     let game = (await db.select().from(schema.games).where(
         and(
@@ -41,10 +45,48 @@ export const handler: Handler = async (event) => {
         )
     ).limit(1))[0];
 
+    if (forceNew && game) {
+        console.log(`[ARCADE] Force-terminating existing session ${game.gameId} for User ${userId}`);
+        await db.update(schema.games).set({ 
+            status: 'terminated',
+            updatedAt: new Date()
+        }).where(eq(schema.games.gameId, game.gameId));
+        game = undefined; // Force creation logic to run
+    }
+
+    if (checkOnly) {
+        if (!game) {
+            return {
+                statusCode: 200,
+                body: JSON.stringify({ exists: false }),
+                headers: { "Content-Type": "application/json" },
+            };
+        }
+
+        const players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, game.gameId));
+        const botStats = players
+            .filter(p => p.team.startsWith("BOT_"))
+            .map(p => {
+                const state = JSON.parse(p.robotState as string);
+                return { name: state.name, coins: state.coins };
+            });
+
+        return {
+            statusCode: 200,
+            body: JSON.stringify({
+                exists: true,
+                gameId: game.gameId,
+                turn: game.currentTurn,
+                botCount: botStats.length,
+                botStats
+            }),
+            headers: { "Content-Type": "application/json" },
+        };
+    }
+
     if (!game) {
         console.log(`[ARCADE] Initializing new session for User ${userId}`);
         
-        const isTest = event.queryStringParameters?.test === "true";
         const botCountParam = event.queryStringParameters?.botCount;
         const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
         const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
