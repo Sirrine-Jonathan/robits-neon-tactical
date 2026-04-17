@@ -2,7 +2,8 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
-import { RobotState, Team, Direction } from "../../types"; // Import RobotState etc. from root types.ts
+import { getDbClient } from "./utils/db";
+import { RobotState, Team, Direction } from "../../types"; 
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 
 export const handler: Handler = async (event) => {
