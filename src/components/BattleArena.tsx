@@ -121,6 +121,9 @@ const BattleArena: React.FC<{
   const [showQuitConfirm, setShowQuitConfirm] = useState(false); // State for quit confirmation modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
   const [isReplaying, setIsReplaying] = useState(false);
+  const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
+    return localStorage.getItem("always_skip_playback") === "true";
+  });
   const [isSkipping, setIsSkipping] = useState(false);
   const isSkippingRef = React.useRef(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
@@ -261,8 +264,14 @@ const BattleArena: React.FC<{
   const playTurnExecution = async (log: any[], finalState: BattleState) => {
     isReplayingRef.current = true;
     setIsReplaying(true);
-    setIsSkipping(false);
-    isSkippingRef.current = false;
+    
+    // Auto-skip only if viewing LIVE turn (-1). Historical reviews should show playback.
+    const alwaysSkipSetting = localStorage.getItem("always_skip_playback") === "true";
+    const alwaysSkip = alwaysSkipSetting && currentViewTurn === -1;
+    
+    setIsSkipping(alwaysSkip);
+    isSkippingRef.current = alwaysSkip;
+    
     setBattle((prev) => ({ ...prev!, phase: "EXECUTION" }));
     setCompletedPlayerIds([]);
 
@@ -1130,23 +1139,45 @@ const BattleArena: React.FC<{
             
             {/* Replay Controls Overlay */}
             {isReplaying && (
-              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-[45] flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setIsSkipping(true);
-                    isSkippingRef.current = true;
-                    pushToDataLayer({ event: 'playback_skipped', turnNumber: battle?.turnCount });
-                  }}
-                  disabled={isSkipping}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-full font-orbitron font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl border ${
-                    isSkipping 
-                    ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
-                    : "bg-cyan-500 text-slate-950 border-cyan-400 hover:bg-cyan-400 hover:scale-105 active:scale-95 animate-pulse"
-                  }`}
-                >
-                  <Zap size={14} className={isSkipping ? "" : "fill-current"} />
-                  {isSkipping ? "Calculating..." : "Fast Forward"}
-                </button>
+              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-[45] flex flex-col items-center gap-2">
+                {!isAlwaysSkip && (
+                  <button
+                    onClick={() => {
+                      setIsSkipping(true);
+                      isSkippingRef.current = true;
+                      pushToDataLayer({ event: 'playback_skipped', turnNumber: battle?.turnCount });
+                    }}
+                    disabled={isSkipping}
+                    className={`flex items-center gap-2 px-6 py-2 rounded-full font-orbitron font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl border ${
+                      isSkipping 
+                      ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
+                      : "bg-cyan-500 text-slate-950 border-cyan-400 hover:bg-cyan-400 hover:scale-105 active:scale-95 animate-pulse"
+                    }`}
+                  >
+                    <Zap size={14} className={isSkipping ? "" : "fill-current"} />
+                    {isSkipping ? "Calculating..." : "Fast Forward"}
+                  </button>
+                )}
+                
+                <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1 rounded-full border border-slate-800 backdrop-blur-sm">
+                  <label className="flex items-center gap-2 cursor-pointer group">
+                    <div className="relative">
+                      <input 
+                        type="checkbox" 
+                        checked={isAlwaysSkip} 
+                        onChange={(e) => {
+                          const val = e.target.checked;
+                          setIsAlwaysSkip(val);
+                          localStorage.setItem("always_skip_playback", String(val));
+                        }}
+                        className="sr-only" 
+                      />
+                      <div className={`w-8 h-4 rounded-full transition-colors ${isAlwaysSkip ? 'bg-cyan-500' : 'bg-slate-700'}`} />
+                      <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full transition-transform ${isAlwaysSkip ? 'translate-x-4' : ''}`} />
+                    </div>
+                    <span className="text-[9px] font-black text-slate-500 group-hover:text-slate-300 uppercase tracking-widest transition-colors">Always Skip</span>
+                  </label>
+                </div>
               </div>
             )}
 
