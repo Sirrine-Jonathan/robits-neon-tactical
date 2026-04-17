@@ -8,6 +8,7 @@ import {
   Circle,
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../../types";
+import { getColorHex } from "../../constants";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -26,21 +27,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   currentCommandIndex = -1,
   completedPlayerIds = [],
 }) => {
-  const getColorHex = (color: string) => {
-    switch (color) {
-      case "cyan":
-        return "#06b6d4";
-      case "fuchsia":
-        return "#e879f9";
-      case "orange":
-        return "#fb923c";
-      case "purple":
-        return "#a855f7";
-      default:
-        return color;
-    }
-  };
-
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
@@ -170,9 +156,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-4 gap-0.5 md:gap-1 flex-shrink-0">
+    <div className="flex flex-wrap justify-center gap-0.5 md:gap-1 flex-shrink-0">
       <div
-        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
           battle.playerRobot.id === activePlayerId ? "animate-pulse" : ""
         }`}
         style={{
@@ -213,7 +199,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 ${
+          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
             enemy.id === activePlayerId ? "animate-pulse" : ""
           }`}
           style={{

@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
 import PlayerSearch, { UserSearchResult } from './PlayerSearch';
 import { BattleState } from '../../types';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
@@ -305,7 +305,7 @@ const GameRoom: React.FC = () => {
                   <span className="font-bold text-slate-400 italic">Invited: {username}</span>
                </div>
             ))}
-            {Array.from({ length: Math.max(0, 4 - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
+            {Array.from({ length: Math.max(0, MAX_PLAYERS - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
                 <span>Waiting for signal...</span>
               </div>
