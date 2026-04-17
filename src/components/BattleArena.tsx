@@ -59,6 +59,7 @@ import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners }
 import { pushToDataLayer } from "../utils/gtm";
 import FeedbackButton from "./FeedbackButton.tsx";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
+import { getRobotSymbol } from "../utils/robot";
 
 const getColorHex = (colorName: string) => {
   if (!ROBOT_COLORS || !Array.isArray(ROBOT_COLORS)) return colorName;
@@ -251,16 +252,6 @@ const BattleArena: React.FC<{
   >({});
   const lastProcessedTurnRef = React.useRef<number>(battle?.turnCount || 0);
   const isReplayingRef = React.useRef<boolean>(false);
-
-  const getRobotSymbol = (robot: RobotState) => {
-    if (robot.symbol && robot.symbol !== 'default') return robot.symbol;
-    const name = robot.name.toUpperCase();
-    if (name === "SIGMA") return "Σ";
-    if (name === "OMEGA") return "Ω";
-    if (name === "DELTA") return "Δ";
-    if (name === "ALPHA") return "α";
-    return robot.name.charAt(0).toUpperCase();
-  };
 
   const playTurnExecution = async (log: any[], finalState: BattleState) => {
     isReplayingRef.current = true;
@@ -1289,7 +1280,7 @@ const BattleArena: React.FC<{
                                   <RobotPreview
                                     color={battle.playerRobot.color}
                                     shape={battle.playerRobot.shape || "default"}
-                                    symbol={getRobotSymbol(battle.playerRobot)}
+                                    symbol={getRobotSymbol(battle.playerRobot.symbol, battle.playerRobot.name)}
                                     username={battle.playerRobot.name}
                                     size="full"
                                     direction={
@@ -1317,7 +1308,7 @@ const BattleArena: React.FC<{
                                   <RobotPreview
                                     color={enemyRobot.color}
                                     shape={enemyRobot.shape || "default"}
-                                    symbol={getRobotSymbol(enemyRobot)}
+                                    symbol={getRobotSymbol(enemyRobot.symbol, enemyRobot.name)}
                                     username={enemyRobot.name}
                                     size="full"
                                     direction={

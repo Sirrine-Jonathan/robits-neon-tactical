@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { BattleState, Command, CommandType, RobotState } from "../../types";
 import { ROBOT_COLORS } from "../../constants";
+import { getRobotSymbol } from "../utils/robot";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -34,16 +35,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
-  };
-
-  const getRobotSymbol = (robot: RobotState) => {
-    if (robot.symbol && robot.symbol !== 'default') return robot.symbol;
-    const n = robot.name.toUpperCase();
-    if (n === "SIGMA") return "Σ";
-    if (n === "OMEGA") return "Ω";
-    if (n === "DELTA") return "Δ";
-    if (n === "ALPHA") return "α";
-    return robot.name.charAt(0).toUpperCase();
   };
 
   const getActiveStyles = (robotId: string, color: string) => {
@@ -191,7 +182,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
           <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-            {getRobotSymbol(battle.playerRobot)}
+            {getRobotSymbol(battle.playerRobot.symbol, battle.playerRobot.name)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
             {battle.playerRobot.name}
@@ -230,7 +221,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             style={{ color: getColorHex(enemy.color) }}
           >
             <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-              {getRobotSymbol(enemy)}
+              {getRobotSymbol(enemy.symbol, enemy.name)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
               {enemy.name}

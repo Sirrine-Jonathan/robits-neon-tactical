@@ -1,5 +1,6 @@
 import React from 'react';
 import { ROBOT_COLORS } from '../../constants';
+import { getRobotSymbol } from '../utils/robot';
 
 interface RobotPreviewProps {
   color: string;
@@ -61,22 +62,6 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
     xl: 'w-48 h-48 text-5xl',
     '2xl': 'w-64 h-64 text-7xl',
     'full': 'w-full h-full'
-  };
-
-  const getSymbol = () => {
-    const s = (symbol && symbol !== 'default') ? symbol : (username && username.length > 0 ? username.charAt(0).toUpperCase() : '?');
-    
-    // Reserve Greek symbols for AI units if player has 'default' selected
-    if (symbol === 'default' || !symbol) {
-        const name = username.toUpperCase();
-        if (name.includes("SIGMA")) return "Σ";
-        if (name.includes("OMEGA")) return "Ω";
-        if (name.includes("DELTA")) return "Δ";
-        if (name.includes("ALPHA")) return "α";
-        if (name.includes("BETA")) return "β";
-        if (name.includes("GAMMA")) return "γ";
-    }
-    return s;
   };
 
   const getShapeStyles = () => {
@@ -187,7 +172,7 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
           lineHeight: 1
         }}
       >
-        {getSymbol()}
+        {getRobotSymbol(symbol, username)}
       </span>
     </div>
   );
