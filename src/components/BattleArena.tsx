@@ -17,6 +17,7 @@ import {
   PLAYER_MAX_COMMANDS,
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
+  getColorHex,
 } from "../../constants.ts";
 import { getEnemyMove } from "../../services/geminiService";
 import {
@@ -58,21 +59,6 @@ import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners }
 import { pushToDataLayer } from "../utils/gtm";
 import FeedbackButton from "./FeedbackButton.tsx";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
-
-const getColorHex = (colorName: string) => {
-  switch (colorName) {
-    case "cyan":
-      return "#06b6d4";
-    case "fuchsia":
-      return "#e879f9";
-    case "orange":
-      return "#fb923c";
-    case "purple":
-      return "#a855f7";
-    default:
-      return colorName; // Fallback for hex values
-  }
-};
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -135,6 +121,8 @@ const BattleArena: React.FC<{
   const [showQuitConfirm, setShowQuitConfirm] = useState(false); // State for quit confirmation modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
   const [isReplaying, setIsReplaying] = useState(false);
+  const [isSkipping, setIsSkipping] = useState(false);
+  const isSkippingRef = React.useRef(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
   const [showAd, setShowAd] = useState(false);
@@ -273,6 +261,8 @@ const BattleArena: React.FC<{
   const playTurnExecution = async (log: any[], finalState: BattleState) => {
     isReplayingRef.current = true;
     setIsReplaying(true);
+    setIsSkipping(false);
+    isSkippingRef.current = false;
     setBattle((prev) => ({ ...prev!, phase: "EXECUTION" }));
     setCompletedPlayerIds([]);
 
@@ -343,15 +333,20 @@ const BattleArena: React.FC<{
           coins: snapshot.coins,
         };
       });
-      const isTest =
-        new URLSearchParams(window.location.search).get("test") === "true";
-      await new Promise((r) =>
-        setTimeout(r, isTest ? 100 : MOVE_ANIMATION_DELAY)
-      );
+
+      if (!isSkippingRef.current) {
+        const isTest =
+          new URLSearchParams(window.location.search).get("test") === "true";
+        await new Promise((r) =>
+          setTimeout(r, isTest ? 100 : MOVE_ANIMATION_DELAY)
+        );
+      }
     }
 
     setIsReplaying(false);
     isReplayingRef.current = false;
+    setIsSkipping(false);
+    isSkippingRef.current = false;
     setReplayIndex(-1);
     setActiveReplayId(null);
     setCurrentCommandIndex(-1);
@@ -1132,6 +1127,29 @@ const BattleArena: React.FC<{
           />
           <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
             <BattleStatus battle={battle} gameName={gameName} />
+            
+            {/* Replay Controls Overlay */}
+            {isReplaying && (
+              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-[45] flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setIsSkipping(true);
+                    isSkippingRef.current = true;
+                    pushToDataLayer({ event: 'playback_skipped', turnNumber: battle?.turnCount });
+                  }}
+                  disabled={isSkipping}
+                  className={`flex items-center gap-2 px-6 py-2 rounded-full font-orbitron font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl border ${
+                    isSkipping 
+                    ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
+                    : "bg-cyan-500 text-slate-950 border-cyan-400 hover:bg-cyan-400 hover:scale-105 active:scale-95 animate-pulse"
+                  }`}
+                >
+                  <Zap size={14} className={isSkipping ? "" : "fill-current"} />
+                  {isSkipping ? "Calculating..." : "Fast Forward"}
+                </button>
+              </div>
+            )}
+
             <TransformWrapper
               initialScale={1}
               minScale={0.5}
