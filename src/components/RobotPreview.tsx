@@ -65,13 +65,16 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
 
   const getSymbol = () => {
     const s = (symbol && symbol !== 'default') ? symbol : (username && username.length > 0 ? username.charAt(0).toUpperCase() : '?');
-    // Map common names to symbols if 'default' is used
+    
+    // Reserve Greek symbols for AI units if player has 'default' selected
     if (symbol === 'default' || !symbol) {
         const name = username.toUpperCase();
-        if (name === "SIGMA") return "Σ";
-        if (name === "OMEGA") return "Ω";
-        if (name === "DELTA") return "Δ";
-        if (name === "ALPHA") return "α";
+        if (name.includes("SIGMA")) return "Σ";
+        if (name.includes("OMEGA")) return "Ω";
+        if (name.includes("DELTA")) return "Δ";
+        if (name.includes("ALPHA")) return "α";
+        if (name.includes("BETA")) return "β";
+        if (name.includes("GAMMA")) return "γ";
     }
     return s;
   };

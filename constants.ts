@@ -7,11 +7,17 @@ export const ROBOT_COLORS = [
   { name: 'purple', hex: '#a855f7' },
   { name: 'emerald', hex: '#10b981' },
   { name: 'rose', hex: '#f43f5e' },
+  { name: 'amber', hex: '#f59e0b' },
+  { name: 'blue', hex: '#3b82f6' },
+  { name: 'indigo', hex: '#6366f1' },
+  { name: 'lime', hex: '#84cc16' },
+  { name: 'slate', hex: '#64748b' },
+  { name: 'red', hex: '#ef4444' },
 ];
 
 export const ROBOT_SHAPES = ['default', 'capsule', 'tank', 'shield', 'hexagon'];
 
-export const ROBOT_SYMBOLS = ['default', 'Σ', 'Ω', 'Δ', 'α', 'Ψ', 'Φ', 'Ξ'];
+export const ROBOT_SYMBOLS = ['default', '◈', '◆', '❖', '✖', '✚', '✱', '⚡', '⚙'];
 
 // API Base URL for Netlify Functions
 // When using Netlify Dev, API calls should target /.netlify/functions/
