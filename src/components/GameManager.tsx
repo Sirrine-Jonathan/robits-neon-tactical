@@ -11,6 +11,7 @@ export const MainMenuUI: React.FC<{
 }> = ({ isAuthenticated }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [botCount, setBotCount] = React.useState(3);
 
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
@@ -83,7 +84,7 @@ export const MainMenuUI: React.FC<{
               Multiplayer
             </span>
             <p className="text-[10px] text-slate-500">
-              Battle up to 4 human operators in real-time matches.
+              Battle up to 10 human operators in real-time matches.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
@@ -99,18 +100,47 @@ export const MainMenuUI: React.FC<{
       </div>
 
       {/* Call to Action */}
-      <div className="flex flex-col items-center gap-6">
+      <div className="flex flex-col items-center gap-4 bg-slate-900/30 p-6 rounded-2xl border border-slate-800/50 backdrop-blur-sm">
+        <div className="flex flex-col items-center gap-2 mb-2">
+            <span className="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">Combatant Density</span>
+            <div className="flex items-center gap-2 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                {[1, 3, 5, 9].map(n => (
+                    <button
+                        key={n}
+                        onClick={() => setBotCount(n)}
+                        className={`px-4 py-1.5 rounded font-orbitron font-black text-sm transition-all ${
+                            botCount === n 
+                            ? "bg-cyan-500 text-slate-950 shadow-[0_0_15px_rgba(6,182,212,0.4)]" 
+                            : "text-slate-500 hover:text-slate-300"
+                        }`}
+                    >
+                        {n}
+                    </button>
+                ))}
+                <div className="w-px h-4 bg-slate-800 mx-1" />
+                <input 
+                    type="number" 
+                    min="1" 
+                    max="9" 
+                    value={botCount}
+                    onChange={(e) => setBotCount(Math.min(9, Math.max(1, parseInt(e.target.value) || 1)))}
+                    className="w-12 bg-transparent text-center font-orbitron font-black text-sm text-cyan-400 focus:outline-none"
+                />
+            </div>
+            <p className="text-[9px] text-slate-600 uppercase font-bold tracking-widest mt-1">Select number of AI opponents</p>
+        </div>
+
         <button
           onClick={async () => {
             // Navigate to Arcade which handles initialization for both logged-in and guest users
-            navigate("/arcade");
+            navigate(`/arcade?botCount=${botCount}`);
           }}
           className="group relative flex items-center justify-center gap-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
         >
           INITIALIZE ARCADE MODE
         </button>
 
-        <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8">
+        <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8 mt-4">
             <a
             href="/about"
             className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"

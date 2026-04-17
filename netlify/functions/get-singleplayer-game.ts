@@ -45,6 +45,10 @@ export const handler: Handler = async (event) => {
         console.log(`[ARCADE] Initializing new session for User ${userId}`);
         
         const isTest = event.queryStringParameters?.test === "true";
+        const botCountParam = event.queryStringParameters?.botCount;
+        const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
+        const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
+
         const { walls, coins, hazards } = generateBoardElements(isTest);
         const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest };
 
@@ -83,14 +87,20 @@ export const handler: Handler = async (event) => {
             robotState: JSON.stringify(initialRobotState)
         });
 
-        // Add 3 AI Bots
+        // Add AI Bots
         const botConfigs = [
             { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: Direction.SOUTH },
             { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange", facing: Direction.NORTH },
-            { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple", facing: Direction.NORTH }
+            { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple", facing: Direction.NORTH },
+            { name: "ALPHA", pos: { x: Math.floor(GRID_SIZE / 2) - 1, y: 0 }, color: "lime", facing: Direction.SOUTH },
+            { name: "BETA", pos: { x: Math.floor(GRID_SIZE / 2), y: GRID_SIZE - 1 }, color: "yellow", facing: Direction.NORTH },
+            { name: "GAMMA", pos: { x: 0, y: Math.floor(GRID_SIZE / 2) - 1 }, color: "rose", facing: Direction.EAST },
+            { name: "ZETA", pos: { x: GRID_SIZE - 1, y: Math.floor(GRID_SIZE / 2) }, color: "sky", facing: Direction.WEST },
+            { name: "ETA", pos: { x: 2, y: 0 }, color: "amber", facing: Direction.SOUTH },
+            { name: "THETA", pos: { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }, color: "emerald", facing: Direction.NORTH }
         ];
 
-        for (let i = 0; i < botConfigs.length; i++) {
+        for (let i = 0; i < botCount; i++) {
             const config = botConfigs[i];
             const botState: RobotState = {
                 id: `bot-${i}`,
