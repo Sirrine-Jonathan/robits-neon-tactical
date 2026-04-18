@@ -1,5 +1,12 @@
 # TODO
 
+- [] Remove all emojis from Readme.md
+- [] Ensure all players render with ship. Only first 6 or so are rendering with a ship, need to prevent hazards from being added where players already are.
+- [] Add more tests for hazard edge cases
+- [] Remove placeholder profile image thing from player profile page
+- [] Add admin page to view and manage all users
+
+
 - [x] Hide "Tactical Planning" section under these conditions:
 
 1. On mobile
