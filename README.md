@@ -8,7 +8,7 @@
 
 Available now at **[Robits.fun](https://www.robits.fun)**.
 
-## 🎮 Game Features
+## Game Features
 
 - **Tactical Programming:** Plan 7 moves ahead using a visual queue of commands (Move, Turn, Stay).
 - **Arena Hazards:** Navigate dynamic threats like Conveyor Belts, Rotators, Pushers, and Instant-Kill Pits.
@@ -18,7 +18,7 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
 - **Progression:** Earn wins to unlock cosmetic upgrades and climb the leaderboards.
 - **PWA Support:** Install as a native-like app on mobile or desktop for seamless play.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS
 - **Backend:** Netlify Functions (Serverless Node.js)
@@ -28,7 +28,7 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
 
 See [ENVIRONMENT_WORKFLOW.md](./ENVIRONMENT_WORKFLOW.md) for details on managing Dev/Prod environments and database migrations.
 
-## 🚀 Running Locally
+## Running Locally
 
 1.  **Clone the repository:**
 
@@ -65,6 +65,6 @@ See [ENVIRONMENT_WORKFLOW.md](./ENVIRONMENT_WORKFLOW.md) for details on managing
     *This runs `netlify dev`, which spins up both the Vite frontend and the Netlify Functions backend locally.*
     ```
 
-## 📜 License
+## License
 
 All rights reserved.
