@@ -1,6 +1,6 @@
 // src/game/boardGenerator.ts
 import { Hazard, Position, Direction } from "../../types";
-import { GRID_SIZE, DIRECTIONS, isSamePos } from "../../constants";
+import { GRID_SIZE, DIRECTIONS, isSamePos, BOT_CONFIGS } from "../../constants";
 
 export const generateBoardElements = (isTest: boolean = false) => {
     const walls: Position[] = [];
@@ -9,9 +9,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
 
     const robotStarts: Position[] = [
       { x: 0, y: 0 },
-      { x: GRID_SIZE - 1, y: 0 },
-      { x: 0, y: GRID_SIZE - 1 },
-      { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
+      ...BOT_CONFIGS.map(c => c.pos)
     ];
 
     const occupied = (p: Position) =>
