@@ -25,6 +25,66 @@ export type SnapshotCallback = (
 ) => void;
 
 /**
+ * Shared state for resolving instant hazards.
+ */
+export interface InstantHazardContext {
+  walls: Position[];
+  hazards: Hazard[];
+  allRobots: RobotState[];
+  coins: Position[];
+  isTest?: boolean;
+  turnCount: number;
+  onSnapshot: SnapshotCallback;
+}
+
+/**
+ * Helper to collect coins at a robot's current position.
+ */
+export function collectCoinAtCurrentPos(
+  robot: RobotState,
+  context: InstantHazardContext
+): boolean {
+  const { coins, onSnapshot, hazards } = context;
+  const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
+  if (coinIdx !== -1) {
+    robot.coins += 1;
+    coins.splice(coinIdx, 1);
+    onSnapshot(`Collected Coin`, robot.id, "COIN");
+
+    // If coin was on a spawner, set spawner to wait for robot to leave
+    const spawner = hazards.find(
+      (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
+    );
+    if (spawner) {
+      spawner.waitingForClear = true;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Checks if a spawner has been vacated and resets its timer if so.
+ */
+export function checkSpawnerVacated(
+  pos: Position,
+  hazards: Hazard[],
+  allRobots: RobotState[],
+  turnCount: number
+) {
+  const spawner = hazards.find(
+    (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos)
+  );
+  if (spawner && spawner.waitingForClear) {
+    const isOccupied = allRobots.some((r) => isSamePos(r.position, pos));
+    if (!isOccupied) {
+      spawner.waitingForClear = false;
+      spawner.nextSpawnTurn = turnCount + (spawner.interval || 0);
+    }
+  }
+}
+
+/**
  * The core movement and instant-hazard resolution loop.
  */
 export function processRobotMove(
@@ -40,6 +100,9 @@ export function processRobotMove(
   },
   onSnapshot: SnapshotCallback
 ): { success: boolean } {
+  const context: InstantHazardContext = { ...gameState, onSnapshot };
+  const { walls, hazards, allRobots, turnCount } = context;
+
   console.log(
     `[RULES] processRobotMove START for ${robot.id} (${robot.name}). Current: ${robot.position.x},${robot.position.y}. Target: ${targetPos.x},${targetPos.y}. SkipFlag: ${robot.skipCommandFlag}`
   );
@@ -52,7 +115,6 @@ export function processRobotMove(
     return { success: true };
   }
 
-  const { walls, hazards, allRobots, coins, isTest, turnCount } = gameState;
   const nextPos = { ...targetPos };
 
   // 1. Initial Collision & Wall Check
@@ -84,28 +146,8 @@ export function processRobotMove(
 
   checkSpawnerVacated(prevPos, hazards, allRobots, turnCount);
 
-  // Helper to collect coins at current position
-  const collectCoin = () => {
-    const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (coinIdx !== -1) {
-      robot.coins += 1;
-      coins.splice(coinIdx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-      return true;
-    }
-    return false;
-  };
-
   // Initial Move Collection
-  collectCoin();
+  collectCoinAtCurrentPos(robot, context);
 
   let moveDir: Direction | undefined;
   const dx = nextPos.x - prevPos.x;
@@ -129,22 +171,172 @@ export function processRobotMove(
   return { success: true };
 }
 
-function checkSpawnerVacated(
-  pos: Position,
-  hazards: Hazard[],
-  allRobots: RobotState[],
-  turnCount: number
-) {
-  const spawner = hazards.find(
-    (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos)
-  );
-  if (spawner && spawner.waitingForClear) {
-    const isOccupied = allRobots.some((r) => isSamePos(r.position, pos));
-    if (!isOccupied) {
-      spawner.waitingForClear = false;
-      spawner.nextSpawnTurn = turnCount + (spawner.interval || 0);
+/**
+ * Handles Conveyor movement logic.
+ */
+function handleConveyor(
+  robot: RobotState,
+  hazard: Hazard,
+  context: InstantHazardContext
+): { changed: boolean; momentum: Direction | undefined } {
+  const { walls, hazards, allRobots, turnCount, onSnapshot } = context;
+  const currentDir = hazard.dir!;
+  let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
+
+  // LOOK AHEAD: Check the IMMEDIATELY adjacent tile (T1) for interactions.
+  const t1Pos = {
+    x: robot.position.x + DIRECTIONS[currentDir].dx,
+    y: robot.position.y + DIRECTIONS[currentDir].dy,
+  };
+  const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
+
+  if (
+    t1Hazard &&
+    (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")
+  ) {
+    const t1Power = t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
+    if (t1Hazard.dir === currentDir) {
+      // Same direction: add power (though usually we just care about the first move)
+      // Actually, existing logic was distanceToMove = 1 + t1Power;
+      distanceToMove += t1Power;
+    } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
+      // Opposite direction: subtract power
+      distanceToMove = Math.max(0, distanceToMove - t1Power);
+    } else {
+      // Perpendicular or other: stay at 1 (default friction/limit)
+      distanceToMove = 1;
     }
   }
+
+  let changed = false;
+  let lastMomentum: Direction | undefined;
+
+  for (let i = 0; i < distanceToMove; i++) {
+    const originalPos = { ...robot.position };
+    const delta = DIRECTIONS[currentDir];
+    const cTarget = {
+      x: robot.position.x + delta.dx,
+      y: robot.position.y + delta.dy,
+    };
+
+    const inBounds =
+      cTarget.x >= 0 &&
+      cTarget.x < GRID_SIZE &&
+      cTarget.y >= 0 &&
+      cTarget.y < GRID_SIZE;
+    const blocked =
+      walls.some((w) => isSamePos(w, cTarget)) ||
+      isOccupiedByAnother(cTarget, robot.id, allRobots);
+
+    if (inBounds && !blocked) {
+      robot.position = cTarget;
+      changed = true;
+      onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
+      checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+      collectCoinAtCurrentPos(robot, context);
+      lastMomentum = currentDir;
+    } else {
+      break;
+    }
+  }
+
+  return { changed, momentum: lastMomentum };
+}
+
+/**
+ * Handles Slick (Oil) movement logic.
+ */
+function handleSlick(
+  robot: RobotState,
+  momentum: Direction | undefined,
+  context: InstantHazardContext
+): { changed: boolean; momentum: Direction | undefined } {
+  const { walls, hazards, allRobots, turnCount, onSnapshot } = context;
+  const originalPos = { ...robot.position };
+  const slideDir = momentum !== undefined ? momentum : robot.facing;
+  const delta = DIRECTIONS[slideDir];
+  const sTarget = {
+    x: robot.position.x + delta.dx,
+    y: robot.position.y + delta.dy,
+  };
+
+  const inBounds =
+    sTarget.x >= 0 &&
+    sTarget.x < GRID_SIZE &&
+    sTarget.y >= 0 &&
+    sTarget.y < GRID_SIZE;
+  const blocked =
+    walls.some((w) => isSamePos(w, sTarget)) ||
+    isOccupiedByAnother(sTarget, robot.id, allRobots);
+
+  if (inBounds && !blocked) {
+    robot.position = sTarget;
+    onSnapshot(`Oil Slide`, robot.id, "SLICK");
+    checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+    collectCoinAtCurrentPos(robot, context);
+    return { changed: true, momentum: slideDir };
+  }
+
+  return { changed: false, momentum };
+}
+
+/**
+ * Handles Warp (Teleport) logic.
+ */
+function handleWarp(
+  robot: RobotState,
+  context: InstantHazardContext
+): { changed: boolean; shouldBreak: boolean } {
+  const { hazards, allRobots, onSnapshot, isTest, turnCount } = context;
+  const availableWarps = hazards.filter(
+    (h) =>
+      h.type === "WARP" &&
+      !isSamePos(h.pos, robot.position) &&
+      !allRobots.some((r) => isSamePos(r.position, h.pos))
+  );
+
+  if (availableWarps.length > 0) {
+    const destination = isTest
+      ? availableWarps[0]
+      : availableWarps[Math.floor(Math.random() * availableWarps.length)];
+    const originalPos = { ...robot.position };
+    robot.position = { ...destination.pos };
+    onSnapshot(`Teleported`, robot.id, "WARP");
+    checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+    collectCoinAtCurrentPos(robot, context);
+
+    if (!isSamePos(originalPos, robot.position)) {
+      return { changed: true, shouldBreak: true };
+    }
+  }
+  return { changed: false, shouldBreak: false };
+}
+
+/**
+ * Handles Instant Rotator logic.
+ */
+function handleInstantRotator(
+  robot: RobotState,
+  type: "INSTANT_ROTATOR_CW" | "INSTANT_ROTATOR_CCW",
+  context: InstantHazardContext
+): { changed: boolean } {
+  const { onSnapshot } = context;
+  const originalFacing = robot.facing;
+  if (type === "INSTANT_ROTATOR_CW") {
+    robot.facing = (robot.facing + 1) % 4;
+  } else {
+    robot.facing = (robot.facing + 3) % 4;
+  }
+
+  if (originalFacing !== robot.facing) {
+    onSnapshot(
+      type === "INSTANT_ROTATOR_CW" ? `Instant Rotate CW` : `Instant Rotate CCW`,
+      robot.id,
+      "ROTATOR"
+    );
+    collectCoinAtCurrentPos(robot, context);
+  }
+  return { changed: false };
 }
 
 /**
@@ -163,32 +355,14 @@ export function resolveInstantHazards(
   onSnapshot: SnapshotCallback,
   incomingDirection?: Direction
 ) {
-  const { walls, hazards, allRobots, coins, isTest, turnCount } = gameState;
-
-  // Helper to collect coins at current position
-  const collectCoin = () => {
-    const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (coinIdx !== -1) {
-      robot.coins += 1;
-      coins.splice(coinIdx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-      return true;
-    }
-    return false;
-  };
+  const context: InstantHazardContext = { ...gameState, onSnapshot };
+  const { hazards } = context;
 
   let currentMomentum = incomingDirection;
   let loopCount = 0;
+
   while (loopCount < GRID_SIZE * 2) {
-    let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
+    let changedStateThisIteration = false;
 
     const instantHazardsOnTile = hazards.filter(
       (h) =>
@@ -201,142 +375,34 @@ export function resolveInstantHazards(
           h.type === "INSTANT_ROTATOR_CCW")
     );
 
-    if (instantHazardsOnTile.length === 0) break; // No instant hazards on current tile, break out
+    if (instantHazardsOnTile.length === 0) break;
 
     for (const hazard of instantHazardsOnTile) {
       if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
-        const currentDir = hazard.dir!;
-        let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
-
-        // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
-        const t1Pos = {
-          x: robot.position.x + DIRECTIONS[currentDir].dx,
-          y: robot.position.y + DIRECTIONS[currentDir].dy,
-        };
-        const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
-
-        if (
-          t1Hazard &&
-          (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")
-        ) {
-          if (t1Hazard.dir === currentDir) {
-            distanceToMove = 1 + (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
-          } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
-            distanceToMove = Math.max(
-              0,
-              distanceToMove - (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1)
-            );
-          } else {
-            distanceToMove = 1;
-            // This logic allows other hazards on the tile to potentially affect the robot.
-          }
-        }
-
-        for (let i = 0; i < distanceToMove; i++) {
-          const originalPos = { ...robot.position };
-          const delta = DIRECTIONS[currentDir];
-          const cTarget = {
-            x: robot.position.x + delta.dx,
-            y: robot.position.y + delta.dy,
-          };
-          if (
-            cTarget.x >= 0 &&
-            cTarget.x < GRID_SIZE &&
-            cTarget.y >= 0 &&
-            cTarget.y < GRID_SIZE &&
-            !walls.some((w) => isSamePos(w, cTarget)) &&
-            !isOccupiedByAnother(cTarget, robot.id, allRobots)
-          ) {
-            robot.position = cTarget;
-            changedStateThisIteration = true;
-            onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR");
-            checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-            collectCoin();
-            currentMomentum = currentDir;
-          } else {
-            // If collision or wall, stop conveyor movement
-            if (!isSamePos(originalPos, robot.position)) {
-              // Only break the conveyor's movement sequence if some movement occurred
-              // and then was blocked.
-            }
-            break; // Break out of this conveyor's for loop
-          }
-        }
+        const result = handleConveyor(robot, hazard, context);
+        if (result.changed) changedStateThisIteration = true;
+        currentMomentum = result.momentum;
       } else if (hazard.type === "SLICK") {
-        const originalPos = { ...robot.position };
-        // Use momentum if available, otherwise fallback to facing
-        const slideDir =
-          currentMomentum !== undefined ? currentMomentum : robot.facing;
-        const delta = DIRECTIONS[slideDir];
-        const sTarget = {
-          x: robot.position.x + delta.dx,
-          y: robot.position.y + delta.dy,
-        };
-        if (
-          sTarget.x >= 0 &&
-          sTarget.x < GRID_SIZE &&
-          sTarget.y >= 0 &&
-          sTarget.y < GRID_SIZE &&
-          !walls.some((w) => isSamePos(w, sTarget)) &&
-          !isOccupiedByAnother(sTarget, robot.id, allRobots)
-        ) {
-          robot.position = sTarget;
-          changedStateThisIteration = true;
-          onSnapshot(`Oil Slide`, robot.id, "SLICK");
-          checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-          collectCoin();
-          currentMomentum = slideDir;
-        }
+        const result = handleSlick(robot, currentMomentum, context);
+        if (result.changed) changedStateThisIteration = true;
+        currentMomentum = result.momentum;
       } else if (hazard.type === "WARP") {
-        const availableWarps = hazards.filter(
-          (h) =>
-            h.type === "WARP" &&
-            !isSamePos(h.pos, robot.position) &&
-            !allRobots.some((r) => isSamePos(r.position, h.pos))
-        );
-        if (availableWarps.length > 0) {
-          const destination = isTest
-            ? availableWarps[0]
-            : availableWarps[Math.floor(Math.random() * availableWarps.length)];
-          const originalPos = { ...robot.position };
-          robot.position = { ...destination.pos };
-          onSnapshot(`Teleported`, robot.id, "WARP");
-          checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-          collectCoin();
-          currentMomentum = undefined;
-          if (!isSamePos(originalPos, robot.position)) {
-            changedStateThisIteration = true;
-            // After a warp, we consider this recursive instant hazard resolution complete.
-            // The robot has warped; any new hazards at the destination will be processed
-            // in subsequent game steps (e.g., next turn or next command).
-            loopCount = GRID_SIZE * 2; // Force break out of the while loop
-            break; // Break out of the 'for (const hazard of instantHazardsOnTile)' loop
-          }
+        const result = handleWarp(robot, context);
+        if (result.changed) changedStateThisIteration = true;
+        if (result.shouldBreak) {
+          loopCount = GRID_SIZE * 2;
+          break;
         }
-      } else if (hazard.type === "INSTANT_ROTATOR_CW") {
-        const originalFacing = robot.facing;
-        robot.facing = (robot.facing + 1) % 4;
-        // mark this false always, because letting it be true means that the same rotation
-        // will take effect over and over
-        changedStateThisIteration = false;
-        if (originalFacing !== robot.facing) {
-          onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR");
-        }
-        collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
-      } else if (hazard.type === "INSTANT_ROTATOR_CCW") {
-        const originalFacing = robot.facing;
-        robot.facing = (robot.facing + 3) % 4;
-        // mark this false always, because letting it be true means that the same rotation
-        // will take effect over and over
-        changedStateThisIteration = false;
-        if (originalFacing !== robot.facing) {
-          onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR");
-        }
-        collectCoin(); // Check for coin after rotation
+      } else if (
+        hazard.type === "INSTANT_ROTATOR_CW" ||
+        hazard.type === "INSTANT_ROTATOR_CCW"
+      ) {
+        const result = handleInstantRotator(robot, hazard.type, context);
+        if (result.changed) changedStateThisIteration = true;
       }
-    } // End of for (const hazard of instantHazardsOnTile)
+    }
 
-    if (!changedStateThisIteration) break; // If no state change after processing all hazards on tile, no more recursive effects
+    if (!changedStateThisIteration) break;
     loopCount++;
   }
 }
@@ -356,26 +422,9 @@ export function resolveMagnets(
   },
   onSnapshot: SnapshotCallback
 ) {
-  const { walls, hazards, allRobots, coins, turnCount } = gameState;
+  const context: InstantHazardContext = { ...gameState, onSnapshot };
+  const { walls, hazards, allRobots } = context;
   const magnets = hazards.filter((h) => h.type === "MAGNET");
-
-  // Helper to collect coins
-  const collectForRobot = (robot: RobotState) => {
-    const idx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (idx !== -1) {
-      robot.coins += 1;
-      coins.splice(idx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-    }
-  };
 
   magnets.forEach((magnet) => {
     allRobots.forEach((robot) => {
@@ -388,7 +437,7 @@ export function resolveMagnets(
         ) {
           robot.position = { ...magnet.pos };
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET");
-          collectForRobot(robot);
+          collectCoinAtCurrentPos(robot, context);
         }
       }
     });
@@ -409,7 +458,13 @@ export function applyEndOfTurnRules(
   },
   onSnapshot: SnapshotCallback
 ) {
-  const { walls, hazards, turnCount, coins, isTest } = gameState;
+  const context: InstantHazardContext = {
+    ...gameState,
+    allRobots: robots,
+    onSnapshot,
+  };
+  const { walls, hazards, turnCount } = context;
+
   console.log(
     `[RULES] applyEndOfTurnRules START for turn ${turnCount}. Robots: ${robots
       .map((r) => `${r.id}:${r.position.x},${r.position.y}`)
@@ -425,24 +480,6 @@ export function applyEndOfTurnRules(
       robot.skipCommandFlag = false;
     }
   }
-
-  // Helper to collect coins
-  const collectForRobot = (robot: RobotState) => {
-    const idx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (idx !== -1) {
-      robot.coins += 1;
-      coins.splice(idx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-    }
-  };
 
   // 1. Pushers
   for (const robot of robots) {
@@ -465,13 +502,8 @@ export function applyEndOfTurnRules(
       ) {
         robot.position = pTarget;
         onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER");
-        collectForRobot(robot);
-        resolveInstantHazards(
-          robot,
-          { ...gameState, allRobots: robots },
-          onSnapshot,
-          h.dir // Pass pusher direction
-        );
+        collectCoinAtCurrentPos(robot, context);
+        resolveInstantHazards(robot, { ...context, allRobots: robots }, onSnapshot, h.dir);
       }
     }
   }
@@ -501,7 +533,7 @@ export function applyEndOfTurnRules(
       (h) => isSamePos(h.pos, robot.position) && h.type === "SCRAMBLER"
     );
     if (h) {
-      robot.facing = isTest
+      robot.facing = context.isTest
         ? (((robot.facing + 1) % 4) as Direction)
         : (Math.floor(Math.random() * 4) as Direction);
       onSnapshot(`Environment: SCRAMBLER`, robot.id, "SCRAMBLER");
