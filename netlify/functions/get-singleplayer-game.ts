@@ -51,7 +51,7 @@ export const handler: Handler = async (event) => {
             status: 'terminated',
             updatedAt: new Date()
         }).where(eq(schema.games.gameId, game.gameId));
-        game = undefined; // Force creation logic to run
+        game = undefined as any; // Force creation logic to run
     }
 
     if (checkOnly) {
