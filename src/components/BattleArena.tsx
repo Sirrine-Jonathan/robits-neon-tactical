@@ -18,7 +18,7 @@ import {
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
   getColorHex,
-} from "../../constants.ts";
+} from "../../constants";
 import { getEnemyMove } from "../../services/geminiService";
 import {
   Coins,
@@ -1352,22 +1352,9 @@ const BattleArena: React.FC<{
                                   <div
                                     className="w-full h-full flex items-center justify-center"
                                     style={{
-                                      backgroundColor:
-                                        battle.playerRobot.color === "cyan"
-                                          ? "#06b6d4"
-                                          : battle.playerRobot.color ===
-                                              "fuchsia"
-                                            ? "#e879f9"
-                                            : battle.playerRobot.color ===
-                                                "orange"
-                                              ? "#fb923c"
-                                              : battle.playerRobot.color ===
-                                                  "purple"
-                                                ? "#a855f7"
-                                                : battle.playerRobot.color,
+                                      backgroundColor: getColorHex(battle.playerRobot.color),
                                       borderRadius: "50% 50% 15% 15%",
-                                      clipPath:
-                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
+                                      clipPath: "polygon(50% 0%, 0% 100%, 100% 100%)",
                                     }}
                                   >
                                     <span
@@ -1406,19 +1393,9 @@ const BattleArena: React.FC<{
                                   <div
                                     className={`w-full h-full flex items-center justify-center`}
                                     style={{
-                                      backgroundColor:
-                                        enemyRobot.color === "cyan"
-                                          ? "#06b6d4"
-                                          : enemyRobot.color === "fuchsia"
-                                            ? "#e879f9"
-                                            : enemyRobot.color === "orange"
-                                              ? "#fb923c"
-                                              : enemyRobot.color === "purple"
-                                                ? "#a855f7"
-                                                : enemyRobot.color,
+                                      backgroundColor: getColorHex(enemyRobot.color),
                                       borderRadius: "50% 50% 15% 15%",
-                                      clipPath:
-                                        "polygon(0% 0%, 100% 0%, 100% 100%, 50% 90%, 0% 100%)",
+                                      clipPath: "polygon(50% 0%, 0% 100%, 100% 100%)",
                                     }}
                                   >
                                     <span

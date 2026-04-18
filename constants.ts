@@ -43,6 +43,18 @@ export const PLAYER_COLORS = [
   { name: "emerald", hex: "#10b881" },
 ];
 
+export const BOT_CONFIGS = [
+    { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia" },
+    { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange" },
+    { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple" },
+    { name: "ALPHA", pos: { x: Math.floor(GRID_SIZE / 2) - 1, y: 0 }, color: "lime" },
+    { name: "BETA", pos: { x: Math.floor(GRID_SIZE / 2), y: GRID_SIZE - 1 }, color: "yellow" },
+    { name: "GAMMA", pos: { x: 0, y: Math.floor(GRID_SIZE / 2) - 1 }, color: "rose" },
+    { name: "ZETA", pos: { x: GRID_SIZE - 1, y: Math.floor(GRID_SIZE / 2) }, color: "sky" },
+    { name: "ETA", pos: { x: 2, y: 0 }, color: "amber" },
+    { name: "THETA", pos: { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }, color: "emerald" }
+];
+
 export const getColorHex = (colorName: string) => {
   const color = PLAYER_COLORS.find((c) => c.name === colorName);
   return color ? color.hex : colorName;
