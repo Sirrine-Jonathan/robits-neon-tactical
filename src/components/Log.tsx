@@ -17,7 +17,7 @@ export function Log({ battle, executionLog, history }: LogProps) {
   return (
     <div className="space-y-3 h-full flex flex-col">
       <div className="flex items-center justify-between border-b border-slate-800/50 pb-1 mb-1">
-        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Signal History</span>
+        <span className="text-[10px] font-black text-slate-100 uppercase tracking-widest">Signal History</span>
         <span className="text-[10px] font-bold text-cyan-500 uppercase">Archive</span>
       </div>
       
@@ -32,8 +32,8 @@ export function Log({ battle, executionLog, history }: LogProps) {
               </div>
               {turn.movesData && turn.movesData.map((playerMove: any) => (
                 <div key={playerMove.playerId} className="text-[9px] leading-tight">
-                    <span className="font-bold text-slate-300">{playerMove.name}: </span>
-                    <span className="text-slate-500 uppercase font-mono">
+                    <span className="font-bold text-white">{playerMove.name}: </span>
+                    <span className="text-slate-100 uppercase font-mono">
                         {playerMove.moves.map((m: any) => m.type.replace('MOVE_FORWARD', 'MOVE').replace('TURN_', '')).join(', ')}
                     </span>
                 </div>
@@ -41,7 +41,7 @@ export function Log({ battle, executionLog, history }: LogProps) {
             </div>
           ))
         ) : (
-          <div className="text-[10px] text-slate-600 italic">
+          <div className="text-[10px] text-slate-200 italic">
             Waiting for tactical data...
           </div>
         )}
@@ -49,3 +49,4 @@ export function Log({ battle, executionLog, history }: LogProps) {
     </div>
   );
 }
+

@@ -62,7 +62,7 @@ const GameCard: React.FC<GameCardProps> = ({
             {game.name || `Match #${game.gameId}`}
           </div>
           {game.hostName && (
-            <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
+            <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-200 px-1.5 py-0.5 rounded border border-slate-800">
               <User size={10} />
               <span className="font-bold truncate max-w-[100px]">
                 {game.hostName}
@@ -72,11 +72,11 @@ const GameCard: React.FC<GameCardProps> = ({
         </div>
 
         {/* Details Row */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-bold uppercase tracking-wider">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-200 font-bold uppercase tracking-wider">
           
           {/* Turn (Only if active) */}
           {!isWaiting && (
-            <div className="flex items-center gap-1 text-slate-300">
+            <div className="flex items-center gap-1 text-slate-100">
               <Play size={10} />
               <span>Turn {game.currentTurn}</span>
             </div>
@@ -128,3 +128,4 @@ const GameCard: React.FC<GameCardProps> = ({
 };
 
 export default GameCard;
+

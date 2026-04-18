@@ -52,7 +52,7 @@ const Nav: React.FC = () => {
               className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 isActive
                   ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
-                  : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
+                  : "text-slate-200 hover:text-cyan-400 hover:bg-slate-800/50"
               }`}
             >
               {item.icon}
@@ -72,7 +72,7 @@ const Nav: React.FC = () => {
               className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 location.pathname === "/profile"
                   ? "bg-fuchsia-500 text-slate-950 shadow-[0_0_10px_rgba(217,70,239,0.5)]"
-                  : "text-slate-400 hover:text-fuchsia-400 hover:bg-slate-800/50"
+                  : "text-slate-200 hover:text-fuchsia-400 hover:bg-slate-800/50"
               }`}
             >
               <User size={18} />
@@ -84,7 +84,7 @@ const Nav: React.FC = () => {
                 className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                   location.pathname.startsWith("/admin")
                     ? "bg-red-500 text-slate-950 shadow-[0_0_10px_rgba(239,68,68,0.5)]"
-                    : "text-slate-400 hover:text-red-400 hover:bg-slate-800/50"
+                    : "text-slate-200 hover:text-red-400 hover:bg-slate-800/50"
                 }`}
               >
                 <ShieldAlert size={18} />
@@ -94,7 +94,7 @@ const Nav: React.FC = () => {
             <button
               onClick={handleLogout}
               aria-label="Logout"
-              className="flex items-center gap-2 px-2 py-2 sm:px-4 text-slate-400 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
+              className="flex items-center gap-2 px-2 py-2 sm:px-4 text-slate-200 hover:text-rose-400 hover:bg-rose-900/10 rounded font-orbitron font-bold text-xs transition-all"
             >
               <LogOut size={18} />
               <span className="hidden sm:inline">LOGOUT</span>
@@ -106,7 +106,7 @@ const Nav: React.FC = () => {
             className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
               location.pathname === "/login"
                 ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
-                : "text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50"
+                : "text-slate-200 hover:text-cyan-400 hover:bg-slate-800/50"
             }`}
           >
             <Users size={18} />
@@ -119,3 +119,4 @@ const Nav: React.FC = () => {
 };
 
 export default Nav;
+

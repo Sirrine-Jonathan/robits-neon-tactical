@@ -139,7 +139,7 @@ const NotificationDropdown: React.FC = () => {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
+        className="relative p-2 text-slate-200 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -153,7 +153,7 @@ const NotificationDropdown: React.FC = () => {
                 sm:absolute sm:mt-2 sm:w-80 sm:right-0 sm:left-auto sm:translate-x-0 sm:top-auto /* Desktop: absolute, right-aligned, fixed width, below bell */
                 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
               Notifications
             </span>
             {unreadCount > 0 && (
@@ -168,7 +168,7 @@ const NotificationDropdown: React.FC = () => {
 
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-slate-600 text-xs italic font-rajdhani">
+              <div className="p-8 text-center text-slate-400 text-xs italic font-rajdhani">
                 No new signals.
               </div>
             ) : (
@@ -184,25 +184,25 @@ const NotificationDropdown: React.FC = () => {
                 >
                   <button
                     onClick={(e) => dismissNotification(e, n.id)}
-                    className="absolute top-2 right-2 p-1 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all z-10"
+                    className="absolute top-2 right-2 p-1 text-slate-300 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all z-10"
                   >
                     <X size={14} />
                   </button>
 
                   <div className="flex justify-between items-start mb-1 pr-4">
                     <span
-                      className={`text-xs font-bold ${n.isRead ? "text-slate-400" : "text-cyan-400"} uppercase tracking-tight`}
+                      className={`text-xs font-bold ${n.isRead ? "text-slate-200" : "text-cyan-400"} uppercase tracking-tight`}
                     >
                       {n.title}
                     </span>
-                    <span className="text-[10px] text-slate-600 font-mono">
+                    <span className="text-[10px] text-slate-400 font-mono">
                       {new Date(n.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300 mb-2 leading-relaxed font-rajdhani">
+                  <p className="text-xs text-slate-100 mb-2 leading-relaxed font-rajdhani">
                     {n.message}
                   </p>
                   {n.type === "invite" && (
@@ -232,3 +232,4 @@ const NotificationDropdown: React.FC = () => {
 };
 
 export default NotificationDropdown;
+

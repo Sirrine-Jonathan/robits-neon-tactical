@@ -132,7 +132,7 @@ export default function RootApp() {
       <Toaster position="top-center" theme="dark" />
       <Router>
         {showInstallBanner && (
-          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-100 flex items-center justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
             <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
             <div className="flex items-center gap-2">
               <button
@@ -143,14 +143,14 @@ export default function RootApp() {
               </button>
               <button
                 onClick={() => setShowPWAInfoModal(true)}
-                className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-100 transition-colors"
                 title="PWA Info"
               >
                 <Info size={20} />
               </button>
               <button
                 onClick={handleDismissInstallBanner}
-                className="p-2 rounded-full bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors ml-2"
+                className="p-2 rounded-full bg-slate-800/50 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors ml-2"
                 aria-label="Dismiss"
               >
                 <X size={20} />
@@ -164,3 +164,4 @@ export default function RootApp() {
     </AuthProvider>
   );
 }
+

@@ -5,7 +5,7 @@ interface HazardInfoItemProps {
   icon: React.ReactNode;
   iconBgColor?: string; // e.g., "bg-slate-950"
   iconBorderColor?: string; // e.g., "border-slate-700"
-  iconTextColor?: string; // e.g., "text-slate-500"
+  iconTextColor?: string; // e.g., "text-slate-300"
   title: string;
   description: string;
 }
@@ -14,7 +14,7 @@ const HazardInfoItem: React.FC<HazardInfoItemProps> = ({
   icon,
   iconBgColor = "bg-slate-950", // Default value
   iconBorderColor = "border-slate-700", // Default value
-  iconTextColor = "text-slate-500", // Default value
+  iconTextColor = "text-slate-300", // Default value
   title,
   description,
 }) => {
@@ -27,10 +27,11 @@ const HazardInfoItem: React.FC<HazardInfoItemProps> = ({
       </div>
       <div>
         <p className="text-lg font-bold text-slate-200 uppercase">{title}</p>
-        <p className="text-slate-300 leading-tight">{description}</p>
+        <p className="text-slate-100 leading-tight">{description}</p>
       </div>
     </div>
   );
 };
 
 export default HazardInfoItem;
+

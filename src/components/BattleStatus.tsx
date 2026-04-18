@@ -3,7 +3,7 @@ export function BattleStatus({ battle, gameName }) {
     <div className="flex justify-between items-center px-3 flex-shrink-0 w-full">
       <div className="flex gap-4 items-center">
         {gameName && (
-            <div className="text-[9px] font-black text-slate-400 tracking-widest uppercase border-r border-slate-700 pr-4 truncate max-w-[100px] md:max-w-xs hidden sm:block">
+            <div className="text-[9px] font-black text-slate-200 tracking-widest uppercase border-r border-slate-700 pr-4 truncate max-w-[100px] md:max-w-xs hidden sm:block">
                 {gameName}
             </div>
         )}
@@ -14,7 +14,7 @@ export function BattleStatus({ battle, gameName }) {
           className={`text-[9px] font-bold tracking-widest ${
             battle.phase === "ENVIRONMENT"
               ? "text-fuchsia-400 animate-pulse"
-              : "text-slate-500"
+              : "text-slate-300"
           }`}
         >
           PHASE: {battle.phase}
@@ -30,3 +30,4 @@ export function BattleStatus({ battle, gameName }) {
     </div>
   );
 }
+

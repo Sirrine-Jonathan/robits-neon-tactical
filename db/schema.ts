@@ -151,3 +151,16 @@ export const feedback = pgTable("feedback", {
   surveyId: varchar("survey_id", { length: 50 }).notNull(), // e.g., "post_first_game"
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * The `presence` table tracks active viewers of specific games.
+ * Used to suppress 'turn finished' notifications for users already watching.
+ */
+export const presence = pgTable("presence", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+  gameId: integer("game_id").references(() => games.gameId, { onDelete: "cascade" }).notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  uniqueUserGame: unique("unique_user_game").on(table.userId, table.gameId),
+}));

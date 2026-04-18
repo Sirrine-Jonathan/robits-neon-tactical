@@ -67,7 +67,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
                     </h3>
                     <p className="text-cyan-400 text-xs font-bold tracking-[0.3em] mt-1">SPONSORED TRANSMISSION</p>
                 </div>
-                <p className="text-slate-400 text-sm font-rajdhani max-w-xs mx-auto">
+                <p className="text-slate-200 text-sm font-rajdhani max-w-xs mx-auto">
                     Optimize your Robit's processing core with the latest Silicon-X integration.
                 </p>
             </div>
@@ -82,7 +82,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
             </div>
             <div>
                 <p className="text-[10px] text-fuchsia-400 font-black uppercase tracking-widest">Premium Access</p>
-                <p className="text-[9px] text-slate-500 font-bold uppercase">Remove all tactical interruptions</p>
+                <p className="text-[9px] text-slate-300 font-bold uppercase">Remove all tactical interruptions</p>
             </div>
           </div>
           <button 
@@ -107,7 +107,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
           className={`absolute top-4 right-4 p-2 rounded-full transition-all ${
             canClose 
             ? "bg-slate-800/80 hover:bg-slate-700 text-white" 
-            : "bg-black/50 text-slate-500 cursor-not-allowed"
+            : "bg-black/50 text-slate-300 cursor-not-allowed"
           }`}
         >
           {canClose ? <X size={20} /> : <span className="text-xs font-black font-orbitron w-5 h-5 flex items-center justify-center">{countdown}</span>}
@@ -118,3 +118,4 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
 };
 
 export default AdOverlay;
+

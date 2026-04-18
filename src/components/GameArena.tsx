@@ -197,7 +197,7 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
         <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-rajdhani">
           <div className="text-center animate-pulse">
               <h2 className="text-2xl font-orbitron font-black tracking-widest uppercase">Initializing Persistent Session</h2>
-              <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
+              <p className="text-slate-300 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
           </div>
         </div>
       );

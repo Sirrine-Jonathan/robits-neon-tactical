@@ -86,7 +86,7 @@ export const MainMenuUI: React.FC<{
               The Premise
             </h2>
           </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
+          <p className="text-slate-200 text-sm leading-relaxed">
             In the neon-drenched arenas of the future, Operators command
             advanced <span className="text-cyan-300 font-bold">ROBITS</span>.
             Success requires more than just firepower—you must{" "}
@@ -103,7 +103,7 @@ export const MainMenuUI: React.FC<{
               Core Gameplay
             </h2>
           </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
+          <p className="text-slate-200 text-sm leading-relaxed">
             Queue up 7 commands—Move, Turn, or Stay. Watch as the field
             transforms! Navigate treacherous
             <span className="text-slate-200 font-bold"> Hazards</span> like
@@ -115,34 +115,34 @@ export const MainMenuUI: React.FC<{
 
       {/* Feature Cards */}
       <div className="w-full space-y-4 mb-12">
-        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] text-center">
+        <h3 className="text-[10px] font-black text-slate-300 uppercase tracking-[0.3em] text-center">
           System Features
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
             <Cpu className="text-cyan-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
+            <span className="text-xs font-bold text-slate-100 uppercase">
               Arcade Mode
             </span>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-300">
               Test your programs against high-level AI bots.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
             <Users className="text-fuchsia-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
+            <span className="text-xs font-bold text-slate-100 uppercase">
               Multiplayer
             </span>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-300">
               Battle up to 10 human operators in real-time matches.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
             <Shield className="text-emerald-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
+            <span className="text-xs font-bold text-slate-100 uppercase">
               Async Turns
             </span>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-300">
               Lock in your moves when you're ready. 24h turn window.
             </p>
           </div>
@@ -158,14 +158,14 @@ export const MainMenuUI: React.FC<{
                     <Cpu size={20} className="animate-pulse" />
                     <span className="text-sm font-black uppercase tracking-widest">Active Arcade Session Detected</span>
                 </div>
-                <div className="flex gap-4 text-[10px] text-slate-500 uppercase font-bold">
+                <div className="flex gap-4 text-[10px] text-slate-300 uppercase font-bold">
                     <span>Turn {arcadeStatus.turn}</span>
                     <span>{arcadeStatus.botCount} Opponents</span>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2 mt-2">
                     {arcadeStatus.botStats?.map((bot, i) => (
                         <div key={i} className="bg-slate-950/50 px-2 py-1 rounded border border-slate-800 text-[9px] flex items-center gap-1.5">
-                            <span className="text-slate-400">{bot.name}</span>
+                            <span className="text-slate-200">{bot.name}</span>
                             <span className="text-yellow-500 font-bold">{bot.coins}C</span>
                         </div>
                     ))}
@@ -181,7 +181,7 @@ export const MainMenuUI: React.FC<{
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest transition-colors"
+                    className="text-[10px] text-slate-400 hover:text-rose-500 uppercase font-bold tracking-widest transition-colors"
                 >
                     Start New Campaign (Overwrites Progress)
                 </button>
@@ -204,7 +204,7 @@ export const MainMenuUI: React.FC<{
                             className={`px-4 py-1.5 rounded font-orbitron font-black text-sm transition-all ${
                                 botCount === n 
                                 ? "bg-cyan-500 text-slate-950 shadow-[0_0_15px_rgba(6,182,212,0.4)]" 
-                                : "text-slate-500 hover:text-slate-300"
+                                : "text-slate-300 hover:text-slate-100"
                             }`}
                         >
                             {n}
@@ -220,7 +220,7 @@ export const MainMenuUI: React.FC<{
                         className="w-12 bg-transparent text-center font-orbitron font-black text-sm text-cyan-400 focus:outline-none"
                     />
                 </div>
-                <p className="text-[9px] text-slate-600 uppercase font-bold tracking-widest mt-1">Select number of AI opponents</p>
+                <p className="text-[9px] text-slate-400 uppercase font-bold tracking-widest mt-1">Select number of AI opponents</p>
             </div>
 
             <button
@@ -234,7 +234,7 @@ export const MainMenuUI: React.FC<{
             {isStartingNew && (
                 <button
                     onClick={() => setIsStartingNew(false)}
-                    className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                    className="text-[10px] text-slate-400 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
                 >
                     Back to current session
                 </button>
@@ -245,7 +245,7 @@ export const MainMenuUI: React.FC<{
         <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8 mt-4">
             <a
             href="/about"
-            className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
+            className="flex items-center gap-2 text-slate-300 hover:text-cyan-400 transition-colors uppercase text-xs font-black tracking-widest group"
             >
             <Info size={14} className="group-hover:animate-pulse" />
             Access Tactical Manual
@@ -281,3 +281,4 @@ const GameManager: React.FC<{ isAuthenticated: boolean }> = ({
 };
 
 export default GameManager; // Export GameManager as the default export
+

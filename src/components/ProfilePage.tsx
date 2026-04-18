@@ -116,7 +116,7 @@ const ProfilePage: React.FC = () => {
             <h1 className="text-4xl font-orbitron font-black text-fuchsia-500 uppercase tracking-tighter">
               Operator Profile
             </h1>
-            <p className="text-slate-400 uppercase tracking-widest text-sm">
+            <p className="text-slate-200 uppercase tracking-widest text-sm">
               Central Intelligence Database
             </p>
           </div>
@@ -130,26 +130,13 @@ const ProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
-            <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
-              <User
-                size={120}
-                className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />
-              <div className="absolute bottom-4 left-4 right-4 text-center">
-                <span className="text-xs font-black text-cyan-400 tracking-[0.3em] uppercase underline decoration-cyan-500/50 underline-offset-4">
-                  Active Operator
-                </span>
-              </div>
-            </div>
-
             <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-slate-950 rounded text-cyan-400 border border-cyan-500/20">
                   <User size={18} />
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-500 uppercase font-black tracking-tighter">
+                  <p className="text-[10px] text-slate-100 uppercase font-black tracking-tighter">
                     Callsign
                   </p>
                   <p className="font-bold text-slate-200">{profileUsername}</p>
@@ -162,7 +149,7 @@ const ProfilePage: React.FC = () => {
                   <Mail size={18} />
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-500 uppercase font-black tracking-tighter">
+                  <p className="text-[10px] text-slate-100 uppercase font-black tracking-tighter">
                     Signal Address
                   </p>
                   <p className="font-bold text-slate-200">{user?.email}</p>
@@ -172,14 +159,14 @@ const ProfilePage: React.FC = () => {
 
               {joinedAt && (
                 <div className="flex items-center gap-3 pt-2 border-t border-slate-800/50">
-                  <div className="p-2 bg-slate-950 rounded text-slate-400 border border-slate-800">
+                  <div className="p-2 bg-slate-950 rounded text-slate-200 border border-slate-800">
                     <Calendar size={18} />
                   </div>
                   <div>
-                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-tighter">
+                    <p className="text-[10px] text-slate-100 uppercase font-black tracking-tighter">
                       Joined Date
                     </p>
-                    <p className="font-bold text-slate-400 text-sm">
+                    <p className="font-bold text-slate-200 text-sm">
                       {new Date(joinedAt).toLocaleDateString()}
                     </p>
                   </div>
@@ -196,7 +183,7 @@ const ProfilePage: React.FC = () => {
                 <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
                   {stats?.totalGames || 0}
                 </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                <span className="text-[10px] text-slate-100 uppercase font-bold tracking-widest">
                   Played
                 </span>
               </div>
@@ -206,7 +193,7 @@ const ProfilePage: React.FC = () => {
                 <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
                   {stats?.gamesWon || 0}
                 </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                <span className="text-[10px] text-slate-100 uppercase font-bold tracking-widest">
                   Won
                 </span>
               </div>
@@ -216,7 +203,7 @@ const ProfilePage: React.FC = () => {
                 <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
                   {stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%
                 </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
+                <span className="text-[10px] text-slate-100 uppercase font-bold tracking-widest">
                   Win Rate
                 </span>
               </div>
@@ -225,7 +212,7 @@ const ProfilePage: React.FC = () => {
             {/* Active Matches Section - Only visible for own profile */}
             {isOwnProfile && (
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-200 uppercase tracking-[0.2em] flex items-center gap-2">
                 <Play
                   size={14}
                   className="text-fuchsia-500"
@@ -235,12 +222,12 @@ const ProfilePage: React.FC = () => {
               </h3>
 
               {isLoading ? (
-                <div className="text-center py-4 text-slate-600 italic">
+                <div className="text-center py-4 text-slate-200 italic">
                   Scanning frequencies...
                 </div>
               ) : myGames.length === 0 ? (
                 <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
-                  <p className="text-slate-500 italic text-sm">
+                  <p className="text-slate-100 italic text-sm">
                     No active signals detected.
                   </p>
                   <button
@@ -268,7 +255,7 @@ const ProfilePage: React.FC = () => {
             {/* Operator Preferences Section - Only visible for own profile */}
             {isOwnProfile && (
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-200 uppercase tracking-[0.2em] flex items-center gap-2">
                 <Shield
                   size={14}
                   className="text-cyan-500"
@@ -279,7 +266,7 @@ const ProfilePage: React.FC = () => {
               <div className="flex items-center justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg group hover:border-cyan-500/30 transition-colors">
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
-                  <p className="text-[10px] text-slate-500 uppercase font-black">Fast-forward through mission execution sequences</p>
+                  <p className="text-[10px] text-slate-100 uppercase font-black">Fast-forward through mission execution sequences</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input 
@@ -302,7 +289,7 @@ const ProfilePage: React.FC = () => {
             {/* Game History Section */}
 
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-200 uppercase tracking-[0.2em] flex items-center gap-2">
                 <History
                   size={14}
                   className="text-cyan-500"
@@ -311,12 +298,12 @@ const ProfilePage: React.FC = () => {
               </h3>
 
               {isLoading ? (
-                <div className="text-center py-4 text-slate-600 italic">
+                <div className="text-center py-4 text-slate-200 italic">
                   Retrieving archives...
                 </div>
               ) : history.length === 0 ? (
                 <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
-                  <p className="text-slate-500 italic text-sm">
+                  <p className="text-slate-100 italic text-sm">
                     No archived missions found.
                   </p>
                 </div>
@@ -332,11 +319,11 @@ const ProfilePage: React.FC = () => {
                           <div className="text-sm font-bold text-slate-200 uppercase tracking-tighter">
                             {game.name || `MISSION #${game.gameId}`}
                           </div>
-                          <div className="text-[10px] text-slate-500 uppercase font-bold">
+                          <div className="text-[10px] text-slate-100 uppercase font-bold">
                             {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
-                        <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
+                        <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-100 uppercase">
                           COMPLETED
                         </div>
                       </div>
@@ -349,15 +336,15 @@ const ProfilePage: React.FC = () => {
                                 p.rank === 1 ? 'bg-yellow-500 text-slate-950' : 
                                 p.rank === 2 ? 'bg-slate-400 text-slate-950' :
                                 p.rank === 3 ? 'bg-amber-700 text-slate-950' :
-                                'bg-slate-800 text-slate-400'
+                                'bg-slate-800 text-slate-200'
                               }`}>
                                 {p.rank}
                               </span>
-                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-200'}`}>
                                 {p.username}
                               </span>
                             </div>
-                            <div className="font-mono text-slate-500">
+                            <div className="font-mono text-slate-100">
                               {p.coins} <span className="text-[8px] opacity-50">COINS</span>
                             </div>
                           </div>
@@ -377,3 +364,4 @@ const ProfilePage: React.FC = () => {
 };
 
 export default ProfilePage;
+

@@ -91,7 +91,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.TURN_LEFT)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-100 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCcw size={18} /> 
                 LEFT
@@ -103,7 +103,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-100 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <ArrowUp size={18} /> 
                 MOVE
@@ -115,7 +115,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.TURN_RIGHT)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-100 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCw size={18} /> 
                 RIGHT
@@ -127,7 +127,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.STAY)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-100 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <Circle size={18} /> 
                 STAY

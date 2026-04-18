@@ -18,3 +18,4 @@ const ProtectedAdminRoute: React.FC = () => {
 };
 
 export default ProtectedAdminRoute;
+

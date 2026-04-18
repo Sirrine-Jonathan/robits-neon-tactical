@@ -68,7 +68,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
   return (
     <div className={`w-full ${className}`}>
       <div className="relative group">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 group-focus-within:text-cyan-400 transition-colors">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-300 group-focus-within:text-cyan-400 transition-colors">
           {isLoading ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
         </div>
         <input
@@ -76,7 +76,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={placeholder}
-          className="w-full bg-slate-900/50 border border-slate-700 text-slate-100 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 placeholder:text-slate-600 font-rajdhani transition-all"
+          className="w-full bg-slate-900/50 border border-slate-700 text-slate-100 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 placeholder:text-slate-400 font-rajdhani transition-all"
         />
       </div>
 
@@ -92,10 +92,10 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
                   to={`/profile/${user.username}`}
                   className="flex items-center gap-3 flex-1 min-w-0"
                 >
-                  <div className="w-8 h-8 rounded bg-slate-950 flex items-center justify-center border border-slate-800 text-slate-500 group-hover:text-cyan-400 group-hover:border-cyan-500/30 transition-colors">
+                  <div className="w-8 h-8 rounded bg-slate-950 flex items-center justify-center border border-slate-800 text-slate-300 group-hover:text-cyan-400 group-hover:border-cyan-500/30 transition-colors">
                     <UserIcon size={16} />
                   </div>
-                  <span className="font-bold text-slate-300 group-hover:text-cyan-400 truncate font-rajdhani">
+                  <span className="font-bold text-slate-100 group-hover:text-cyan-400 truncate font-rajdhani">
                     {user.username}
                   </span>
                 </Link>
@@ -112,7 +112,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
       )}
       
       {query.length >= 2 && results.length === 0 && !isLoading && (
-         <div className="mt-2 text-center text-xs text-slate-500 font-rajdhani italic p-2">
+         <div className="mt-2 text-center text-xs text-slate-300 font-rajdhani italic p-2">
             No operators found.
          </div>
       )}
@@ -121,3 +121,4 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
 };
 
 export default PlayerSearch;
+

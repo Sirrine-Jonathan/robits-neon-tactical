@@ -21,7 +21,7 @@ const PWAInfoModal: React.FC<PWAInfoModalProps> = ({ isOpen, onClose }) => {
         <h3 className="text-xl font-orbitron font-black text-white uppercase tracking-tighter">
           Install Robits PWA
         </h3>
-        <p className="text-slate-300 text-sm font-rajdhani leading-relaxed">
+        <p className="text-slate-100 text-sm font-rajdhani leading-relaxed">
           Installing Robits as a Progressive Web App will give you a native app-like experience.
           You'll get a dedicated icon on your home screen or desktop, faster loading times, and potentially improved offline capabilities.
           Enjoy full-screen immersion without browser UI distractions!

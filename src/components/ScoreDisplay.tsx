@@ -102,7 +102,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
                   state === "executing"
                     ? "bg-cyan-500 border-cyan-300 text-slate-950 scale-110 z-10 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
                     : state === "executed"
-                    ? "bg-slate-800 border-slate-700 text-slate-400 opacity-40"
+                    ? "bg-slate-800 border-slate-700 text-slate-200 opacity-40"
                     : "bg-slate-950 border-slate-800 text-white"
                 }`}
               >
@@ -117,7 +117,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           {isActiveRobot && currentCommandIndex >= 0 ? (
             <>
               {/* Previous Move */}
-              <div className="text-slate-300 opacity-40 scale-75">
+              <div className="text-slate-100 opacity-40 scale-75">
                 {currentCommandIndex > 0 ? (
                   <CommandIcon type={moves[currentCommandIndex - 1].type} size={10} />
                 ) : (
@@ -140,7 +140,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
               </div>
             </>
           ) : isCompleted ? (
-            <div className="text-[8px] font-black text-slate-600 uppercase tracking-tighter opacity-50">
+            <div className="text-[8px] font-black text-slate-400 uppercase tracking-tighter opacity-50">
               COMPLETE
             </div>
           ) : (
@@ -172,7 +172,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
               SIGNAL ENCRYPTED
               <br />
-              <span className="text-slate-500 uppercase">Timestamp:</span>
+              <span className="text-slate-300 uppercase">Timestamp:</span>
               <br />
               {new Date(
                 getLockInfo(battle.playerRobot.id).lockedAt
@@ -213,7 +213,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
               <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
                 SIGNAL ENCRYPTED
                 <br />
-                <span className="text-slate-500 uppercase">Timestamp:</span>
+                <span className="text-slate-300 uppercase">Timestamp:</span>
                 <br />
                 {new Date(getLockInfo(enemy.id).lockedAt).toLocaleString()}
               </div>
@@ -241,3 +241,4 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 };
 
 export default ScoreDisplay;
+

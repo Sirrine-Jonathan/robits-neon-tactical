@@ -104,6 +104,31 @@ const GameRoom: React.FC = () => {
     };
   }, [gameId, isAuthenticated, navigate, token, gameStatus]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !token || !gameId) return;
+
+    const updatePresence = async () => {
+      try {
+        await fetch(`${API_BASE_URL}/update-presence`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ gameId: parseInt(gameId) })
+        });
+      } catch (err) {
+        // Silent failure for presence
+        console.warn("Presence update failed", err);
+      }
+    };
+
+    updatePresence();
+    const interval = setInterval(updatePresence, 30000); // 30s heartbeat
+
+    return () => clearInterval(interval);
+  }, [gameId, isAuthenticated, token]);
+
   const handleLeaveGame = async () => {
     try {
         const response = await fetch(`${API_BASE_URL}/leave-game`, {
@@ -244,13 +269,13 @@ const GameRoom: React.FC = () => {
             <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
             
             <div className="space-y-2 text-left bg-slate-950 p-4 rounded border border-slate-800/50">
-                <div className="text-xs text-slate-500 uppercase font-bold">Status: <span className="text-slate-300">{publicGameInfo.status}</span></div>
-                <div className="text-xs text-slate-500 uppercase font-bold">Operators:</div>
+                <div className="text-xs text-slate-300 uppercase font-bold">Status: <span className="text-slate-100">{publicGameInfo.status}</span></div>
+                <div className="text-xs text-slate-300 uppercase font-bold">Operators:</div>
                 <div className="flex flex-wrap gap-2">
                     {publicGameInfo.players.map((p: any, i: number) => (
                         <div key={i} className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded border border-slate-800">
                             <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
-                            <span className="text-xs font-bold text-slate-300">{p.username}</span>
+                            <span className="text-xs font-bold text-slate-100">{p.username}</span>
                         </div>
                     ))}
                 </div>
@@ -269,7 +294,7 @@ const GameRoom: React.FC = () => {
                 </div>
             )}
             
-            <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest mt-4">
+            <button onClick={() => navigate('/lobby')} className="w-full text-slate-300 hover:text-slate-100 transition-colors uppercase text-sm font-bold tracking-widest mt-4">
                 Back to Lobby
             </button>
           </div>
@@ -287,11 +312,11 @@ const GameRoom: React.FC = () => {
           <div className="text-center">
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
-            <p className="text-slate-400 tracking-widest uppercase text-sm">Waiting for Combatants...</p>
+            <p className="text-slate-200 tracking-widest uppercase text-sm">Waiting for Combatants...</p>
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
+            <h2 className="text-slate-300 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
@@ -302,7 +327,7 @@ const GameRoom: React.FC = () => {
             {outstandingInvites.map((username, i) => (
                <div key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30 opacity-70">
                   <div className="w-2 h-2 rounded-full bg-slate-700 animate-pulse"></div>
-                  <span className="font-bold text-slate-400 italic">Invited: {username}</span>
+                  <span className="font-bold text-slate-200 italic">Invited: {username}</span>
                </div>
             ))}
             {Array.from({ length: Math.max(0, MAX_PLAYERS - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
@@ -313,14 +338,14 @@ const GameRoom: React.FC = () => {
           </div>
 
           <div className="border-t border-slate-800 pt-4">
-             <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter mb-2">Invite Reinforcements</h2>
+             <h2 className="text-slate-300 uppercase text-xs font-bold tracking-tighter mb-2">Invite Reinforcements</h2>
              <PlayerSearch 
                 placeholder="Search operator callsign..."
                 renderActions={(user) => {
                     const isAlreadyInvited = outstandingInvites.includes(user.username);
                     const isAlreadyJoined = allPlayers.some(p => p.name === user.username);
                     if (isAlreadyJoined) return <span className="text-[10px] text-emerald-500 font-bold">JOINED</span>;
-                    if (isAlreadyInvited) return <span className="text-[10px] text-slate-500 font-bold">SENT</span>;
+                    if (isAlreadyInvited) return <span className="text-[10px] text-slate-300 font-bold">SENT</span>;
                     return (
                     <button
                         onClick={() => handleInvite(user)}
@@ -359,7 +384,7 @@ const GameRoom: React.FC = () => {
                 </button>
                 <button
                   onClick={handleBackToLobby}
-                  className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest py-2"
+                  className="w-full text-slate-300 hover:text-slate-100 transition-colors uppercase text-sm font-bold tracking-widest py-2"
                 >
                   Return to Lobby
                 </button>
@@ -373,7 +398,7 @@ const GameRoom: React.FC = () => {
                 </div>
               </>
             ) : (
-              <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
+              <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-200 animate-pulse text-sm">
                 Waiting for host to initialize...
               </div>
             )}
@@ -384,7 +409,7 @@ const GameRoom: React.FC = () => {
                 <button onClick={handleLeaveGame} className="w-full bg-red-900/50 hover:bg-red-800/50 text-red-400 font-bold py-3 rounded border border-red-500/30 transition-all uppercase tracking-widest text-xs">
                     Leave Game
                 </button>
-                <button onClick={handleBackToLobby} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
+                <button onClick={handleBackToLobby} className="w-full text-slate-300 hover:text-slate-100 transition-colors uppercase text-sm font-bold tracking-widest">
                     Back to Lobby
                 </button>
             </div>
@@ -396,7 +421,7 @@ const GameRoom: React.FC = () => {
           title={<span className="text-red-500 font-black uppercase">Terminate Session?</span>}
         >
           <div className="p-6 text-center space-y-4">
-            <p className="text-slate-300 text-sm">
+            <p className="text-slate-100 text-sm">
               Are you sure you want to terminate this match? This will cancel the game for everyone and cannot be undone.
             </p>
             <div className="flex gap-2 justify-center">
@@ -427,7 +452,7 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-red-500">
                 {isAbandoned ? "MATCH ABANDONED" : "MATCH TERMINATED"}
             </h1>
-            <p className="text-slate-400 uppercase tracking-widest text-sm">
+            <p className="text-slate-200 uppercase tracking-widest text-sm">
                 {isAbandoned 
                     ? "The signal was lost due to prolonged inactivity from all operators." 
                     : "The host has cancelled this session or the signal has timed out."}
@@ -472,4 +497,5 @@ const GameRoom: React.FC = () => {
 };
 
 export default GameRoom;
+
 

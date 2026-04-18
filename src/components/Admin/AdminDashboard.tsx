@@ -150,7 +150,7 @@ const AdminDashboard: React.FC = () => {
                 Admin Command
               </h1>
               <div className="flex items-center gap-3 text-sm">
-                <p className="text-slate-500 uppercase tracking-widest">
+                <p className="text-slate-300 uppercase tracking-widest">
                   Restricted Access: Level 5 // {currentUser?.username || 'Enirrisky'}
                 </p>
                 {userCount !== null && (
@@ -172,7 +172,7 @@ const AdminDashboard: React.FC = () => {
             </button>
             <button
               onClick={() => navigate('/')}
-              className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+              className="flex items-center gap-2 text-slate-200 hover:text-white transition-colors"
             >
               <ArrowLeft size={20} />
               EXIT
@@ -186,7 +186,7 @@ const AdminDashboard: React.FC = () => {
             className={`flex items-center gap-2 px-6 py-3 border-b-2 transition-colors ${
               activeTab === 'defects'
                 ? 'border-red-500 text-red-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                : 'border-transparent text-slate-200 hover:text-slate-200'
             }`}
           >
             <Bug size={20} />
@@ -197,7 +197,7 @@ const AdminDashboard: React.FC = () => {
             className={`flex items-center gap-2 px-6 py-3 border-b-2 transition-colors ${
               activeTab === 'feedback'
                 ? 'border-cyan-500 text-cyan-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                : 'border-transparent text-slate-200 hover:text-slate-200'
             }`}
           >
             <MessageSquare size={20} />
@@ -208,7 +208,7 @@ const AdminDashboard: React.FC = () => {
             className={`flex items-center gap-2 px-6 py-3 border-b-2 transition-colors ${
               activeTab === 'users'
                 ? 'border-yellow-500 text-yellow-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                : 'border-transparent text-slate-200 hover:text-slate-200'
             }`}
           >
             <Users size={20} />
@@ -219,12 +219,12 @@ const AdminDashboard: React.FC = () => {
         {activeTab === 'users' && (
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-slate-500" />
+              <Search className="h-5 w-5 text-slate-300" />
             </div>
             <input
               type="text"
               placeholder="SEARCH USERS (USERNAME, EMAIL, ID)..."
-              className="block w-full pl-10 pr-3 py-3 border border-slate-800 rounded-md leading-5 bg-slate-900/50 text-slate-300 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 sm:text-sm font-mono"
+              className="block w-full pl-10 pr-3 py-3 border border-slate-800 rounded-md leading-5 bg-slate-900/50 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 sm:text-sm font-mono"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -233,7 +233,7 @@ const AdminDashboard: React.FC = () => {
 
         {isLoading && defects.length === 0 && feedback.length === 0 && users.length === 0 ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin text-slate-500" size={40} />
+            <Loader2 className="animate-spin text-slate-300" size={40} />
           </div>
         ) : (
           <div className="bg-slate-900/50 border border-slate-800 rounded-lg overflow-hidden shadow-2xl">
@@ -241,7 +241,7 @@ const AdminDashboard: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-900 text-slate-400 border-b border-slate-800 uppercase text-xs tracking-widest">
+                    <tr className="bg-slate-900 text-slate-200 border-b border-slate-800 uppercase text-xs tracking-widest">
                       <th className="p-4 font-bold">ID</th>
                       <th className="p-4 font-bold">Status</th>
                       <th className="p-4 font-bold">Description</th>
@@ -253,7 +253,7 @@ const AdminDashboard: React.FC = () => {
                   <tbody className="divide-y divide-slate-800/50 font-sans">
                     {defects.map((defect) => (
                       <tr key={defect.id} className="hover:bg-slate-800/30 transition-colors">
-                        <td className="p-4 text-slate-500 font-mono">#{defect.id}</td>
+                        <td className="p-4 text-slate-300 font-mono">#{defect.id}</td>
                         <td className="p-4">
                           <span className={`px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter ${
                             defect.status === 'open' ? 'bg-red-900/50 text-red-400 border border-red-500/30' : 'bg-green-900/50 text-green-400 border border-green-500/30'
@@ -261,21 +261,21 @@ const AdminDashboard: React.FC = () => {
                             {defect.status}
                           </span>
                         </td>
-                        <td className="p-4 max-w-md text-sm text-slate-300">{defect.description}</td>
-                        <td className="p-4 max-w-xs truncate text-xs text-slate-400 italic" title={defect.stepsToReproduce || ''}>
+                        <td className="p-4 max-w-md text-sm text-slate-100">{defect.description}</td>
+                        <td className="p-4 max-w-xs truncate text-xs text-slate-200 italic" title={defect.stepsToReproduce || ''}>
                           {defect.stepsToReproduce || '-'}
                         </td>
-                        <td className="p-4 text-xs text-slate-400 font-mono">
+                        <td className="p-4 text-xs text-slate-200 font-mono">
                           {defect.userId ? defect.userId.slice(0, 8) + '...' : 'Anonymous'}
                         </td>
-                        <td className="p-4 text-xs text-slate-500">
+                        <td className="p-4 text-xs text-slate-300">
                           {formatDate(defect.createdAt)}
                         </td>
                       </tr>
                     ))}
                     {defects.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-500 italic">
+                        <td colSpan={6} className="p-8 text-center text-slate-300 italic">
                           No defect reports found.
                         </td>
                       </tr>
@@ -289,7 +289,7 @@ const AdminDashboard: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-900 text-slate-400 border-b border-slate-800 uppercase text-xs tracking-widest">
+                    <tr className="bg-slate-900 text-slate-200 border-b border-slate-800 uppercase text-xs tracking-widest">
                       <th className="p-4 font-bold">ID</th>
                       <th className="p-4 font-bold">Rating</th>
                       <th className="p-4 font-bold">Comment</th>
@@ -301,7 +301,7 @@ const AdminDashboard: React.FC = () => {
                   <tbody className="divide-y divide-slate-800/50 font-sans">
                     {feedback.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-800/30 transition-colors">
-                        <td className="p-4 text-slate-500 font-mono">#{item.id}</td>
+                        <td className="p-4 text-slate-300 font-mono">#{item.id}</td>
                         <td className="p-4">
                           <div className="flex gap-1">
                             {[...Array(5)].map((_, i) => (
@@ -309,23 +309,23 @@ const AdminDashboard: React.FC = () => {
                             ))}
                           </div>
                         </td>
-                        <td className="p-4 max-w-md text-sm text-slate-300">{item.comment || '-'}</td>
+                        <td className="p-4 max-w-md text-sm text-slate-100">{item.comment || '-'}</td>
                         <td className="p-4">
                           <span className="bg-slate-800 px-2 py-1 rounded text-[10px] font-mono text-cyan-400 border border-cyan-500/20 uppercase">
                             {item.surveyId}
                           </span>
                         </td>
-                        <td className="p-4 text-xs text-slate-400 font-mono">
+                        <td className="p-4 text-xs text-slate-200 font-mono">
                           {item.userId ? item.userId.slice(0, 8) + '...' : 'Anonymous'}
                         </td>
-                        <td className="p-4 text-xs text-slate-500">
+                        <td className="p-4 text-xs text-slate-300">
                           {formatDate(item.createdAt)}
                         </td>
                       </tr>
                     ))}
                     {feedback.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-500 italic">
+                        <td colSpan={6} className="p-8 text-center text-slate-300 italic">
                           No feedback submissions found.
                         </td>
                       </tr>
@@ -339,7 +339,7 @@ const AdminDashboard: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-900 text-slate-400 border-b border-slate-800 uppercase text-xs tracking-widest">
+                    <tr className="bg-slate-900 text-slate-200 border-b border-slate-800 uppercase text-xs tracking-widest">
                       <th className="p-4 font-bold">User</th>
                       <th className="p-4 font-bold">Contact Info</th>
                       <th className="p-4 font-bold">Created</th>
@@ -352,26 +352,26 @@ const AdminDashboard: React.FC = () => {
                       <tr key={u.userId} className="hover:bg-slate-800/30 transition-colors group">
                         <td className="p-4">
                           <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 font-black group-hover:border-yellow-500/50 transition-colors">
+                            <div className="h-10 w-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 font-black group-hover:border-yellow-500/50 transition-colors">
                               {u.username[0].toUpperCase()}
                             </div>
                             <div>
                                 <div className="text-sm font-bold text-slate-200 uppercase tracking-wider">{u.username}</div>
-                                <div className="text-[10px] font-mono text-slate-500 truncate max-w-[150px]">{u.userId}</div>
+                                <div className="text-[10px] font-mono text-slate-300 truncate max-w-[150px]">{u.userId}</div>
                             </div>
                           </div>
                         </td>
                         <td className="p-4">
                             <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2 text-xs text-slate-400">
-                                    <Mail size={12} className="text-slate-600" />
+                                <div className="flex items-center gap-2 text-xs text-slate-200">
+                                    <Mail size={12} className="text-slate-400" />
                                     {u.email}
                                 </div>
                             </div>
                         </td>
                         <td className="p-4">
-                             <div className="flex items-center gap-2 text-xs text-slate-400">
-                                <Calendar size={12} className="text-slate-600" />
+                             <div className="flex items-center gap-2 text-xs text-slate-200">
+                                <Calendar size={12} className="text-slate-400" />
                                 {formatDate(u.createdAt)}
                             </div>
                         </td>
@@ -382,7 +382,7 @@ const AdminDashboard: React.FC = () => {
                                     PREMIUM
                                 </span>
                             ) : (
-                                <span className="text-[10px] font-bold uppercase text-slate-500 bg-slate-800 px-2 py-1 rounded tracking-tighter border border-slate-700">
+                                <span className="text-[10px] font-bold uppercase text-slate-300 bg-slate-800 px-2 py-1 rounded tracking-tighter border border-slate-700">
                                     STANDARD
                                 </span>
                             )}
@@ -391,7 +391,7 @@ const AdminDashboard: React.FC = () => {
                             <button
                                 onClick={() => handleDeleteUser(u.userId, u.username)}
                                 disabled={u.userId === currentUser?.userId}
-                                className="p-2 text-slate-600 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-all disabled:opacity-0"
+                                className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-all disabled:opacity-0"
                                 title="DELETE USER"
                             >
                                 <Trash2 size={18} />
@@ -402,7 +402,7 @@ const AdminDashboard: React.FC = () => {
                     {filteredUsers.length === 0 && (
                       <tr>
                         <td colSpan={5} className="p-12 text-center">
-                          <div className="flex flex-col items-center gap-2 text-slate-500 italic">
+                          <div className="flex flex-col items-center gap-2 text-slate-300 italic">
                             <Users size={40} className="opacity-20" />
                             <p>NO USERS MATCHING YOUR SEARCH PARAMETERS</p>
                           </div>
@@ -421,3 +421,4 @@ const AdminDashboard: React.FC = () => {
 };
 
 export default AdminDashboard;
+

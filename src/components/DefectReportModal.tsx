@@ -75,7 +75,7 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
     >
       <form onSubmit={handleSubmit} className="p-6 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">
             Description <span className="text-red-500">*</span>
           </label>
           <textarea
@@ -89,7 +89,7 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider mb-2">
             Steps to Reproduce (Optional)
           </label>
           <textarea
@@ -123,3 +123,4 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
 };
 
 export default DefectReportModal;
+

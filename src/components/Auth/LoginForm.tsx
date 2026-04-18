@@ -76,7 +76,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         <div>
           <label
             htmlFor="email"
-            className="block text-sm font-medium text-slate-300"
+            className="block text-sm font-medium text-slate-100"
           >
             Email Address
           </label>
@@ -92,7 +92,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         <div>
           <label
             htmlFor="password"
-            className="block text-sm font-medium text-slate-300"
+            className="block text-sm font-medium text-slate-100"
           >
             Password
           </label>
@@ -108,7 +108,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-cyan-400 transition-colors"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-200 hover:text-cyan-400 transition-colors"
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
@@ -132,7 +132,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           )}
         </button>
       </form>
-      <div className="mt-2 text-center text-sm text-slate-400">
+      <div className="mt-2 text-center text-sm text-slate-200">
         Don't have an account?{" "}
         <button
           onClick={() => navigate("/register")}
@@ -146,3 +146,4 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
 };
 
 export default LoginForm;
+

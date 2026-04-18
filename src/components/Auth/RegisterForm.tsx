@@ -69,7 +69,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
       <h2 className="text-2xl font-bold text-center mb-6 text-cyan-400 font-orbitron">Create Account</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="username" className="block text-sm font-medium text-slate-300">Username</label>
+          <label htmlFor="username" className="block text-sm font-medium text-slate-100">Username</label>
           <input
             type="text"
             id="username"
@@ -80,7 +80,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           />
         </div>
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-slate-300">Email Address</label>
+          <label htmlFor="email" className="block text-sm font-medium text-slate-100">Email Address</label>
           <input
             type="email"
             id="email"
@@ -91,7 +91,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           />
         </div>
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-slate-300">Password</label>
+          <label htmlFor="password" className="block text-sm font-medium text-slate-100">Password</label>
           <div className="mt-1 relative">
             <input
               type={showPassword ? "text" : "password"}
@@ -105,7 +105,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-cyan-400 transition-colors"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-200 hover:text-cyan-400 transition-colors"
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
@@ -122,7 +122,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           {isLoading ? 'Creating Account...' : 'Sign Up'}
         </button>
       </form>
-      <div className="mt-4 text-center text-sm text-slate-400">
+      <div className="mt-4 text-center text-sm text-slate-200">
         Already have an account?{' '}
         <button onClick={() => navigate('/login')} className="text-cyan-400 hover:underline">
           Log In

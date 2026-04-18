@@ -105,13 +105,13 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
           <div className="space-y-6">
             <div className="bg-slate-950/50 border border-slate-800 p-4 rounded-lg">
                 <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Active Session</span>
+                    <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Active Session</span>
                     <span className="text-[10px] font-black text-cyan-500 uppercase tracking-widest bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">Turn {status.turn}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                     {status.botStats?.map((bot, i) => (
                         <div key={i} className="flex items-center justify-between bg-slate-900/50 px-2 py-1.5 rounded border border-slate-800/50">
-                            <span className="text-[10px] font-bold text-slate-400">{bot.name}</span>
+                            <span className="text-[10px] font-bold text-slate-200">{bot.name}</span>
                             <span className="text-[10px] font-black text-yellow-500">{bot.coins}C</span>
                         </div>
                     ))}
@@ -128,7 +128,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest text-center transition-colors"
+                    className="text-[10px] text-slate-400 hover:text-rose-500 uppercase font-bold tracking-widest text-center transition-colors"
                 >
                     Initialize New Campaign (Overwrites Progress)
                 </button>
@@ -153,7 +153,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                                 className={`px-4 py-1.5 rounded font-orbitron font-black text-sm transition-all ${
                                     botCount === n 
                                     ? "bg-cyan-500 text-slate-950 shadow-[0_0_15px_rgba(6,182,212,0.4)]" 
-                                    : "text-slate-500 hover:text-slate-300"
+                                    : "text-slate-300 hover:text-slate-100"
                                 }`}
                             >
                                 {n}
@@ -172,7 +172,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 {isStartingNew && (
                     <button
                         onClick={() => setIsStartingNew(false)}
-                        className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                        className="text-[10px] text-slate-400 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
                     >
                         Back to current session
                     </button>
@@ -186,3 +186,4 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
 };
 
 export default ArcadeMenuModal;
+

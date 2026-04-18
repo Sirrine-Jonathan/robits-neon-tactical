@@ -1035,7 +1035,7 @@ const BattleArena: React.FC<{
               <h2 className="text-2xl font-orbitron font-black text-cyan-400 uppercase tracking-widest">
                 Tactical Link Established
               </h2>
-              <p className="text-slate-500 text-xs uppercase tracking-[0.3em] mt-1">
+              <p className="text-slate-300 text-xs uppercase tracking-[0.3em] mt-1">
                 Waiting for Command Initialization
               </p>
             </div>
@@ -1051,7 +1051,7 @@ const BattleArena: React.FC<{
                         className="w-2 h-2 rounded-full flex-shrink-0"
                         style={{ backgroundColor: p.color }}
                       ></div>
-                      <span className="text-[10px] font-bold text-slate-300 truncate">
+                      <span className="text-[10px] font-bold text-slate-100 truncate">
                         {p.name}
                       </span>
                       {p.role === "PLAYER_1" && (
@@ -1071,7 +1071,7 @@ const BattleArena: React.FC<{
                 START BATTLE
               </button>
             )}
-            <p className="text-[10px] text-slate-600 uppercase font-bold tracking-widest italic">
+            <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest italic">
               {battle.playerRobot.role === "PLAYER_1"
                 ? "You are the host. Initialize when ready."
                 : "Waiting for host to initialize battle sequence..."}
@@ -1084,7 +1084,7 @@ const BattleArena: React.FC<{
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden">
           {isMultiplayer && history && history.length > 0 && (
             <div className="flex items-center gap-2 bg-slate-900/50 p-2 rounded-lg border border-slate-800/50 overflow-x-auto no-scrollbar flex-shrink-0">
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 border-r border-slate-800 mr-2">
+              <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest px-2 border-r border-slate-800 mr-2">
                 Archive
               </span>
               <button
@@ -1092,7 +1092,7 @@ const BattleArena: React.FC<{
                 className={`px-3 py-1 rounded text-[10px] font-black transition-all ${
                   currentViewTurn === -1
                     ? "bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
-                    : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                 }`}
               >
                 LIVE
@@ -1111,7 +1111,7 @@ const BattleArena: React.FC<{
                     className={`px-3 py-1 rounded text-[10px] font-bold transition-all flex-shrink-0 ${
                       currentViewTurn === h.turnNumber
                         ? "bg-cyan-500 text-slate-950"
-                        : "bg-slate-800/50 text-slate-500 hover:bg-slate-800"
+                        : "bg-slate-800/50 text-slate-300 hover:bg-slate-800"
                     }`}
                   >
                     TURN {h.turnNumber}
@@ -1150,7 +1150,7 @@ const BattleArena: React.FC<{
                     disabled={isSkipping}
                     className={`flex items-center gap-2 px-6 py-2 rounded-full font-orbitron font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl border ${
                       isSkipping 
-                      ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
+                      ? "bg-slate-800 text-slate-300 border-slate-700 cursor-not-allowed" 
                       : "bg-cyan-500 text-slate-950 border-cyan-400 hover:bg-cyan-400 hover:scale-105 active:scale-95 animate-pulse"
                     }`}
                   >
@@ -1175,7 +1175,7 @@ const BattleArena: React.FC<{
                       <div className={`w-8 h-4 rounded-full transition-colors ${isAlwaysSkip ? 'bg-cyan-500' : 'bg-slate-700'}`} />
                       <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full transition-transform ${isAlwaysSkip ? 'translate-x-4' : ''}`} />
                     </div>
-                    <span className="text-[9px] font-black text-slate-500 group-hover:text-slate-300 uppercase tracking-widest transition-colors">Always Skip</span>
+                    <span className="text-[9px] font-black text-slate-300 group-hover:text-slate-100 uppercase tracking-widest transition-colors">Always Skip</span>
                   </label>
                 </div>
               </div>
@@ -1248,7 +1248,7 @@ const BattleArena: React.FC<{
                           </h3>
                           <button
                             onClick={() => setShowMobileIntel(false)}
-                            className="text-slate-400 hover:text-white transition-colors"
+                            className="text-slate-200 hover:text-white transition-colors"
                           >
                             <X size={20} />
                           </button>
@@ -1301,7 +1301,7 @@ const BattleArena: React.FC<{
                               {isWall && (
                                 <BrickWall
                                   size="70%"
-                                  className="text-slate-400 fill-slate-800/50"
+                                  className="text-slate-200 fill-slate-800/50"
                                 />
                               )}
                               {isCoin && (
@@ -1546,7 +1546,7 @@ const BattleArena: React.FC<{
 
         <div className="hidden lg:flex flex-col gap-2 min-h-0 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">
+            <h3 className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-1">
               Command & Control
             </h3>
             <div className="flex flex-col gap-2">
@@ -1572,9 +1572,9 @@ const BattleArena: React.FC<{
                     location: "sidebar",
                   })
                 }
-                className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
+                className="flex items-center gap-3 px-3 py-2 bg-slate-800/50 hover:bg-slate-700 text-slate-200 hover:text-slate-200 rounded text-sm font-bold transition-all border border-slate-700/30 hover:border-slate-600 group w-full"
               >
-                <div className="p-1.5 bg-slate-900/50 rounded text-slate-500 group-hover:text-cyan-500/50 transition-colors">
+                <div className="p-1.5 bg-slate-900/50 rounded text-slate-300 group-hover:text-cyan-500/50 transition-colors">
                   <Info size={14} />
                 </div>
                 BATTLE MANUAL
@@ -1632,7 +1632,7 @@ const BattleArena: React.FC<{
               <h2 className="text-2xl font-orbitron font-black text-white uppercase tracking-widest">
                 Terminate Session?
               </h2>
-              <p className="text-slate-400 text-sm mt-2 font-rajdhani">
+              <p className="text-slate-200 text-sm mt-2 font-rajdhani">
                 {isMultiplayer
                   ? "Are you sure you want to leave the match? You can reconnect if the session is still active."
                   : "Are you sure you want to quit? This will PERMANENTLY delete your single-player progress."}
@@ -1650,7 +1650,7 @@ const BattleArena: React.FC<{
               </button>
               <button
                 onClick={() => setShowQuitConfirm(false)}
-                className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
+                className="w-full bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
               >
                 Resume Battle
               </button>
@@ -1671,3 +1671,4 @@ const BattleArena: React.FC<{
 };
 
 export default BattleArena;
+

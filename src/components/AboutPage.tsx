@@ -42,7 +42,7 @@ const AboutPage: React.FC = () => {
             <Coins className="text-yellow-400 flex-shrink-0" size={28} />
             OBJECTIVE
           </h2>
-          <p className="text-base md:text-lg text-slate-300 leading-relaxed">
+          <p className="text-base md:text-lg text-slate-100 leading-relaxed">
             Your goal is to collect{" "}
             <span className="text-yellow-400 font-bold">10 COINS</span> scattered
             across the arena. The first robot to reach the target score wins.
@@ -62,7 +62,7 @@ const AboutPage: React.FC = () => {
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
                 1. Programming Phase
               </h3>
-              <p className="text-slate-400 text-sm md:text-base">
+              <p className="text-slate-200 text-sm md:text-base">
                 Each turn, you must program a sequence of{" "}
                 <span className="font-bold text-white">7 commands</span> for
                 your robot. Choose wisely, as you cannot change them once the
@@ -82,7 +82,7 @@ const AboutPage: React.FC = () => {
                   <span className="text-[10px] font-bold">RIGHT</span>
                 </div>
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <Circle size={20} className="text-slate-400" />
+                  <Circle size={20} className="text-slate-200" />
                   <span className="text-[10px] font-bold">STAY</span>
                 </div>
               </div>
@@ -91,7 +91,7 @@ const AboutPage: React.FC = () => {
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
                 2. Execution Phase
               </h3>
-              <p className="text-slate-400 text-sm md:text-base">
+              <p className="text-slate-200 text-sm md:text-base">
                 Watch the chaos unfold! All robots execute their commands
                 sequentially. If you locked in your moves first, you move first.
                 Magnets activate immediately after each robot completes its moves.
@@ -99,7 +99,7 @@ const AboutPage: React.FC = () => {
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
-              <p className="text-slate-400 text-sm md:text-base">
+              <p className="text-slate-200 text-sm md:text-base">
                 After all moves are complete, the arena's hazards activate in a fixed order:
                 Pushers → Rotators → Scramblers → Spawners.
               </p>
@@ -120,27 +120,27 @@ const AboutPage: React.FC = () => {
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-slate-600/50 transition-colors">
-                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-500 flex-shrink-0">
+                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-300 flex-shrink-0">
                     <BrickWall size={24} />
                     </div>
                     <div>
-                    <h4 className="text-base md:text-lg font-bold text-slate-400 uppercase">
+                    <h4 className="text-base md:text-lg font-bold text-slate-200 uppercase">
                         Reinforced Wall
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                         Impenetrable structure. Completely blocks all robot movement.
                     </p>
                     </div>
                 </div>
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-slate-600/50 transition-colors">
-                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-600 flex-shrink-0">
+                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-400 flex-shrink-0">
                     <Coins size={24} />
                     </div>
                     <div>
                     <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">
                         Credit Spawner
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                         Generates a new coin every few turns. If a robot is on the spawner at spawn time, it collects the coin and the spawner pauses until the tile is clear.
                     </p>
                     </div>
@@ -152,7 +152,7 @@ const AboutPage: React.FC = () => {
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
                 INSTANT HAZARDS
               </h3>
-              <p className="text-xs md:text-sm text-slate-400">
+              <p className="text-xs md:text-sm text-slate-200">
                 These hazards execute immediately when a robot moves onto their
                 tile.
               </p>
@@ -172,7 +172,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">
                       Standard Conveyor
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Instantly moves a robot 1 tile in the indicated direction.
                     </p>
                   </div>
@@ -198,10 +198,10 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-cyan-400 uppercase">
                       Express Conveyor
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Moves 2 tiles. Velocity interaction:
                     </p>
-                    <ul className="text-[10px] text-slate-500 mt-1 list-disc ml-4 space-y-1 text-left">
+                    <ul className="text-[10px] text-slate-300 mt-1 list-disc ml-4 space-y-1 text-left">
                         <li><strong>Same Direction:</strong> Velocity combines for a total 3-tile slide.</li>
                         <li><strong>Opposite Direction:</strong> Friction reduces Express push by 1.</li>
                         <li><strong>Perpendicular:</strong> Express pushes 1 tile, then standard takes over.</li>
@@ -217,7 +217,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">
                       Warp Node
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Teleports a robot instantly to its linked partner warp
                       node.
                     </p>
@@ -232,7 +232,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">
                       Oil Slick
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Robots maintain their momentum, sliding 1 extra tile in their facing direction.
                     </p>
                   </div>
@@ -246,7 +246,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">
                       System Shock
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Fries circuits, forcing the robot to skip its very next command.
                     </p>
                   </div>
@@ -267,7 +267,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">
                       1. Pusher
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Shoves any robot standing on it one tile in the indicated direction.
                     </p>
                   </div>
@@ -281,7 +281,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">
                       2. Rotator
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Re-orients the robot 90 degrees Clockwise or Counter-Clockwise.
                     </p>
                   </div>
@@ -295,7 +295,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">
                       3. Scrambler
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Randomizes the robot's facing direction.
                     </p>
                   </div>
@@ -309,7 +309,7 @@ const AboutPage: React.FC = () => {
                     <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">
                       4. Magnet
                     </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
+                    <p className="text-xs md:text-sm text-slate-200 mt-1">
                       Pulls all adjacent robots (including diagonals) onto the magnet tile.
                     </p>
                   </div>
@@ -335,3 +335,4 @@ const AboutPage: React.FC = () => {
 };
 
 export default AboutPage;
+

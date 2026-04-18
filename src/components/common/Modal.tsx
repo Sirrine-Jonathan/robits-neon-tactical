@@ -64,7 +64,7 @@ const Modal: React.FC<ModalProps> = ({
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="text-slate-400 hover:text-white transition-colors p-1 rounded hover:bg-slate-800"
+                className="text-slate-200 hover:text-white transition-colors p-1 rounded hover:bg-slate-800"
                 aria-label="Close modal"
               >
                 <X size={20} />
@@ -83,3 +83,4 @@ const Modal: React.FC<ModalProps> = ({
 };
 
 export default Modal;
+

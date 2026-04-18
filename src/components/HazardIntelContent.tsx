@@ -19,13 +19,13 @@ export const HazardIntelContent: React.FC = () => {
     <div className="space-y-4 pb-4">
       {/* Static Elements */}
       <section className="space-y-2">
-        <h4 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
+        <h4 className="text-sm font-black text-slate-200 uppercase tracking-widest border-b border-slate-800 pb-1">
           Static Elements
         </h4>
         <div className="space-y-3">
           <HazardInfoItem
             icon={<BrickWall size={14} />}
-            iconTextColor="text-slate-500"
+            iconTextColor="text-slate-300"
             title="Reinforced Wall"
             description="Impenetrable structure. Completely blocks all robot movement."
           />
@@ -133,3 +133,4 @@ export const HazardIntelContent: React.FC = () => {
     </div>
   );
 };
+

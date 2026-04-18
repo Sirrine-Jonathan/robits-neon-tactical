@@ -30,7 +30,7 @@ export const Accordion: React.FC<AccordionProps> = ({
             });
           }
         }}
-        className="w-full flex items-center justify-between p-2 text-xs font-black text-slate-400 uppercase tracking-widest hover:bg-slate-800/50 transition-colors" // Increased font size
+        className="w-full flex items-center justify-between p-2 text-xs font-black text-slate-200 uppercase tracking-widest hover:bg-slate-800/50 transition-colors" // Increased font size
       >
         <span className="flex items-center gap-2">
           {icon} {title}
@@ -43,3 +43,4 @@ export const Accordion: React.FC<AccordionProps> = ({
     </div>
   );
 };
+

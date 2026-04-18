@@ -15,7 +15,7 @@ export function FieldStatus({ battle }) {
         </span>
         <span
           data-testid={`pos-${battle.playerRobot.id}`}
-          className="text-[10px] text-slate-500 leading-none"
+          className="text-[10px] text-slate-300 leading-none"
         >
           [{battle.playerRobot.position.x},{battle.playerRobot.position.y}]
         </span>
@@ -36,7 +36,7 @@ export function FieldStatus({ battle }) {
           </span>
           <span
             data-testid={`pos-${e.id}`}
-            className="text-[10px] text-slate-500 leading-none"
+            className="text-[10px] text-slate-300 leading-none"
           >
             [{e.position.x},{e.position.y}]
           </span>
@@ -45,3 +45,4 @@ export function FieldStatus({ battle }) {
     </div>
   );
 }
+

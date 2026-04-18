@@ -117,7 +117,7 @@ const Lobby: React.FC = () => {
             <h1 className="text-4xl font-orbitron font-black text-cyan-400">
               LOBBY
             </h1>
-            <p className="text-slate-400 uppercase tracking-widest">
+            <p className="text-slate-200 uppercase tracking-widest">
               Welcome, Operator {user?.username}
             </p>
           </div>
@@ -176,12 +176,12 @@ const Lobby: React.FC = () => {
 
             {/* Available Games Section */}
             <div className="space-y-4">
-              <h2 className="text-xl font-bold text-slate-300 uppercase tracking-wide flex items-center gap-2">
+              <h2 className="text-xl font-bold text-white uppercase tracking-wide flex items-center gap-2">
                 <Users size={20} /> Open Signals
               </h2>
 
               {availableGames.length === 0 ? (
-                <div className="text-slate-500 italic text-center py-8 bg-slate-900/30 rounded-lg border border-slate-800 border-dashed">
+                <div className="text-white italic text-center py-8 bg-slate-900/30 rounded-lg border border-slate-800 border-dashed">
                   No active signals detected. Start a new match.
                 </div>
               ) : (
@@ -205,3 +205,4 @@ const Lobby: React.FC = () => {
 };
 
 export default Lobby;
+

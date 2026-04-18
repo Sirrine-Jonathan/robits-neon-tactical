@@ -9,7 +9,7 @@ export function PhaseDisplay({ battle }) {
           className={`text-[9px] font-bold tracking-widest ${
             battle.phase === "ENVIRONMENT"
               ? "text-fuchsia-400 animate-pulse"
-              : "text-slate-500"
+              : "text-slate-300"
           }`}
         >
           PHASE: {battle.phase}
@@ -23,3 +23,4 @@ export function PhaseDisplay({ battle }) {
     </div>
   );
 }
+
