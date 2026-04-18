@@ -1,10 +1,12 @@
 # TODO
 
-- [] Remove all emojis from Readme.md
-- [] Ensure all players render with ship. Only first 6 or so are rendering with a ship, need to prevent hazards from being added where players already are.
-- [] Add more tests for hazard edge cases
-- [] Remove placeholder profile image thing from player profile page
-- [] Add admin page to view and manage all users
+- [ ] Remove all emojis from Readme.md
+- [ ] Ensure all players render with ship. Only first 6 or so are rendering with a ship, need to prevent hazards from being added where players already are.
+- [ ] Add more tests for hazard edge cases
+- [ ] Remove placeholder profile image thing from player profile page
+- [ ] Add admin page to view and manage all users
+- [ ] Improve text visual contrast. Gray text against dark background should changed from gray to white.
+- [ ] Need script to convert TODO items to project tasks on GitHub, MCP to interface with GitHub project, Chron job script to run locally to set up chron job to prompt agent to use MCP to complete tasks and open PRs.
 
 
 - [x] Hide "Tactical Planning" section under these conditions:
