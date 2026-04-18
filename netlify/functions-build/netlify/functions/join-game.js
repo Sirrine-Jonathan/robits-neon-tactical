@@ -37,11 +37,9 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
-const types_1 = require("../../types"); // Import RobotState etc. from root types.ts
-const constants_1 = require("../../constants"); // Import GRID_SIZE
 const db_1 = require("./utils/db");
-// Max players allowed in a game (increased to 4)
-const MAX_PLAYERS = 4;
+const types_1 = require("../../types");
+const constants_1 = require("../../constants"); // Import constants
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -110,7 +108,7 @@ const handler = async (event) => {
             .select()
             .from(schema.gamePlayers)
             .where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
-        if (playersInGame.length >= MAX_PLAYERS) {
+        if (playersInGame.length >= constants_1.MAX_PLAYERS) {
             return {
                 statusCode: 400,
                 body: JSON.stringify({ message: "Game is full." }),
@@ -125,15 +123,25 @@ const handler = async (event) => {
             };
         }
         // 3. Add user as a player
-        // Define starting positions for up to 4 players
+        // Define starting positions for up to 10 players
         const startPositions = [
             { x: 0, y: 0 },
             { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 },
             { x: constants_1.GRID_SIZE - 1, y: 0 },
-            { x: 0, y: constants_1.GRID_SIZE - 1 }
+            { x: 0, y: constants_1.GRID_SIZE - 1 },
+            { x: Math.floor(constants_1.GRID_SIZE / 2) - 1, y: 0 },
+            { x: Math.floor(constants_1.GRID_SIZE / 2), y: constants_1.GRID_SIZE - 1 },
+            { x: 0, y: Math.floor(constants_1.GRID_SIZE / 2) - 1 },
+            { x: constants_1.GRID_SIZE - 1, y: Math.floor(constants_1.GRID_SIZE / 2) },
+            { x: 2, y: 0 },
+            { x: constants_1.GRID_SIZE - 3, y: constants_1.GRID_SIZE - 1 }
         ];
-        const playerColors = ["cyan", "fuchsia", "orange", "purple"];
-        const playerFacings = [types_1.Direction.SOUTH, types_1.Direction.NORTH, types_1.Direction.SOUTH, types_1.Direction.NORTH];
+        const playerColors = constants_1.PLAYER_COLORS.map(c => c.name);
+        const playerFacings = [
+            types_1.Direction.SOUTH, types_1.Direction.NORTH, types_1.Direction.SOUTH, types_1.Direction.NORTH,
+            types_1.Direction.SOUTH, types_1.Direction.NORTH, types_1.Direction.EAST, types_1.Direction.WEST,
+            types_1.Direction.SOUTH, types_1.Direction.NORTH
+        ];
         const playerIndex = playersInGame.length;
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch

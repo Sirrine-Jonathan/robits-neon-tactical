@@ -32,7 +32,8 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
-    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
+    const namePart = decoded.name || (decoded.email ? decoded.email.split('@')[0] : null);
+    username = namePart || `User_${userId.slice(0, 5)}`;
   } catch (error) {
     return {
       statusCode: 401,
@@ -120,8 +121,11 @@ export const handler: Handler = async (event) => {
 
     const playerIndex = playersInGame.length;
     const initialRobotState: RobotState = {
-      id: "TEMP_ID", // Will be replaced by serial ID on fetch
+      id: "0", // Placeholder
+      dbId: 0, // Placeholder
+      userId: userId,
       team: Team.PLAYER,
+      role: `PLAYER_${playerIndex + 1}`,
       name: username, // Use username from token
       position: startPositions[playerIndex],
       facing: playerFacings[playerIndex],

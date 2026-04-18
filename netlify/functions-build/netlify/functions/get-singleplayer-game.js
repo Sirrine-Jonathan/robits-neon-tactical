@@ -63,11 +63,51 @@ const handler = async (event) => {
     }
     try {
         const db = (0, db_1.getDbClient)();
+        const isTest = event.queryStringParameters?.test === "true";
+        const checkOnly = event.queryStringParameters?.checkOnly === "true";
+        const forceNew = event.queryStringParameters?.forceNew === "true";
         // Find existing active arcade game
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
+        if (forceNew && game) {
+            console.log(`[ARCADE] Force-terminating existing session ${game.gameId} for User ${userId}`);
+            await db.update(schema.games).set({
+                status: 'terminated',
+                updatedAt: new Date()
+            }).where((0, drizzle_orm_1.eq)(schema.games.gameId, game.gameId));
+            game = undefined; // Force creation logic to run
+        }
+        if (checkOnly) {
+            if (!game) {
+                return {
+                    statusCode: 200,
+                    body: JSON.stringify({ exists: false }),
+                    headers: { "Content-Type": "application/json" },
+                };
+            }
+            const players = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, game.gameId));
+            const botStats = players
+                .filter(p => p.team.startsWith("BOT_"))
+                .map(p => {
+                const state = JSON.parse(p.robotState);
+                return { name: state.name, coins: state.coins };
+            });
+            return {
+                statusCode: 200,
+                body: JSON.stringify({
+                    exists: true,
+                    gameId: game.gameId,
+                    turn: game.currentTurn,
+                    botCount: botStats.length,
+                    botStats
+                }),
+                headers: { "Content-Type": "application/json" },
+            };
+        }
         if (!game) {
             console.log(`[ARCADE] Initializing new session for User ${userId}`);
-            const isTest = event.queryStringParameters?.test === "true";
+            const botCountParam = event.queryStringParameters?.botCount;
+            const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
+            const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
             const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
             const boardSettings = { gridSize: constants_1.GRID_SIZE, walls, coins, hazards, isTest };
             // Create new game
@@ -101,13 +141,19 @@ const handler = async (event) => {
                 team: "PLAYER_1",
                 robotState: JSON.stringify(initialRobotState)
             });
-            // Add 3 AI Bots
+            // Add AI Bots
             const botConfigs = [
                 { name: "SIGMA", pos: { x: constants_1.GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: types_1.Direction.SOUTH },
                 { name: "OMEGA", pos: { x: 0, y: constants_1.GRID_SIZE - 1 }, color: "orange", facing: types_1.Direction.NORTH },
-                { name: "DELTA", pos: { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 }, color: "purple", facing: types_1.Direction.NORTH }
+                { name: "DELTA", pos: { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 }, color: "purple", facing: types_1.Direction.NORTH },
+                { name: "ALPHA", pos: { x: Math.floor(constants_1.GRID_SIZE / 2) - 1, y: 0 }, color: "lime", facing: types_1.Direction.SOUTH },
+                { name: "BETA", pos: { x: Math.floor(constants_1.GRID_SIZE / 2), y: constants_1.GRID_SIZE - 1 }, color: "yellow", facing: types_1.Direction.NORTH },
+                { name: "GAMMA", pos: { x: 0, y: Math.floor(constants_1.GRID_SIZE / 2) - 1 }, color: "rose", facing: types_1.Direction.EAST },
+                { name: "ZETA", pos: { x: constants_1.GRID_SIZE - 1, y: Math.floor(constants_1.GRID_SIZE / 2) }, color: "sky", facing: types_1.Direction.WEST },
+                { name: "ETA", pos: { x: 2, y: 0 }, color: "amber", facing: types_1.Direction.SOUTH },
+                { name: "THETA", pos: { x: constants_1.GRID_SIZE - 3, y: constants_1.GRID_SIZE - 1 }, color: "emerald", facing: types_1.Direction.NORTH }
             ];
-            for (let i = 0; i < botConfigs.length; i++) {
+            for (let i = 0; i < botCount; i++) {
                 const config = botConfigs[i];
                 const botState = {
                     id: `bot-${i}`,

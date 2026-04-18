@@ -27,14 +27,17 @@ export async function executeMultiplayerTurn(
   const walls = gameSettings.walls || [];
   let gameStatus = 'active';
 
-  // 1. Prepare Robot States with serial ID
+  // 1. Prepare Robot States with standardized identity and roles
   let robots: RobotState[] = players.map((p) => {
     const rs = JSON.parse(p.robotState);
     return {
       ...rs,
       id: p.id.toString(),
       dbId: p.id,
-      userId: p.userId,
+      userId: p.userId || undefined,
+      team: (p.team as Team) || Team.PLAYER,
+      // Ensure name is never Unknown if we can help it, fallback to 'Robot [ID]'
+      name: rs.name && rs.name !== "Unknown" ? rs.name : `Robot ${p.id}`,
     };
   });
 
@@ -57,7 +60,11 @@ export async function executeMultiplayerTurn(
       gameStatus,
       robots: robots.map((r) => ({
         id: r.id,
+        dbId: r.dbId,
+        userId: r.userId,
         name: r.name,
+        team: r.team,
+        role: r.role,
         position: { ...r.position },
         facing: r.facing,
         coins: r.coins,
@@ -65,7 +72,6 @@ export async function executeMultiplayerTurn(
         maxHp: r.maxHp,
         color: r.color,
         skipCommandFlag: r.skipCommandFlag,
-        role: (r as any).role || players.find(p => p.id === (r as any).dbId)?.team
       })),
       coins: [...currentCoins],
     });
@@ -82,7 +88,7 @@ export async function executeMultiplayerTurn(
   // 3. Sequential Execution
   for (const moveData of executionOrder) {
     if (gameStatus === 'completed') break;
-    const robot = robots.find((r) => (r as any).dbId === moveData.playerId);
+    const robot = robots.find((r) => r.dbId === moveData.playerId);
     if (!robot) continue;
 
     const playerMoves: Command[] = JSON.parse(moveData.moves);
@@ -130,9 +136,11 @@ export async function executeMultiplayerTurn(
   }
 
   return {
+    robots,
     updatedRobots: robots.map((r) => {
-      const { dbId, userId, ...cleanRobot } = r as any;
-      return { dbId, robotState: cleanRobot };
+      // Stripping temporary identifiers before saving back to robot_state JSON in DB
+      const { id, dbId, userId, team, ...persistentState } = r;
+      return { dbId: r.dbId, robotState: persistentState };
     }),
     updatedCoins: currentCoins,
     updatedHazards: hazards,
@@ -164,7 +172,7 @@ export async function processTurnExecution(
     const settings = JSON.parse(latestGame.settings);
     const isTest = settings.isTest || false;
 
-    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+    const { robots, updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
 
     settings.coins = updatedCoins;
     settings.hazards = updatedHazards;
@@ -196,11 +204,10 @@ export async function processTurnExecution(
     }
     
     const orderedMoves = executionOrder.map((m: any) => {
-        const p = allPlayers.find(ap => ap.id === m.playerId);
-        const robotState = p ? JSON.parse(p.robotState) : {};
+        const robot = robots.find(r => r.dbId === m.playerId);
         return {
             playerId: m.playerId.toString(),
-            name: robotState.name || "Unknown",
+            name: robot?.name || "Unknown",
             moves: JSON.parse(m.moves),
             lockedAt: m.lockedAt
         };

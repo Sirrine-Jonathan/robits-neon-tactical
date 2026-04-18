@@ -141,14 +141,17 @@ export const handler: Handler = async (event) => {
         const robotState = JSON.parse(p.robotState);
         return {
             ...robotState,
-            id: p.id.toString(), // Always use game_players.id as the canonical ID
-            userId: p.userId,
-            role: p.team
-        };
+            id: p.id.toString(), // Serial ID string for snapshot mapping
+            dbId: p.id, // The numeric serial ID from game_players table
+            userId: p.userId || undefined,
+            role: robotState.role || p.team,
+            name: robotState.name && robotState.name !== "Unknown" ? robotState.name : `Robot ${p.id}`,
+            team: p.team as Team
+        } as RobotState;
     });
 
-    const playerRobotRaw = robots.find(r => r.userId === userId);
-    if (!playerRobotRaw) {
+    const playerRobot = robots.find(r => r.userId === userId);
+    if (!playerRobot) {
         return {
             statusCode: 500,
             body: JSON.stringify({ message: "Error: Current user's robot not found in game players." }),
@@ -156,13 +159,7 @@ export const handler: Handler = async (event) => {
         };
     }
 
-    const playerRobot: RobotState = { ...playerRobotRaw, team: Team.PLAYER } as RobotState;
-    const enemies: RobotState[] = robots
-        .filter(r => r.userId !== userId) // This will include bots where userId is null
-        .map(r => ({
-            ...r,
-            team: Team.ENEMY
-        })) as RobotState[];
+    const enemies = robots.filter(r => r.dbId !== playerRobot.dbId);
 
             const battleState: BattleState = {
                 gridSize: gameSettings.gridSize,

@@ -91,6 +91,8 @@ async function executeMultiplayerTurn(game, players, moves) {
         });
     };
     pushSnapshot("INITIAL");
+    // Update spawners at START of execution
+    (0, rules_1.updateSpawners)({ hazards, robots, coins: currentCoins, turnCount: game.currentTurn }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
     // 3. Sequential Execution
     for (const moveData of executionOrder) {
         if (gameStatus === 'completed')
@@ -101,6 +103,11 @@ async function executeMultiplayerTurn(game, players, moves) {
         const playerMoves = JSON.parse(moveData.moves);
         for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
             const cmd = playerMoves[cmdIdx];
+            if (robot.skipCommandFlag) {
+                robot.skipCommandFlag = false;
+                pushSnapshot("Skipped", robot.id, "SKIP", cmdIdx);
+                continue;
+            }
             if (cmd.type === types_1.CommandType.TURN_LEFT) {
                 robot.facing = (robot.facing + 3) % 4;
                 pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
@@ -112,7 +119,7 @@ async function executeMultiplayerTurn(game, players, moves) {
             else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
                 const delta = constants_1.DIRECTIONS[robot.facing];
                 (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-                    walls, hazards, allRobots: robots, coins: currentCoins, isTest
+                    walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn
                 }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
             }
             else if (cmd.type === types_1.CommandType.STAY) {
@@ -123,6 +130,8 @@ async function executeMultiplayerTurn(game, players, moves) {
                 break;
             }
         }
+        // Check magnets after each player's full sequence
+        (0, rules_1.resolveMagnets)({ walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
     }
     // 4. End of Turn Rules
     if (gameStatus !== 'completed') {

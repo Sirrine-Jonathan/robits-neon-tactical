@@ -38,6 +38,7 @@ const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
+const constants_1 = require("../../constants");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
@@ -109,12 +110,15 @@ const handler = async (event) => {
             status: schema.games.status,
             currentTurn: schema.games.currentTurn,
             createdAt: schema.games.createdAt,
+            lastTurnAt: schema.games.lastTurnAt,
             playersCount: (0, drizzle_orm_1.count)(schema.gamePlayers.id),
+            hostName: schema.users.username,
         })
             .from(schema.games)
             .leftJoin(schema.gamePlayers, (0, drizzle_orm_1.eq)(schema.games.gameId, schema.gamePlayers.gameId))
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.games.ownerId, schema.users.userId))
             .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.eq)(schema.games.status, 'waiting'), (0, drizzle_orm_1.eq)(schema.games.status, 'active')), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, false)))
-            .groupBy(schema.games.gameId, schema.games.name, schema.games.status, schema.games.currentTurn, schema.games.createdAt);
+            .groupBy(schema.games.gameId, schema.games.name, schema.games.status, schema.games.currentTurn, schema.games.createdAt, schema.games.lastTurnAt, schema.users.username);
         // 3. Get games where current user is a participant
         const userGames = await db
             .select({ gameId: schema.gamePlayers.gameId })
@@ -122,7 +126,7 @@ const handler = async (event) => {
             .where((0, drizzle_orm_1.eq)(schema.gamePlayers.userId, userId));
         const userGameIds = new Set(userGames.map(g => g.gameId));
         const availableGames = gamesWithPlayers.filter(game => game.status === 'waiting' &&
-            game.playersCount < 4 &&
+            game.playersCount < constants_1.MAX_PLAYERS &&
             !userGameIds.has(game.gameId));
         const myGames = gamesWithPlayers.filter(game => userGameIds.has(game.gameId));
         return {

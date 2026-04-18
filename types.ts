@@ -33,18 +33,22 @@ export interface Position {
   y: number;
 }
 
-export interface RobotState {
-  id: string;
-  team: Team;
+export interface RobotIdentity {
+  id: string; // Serial ID string for snapshot mapping
+  dbId: number; // The numeric serial ID from game_players table
+  userId?: string; // Neon Auth User ID (UUID string)
   name: string;
+  team: Team;
+  role?: string; // e.g., 'PLAYER_1' (host), 'PLAYER_2', 'BOT'
+}
+
+export interface RobotState extends RobotIdentity {
   position: Position;
   facing: Direction;
   maxHp: number;
   currentHp: number;
   coins: number;
   color: string;
-  userId?: number; // Optional: Link to user in multiplayer
-  role?: string; // e.g., 'PLAYER_1' to identify host
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 
