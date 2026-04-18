@@ -1,10 +1,15 @@
 # run-autopilot.ps1
 # This script triggers the Gemini agent to pick up a task and work on it.
 
+# Set Working Directory to the project root (one level up from this script)
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Push-Location $ScriptDir\..
+
 $repo = "Sirrine-Jonathan/robits-neon-tactical"
 $projectTitle = "Robits Tactical Development"
 
 Write-Host "Launching Gemini Autopilot for Project: $projectTitle..."
+Write-Host "Current Workspace: $((Get-Item .).FullName)"
 
 $prompt = @"
 Connect to the GitHub MCP. 
@@ -24,4 +29,8 @@ Connect to the GitHub MCP.
    - If the backlog is already healthy, you may choose to do nothing.
 "@
 
-gemini --approval-mode=yolo -p $prompt
+try {
+    gemini --approval-mode=yolo -p $prompt
+} finally {
+    Pop-Location
+}
