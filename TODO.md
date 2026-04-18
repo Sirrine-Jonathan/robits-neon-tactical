@@ -11,9 +11,19 @@ To run the autonomous autopilot:
 3. Run `./scripts/run-autopilot.ps1` manually or set up a Windows Task Scheduler job to run it periodically.
 
 ### Creating a Scheduled Task (Cron)
-Run this in an Administrator PowerShell to check for tasks every day at 2 AM:
+The autopilot is currently configured to run every 30 minutes. To check the status or update the task, run the following in Administrator PowerShell:
+
+**Check Status:**
 ```powershell
-$action = New-ScheduledTaskAction -Execute 'PowerShell.exe' -Argument "-File C:\Path\To\Robits\scripts\run-autopilot.ps1"
-$trigger = New-ScheduledTaskTrigger -Daily -At 2am
-Register-ScheduledTask -Action $action -Trigger $trigger -TaskName "RobitsAutopilot" -Description "Gemini AI Autopilot for Robits Development"
+Get-ScheduledTask -TaskName "RobitsAutopilot"
+```
+
+**Run Manually Now:**
+```powershell
+Start-ScheduledTask -TaskName "RobitsAutopilot"
+```
+
+**Unregister Task:**
+```powershell
+Unregister-ScheduledTask -TaskName "RobitsAutopilot" -Confirm:$false
 ```
