@@ -32,12 +32,15 @@ $prompts = @{
     "developer" = @"
 Connect to the GitHub MCP. Access Project '$projectTitle' for repo '$repo'.
 TASK: Pick exactly ONE item from the 'Ready' column.
+ENFORCEMENT: Each Task must have exactly ONE unique feature branch and exactly ONE Pull Request.
 ACTION:
 1. Assign the issue to yourself and move it to 'In Progress'.
-2. Create a feature branch off 'dev'.
-3. Implement the feature/fix, run tests.
-4. Open a PR targeting the 'dev' branch. 
-5. CRITICAL: The PR body MUST contain 'Linked Issue: #IssueNumber' for context.
+2. Create a NEW isolated feature branch based off the current 'dev' branch. 
+   - Branch naming convention: 'feat/task-description-issue#XX'
+3. Implement ONLY the changes required for this specific task.
+4. Run tests to ensure stability.
+5. Open a Pull Request targeting the 'dev' branch.
+6. CRITICAL: The PR body MUST contain 'Linked Issue: #IssueNumber' and a clear summary of changes.
 "@
 
     "reviewer" = @"
