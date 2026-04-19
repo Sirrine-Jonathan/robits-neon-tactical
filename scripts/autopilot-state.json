@@ -1,0 +1,11 @@
+{
+    "currentIndex": 0,
+    "roles": [
+        "developer",
+        "reviewer",
+        "responder",
+        "orchestrator",
+        "tester",
+        "planner"
+    ]
+}
