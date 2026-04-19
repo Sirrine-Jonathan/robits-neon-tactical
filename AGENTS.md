@@ -83,9 +83,7 @@ After a PR is merged:
     ```bash
     git branch -d feature/your-feature-name
     ```
-<<<<<<< HEAD
 
 ## Critical Technical Findings
-- (Empty)
-=======
->>>>>>> main
+- **Netlify Dev / Vite Timeout**: In this CLI environment, `netlify dev` may time out waiting for Vite to start on port 5173. If this occurs, prefer running `npm run build` and then `npm run preview` to serve the application for E2E tests, though be aware that Netlify functions will not be served in this mode.
+- **Rules Test Consistency**: Any changes to `processRobotMove` in `src/game/rules.ts` that update its `gameState` parameter must be reflected in `src/game/rules.test.ts` to avoid build failures.
