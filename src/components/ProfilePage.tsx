@@ -265,7 +265,42 @@ const ProfilePage: React.FC = () => {
             </div>
             )}
 
+            {/* Operator Preferences Section - Only visible for own profile */}
+            {isOwnProfile && (
+            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
+              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Shield
+                  size={14}
+                  className="text-cyan-500"
+                />{" "}
+                Operator Preferences
+              </h3>
+
+              <div className="flex items-center justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg group hover:border-cyan-500/30 transition-colors">
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
+                  <p className="text-[10px] text-slate-500 uppercase font-black">Fast-forward through mission execution sequences</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="sr-only peer"
+                    checked={localStorage.getItem("always_skip_playback") === "true"}
+                    onChange={(e) => {
+                      localStorage.setItem("always_skip_playback", String(e.target.checked));
+                      // Force a re-render to update UI if needed, though local state is enough for single page
+                      window.dispatchEvent(new Event('storage')); 
+                      setStats(prev => ({...prev!})); // dummy state update to trigger render
+                    }}
+                  />
+                  <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                </label>
+              </div>
+            </div>
+            )}
+
             {/* Game History Section */}
+
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
               <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
                 <History

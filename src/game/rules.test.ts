@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
-import { RobotState, Team, Direction, Hazard } from '../../types';
+import { RobotState, Team, Direction, Hazard, Position } from '../../types';
 
 const mockSnapshot = vi.fn();
 
@@ -151,6 +151,51 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 3, y: 0 });
             expect(robot.facing).toEqual(Direction.SOUTH);
         });
+
+        it('should stop conveyor movement when hitting a wall', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 });
+            const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
+            const walls: Position[] = [{ x: 0, y: 2 }];
+            
+            processRobotMove(robot, { x: 0, y: 1 }, {
+                walls, hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+
+            // Move to (0,1) -> Express conveyor wants to move 2 tiles to (0,3), but (0,2) is a wall.
+            // So it should stay at (0,1).
+            expect(robot.position).toEqual({ x: 0, y: 1 });
+        });
+
+        it('should stop conveyor movement when hitting another robot', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 });
+            const robot2 = createBaseRobot({ x: 0, y: 2 });
+            robot2.id = 'robot2';
+            const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
+            
+            processRobotMove(robot, { x: 0, y: 1 }, {
+                walls: [], hazards, allRobots: [robot, robot2], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+
+            // Move to (0,1) -> Express conveyor wants to move 2 tiles to (0,3), but (0,2) is occupied.
+            expect(robot.position).toEqual({ x: 0, y: 1 });
+        });
+
+        it('should not process further hazards immediately after a warp', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 });
+            const hazards: Hazard[] = [
+                { type: 'WARP', pos: { x: 1, y: 1 }, targetPos: { x: 5, y: 5 } },
+                { type: 'WARP', pos: { x: 5, y: 5 }, targetPos: { x: 1, y: 1 } },
+                { type: 'CONVEYOR', pos: { x: 5, y: 5 }, dir: Direction.SOUTH }
+            ];
+            
+            processRobotMove(robot, { x: 1, y: 1 }, {
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+
+            // Move to (1,1) -> Warp to (5,5). 
+            // Even though (5,5) has a conveyor, it should stop after warping per current implementation.
+            expect(robot.position).toEqual({ x: 5, y: 5 });
+        });
     });
 
     describe('resolveMagnets', () => {
@@ -164,6 +209,31 @@ describe('Hazard Logic Unit Tests', () => {
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 1, y: 2 });
+        });
+
+        it('should not pull robot if magnet tile is occupied', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const robot2 = createBaseRobot({ x: 1, y: 2 });
+            robot2.id = 'robot2';
+            const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 1, y: 2 } }];
+            
+            resolveMagnets({
+                walls: [], hazards, allRobots: [robot, robot2], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+
+            expect(robot.position).toEqual({ x: 1, y: 1 });
+        });
+
+        it('should not pull robot if magnet tile is a wall', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 1, y: 2 } }];
+            const walls: Position[] = [{ x: 1, y: 2 }];
+            
+            resolveMagnets({
+                walls, hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+
+            expect(robot.position).toEqual({ x: 1, y: 1 });
         });
     });
 
@@ -189,6 +259,31 @@ describe('Hazard Logic Unit Tests', () => {
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 2, y: 1 });
+        });
+
+        it('should not push robot into a wall', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const hazards: Hazard[] = [{ type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST }];
+            const walls: Position[] = [{ x: 2, y: 1 }];
+            
+            applyEndOfTurnRules([robot], {
+                walls, hazards, turnCount: 1, coins: [], isTest: true
+            }, mockSnapshot);
+
+            expect(robot.position).toEqual({ x: 1, y: 1 });
+        });
+
+        it('should not push robot into another robot', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const robot2 = createBaseRobot({ x: 2, y: 1 });
+            robot2.id = 'robot2';
+            const hazards: Hazard[] = [{ type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST }];
+            
+            applyEndOfTurnRules([robot, robot2], {
+                walls: [], hazards, turnCount: 1, coins: [], isTest: true
+            }, mockSnapshot);
+
+            expect(robot.position).toEqual({ x: 1, y: 1 });
         });
     });
 });

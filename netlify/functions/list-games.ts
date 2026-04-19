@@ -4,6 +4,8 @@ import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 
+import { MAX_PLAYERS } from "../../constants";
+
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
     return {
@@ -126,7 +128,7 @@ export const handler: Handler = async (event) => {
 
     const availableGames = gamesWithPlayers.filter(game => 
         game.status === 'waiting' && 
-        game.playersCount < 4 && 
+        game.playersCount < MAX_PLAYERS && 
         !userGameIds.has(game.gameId)
     );
 

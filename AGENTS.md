@@ -83,6 +83,9 @@ After a PR is merged:
     ```bash
     git branch -d feature/your-feature-name
     ```
+<<<<<<< HEAD
 
 ## Critical Technical Findings
 - (Empty)
+=======
+>>>>>>> main

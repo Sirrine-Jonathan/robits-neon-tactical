@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
 import PlayerSearch, { UserSearchResult } from './PlayerSearch';
 import { BattleState } from '../../types';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
@@ -249,7 +249,7 @@ const GameRoom: React.FC = () => {
                 <div className="flex flex-wrap gap-2">
                     {publicGameInfo.players.map((p: any, i: number) => (
                         <div key={i} className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded border border-slate-800">
-                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
                             <span className="text-xs font-bold text-slate-300">{p.username}</span>
                         </div>
                     ))}
@@ -294,7 +294,7 @@ const GameRoom: React.FC = () => {
             <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
-                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }}></div>
+                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
                 <span className="font-bold">{p.name}</span>
                 {p.role === 'PLAYER_1' && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
               </div>
@@ -305,7 +305,7 @@ const GameRoom: React.FC = () => {
                   <span className="font-bold text-slate-400 italic">Invited: {username}</span>
                </div>
             ))}
-            {Array.from({ length: Math.max(0, 4 - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
+            {Array.from({ length: Math.max(0, MAX_PLAYERS - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
                 <span>Waiting for signal...</span>
               </div>

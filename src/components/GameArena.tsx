@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../constants';
 import BattleArena from './BattleArena';
 import { generateBoardElements } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
-import { GRID_SIZE } from '../../constants';
+import { GRID_SIZE, BOT_CONFIGS } from '../../constants';
 import { Team, Direction, BattleState } from '../../types';
 import { pushToDataLayer } from '../utils/gtm';
 
@@ -22,9 +22,28 @@ const GameArena: React.FC = () => {
   const scenarioName = queryParams.get("scenario");
   const scenario = scenarioName ? TEST_SCENARIOS[scenarioName] : null;
 
-  const createNewState = (): BattleState => {
+  const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
     const { walls, coins, hazards } = generateBoardElements(isTest);
+    
+    const botConfigs = BOT_CONFIGS.map(config => ({
+        ...config,
+        facing: config.name === "GAMMA" ? Direction.EAST : (config.name === "ZETA" ? Direction.WEST : (config.name.match(/SIGMA|ALPHA|ETA/) ? Direction.SOUTH : Direction.NORTH))
+    }));
+
+    const enemies = botConfigs.slice(0, botCount).map((config, i) => ({
+        id: `bot-${i}`,
+        team: Team.ENEMY,
+        name: config.name,
+        position: config.pos,
+        facing: config.facing,
+        coins: 0,
+        currentHp: 100,
+        maxHp: 100,
+        color: config.color,
+        skipCommandFlag: false,
+    }));
+
     return {
         gridSize: GRID_SIZE,
         turn: Team.PLAYER,
@@ -46,44 +65,7 @@ const GameArena: React.FC = () => {
             color: "cyan",
             skipCommandFlag: false,
         },
-        enemies: [
-          {
-            id: "bot-0",
-            team: Team.ENEMY,
-            name: "SIGMA",
-            position: { x: GRID_SIZE - 1, y: 0 },
-            facing: Direction.SOUTH,
-            coins: 0,
-            currentHp: 100,
-            maxHp: 100,
-            color: "fuchsia",
-            skipCommandFlag: false,
-          },
-          {
-            id: "bot-1",
-            team: Team.ENEMY,
-            name: "OMEGA",
-            position: { x: 0, y: GRID_SIZE - 1 },
-            facing: Direction.NORTH,
-            coins: 0,
-            currentHp: 100,
-            maxHp: 100,
-            color: "orange",
-            skipCommandFlag: false,
-          },
-          {
-            id: "bot-2",
-            team: Team.ENEMY,
-            name: "DELTA",
-            position: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-            facing: Direction.NORTH,
-            coins: 0,
-            currentHp: 100,
-            maxHp: 100,
-            color: "purple",
-            skipCommandFlag: false,
-          },
-        ],
+        enemies,
     };
   };
 
@@ -95,7 +77,9 @@ const GameArena: React.FC = () => {
             const initializeArcade = async () => {
                 try {
                     const isTest = queryParams.get("test") === "true";
-                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game${isTest ? '?test=true' : ''}`, {
+                    const botCount = queryParams.get("botCount") || "3";
+                    const forceNew = queryParams.get("forceNew") === "true";
+                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}${forceNew ? '&forceNew=true' : ''}${isTest ? '&test=true' : ''}`, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
                     if (!response.ok) throw new Error("Failed to initialize arcade session");
@@ -112,7 +96,8 @@ const GameArena: React.FC = () => {
             };        initializeArcade();
     } else {
         const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
+        const forceNew = queryParams.get("forceNew") === "true";
+        if (saved && !forceNew) {
             try {
                 setLocalBattle(JSON.parse(saved));
             } catch (e) {
@@ -125,7 +110,8 @@ const GameArena: React.FC = () => {
   }, [isAuthenticated, token, navigate, !!scenario]);
 
   const initNewGuestGame = () => {
-    const newState = createNewState();
+    const botCount = parseInt(queryParams.get("botCount") || "3");
+    const newState = createNewState(botCount);
     setLocalBattle(newState);
     localStorage.setItem('guest_arcade_state', JSON.stringify(newState));
     pushToDataLayer({

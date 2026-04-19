@@ -1,6 +1,8 @@
 import React from "react";
 import { Play, Clock, User, Users, Lock } from "lucide-react";
 
+import { MAX_PLAYERS } from "../../constants";
+
 export interface GameCardData {
   gameId: number;
   name?: string;
@@ -83,7 +85,7 @@ const GameCard: React.FC<GameCardProps> = ({
           {/* Player Count */}
           <div className="flex items-center gap-1">
             <Users size={10} />
-            <span>{game.playersCount}/4 Ops</span>
+            <span>{game.playersCount}/{MAX_PLAYERS} Ops</span>
           </div>
 
           {/* Status */}

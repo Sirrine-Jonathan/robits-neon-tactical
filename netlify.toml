@@ -2,6 +2,11 @@
   functions = "netlify/functions"
   command = "npm run build"
 
+[context.dev]
+  command = "npm run build"
+  # Note: A separate Netlify Site ID or environment variables can be set 
+  # in the Netlify UI for this branch to point to the dev database.
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
