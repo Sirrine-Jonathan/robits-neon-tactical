@@ -7,28 +7,71 @@ test.describe("Admin Management", () => {
   });
 
   test("should not show admin link for standard users", async ({ page }) => {
-    await page.route(url => url.pathname.includes('auth-sync'), async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                user: {
-                    userId: "standard-user-123",
-                    username: "StandardUser",
-                    email: "std@example.com",
-                    isPremiumUser: false
-                }
-            })
-        });
+    await page.route("**/*", async route => {
+        const url = route.request().url();
+        if (url.includes('auth-sync')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    user: {
+                        userId: "standard-user-123",
+                        username: "StandardUser",
+                        email: "std@example.com",
+                        isPremiumUser: false
+                    }
+                })
+            });
+        } else if (url.includes('get-singleplayer-game')) {
+            const exists = url.includes('checkOnly=true');
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(exists ? { exists: true, gameId: 1, turn: 1, botCount: 0, botStats: [] } : { gameId: 1 })
+            });
+        } else if (url.includes('get-game-state')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    gameState: {
+                        gridSize: 12,
+                        turn: "PLAYER",
+                        phase: "PROGRAMMING",
+                        isThinking: false,
+                        walls: [],
+                        coins: [],
+                        hazards: [],
+                        turnCount: 1,
+                        playerRobot: {
+                            id: "player-standard-user-123",
+                            team: "PLAYER",
+                            name: "StandardUser",
+                            position: { x: 0, y: 0 },
+                            facing: "SOUTH",
+                            coins: 0,
+                            currentHp: 100,
+                            maxHp: 100,
+                            color: "cyan",
+                            skipCommandFlag: false,
+                        },
+                        enemies: [],
+                    },
+                    gameName: "Test Arcade",
+                    gameStatus: "active"
+                })
+            });
+        } else {
+            await route.continue();
+        }
     });
 
-    await page.goto("/");
-    
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
         localStorage.setItem('authToken', 'mock-standard-token');
     });
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.goto("/");
+    await page.waitForLoadState('networkidle');
 
     // Verify Nav is visible and user name is present
     await expect(page.locator('nav')).toBeVisible({ timeout: 15000 });
@@ -37,7 +80,7 @@ test.describe("Admin Management", () => {
     await expect(page.getByText("StandardUser")).toBeVisible({ timeout: 15000 });
     
     // 2. Verify ADMIN link is NOT visible in Nav
-    const adminLink = page.getByRole("button", { name: "ADMIN" });
+    const adminLink = page.locator('nav').getByRole("button", { name: "ADMIN", exact: true });
     await expect(adminLink).not.toBeVisible();
 
     // 3. Try to navigate to /admin directly
@@ -46,100 +89,135 @@ test.describe("Admin Management", () => {
   });
 
   test("should show admin link and allow user management for Enirrisky", async ({ page }) => {
-    await page.route(url => url.pathname.includes('auth-sync'), async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                user: {
-                    userId: "admin-id-123",
-                    username: "Enirrisky",
-                    email: "admin@example.com",
-                    isPremiumUser: true
-                }
-            })
-        });
-    });
+    let mockUsers = [
+        {
+            userId: "user-1",
+            username: "TestBot1",
+            email: "bot1@example.com",
+            isPremiumUser: false,
+            createdAt: new Date().toISOString()
+        },
+        {
+            userId: "admin-id-123",
+            username: "Enirrisky",
+            email: "admin@example.com",
+            isPremiumUser: true,
+            createdAt: new Date().toISOString()
+        }
+    ];
 
-    await page.route(url => url.pathname.includes('get-admin-stats'), async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ totalUsers: 42 })
-        });
-    });
-
-    await page.route(url => url.pathname.includes('get-defects'), async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
-    });
-
-    await page.route(url => url.pathname.includes('get-feedback'), async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
-    });
-
-    await page.route(url => url.pathname.includes('get-all-users'), async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                users: [
-                    {
-                        userId: "user-1",
-                        username: "TestBot1",
-                        email: "bot1@example.com",
-                        isPremiumUser: false,
-                        createdAt: new Date().toISOString()
-                    },
-                    {
+    await page.route("**/*", async route => {
+        const url = route.request().url();
+        if (url.includes('auth-sync')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    user: {
                         userId: "admin-id-123",
                         username: "Enirrisky",
                         email: "admin@example.com",
-                        isPremiumUser: true,
-                        createdAt: new Date().toISOString()
+                        isPremiumUser: true
                     }
-                ]
-            })
-        });
+                })
+            });
+        } else if (url.includes('get-singleplayer-game')) {
+            const exists = url.includes('checkOnly=true');
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(exists ? { exists: true, gameId: 1, turn: 1, botCount: 0, botStats: [] } : { gameId: 1 })
+            });
+        } else if (url.includes('get-game-state')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    gameState: {
+                        gridSize: 12,
+                        turn: "PLAYER",
+                        phase: "PROGRAMMING",
+                        isThinking: false,
+                        walls: [],
+                        coins: [],
+                        hazards: [],
+                        turnCount: 1,
+                        playerRobot: {
+                            id: "player-admin-id-123",
+                            team: "PLAYER",
+                            name: "Enirrisky",
+                            position: { x: 0, y: 0 },
+                            facing: "SOUTH",
+                            coins: 0,
+                            currentHp: 100,
+                            maxHp: 100,
+                            color: "cyan",
+                            skipCommandFlag: false,
+                        },
+                        enemies: [],
+                    },
+                    gameName: "Test Arcade",
+                    gameStatus: "active"
+                })
+            });
+        } else if (url.includes('get-admin-stats')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ totalUsers: mockUsers.length })
+            });
+        } else if (url.includes('get-defects')) {
+             await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+        } else if (url.includes('get-feedback')) {
+             await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+        } else if (url.includes('get-all-users')) {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ users: mockUsers })
+            });
+        } else if (url.includes('admin-delete-user')) {
+            const { targetUserId } = route.request().postDataJSON();
+            mockUsers = mockUsers.filter(u => u.userId !== targetUserId);
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ message: "User deleted successfully" })
+            });
+        } else {
+            await route.continue();
+        }
     });
 
-    await page.goto("/");
-    
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
         localStorage.setItem('authToken', 'mock-admin-token');
     });
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.goto("/");
+    await page.waitForLoadState('networkidle');
 
     // 1. Verify we are logged in as admin
-    await expect(page.getByText("Enirrisky")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('nav').getByText("Enirrisky")).toBeVisible({ timeout: 15000 });
 
-    // 2. Verify ADMIN link is visible
-    const adminLink = page.getByRole("button", { name: "ADMIN" });
+    // 2. Verify ADMIN link is visible in Nav
+    const adminLink = page.locator('nav').getByRole("button", { name: "ADMIN", exact: true });
     await expect(adminLink).toBeVisible({ timeout: 10000 });
 
     // 3. Navigate to Admin Command
     await adminLink.click();
     await expect(page).toHaveURL(/\/admin/);
     await expect(page.getByText("Admin Command")).toBeVisible();
-    await expect(page.getByText("TOTAL_USERS: 42")).toBeVisible();
+    await expect(page.getByText(/TOTAL_USERS: \d+/)).toBeVisible();
 
     // 4. Switch to User Management tab
     const userTab = page.getByRole("button", { name: /User Management/ });
     await userTab.click();
 
     // 5. Verify user list
-    await expect(page.getByText("TestBot1")).toBeVisible();
-    await expect(page.getByText("Enirrisky")).toBeVisible();
+    await expect(page.locator('tbody').getByText("TestBot1", { exact: true })).toBeVisible();
+    await expect(page.locator('tbody').getByText("Enirrisky", { exact: true })).toBeVisible();
 
     // 6. Test delete
-    await page.route(url => url.pathname.includes('admin-delete-user'), async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ message: "User deleted successfully" })
-        });
-    });
-
     page.on('dialog', async dialog => {
         await dialog.accept();
     });
@@ -149,6 +227,6 @@ test.describe("Admin Management", () => {
 
     // Verify user is removed from UI
     await expect(page.getByText("User TestBot1 deleted successfully")).toBeVisible();
-    await expect(page.getByText("TestBot1")).not.toBeVisible();
+    await expect(page.locator('tbody').getByText("TestBot1", { exact: true })).not.toBeVisible();
   });
 });

@@ -76,7 +76,7 @@ const Nav: React.FC = () => {
               }`}
             >
               <User size={18} />
-              <span className="hidden sm:inline">PROFILE</span>
+              <span className="hidden sm:inline uppercase">{user?.username || "PROFILE"}</span>
             </button>
             {isAdmin && (
               <button
