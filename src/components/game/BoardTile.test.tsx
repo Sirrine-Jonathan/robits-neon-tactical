@@ -1,0 +1,90 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, fireEvent } from "@testing-library/react";
+import { BoardTile } from "./BoardTile";
+import React from "react";
+import { Team, Direction } from "../../../types";
+
+describe("BoardTile", () => {
+  const mockPlayerRobot = {
+    id: "p1",
+    name: "Alpha",
+    team: Team.PLAYER,
+    position: { x: 0, y: 0 },
+    facing: Direction.NORTH,
+    coins: 0,
+    color: "blue",
+  };
+
+  const defaultProps = {
+    pos: { x: 0, y: 0 },
+    isPlayer: false,
+    playerRobot: mockPlayerRobot,
+    isWall: false,
+    isCoin: false,
+    hazardsOnTile: [],
+    turnCount: 0,
+    robotVisualDegrees: {},
+    coinEffects: [],
+    activeTile: null,
+    onTileClick: vi.fn(),
+  };
+
+  it("renders an empty tile", () => {
+    const { container } = render(<BoardTile {...defaultProps} />);
+    expect(container.firstChild).toBeTruthy();
+  });
+
+  it("renders a wall", () => {
+    const { container } = render(<BoardTile {...defaultProps} isWall={true} />);
+    // BrickWall icon from lucide-react
+    expect(container.querySelector("svg")).toBeTruthy();
+  });
+
+  it("renders a coin", () => {
+    const { container } = render(<BoardTile {...defaultProps} isCoin={true} />);
+    expect(container.querySelector(".text-yellow-400")).toBeTruthy();
+  });
+
+  it("renders the player robot", () => {
+    const { getByTestId } = render(
+      <BoardTile {...defaultProps} isPlayer={true} />
+    );
+    expect(getByTestId("robot-p1")).toBeTruthy();
+    expect(getByTestId("robot-p1").textContent).toContain("α");
+  });
+
+  it("renders an enemy robot", () => {
+    const enemyRobot = {
+      ...mockPlayerRobot,
+      id: "e1",
+      name: "Omega",
+      team: Team.ENEMY,
+      color: "red",
+    };
+    const { getByTestId } = render(
+      <BoardTile {...defaultProps} enemyRobot={enemyRobot} />
+    );
+    expect(getByTestId("robot-e1")).toBeTruthy();
+    expect(getByTestId("robot-e1").textContent).toContain("Ω");
+  });
+
+  it("triggers onTileClick when clicked", () => {
+    const onTileClick = vi.fn();
+    const { container } = render(
+      <BoardTile {...defaultProps} onTileClick={onTileClick} />
+    );
+    fireEvent.click(container.firstChild!);
+    expect(onTileClick).toHaveBeenCalledWith({ x: 0, y: 0 });
+  });
+
+  it("shows tooltip when active", () => {
+    const { getByText } = render(
+      <BoardTile
+        {...defaultProps}
+        activeTile={{ x: 0, y: 0 }}
+        isWall={true}
+      />
+    );
+    expect(getByText(/WALL/)).toBeTruthy();
+  });
+});
