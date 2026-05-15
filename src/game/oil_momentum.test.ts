@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
-import { RobotState, Team, Direction, Hazard } from '../../types';
+import { RobotState, Team, Direction, Hazard } from '../types';
 
 const mockSnapshot = vi.fn();
 

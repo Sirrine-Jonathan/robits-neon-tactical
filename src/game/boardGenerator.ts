@@ -1,5 +1,5 @@
 // src/game/boardGenerator.ts
-import { Hazard, Position, Direction } from "../../types";
+import { Hazard, Position, Direction } from "../types";
 import { GRID_SIZE, DIRECTIONS, isSamePos, BOT_CONFIGS } from "./utils";
 
 export const generateBoardElements = (isTest: boolean = false) => {
