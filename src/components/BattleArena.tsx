@@ -19,7 +19,7 @@ import {
   MOVE_ANIMATION_DELAY,
   getColorHex,
 } from "../game/utils";
-import { getEnemyMove } from "../services/geminiService";
+import { getEnemyMove } from "../../services/geminiService";
 import {
   User,
   Cpu,
