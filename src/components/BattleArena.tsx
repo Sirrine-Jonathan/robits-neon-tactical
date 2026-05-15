@@ -1353,8 +1353,8 @@ const BattleArena: React.FC<{
                                     className="w-full h-full flex items-center justify-center"
                                     style={{
                                       backgroundColor: getColorHex(battle.playerRobot.color),
-                                      borderRadius: "50% 50% 15% 15%",
-                                      clipPath: "polygon(50% 0%, 0% 100%, 100% 100%)",
+                                      borderRadius: "40% 40% 8% 8%",
+                                      clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
                                     }}
                                   >
                                     <span
@@ -1394,8 +1394,8 @@ const BattleArena: React.FC<{
                                     className={`w-full h-full flex items-center justify-center`}
                                     style={{
                                       backgroundColor: getColorHex(enemyRobot.color),
-                                      borderRadius: "50% 50% 15% 15%",
-                                      clipPath: "polygon(50% 0%, 0% 100%, 100% 100%)",
+                                      borderRadius: "40% 40% 8% 8%",
+                                      clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
                                     }}
                                   >
                                     <span
