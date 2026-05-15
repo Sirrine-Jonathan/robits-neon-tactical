@@ -1,5 +1,5 @@
 // src/game/testScenarios.ts
-import { BattleState, Team, Direction } from "../../types";
+import { BattleState, Team, Direction } from "../types";
 import { GRID_SIZE } from "./utils";
 
 export const TEST_SCENARIOS: Record<string, Partial<BattleState>> = {
