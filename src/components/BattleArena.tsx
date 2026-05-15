@@ -41,6 +41,8 @@ import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../game/rules";
+import { TurnOrchestrator } from "../game/TurnOrchestrator";
+import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import { HazardIcon } from "./game/HazardIcon";
 import { BoardTile } from "./game/BoardTile";
@@ -232,131 +234,51 @@ const BattleArena: React.FC<{
     }
   }, [battle]);
 
-  const [replayIndex, setReplayIndex] = useState<number>(-1);
-  const [currentCommandIndex, setCurrentCommandIndex] = useState<number>(-1);
-  const [completedPlayerIds, setCompletedPlayerIds] = useState<string[]>([]);
-  const [lastProgrammedMoves, setLastProgrammedMoves] = useState<
-    Record<string, Command[]>
-  >({});
   const lastProcessedTurnRef = React.useRef<number>(battle?.turnCount || 0);
-  const isReplayingRef = React.useRef<boolean>(false);
 
-  const playTurnExecution = async (log: any[], finalState: BattleState) => {
-    isReplayingRef.current = true;
-    setIsReplaying(true);
-    
-    // Auto-skip only if viewing LIVE turn (-1). Historical reviews should show playback.
-    const alwaysSkipSetting = localStorage.getItem("always_skip_playback") === "true";
-    const alwaysSkip = alwaysSkipSetting && currentViewTurn === -1;
-    
-    setIsSkipping(alwaysSkip);
-    isSkippingRef.current = alwaysSkip;
-    
-    setBattle((prev) => ({ ...prev!, phase: "EXECUTION" }));
-    setCompletedPlayerIds([]);
-
-    for (let i = 0; i < log.length; i++) {
-      const snapshot = log[i];
-      setReplayIndex(i);
-
-      const prevActiveId = i > 0 ? log[i - 1].activePlayerId : null;
-      if (prevActiveId && prevActiveId !== snapshot.activePlayerId) {
-        setCompletedPlayerIds((prev) => [...new Set([...prev, prevActiveId])]);
-      }
-
-      setActiveReplayId(snapshot.activePlayerId || null);
-      setCurrentCommandIndex(
-        snapshot.commandIndex !== undefined ? snapshot.commandIndex : -1
-      );
-
-      if (
-        snapshot.commandType === "COIN" ||
-        snapshot.reason.includes("Collect") ||
-        snapshot.reason.includes("Spawn Collect")
-      ) {
-        const activeRobot = snapshot.robots.find(
-          (r: any) => r.id === snapshot.activePlayerId
-        );
-        if (activeRobot) {
-          playCoinSound();
-          triggerCoinAnimation(activeRobot.position);
-        }
-      }
-
-      if (
-        [
-          "SHOCK",
-          "CONVEYOR",
-          "SLICK",
-          "WARP",
-          "ROTATOR",
-          "PUSHER",
-          "MAGNET",
-          "SCRAMBLER",
-        ].includes(snapshot.commandType)
-      ) {
-        pushToDataLayer({
-          event: "hazard_encountered",
-          hazard_type: snapshot.commandType,
-          robot_id: snapshot.activePlayerId,
-          gameId: gameId || "arcade",
-          turnNumber: battle?.turnCount,
-        });
-      }
-
-      setBattle((prev) => {
-        if (!prev) return null;
-        const updatedPlayerRobot = snapshot.robots.find(
-          (r: any) => r.id === prev.playerRobot.id
-        );
-        const updatedEnemies = prev.enemies.map((e) => {
-          const sRobot = snapshot.robots.find((r: any) => r.id === e.id);
-          return sRobot ? { ...e, ...sRobot } : e;
-        });
-        return {
-          ...prev,
-          playerRobot: updatedPlayerRobot
-            ? { ...prev.playerRobot, ...updatedPlayerRobot }
-            : prev.playerRobot,
-          enemies: updatedEnemies,
-          coins: snapshot.coins,
-        };
+  const {
+    isReplaying,
+    isSkipping,
+    setIsSkipping,
+    isReplayingRef,
+    activeReplayId,
+    currentCommandIndex,
+    completedPlayerIds,
+    playTurnExecution,
+  } = useGamePlayback({
+    currentViewTurn,
+    gameId: gameId || "arcade",
+    isTest: new URLSearchParams(window.location.search).get("test") === "true",
+    onCoinCollect: (pos) => {
+      playCoinSound();
+      triggerCoinAnimation(pos);
+    },
+    onHazardEncounter: (type, activeId) => {
+      pushToDataLayer({
+        event: "hazard_encountered",
+        hazard_type: type,
+        robot_id: activeId,
+        gameId: gameId || "arcade",
+        turnNumber: battle?.turnCount,
       });
+    },
+    onReplayComplete: (finalState) => {
+      // Logic to show ad between execution and next programming phase
+      const adsEnabled = import.meta.env.VITE_ADS_ENABLED === "true";
+      const shouldShowAd =
+        adsEnabled &&
+        !user?.isPremiumUser &&
+        finalState.turnCount - lastAdTurnRef.current >= 3;
 
-      if (!isSkippingRef.current) {
-        const isTest =
-          new URLSearchParams(window.location.search).get("test") === "true";
-        await new Promise((r) =>
-          setTimeout(r, isTest ? 100 : MOVE_ANIMATION_DELAY)
-        );
+      if (shouldShowAd) {
+        setShowAd(true);
+        lastAdTurnRef.current = finalState.turnCount;
+        setPendingFinalState(finalState);
+      } else {
+        setBattle(finalState);
       }
-    }
-
-    setIsReplaying(false);
-    isReplayingRef.current = false;
-    setIsSkipping(false);
-    isSkippingRef.current = false;
-    setReplayIndex(-1);
-    setActiveReplayId(null);
-    setCurrentCommandIndex(-1);
-    setCompletedPlayerIds([]);
-
-    // Logic to show ad between execution and next programming phase
-    const adsEnabled = import.meta.env.VITE_ADS_ENABLED === "true";
-    const shouldShowAd =
-      adsEnabled &&
-      !user?.isPremiumUser &&
-      finalState.turnCount - lastAdTurnRef.current >= 3;
-
-    if (shouldShowAd) {
-      setShowAd(true);
-      lastAdTurnRef.current = finalState.turnCount;
-      // We will call setBattle(finalState) inside handleCloseAd
-      setPendingFinalState(finalState);
-    } else {
-      setBattle(finalState);
-    }
-  };
+    },
+  });
 
   const [pendingFinalState, setPendingFinalState] =
     useState<BattleState | null>(null);
@@ -399,7 +321,7 @@ const BattleArena: React.FC<{
             setLastProgrammedMoves(progMoves);
           }
 
-          await playTurnExecution(executionLog, serverBattle);
+          await playTurnExecution(executionLog, serverBattle, setBattle);
         } else {
           setBattle(serverBattle);
           lastProcessedTurnRef.current = turnFromServer;
@@ -488,7 +410,7 @@ const BattleArena: React.FC<{
             coins: last.coins,
           };
         })(),
-      });
+      }, setBattle);
     }
   };
 
@@ -500,24 +422,6 @@ const BattleArena: React.FC<{
         { id: Math.random().toString(36), type },
       ]);
     }
-  };
-
-  const isTileOccupiedByAnotherRobot = (
-    pos: Position,
-    currentRobotId: string,
-    playerRobot: RobotState,
-    enemies: RobotState[]
-  ) => {
-    if (
-      isSamePos(pos, playerRobot.position) &&
-      playerRobot.id !== currentRobotId
-    )
-      return true;
-    for (const enemy of enemies) {
-      if (isSamePos(pos, enemy.position) && enemy.id !== currentRobotId)
-        return true;
-    }
-    return false;
   };
 
   const executeTurn = async () => {
@@ -581,162 +485,37 @@ const BattleArena: React.FC<{
       }
       return;
     }
-    const aiSequences: Record<string, CommandType[]> = {};
+
+    // --- Arcade Mode Execution ---
+    const isTest = new URLSearchParams(window.location.search).get("test") === "true";
+    setBattle((p) => ({ ...p!, isThinking: true }));
+
+    const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = {
       [battle.playerRobot.id]: commandQueue,
     };
-    setLastProgrammedMoves(progMoves);
-    pushToDataLayer({
-      event: "turn_submitted",
-      gameId: gameId || "arcade",
-      turnNumber: battle.turnCount,
-      game_mode: "arcade",
-    });
-    startTransition(() => {
-      setBattle((p) => ({ ...p!, phase: "EXECUTION" }));
-    });
 
-    let pRobot = { ...battle.playerRobot };
-    let enemies = [...battle.enemies];
-    let currentCoins = [...battle.coins];
-    let currentHazards = [...battle.hazards];
-    const isTest =
-      new URLSearchParams(window.location.search).get("test") === "true";
-    setBattle((p) => ({ ...p!, isThinking: true }));
-
-    for (const enemy of enemies) {
-      const res = await getEnemyMove(
-        {
-          ...battle,
-          playerRobot: pRobot,
-          enemies,
-          coins: currentCoins,
-          isTest,
-        },
-        enemy.id
-      );
-      aiSequences[enemy.id] = res.commands;
-      progMoves[enemy.id] = res.commands.map((type) => ({
+    for (const enemy of battle.enemies) {
+      const res = await getEnemyMove(battle, enemy.id);
+      const moves = res.commands.map((type) => ({
         id: Math.random().toString(36),
         type,
       }));
-      setLastProgrammedMoves({ ...progMoves });
+      aiMoves[enemy.id] = moves;
+      progMoves[enemy.id] = moves;
     }
-    setBattle((p) => ({ ...p!, isThinking: false }));
-    const localSnapshots: any[] = [];
-    const pushLocalSnapshot = (
-      reason: string,
-      activeId?: string,
-      type?: string,
-      cmdIdx?: number
-    ) => {
-      localSnapshots.push({
-        reason,
-        activePlayerId: activeId,
-        commandType: type,
-        commandIndex: cmdIdx,
-        robots: [pRobot, ...enemies].map((r) => ({ ...r })),
-        coins: [...currentCoins],
-      });
-    };
 
-    // Update spawners at START of execution
-    updateSpawners(
-      {
-        hazards: currentHazards,
-        robots: [pRobot, ...enemies],
-        coins: currentCoins,
-        turnCount: battle.turnCount,
-      },
-      (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type)
+    setLastProgrammedMoves(progMoves);
+    setBattle((p) => ({ ...p!, isThinking: false }));
+
+    const { finalState, snapshots } = TurnOrchestrator.executeTurn(
+      battle,
+      { ...progMoves, ...aiMoves },
+      isTest
     );
 
-    const allRobots = [pRobot, ...enemies];
-    for (const robot of allRobots) {
-      if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
-      const robotMoves =
-        robot.team === Team.PLAYER
-          ? commandQueue
-          : aiSequences[robot.id]?.map((type) => ({
-              id: Math.random().toString(36),
-              type,
-            })) || [];
-      for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
-        const cmd = robotMoves[m];
-        if (!cmd) continue;
-
-        if (robot.skipCommandFlag) {
-          console.log(`[SIM] Skipping command for ${robot.id}`);
-          robot.skipCommandFlag = false;
-          pushLocalSnapshot("Skipped", robot.id, "SKIP", m);
-          continue;
-        }
-
-        if (cmd.type === CommandType.TURN_LEFT) {
-          robot.facing = (robot.facing + 3) % 4;
-          pushLocalSnapshot("Turned Left", robot.id, cmd.type, m);
-        } else if (cmd.type === CommandType.TURN_RIGHT) {
-          robot.facing = (robot.facing + 1) % 4;
-          pushLocalSnapshot("Turned Right", robot.id, cmd.type, m);
-        } else if (cmd.type === CommandType.MOVE_FORWARD) {
-          const delta = DIRECTIONS[robot.facing];
-          processRobotMove(
-            robot,
-            { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
-            {
-              walls: battle.walls,
-              hazards: currentHazards,
-              allRobots,
-              coins: currentCoins,
-              isTest,
-              turnCount: battle.turnCount,
-            },
-            (reason, activeId, type) =>
-              pushLocalSnapshot(reason, activeId, type, m)
-          );
-        } else if (cmd.type === CommandType.STAY) {
-          pushLocalSnapshot("Stayed", robot.id, cmd.type, m);
-        }
-        if (allRobots.some((r) => r.coins >= COINS_TO_WIN)) break;
-      }
-      
-      // Check magnets after each robot's full sequence
-      resolveMagnets(
-        {
-          walls: battle.walls,
-          hazards: currentHazards,
-          allRobots,
-          coins: currentCoins,
-          isTest,
-          turnCount: battle.turnCount,
-        },
-        (reason, activeId, type) => pushLocalSnapshot(reason, activeId, type)
-      );
-    }
-    if (!allRobots.some((r) => r.coins >= COINS_TO_WIN)) {
-      applyEndOfTurnRules(
-        allRobots,
-        {
-          walls: battle.walls,
-          hazards: currentHazards,
-          turnCount: battle.turnCount,
-          coins: currentCoins,
-          isTest,
-        },
-        pushLocalSnapshot
-      );
-    }
-    const finalState: BattleState = {
-      ...battle,
-      playerRobot: pRobot,
-      enemies: enemies,
-      coins: currentCoins,
-      phase: "PROGRAMMING",
-      turn: Team.PLAYER,
-      turnCount: battle.turnCount + 1,
-    };
     setCommandQueue([]);
-    await playTurnExecution(localSnapshots, finalState);
+    await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);
   };
 
