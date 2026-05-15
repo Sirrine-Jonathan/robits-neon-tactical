@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
 import { generateBoardElements } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';

@@ -45,7 +45,7 @@ import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import { HazardIcon } from "./game/HazardIcon";
 import { BoardTile } from "./game/BoardTile";
-import { GameBoard } from "./game/GameBoard";
+import GameBoard from "./game/GameBoard";
 import FeedbackButton from "./FeedbackButton.tsx";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../utils/gameUIUtils";

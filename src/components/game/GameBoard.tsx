@@ -27,7 +27,7 @@ interface GameBoardProps {
   onReset?: () => void;
 }
 
-export const GameBoard: React.FC<GameBoardProps> = ({
+const GameBoard: React.FC<GameBoardProps> = ({
   battle,
   robotVisualDegrees,
   coinEffects,
@@ -240,3 +240,5 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     </div>
   );
 };
+
+export default GameBoard;
