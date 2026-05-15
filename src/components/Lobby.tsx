@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Play, Plus, RefreshCw, Users } from "lucide-react";
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
 

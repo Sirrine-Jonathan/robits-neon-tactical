@@ -1,5 +1,5 @@
 // src/services/authService.ts
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL } from "../game/utils";
 import { createInternalNeonAuth } from '@neondatabase/neon-js/auth';
 
 // --- Configuration ---

@@ -1,5 +1,9 @@
 import { Position } from '../types';
 
+// API Base URL for Netlify Functions
+export const API_BASE_URL = '/.netlify/functions';
+
+// Game Constants
 export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
 export const BOT_MAX_COMMANDS = 7;
@@ -14,6 +18,15 @@ export const DIRECTIONS = [
 ];
 
 export const isSamePos = (p1: Position, p2: Position) => p1.x === p2.x && p1.y === p2.y;
+
+// Authentication Constants
+export const AUTH_TOKEN_STORAGE_KEY = 'authToken';
+export const JWT_SECRET_KEY = 'your-fallback-secret-for-dev'; 
+export const JWT_EXPIRES_IN = '1h';
+export const RESET_TOKEN_EXPIRY_HOURS = 1;
+export const SALT_ROUNDS = 10;
+
+export const MAX_PLAYERS = 10;
 
 export const PLAYER_COLORS = [
   { name: "cyan", hex: "#06b6d4" },

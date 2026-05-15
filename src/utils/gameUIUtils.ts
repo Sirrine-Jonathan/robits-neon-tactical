@@ -1,5 +1,5 @@
 import { RobotState, Position, Hazard } from "../../types";
-import { GRID_SIZE } from "../../constants";
+import { GRID_SIZE } from "../game/utils";
 
 export const getRobotSymbol = (robot: RobotState) => {
   const name = robot.name.toUpperCase();

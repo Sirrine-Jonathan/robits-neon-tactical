@@ -30,7 +30,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL } from "../game/utils";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
 import { Log } from "./Log";
