@@ -9,7 +9,17 @@ import {
   Hazard,
   Direction,
 } from "../types";
-import { DIRECTIONS, isSamePos, GRID_SIZE, PLAYER_MAX_COMMANDS, COINS_TO_WIN } from "./utils";
+
+export const GRID_SIZE = 12;
+export const PLAYER_MAX_COMMANDS = 7;
+export const COINS_TO_WIN = 10;
+export const DIRECTIONS = [
+  { name: 'NORTH', dx: 0, dy: -1 },
+  { name: 'EAST', dx: 1, dy: 0 },
+  { name: 'SOUTH', dx: 0, dy: 1 },
+  { name: 'WEST', dx: -1, dy: 0 },
+];
+export const isSamePos = (p1: Position, p2: Position) => p1.x === p2.x && p1.y === p2.y;
 
 /**
  * Basic collision check.
