@@ -55,9 +55,15 @@
     "dotenv": "^16.4.5",
     "drizzle-kit": "^0.31.8",
     "jsdom": "^29.1.1",
+    "msw": "^2.14.6",
     "netlify-cli": "^23.13.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.0.16"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }
