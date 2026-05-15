@@ -1,4 +1,4 @@
-import { RobotState, Position, Hazard } from "../../types";
+import { RobotState, Position, Hazard } from "../types";
 import { GRID_SIZE } from "../game/utils";
 
 export const getRobotSymbol = (robot: RobotState) => {

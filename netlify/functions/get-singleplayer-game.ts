@@ -4,7 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../types";
+import { RobotState, Team, Direction } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 

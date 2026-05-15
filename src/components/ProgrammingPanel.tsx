@@ -1,6 +1,6 @@
 // src/components/ProgrammingPanel.tsx
 import React from "react";
-import { Command, CommandType, BattleState } from "../../types";
+import { Command, CommandType, BattleState } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import {
   Play,

@@ -6,7 +6,7 @@ import {
   CommandType,
   Command,
   Team,
-} from "../../types";
+} from "../../src/types";
 import { DIRECTIONS, isSamePos, GRID_SIZE, COINS_TO_WIN } from "../../constants";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";

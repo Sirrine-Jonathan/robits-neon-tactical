@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { executeTurn } from "../rules";
-import { Team, Direction, CommandType } from "../../../types";
+import { Team, Direction, CommandType } from "../../types";
 
 describe("TurnOrchestrator", () => {
   const mockBattle = {

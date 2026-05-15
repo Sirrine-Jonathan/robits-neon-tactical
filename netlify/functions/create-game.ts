@@ -2,7 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../types";
+import { RobotState, Team, Direction } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";

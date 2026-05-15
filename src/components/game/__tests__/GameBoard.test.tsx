@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import { GameBoard } from "../GameBoard";
 import React from "react";
-import { Team, Direction } from "../../../../types";
+import { Team, Direction } from "../../../types";
 
 describe("GameBoard", () => {
   beforeEach(() => {

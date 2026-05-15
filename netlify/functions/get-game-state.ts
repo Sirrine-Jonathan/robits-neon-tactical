@@ -1,7 +1,7 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
-import { BattleState, RobotState, Team } from "../../types"; 
+import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";

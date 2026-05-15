@@ -1,5 +1,5 @@
 import { ArrowUp, Circle, RotateCcw, RotateCw } from "lucide-react";
-import { CommandType } from "../../types";
+import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 
 export function ProgramCommands({

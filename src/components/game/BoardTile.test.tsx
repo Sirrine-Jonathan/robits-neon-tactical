@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/react";
 import { BoardTile } from "./BoardTile";
 import React from "react";
-import { Team, Direction } from "../../../types";
+import { Team, Direction } from "../../types";
 
 describe("BoardTile", () => {
   const mockPlayerRobot = {

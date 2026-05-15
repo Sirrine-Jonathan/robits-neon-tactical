@@ -1,5 +1,5 @@
 import React from "react";
-import { BattleState } from "../../types";
+import { BattleState } from "../types";
 
 interface LogProps {
   battle: BattleState;

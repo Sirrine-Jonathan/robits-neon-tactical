@@ -4,7 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
-import { CommandType, Team } from "../../types";
+import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
 
 const PLAYER_MAX_COMMANDS = 7; 

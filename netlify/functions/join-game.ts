@@ -3,7 +3,7 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
-import { RobotState, Team, Direction } from "../../types"; 
+import { RobotState, Team, Direction } from "../../src/types"; 
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 
 export const handler: Handler = async (event) => {
