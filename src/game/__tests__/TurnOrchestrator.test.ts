@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { TurnOrchestrator } from "../TurnOrchestrator";
+import { executeTurn } from "../rules";
 import { Team, Direction, CommandType } from "../../../types";
 
 describe("TurnOrchestrator", () => {
@@ -27,7 +27,7 @@ describe("TurnOrchestrator", () => {
       p1: [{ id: "c1", type: CommandType.MOVE_FORWARD }],
     };
 
-    const { finalState, snapshots } = TurnOrchestrator.executeTurn(
+    const { finalState, snapshots } = executeTurn(
       mockBattle as any,
       moves,
       true
@@ -45,7 +45,7 @@ describe("TurnOrchestrator", () => {
       p1: [{ id: "c1", type: CommandType.TURN_RIGHT }],
     };
 
-    const { finalState } = TurnOrchestrator.executeTurn(
+    const { finalState } = executeTurn(
       mockBattle as any,
       moves,
       true
@@ -67,7 +67,7 @@ describe("TurnOrchestrator", () => {
       p1: [{ id: "c1", type: CommandType.MOVE_FORWARD }],
     };
 
-    const { finalState } = TurnOrchestrator.executeTurn(
+    const { finalState } = executeTurn(
       battleWithCoin as any,
       moves,
       true

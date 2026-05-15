@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TurnOrchestrator } from "../TurnOrchestrator";
+import { executeTurn } from "../rules";
 import { Team, Direction, CommandType } from "../../../types";
 
 describe("TurnOrchestrator - Hazards", () => {
@@ -34,7 +34,7 @@ describe("TurnOrchestrator - Hazards", () => {
       p1: [{ id: "c1", type: CommandType.MOVE_FORWARD }],
     };
 
-    const { finalState } = TurnOrchestrator.executeTurn(
+    const { finalState } = executeTurn(
       battleWithConveyor as any,
       moves,
       true
@@ -57,7 +57,7 @@ describe("TurnOrchestrator - Hazards", () => {
       p1: [{ id: "c1", type: CommandType.STAY }],
     };
 
-    const { finalState } = TurnOrchestrator.executeTurn(
+    const { finalState } = executeTurn(
       battleWithRotator as any,
       moves,
       true
