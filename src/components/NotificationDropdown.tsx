@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Bell, Check, Trash2, ExternalLink, X } from "lucide-react";
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL } from "../game/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 

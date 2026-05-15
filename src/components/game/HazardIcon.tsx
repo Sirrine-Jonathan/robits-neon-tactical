@@ -11,7 +11,7 @@ import {
   Shuffle,
   Magnet,
 } from "lucide-react";
-import { Hazard, Direction, Position } from "../../../types";
+import { Hazard, Direction, Position } from "../../types";
 
 interface HazardIconProps {
   type: Hazard["type"];

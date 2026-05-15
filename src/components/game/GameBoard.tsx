@@ -1,7 +1,7 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap } from "lucide-react";
-import { BattleState, Position, Team } from "../../../types";
+import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN } from "../../game/utils";
 import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";

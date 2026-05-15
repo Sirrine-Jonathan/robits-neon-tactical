@@ -7,7 +7,7 @@ import {
   Position,
   Team,
   Hazard,
-} from "../../types";
+} from "../types";
 import { DIRECTIONS, isSamePos, GRID_SIZE, PLAYER_MAX_COMMANDS, COINS_TO_WIN } from "./utils";
 
 /**
