@@ -6,12 +6,12 @@ import {
   Position,
   Team,
   Hazard,
-} from "../types";
+} from "../../types";
 import {
   DIRECTIONS,
   PLAYER_MAX_COMMANDS,
   COINS_TO_WIN,
-} from "../constants";
+} from "../../constants";
 import {
   processRobotMove,
   applyEndOfTurnRules,
