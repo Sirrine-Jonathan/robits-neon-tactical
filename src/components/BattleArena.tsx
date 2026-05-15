@@ -9,7 +9,7 @@ import {
   BattleState,
   Position,
   Hazard,
-} from "../../types";
+} from "../types";
 import {
   GRID_SIZE,
   DIRECTIONS,
