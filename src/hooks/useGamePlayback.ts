@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { BattleState, Position } from "../../types";
-import { MOVE_ANIMATION_DELAY } from "../../constants";
+import { MOVE_ANIMATION_DELAY } from "../game/utils";
 import { pushToDataLayer } from "../utils/gtm";
 
 interface PlaybackOptions {

@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../constants';
 import BattleArena from './BattleArena';
 import { generateBoardElements } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
-import { GRID_SIZE, BOT_CONFIGS } from '../../constants';
+import { GRID_SIZE, BOT_CONFIGS } from '../game/utils';
 import { Team, Direction, BattleState } from '../../types';
 import { pushToDataLayer } from '../utils/gtm';
 

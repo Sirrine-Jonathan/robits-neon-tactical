@@ -1,6 +1,6 @@
 import React from "react";
 import { Position, RobotState, Hazard } from "../../../types";
-import { isSamePos, getColorHex } from "../../../constants";
+import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
 import { HazardIcon } from "./HazardIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";

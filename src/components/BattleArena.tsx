@@ -18,8 +18,8 @@ import {
   COINS_TO_WIN,
   MOVE_ANIMATION_DELAY,
   getColorHex,
-} from "../../constants";
-import { getEnemyMove } from "../../services/geminiService";
+} from "../game/utils";
+import { getEnemyMove } from "../services/geminiService";
 import {
   User,
   Cpu,

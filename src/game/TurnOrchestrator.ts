@@ -11,7 +11,7 @@ import {
   DIRECTIONS,
   PLAYER_MAX_COMMANDS,
   COINS_TO_WIN,
-} from "../../constants";
+} from "./utils";
 import {
   processRobotMove,
   applyEndOfTurnRules,
