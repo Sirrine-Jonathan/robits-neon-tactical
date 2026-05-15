@@ -24,6 +24,15 @@ export const PLAYER_COLORS = [
   { name: "emerald", hex: "#10b881" },
 ];
 
+export const MAX_PLAYERS = 10;
+
+// Authentication Constants
+export const AUTH_TOKEN_STORAGE_KEY = 'authToken';
+export const JWT_SECRET_KEY = 'your-fallback-secret-for-dev'; 
+export const JWT_EXPIRES_IN = '1h';
+export const RESET_TOKEN_EXPIRY_HOURS = 1;
+export const SALT_ROUNDS = 10;
+
 export const BOT_CONFIGS = [
     { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia" },
     { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange" },
