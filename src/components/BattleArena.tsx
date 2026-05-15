@@ -111,13 +111,9 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false); // State for mobile modal
   const [showQuitConfirm, setShowQuitConfirm] = useState(false); // State for quit confirmation modal
   const [activeTile, setActiveTile] = useState<Position | null>(null); // State for active tile tooltip
-  const [isReplaying, setIsReplaying] = useState(false);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     return localStorage.getItem("always_skip_playback") === "true";
   });
-  const [isSkipping, setIsSkipping] = useState(false);
-  const isSkippingRef = React.useRef(false);
-  const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1); // -1 means live view
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);

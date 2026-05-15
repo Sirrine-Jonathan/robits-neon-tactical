@@ -25,6 +25,7 @@ Centralize the "Authoritative Simulation" to prevent desync between Arcade and M
 
 ## 🧪 Phase 3: Testing & DevOps
 - [x] **Flexible E2E Configuration**: Update Playwright to support `BASE_URL` for staging/prod.
+- [x] **MSW Integration**: Added Mock Service Worker for predictable API mocking in dev and unit tests.
 - [ ] **Sanity Suite**: Create a dedicated test suite for live environment verification.
 - [x] **Unit Tests**: Add tests for all new extracted components and the `TurnOrchestrator`.
 
