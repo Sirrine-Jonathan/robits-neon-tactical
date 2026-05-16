@@ -64,6 +64,8 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
   // Check if the request is for a navigation (HTML)
   if (event.request.mode === 'navigate') {
     event.respondWith(
