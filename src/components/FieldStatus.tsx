@@ -1,5 +1,5 @@
 import { User } from "lucide-react";
-import { getColorHex } from "../../constants";
+import { getColorHex } from "../game/utils";
 
 export function FieldStatus({ battle }) {
   return (
