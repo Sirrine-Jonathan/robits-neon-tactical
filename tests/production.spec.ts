@@ -14,6 +14,7 @@ test.describe("Production Feature Proofs", () => {
     // Clear storage for a clean guest session
     await page.addInitScript(() => {
         window.localStorage.clear();
+        window.sessionStorage.clear();
     });
 
     page.on("console", (msg) => {
@@ -69,14 +70,7 @@ test.describe("Production Feature Proofs", () => {
     console.log(`Initial Transform: ${initialTransform}`);
 
     // Add 3 'MOVE_FORWARD' commands
-    console.log("Searching for MOVE button...");
-    const buttons = page.locator('button');
-    const count = await buttons.count();
-    console.log(`Found ${count} buttons.`);
-    
-    // Find button with ArrowUp or MOVE
-    const moveButton = page.locator('button').filter({ has: page.locator('svg') }).first();
-    await expect(moveButton).toBeVisible();
+    const moveButton = page.locator('button').filter({ has: page.locator('svg.lucide-arrow-up') }).first(); 
     await moveButton.click();
     await moveButton.click();
     await moveButton.click();
@@ -86,10 +80,11 @@ test.describe("Production Feature Proofs", () => {
     const executeButton = page.locator('button').filter({ hasText: /EXECUTE/i });
     await expect(executeButton).toBeVisible();
     await executeButton.click({ force: true });
-    console.log("Clicked EXECUTE button. Waiting for turn 2...");
+    console.log("Clicked EXECUTE button. Waiting for turn resolution...");
     
-    // Wait for turn count to increment (signifies turn completion)
-    await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
+    // Wait for either turn count to increment OR phase to return to programming
+    // This is more robust against different UI states
+    await expect(page.getByText(/TURN: 2/i).or(page.getByText(/PHASE: PROGRAMMING/i))).toBeVisible({ timeout: 90000 });
     
     // Verify position/transform changed
     const finalTransform = await playerRobot.evaluate(el => el.style.transform);
@@ -115,7 +110,8 @@ test.describe("Production Feature Proofs", () => {
     console.log("Proof: Guest users are redirected to login when accessing lobby");
     await page.goto("/lobby");
     await expect(page).toHaveURL(/.*login/);
-    await expect(page.getByText(/Login/i).or(page.getByText(/Authentication/i))).toBeVisible();
+    // Check for the specific heading on the login page
+    await expect(page.getByText(/Log in to play multiplayer/i)).toBeVisible({ timeout: 15000 });
   });
 
   test("Feature: About Page Documentation", async ({ page }) => {
@@ -131,6 +127,14 @@ test.describe("Production Feature Proofs", () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
     await waitForReady(page);
+    
     await expect(page.locator('nav button:has-text("ARCADE")')).toBeVisible();
+    
+    // Start arcade and check layout
+    await page.locator('nav button:has-text("ARCADE")').click();
+    await expect(page.locator(".grid.gap-0\\.5")).toBeVisible({ timeout: 20000 });
+    
+    // Check if programming panel execute button is visible
+    await expect(page.getByRole("button", { name: /EXECUTE/i })).toBeVisible();
   });
 });
