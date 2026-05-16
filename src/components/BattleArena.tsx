@@ -348,7 +348,7 @@ const BattleArena: React.FC<{
     setServerBattle(finalState);
   };
 
-  const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find((r) => r.coins >= COINS_TO_WIN) : null;
+  const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find((r) => r.coins >= (battle.coinsToWin || COINS_TO_WIN)) : null;
   const handleTileClick = (pos: Position) => {
     if (activeTile && isSamePos(activeTile, pos)) setActiveTile(null);
     else setActiveTile(pos);

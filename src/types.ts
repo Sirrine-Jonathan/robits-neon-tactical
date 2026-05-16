@@ -79,6 +79,7 @@ export interface Hazard {
 
 export interface BattleState {
   gridSize: number;
+  coinsToWin: number;
   turn: Team;
   phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT";
   isThinking: boolean;

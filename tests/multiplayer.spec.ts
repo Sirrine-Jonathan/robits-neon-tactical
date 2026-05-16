@@ -134,4 +134,98 @@ test.describe("Multiplayer Game Flow", () => {
         await cleanupUser(guestPage, "Guest");
     });
   });
+
+  test("should play a full match with two players until one wins", async ({ browser }) => {
+    test.setTimeout(180000); // 3 minutes
+
+    const hostContext = await browser.newContext();
+    const guestContext = await browser.newContext();
+    const hostPage = await hostContext.newPage();
+    const guestPage = await guestContext.newPage();
+
+    const sessionId = Date.now();
+    const hostUsername = `hwin${sessionId}`;
+    const guestUsername = `gwin${sessionId}`;
+    const password = "Password123!";
+
+    // Register Both
+    for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]]) {
+        await page.goto("/register");
+        await page.getByLabel("Username").fill(user as string);
+        await page.getByLabel("Email Address").fill(`${user}@test.com`);
+        await page.getByLabel("Password").fill(password);
+        await page.getByRole("button", { name: "Sign Up" }).click();
+        await expect(page).toHaveURL("/lobby", { timeout: 20000 });
+    }
+
+    let gameId = "";
+    let gameName = "";
+
+    await test.step("Host Creates Small Game", async () => {
+        // Use query params to configure the small board for the test
+        await hostPage.goto("/lobby?gridSize=4&coinsToWin=1");
+        await hostPage.getByRole("button", { name: /Initialize Match/i }).click();
+        await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });
+        gameId = hostPage.url().split("/").pop() || "";
+        const nameLocator = hostPage.locator('.text-fuchsia-400.font-bold.uppercase.tracking-widest.text-lg');
+        gameName = await nameLocator.innerText();
+    });
+
+    await test.step("Guest Joins and Host Starts", async () => {
+        await guestPage.goto("/lobby");
+        await guestPage.getByRole("button", { name: "Refresh List" }).click();
+        const gameCard = guestPage.locator('div.bg-slate-900').filter({ hasText: gameName });
+        await gameCard.getByRole("button", { name: "JOIN" }).click();
+        await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`));
+
+        await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 15000 });
+        await hostPage.getByRole("button", { name: /INITIALIZE BATTLE/i }).click();
+        
+        await expect(hostPage.getByText(/PHASE: PROGRAMMING/i)).toBeVisible({ timeout: 20000 });
+        await expect(guestPage.getByText(/PHASE: PROGRAMMING/i)).toBeVisible({ timeout: 20000 });
+    });
+
+    await test.step("Host Moves to Win", async () => {
+        // Player starts at (0,0) facing SOUTH. 
+        // Small board (gridSize < 12) has coins at (1,1) and (2,2).
+        // Host (Player 1) needs to move to (1,1).
+        
+        // Host: MOVE (0,1), LEFT (facing EAST), MOVE (1,1), STAY x4
+        await hostPage.getByRole("button", { name: "MOVE" }).click();
+        await hostPage.getByRole("button", { name: "LEFT" }).click();
+        await hostPage.getByRole("button", { name: "MOVE" }).click();
+        for(let i=0; i<4; i++) await hostPage.getByRole("button", { name: "STAY" }).click();
+
+        // Guest: STAY x7
+        for(let i=0; i<7; i++) await guestPage.getByRole("button", { name: "STAY" }).click();
+
+        await hostPage.getByRole("button", { name: "EXECUTE" }).click();
+        await guestPage.getByRole("button", { name: "EXECUTE" }).click();
+
+        // Wait for win screen
+        const winText = `${hostUsername} WINS!`;
+        await expect(hostPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
+        await expect(guestPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
+
+        // Verify "CONTINUE" button exists (multiplayer version of Reboot)
+        const continueBtn = hostPage.getByRole("button", { name: /CONTINUE/i });
+        await expect(continueBtn).toBeVisible();
+        await continueBtn.click();
+
+        // Host should return to lobby
+        await expect(hostPage).toHaveURL(/.*lobby/);
+    });
+
+    await test.step("Cleanup", async () => {
+        for (const page of [hostPage, guestPage]) {
+            await page.evaluate(async () => {
+                 const token = localStorage.getItem('authToken');
+                 await fetch('/.netlify/functions/test-delete-user', {
+                     method: 'POST',
+                     headers: { 'Authorization': `Bearer ${token}` }
+                 });
+            });
+        }
+    });
+  });
 });

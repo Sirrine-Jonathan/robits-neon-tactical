@@ -90,9 +90,11 @@ export const handler: Handler = async (event) => {
         const botCountParam = event.queryStringParameters?.botCount;
         const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
         const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
+        const coinsToWinParam = event.queryStringParameters?.coinsToWin;
+        const coinsToWin = coinsToWinParam ? parseInt(coinsToWinParam) : 10;
 
         const { walls, coins, hazards } = generateBoardElements(isTest);
-        const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest };
+        const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest, coinsToWin };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name

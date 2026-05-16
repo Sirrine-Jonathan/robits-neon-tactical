@@ -166,6 +166,7 @@ export const handler: Handler = async (event) => {
 
             const battleState: BattleState = {
                 gridSize: gameSettings.gridSize,
+                coinsToWin: gameSettings.coinsToWin || 10,
                 turn: Team.PLAYER, // Always PLAYER in programming phase for the current user
                 phase: "PROGRAMMING", // Always start in programming phase when loading
                 isThinking: false,

@@ -24,7 +24,8 @@ const GameArena: React.FC = () => {
 
   const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
-    const { walls, coins, hazards } = generateBoardElements(isTest);
+    const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
+    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
     
     const botConfigs = BOT_CONFIGS.map(config => ({
         ...config,
@@ -45,7 +46,8 @@ const GameArena: React.FC = () => {
     }));
 
     return {
-        gridSize: GRID_SIZE,
+        gridSize: currentGridSize,
+        coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -78,8 +80,17 @@ const GameArena: React.FC = () => {
                 try {
                     const isTest = queryParams.get("test") === "true";
                     const botCount = queryParams.get("botCount") || "3";
+                    const coinsToWinParam = queryParams.get("coinsToWin");
+                    const gridSizeParam = queryParams.get("gridSize");
                     const forceNew = queryParams.get("forceNew") === "true";
-                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}${forceNew ? '&forceNew=true' : ''}${isTest ? '&test=true' : ''}`, {
+                    
+                    let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
+                    if (forceNew) url += '&forceNew=true';
+                    if (isTest) url += '&test=true';
+                    if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
+                    if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
+
+                    const response = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
                     if (!response.ok) throw new Error("Failed to initialize arcade session");

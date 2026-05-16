@@ -49,7 +49,19 @@ const Lobby: React.FC = () => {
   const handleCreateGame = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/create-game`, {
+      const queryParams = new URLSearchParams(window.location.search);
+      const gridSize = queryParams.get("gridSize");
+      const coinsToWin = queryParams.get("coinsToWin");
+      
+      let url = `${API_BASE_URL}/create-game`;
+      if (gridSize || coinsToWin) {
+          url += '?';
+          if (gridSize) url += `gridSize=${gridSize}`;
+          if (gridSize && coinsToWin) url += '&';
+          if (coinsToWin) url += `coinsToWin=${coinsToWin}`;
+      }
+
+      const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

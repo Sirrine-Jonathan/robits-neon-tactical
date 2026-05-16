@@ -1,15 +1,28 @@
 // src/game/boardGenerator.ts
 import { Hazard, Position, Direction } from "../types";
-import { GRID_SIZE, DIRECTIONS, isSamePos, BOT_CONFIGS } from "./utils";
+import { DIRECTIONS, isSamePos, BOT_CONFIGS } from "./utils";
 
-export const generateBoardElements = (isTest: boolean = false) => {
+export const generateBoardElements = (isTest: boolean = false, gridSize: number = 12) => {
     const walls: Position[] = [];
     const coins: Position[] = [];
     const hazards: Hazard[] = [];
 
+    // Dynamically place bots based on gridSize to avoid them starting off-board or clustered
+    const dynamicBotStarts: Position[] = [
+      { x: gridSize - 1, y: 0 },
+      { x: 0, y: gridSize - 1 },
+      { x: gridSize - 1, y: gridSize - 1 },
+      { x: Math.floor(gridSize / 2) - 1, y: 0 },
+      { x: Math.floor(gridSize / 2), y: gridSize - 1 },
+      { x: 0, y: Math.floor(gridSize / 2) - 1 },
+      { x: gridSize - 1, y: Math.floor(gridSize / 2) },
+      { x: Math.min(2, gridSize - 1), y: 0 },
+      { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
+    ];
+
     const robotStarts: Position[] = [
       { x: 0, y: 0 },
-      ...BOT_CONFIGS.map(c => c.pos)
+      ...dynamicBotStarts
     ];
 
     const occupied = (p: Position) =>
@@ -20,61 +33,67 @@ export const generateBoardElements = (isTest: boolean = false) => {
 
     if (isTest) {
         // --- HIGH-ISOLATION DETERMINISTIC TEST BOARD ---
-        // Each test case gets its own dedicated row to prevent cross-interference.
-        
-        // ROW 1: Conveyor Chain (South Chain)
-        // (0,1)S -> (0,2)S -> (0,3)E -> (1,3)S -> (1,4)
-        hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
-        hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
-        hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
-        hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
+        if (gridSize >= 12) {
+            // ROW 1: Conveyor Chain (South Chain)
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: Direction.SOUTH });
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 2 }, dir: Direction.SOUTH });
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST });
+            hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 3 }, dir: Direction.SOUTH });
 
-        // ROW 2: Oil Slick
-        hazards.push({ type: "SLICK", pos: { x: 2, y: 2 } });
+            // ROW 2: Oil Slick
+            hazards.push({ type: "SLICK", pos: { x: 2, y: 2 } });
 
-        // ROW 3: Warp Nodes (Isolated at x=10)
-        hazards.push({ type: "WARP", pos: { x: 10, y: 3 }, targetPos: { x: 10, y: 7 } });
-        hazards.push({ type: "WARP", pos: { x: 10, y: 7 }, targetPos: { x: 10, y: 3 } });
+            // ROW 3: Warp Nodes (Isolated at x=10)
+            hazards.push({ type: "WARP", pos: { x: 10, y: 3 }, targetPos: { x: 10, y: 7 } });
+            hazards.push({ type: "WARP", pos: { x: 10, y: 7 }, targetPos: { x: 10, y: 3 } });
 
-        // ROW 4: System Shock
-        hazards.push({ type: "SHOCK", pos: { x: 4, y: 4 } });
+            // ROW 4: System Shock
+            hazards.push({ type: "SHOCK", pos: { x: 4, y: 4 } });
 
-        // ROW 5: Rotators (Isolated at y=5)
-        hazards.push({ type: "ROTATOR", pos: { x: 6, y: 5 }, clockwise: true });
-        hazards.push({ type: "ROTATOR", pos: { x: 7, y: 5 }, clockwise: false });
+            // ROW 5: Rotators (Isolated at y=5)
+            hazards.push({ type: "ROTATOR", pos: { x: 6, y: 5 }, clockwise: true });
+            hazards.push({ type: "ROTATOR", pos: { x: 7, y: 5 }, clockwise: false });
 
-        // ROW 9: Magnets (Isolated at y=9)
-        hazards.push({ type: "MAGNET", pos: { x: 5, y: 8 } });
+            // ROW 9: Magnets (Isolated at y=9)
+            hazards.push({ type: "MAGNET", pos: { x: 5, y: 8 } });
 
-        // ROW 8: Express -> Standard Chain (Velocity test)
-        // EXPRESS (0,8)E -> (2,8) -> STANDARD (2,8)E -> (3,8)
-        hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
-        hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 8 }, dir: Direction.EAST });
+            // ROW 8: Express -> Standard Chain (Velocity test)
+            hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
+            hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 8 }, dir: Direction.EAST });
 
-        // ROW 9: Scrambler
-        hazards.push({ type: "SCRAMBLER", pos: { x: 1, y: 9 } });
+            // ROW 9: Scrambler
+            hazards.push({ type: "SCRAMBLER", pos: { x: 1, y: 9 } });
 
-        // Static Elements
-        walls.push({ x: 11, y: 11 }); // One far-away wall
-        hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 5 });
+            // Static Elements
+            walls.push({ x: 11, y: 11 }); // One far-away wall
+            hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 5 });
 
-        return { 
-            walls, 
-            coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], 
-            hazards 
-        };
+            return { 
+                walls, 
+                coins: [{ x: 5, y: 0 }, { x: 6, y: 0 }], 
+                hazards 
+            };
+        } else {
+            // Smaller test board (e.g. for full game E2E)
+            return {
+                walls: [],
+                coins: [{ x: 1, y: 1 }, { x: 2, y: 2 }],
+                hazards: []
+            };
+        }
     }
 
     // --- STANDARD RANDOM BOARD LOGIC ---
     // 1. Walls
-    for (let i = 0; i < GRID_SIZE * GRID_SIZE * 0.05; i++) {
-      const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+    for (let i = 0; i < gridSize * gridSize * 0.05; i++) {
+      const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
       if (!occupied(pos)) walls.push(pos);
     }
 
     // 2. Initial Coins
-    while (coins.length < 12) {
-      const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+    const targetCoins = Math.min(12, gridSize * 2);
+    while (coins.length < targetCoins) {
+      const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
       if (!occupied(pos)) coins.push(pos);
     }
 
@@ -82,7 +101,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
     const addHazards = (type: Hazard["type"], count: number, extraPropsFactory: () => Partial<Hazard>) => {
       let added = 0; let attempts = 0;
       while (added < count && attempts < 200) {
-        const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+        const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
         if (!occupied(pos)) {
           hazards.push({ type, pos, ...extraPropsFactory() });
           added++;
@@ -91,22 +110,24 @@ export const generateBoardElements = (isTest: boolean = false) => {
       }
     };
 
-    addHazards("COIN_SPAWNER", 12, () => {
+    const hazardCountMultiplier = gridSize / 12;
+    
+    addHazards("COIN_SPAWNER", Math.floor(12 * hazardCountMultiplier), () => {
       const interval = Math.random() > 0.5 ? 5 : 7;
       return { 
           interval: interval,
           spawnOffset: Math.floor(Math.random() * interval) 
       };
     });
-    addHazards("EXPRESS_CONVEYOR", 8, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
-    addHazards("CONVEYOR", 10, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
-    addHazards("ROTATOR", 8, () => ({ clockwise: Math.random() > 0.5 }));
-    addHazards("INSTANT_ROTATOR_CW", 4, () => ({}));
-    addHazards("INSTANT_ROTATOR_CCW", 4, () => ({}));
-    addHazards("PUSHER", 6, () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
-    addHazards("SLICK", 8, () => ({}));
-    addHazards("SHOCK", 6, () => ({}));
-    addHazards("SCRAMBLER", 6, () => ({}));
+    addHazards("EXPRESS_CONVEYOR", Math.floor(8 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
+    addHazards("CONVEYOR", Math.floor(10 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
+    addHazards("ROTATOR", Math.floor(8 * hazardCountMultiplier), () => ({ clockwise: Math.random() > 0.5 }));
+    addHazards("INSTANT_ROTATOR_CW", Math.floor(4 * hazardCountMultiplier), () => ({}));
+    addHazards("INSTANT_ROTATOR_CCW", Math.floor(4 * hazardCountMultiplier), () => ({}));
+    addHazards("PUSHER", Math.floor(6 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
+    addHazards("SLICK", Math.floor(8 * hazardCountMultiplier), () => ({}));
+    addHazards("SHOCK", Math.floor(6 * hazardCountMultiplier), () => ({}));
+    addHazards("SCRAMBLER", Math.floor(6 * hazardCountMultiplier), () => ({}));
     
     const isTooCloseToAnotherMagnet = (pos: Position) => {
         return hazards.some(h => h.type === "MAGNET" && 
@@ -117,8 +138,9 @@ export const generateBoardElements = (isTest: boolean = false) => {
 
     let magnetsAdded = 0;
     let magnetAttempts = 0;
-    while (magnetsAdded < 4 && magnetAttempts < 200) {
-        const pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+    const targetMagnets = Math.floor(4 * hazardCountMultiplier);
+    while (magnetsAdded < targetMagnets && magnetAttempts < 200) {
+        const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
         if (!occupied(pos) && !isTooCloseToAnotherMagnet(pos)) {
             hazards.push({ type: "MAGNET", pos });
             magnetsAdded++;
@@ -127,14 +149,13 @@ export const generateBoardElements = (isTest: boolean = false) => {
     }
 
     // Warps
-    // We want between 2 and 3 pairs of warps (4 to 6 total nodes).
-    const warpPairs = Math.floor(Math.random() * 2) + 2; // Random int: 2 or 3
+    const warpPairs = Math.max(1, Math.floor(Math.random() * 2) + Math.floor(1 * hazardCountMultiplier)); 
     let warpsAdded = 0;
     let warpAttempts = 0;
 
     while (warpsAdded < warpPairs && warpAttempts < 200) {
-      const p1 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
-      const p2 = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+      const p1 = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
+      const p2 = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
       
       // Ensure distinct positions and not occupied
       if (!isSamePos(p1, p2) && !occupied(p1) && !occupied(p2)) {
@@ -146,8 +167,8 @@ export const generateBoardElements = (isTest: boolean = false) => {
     }
 
     // 4. Fill remaining empty spots with random hazards
-    for (let x = 0; x < GRID_SIZE; x++) {
-      for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < gridSize; x++) {
+      for (let y = 0; y < gridSize; y++) {
         const pos = { x, y };
         if (!occupied(pos)) {
           const rand = Math.random();
@@ -166,7 +187,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
         const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
         
         // 1. Out of Bounds
-        if (neighbor.x < 0 || neighbor.x >= GRID_SIZE || neighbor.y < 0 || neighbor.y >= GRID_SIZE) {
+        if (neighbor.x < 0 || neighbor.x >= gridSize || neighbor.y < 0 || neighbor.y >= gridSize) {
           blockedCount++;
           continue;
         }
@@ -180,17 +201,7 @@ export const generateBoardElements = (isTest: boolean = false) => {
         // 3. Hostile Conveyors (pointing AT us)
         const neighborHazard = hazards.find(h => isSamePos(h.pos, neighbor));
         if (neighborHazard && (neighborHazard.type === "CONVEYOR" || neighborHazard.type === "EXPRESS_CONVEYOR")) {
-             // If neighbor is North (dy=-1), it points South (dy=1) to be hostile.
-             // dir.dx/dy is the move TO the neighbor.
-             // neighborHazard.dir is the move FROM the neighbor.
-             // They are hostile if they are OPPOSITE.
-             // e.g. Moving NORTH (0) to neighbor. Neighbor points SOUTH (2).
-             // 0 and 2 are opposite. 1 and 3 are opposite.
-             // Math.abs(dir - neighborDir) == 2? No, we need index.
-             
-             // Let's rely on dx/dy check.
              const hazardDir = DIRECTIONS[neighborHazard.dir!];
-             // If hazard pushes opposite to our move, it pushes back to us.
              if (hazardDir.dx === -dir.dx && hazardDir.dy === -dir.dy) {
                  blockedCount++;
                  continue;
@@ -217,7 +228,6 @@ export const generateBoardElements = (isTest: boolean = false) => {
       return false;
     };
 
-    // Helper to remove obstacle at pos
     const clearTile = (p: Position) => {
         const wIdx = walls.findIndex(w => isSamePos(w, p));
         if (wIdx !== -1) walls.splice(wIdx, 1);
@@ -226,29 +236,19 @@ export const generateBoardElements = (isTest: boolean = false) => {
         if (hIdx !== -1) hazards.splice(hIdx, 1);
     };
 
-    for (let x = 0; x < GRID_SIZE; x++) {
-        for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < gridSize; x++) {
+        for (let y = 0; y < gridSize; y++) {
             const p = { x, y };
-            // Skip if this tile itself is a wall
             if (walls.some(w => isSamePos(w, p))) continue;
 
-            // 1. Fix Conveyor Loops
-            if (hasConveyorLoop(p)) {
-                 // Break the loop by removing the conveyor at current position
-                 clearTile(p);
-            }
+            if (hasConveyorLoop(p)) clearTile(p);
 
-            // 2. Fix Trapped Tiles
             if (isTrapped(p)) {
-                 // Find a valid neighbor to open up
                  for (const dir of DIRECTIONS) {
                      const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
-                     // Check strictly for bounds.
-                     if (neighbor.x >= 0 && neighbor.x < GRID_SIZE && neighbor.y >= 0 && neighbor.y < GRID_SIZE) {
-                         // We found a neighbor in bounds that is blocking us (otherwise isTrapped wouldn't be true).
-                         // Clear it to make an exit.
+                     if (neighbor.x >= 0 && neighbor.x < gridSize && neighbor.y >= 0 && neighbor.y < gridSize) {
                          clearTile(neighbor);
-                         break; // One exit is enough
+                         break;
                      }
                  }
             }

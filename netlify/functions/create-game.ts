@@ -53,12 +53,24 @@ export const handler: Handler = async (event) => {
 
     // 2. Generate Board
     const { walls, coins, hazards } = generateBoardElements(isTest);
+    
+    // Check for coinsToWin in body or query params
+    let coinsToWin = 10;
+    try {
+        const body = JSON.parse(event.body || "{}");
+        if (body.coinsToWin) coinsToWin = parseInt(body.coinsToWin);
+    } catch(e) {}
+    if (event.queryStringParameters?.coinsToWin) {
+        coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
+    }
+
     const boardSettings = {
         gridSize: GRID_SIZE,
         walls,
         coins,
         hazards,
-        isTest
+        isTest,
+        coinsToWin
     };
 
     // 3. Create Game Record

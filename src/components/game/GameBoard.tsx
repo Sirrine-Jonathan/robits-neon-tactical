@@ -46,8 +46,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
   gameName,
   onReset,
 }) => {
+  const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
-    (r) => r.coins >= COINS_TO_WIN
+    (r) => r.coins >= currentCoinsToWin
   );
   const isGameOver = !!winningRobot;
 
@@ -179,12 +180,13 @@ const GameBoard: React.FC<GameBoardProps> = ({
               <div
                 className="grid gap-0.5 max-w-[700px] max-h-full aspect-square"
                 style={{
-                  gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}
               >
-                {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
-                  const x = i % GRID_SIZE;
-                  const y = Math.floor(i / GRID_SIZE);
+                {Array.from({ length: (battle.gridSize || GRID_SIZE) * (battle.gridSize || GRID_SIZE) }).map((_, i) => {
+                  const currentSize = battle.gridSize || GRID_SIZE;
+                  const x = i % currentSize;
+                  const y = Math.floor(i / currentSize);
                   const pos = { x, y };
                   const isPlayer = isSamePos(battle.playerRobot.position, pos);
                   const enemyRobot = battle.enemies.find((e) =>
