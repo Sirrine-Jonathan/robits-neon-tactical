@@ -69,22 +69,26 @@ test.describe("Production Feature Proofs", () => {
     const initialTransform = await playerRobot.evaluate(el => el.style.transform);
     console.log(`Initial Transform: ${initialTransform}`);
 
-    // Add 3 'MOVE_FORWARD' commands
-    const moveButton = page.locator('button').filter({ has: page.locator('svg.lucide-arrow-up') }).first(); 
-    await moveButton.click();
-    await moveButton.click();
-    await moveButton.click();
-    console.log("Clicked MOVE button 3 times.");
+    // Add 7 'MOVE' commands
+    const moveButton = page.getByRole("button", { name: "MOVE", exact: true }); 
+    await expect(moveButton).toBeVisible();
+    for (let i = 0; i < 7; i++) {
+        await moveButton.click();
+    }
+    console.log("Clicked MOVE button 7 times.");
     
     // Execute
-    const executeButton = page.locator('button').filter({ hasText: /EXECUTE/i });
-    await expect(executeButton).toBeVisible();
-    await executeButton.click({ force: true });
+    const executeButton = page.getByRole("button", { name: "EXECUTE", exact: true });
+    await expect(executeButton).toBeEnabled();
+    await executeButton.click();
     console.log("Clicked EXECUTE button. Waiting for turn resolution...");
     
-    // Wait for either turn count to increment OR phase to return to programming
-    // This is more robust against different UI states
-    await expect(page.getByText(/TURN: 2/i).or(page.getByText(/PHASE: PROGRAMMING/i))).toBeVisible({ timeout: 90000 });
+    // Explicitly wait for the turn counter to increment to 2.
+    // This is the most reliable way to know the turn execution has fully completed.
+    await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 90000 });
+    
+    // Wait an additional moment for any final CSS transition to settle
+    await page.waitForTimeout(1000);
     
     // Verify position/transform changed
     const finalTransform = await playerRobot.evaluate(el => el.style.transform);
