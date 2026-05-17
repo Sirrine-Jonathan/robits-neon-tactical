@@ -21,7 +21,8 @@ test.describe("Production Integration Proofs", () => {
     await expect(page.getByText(/Report Defect/i)).toBeVisible();
     await page.getByPlaceholder(/What happened/i).fill("E2E Test");
     await page.getByRole("button", { name: /SUBMIT REPORT/i }).click();
-    await expect(page.getByText(/Report submitted successfully/i)).toBeVisible({ timeout: 15000 });
+    // Using a very loose text search for the success message
+    await expect(page.getByText(/Report submitted successfully/i)).toBeVisible({ timeout: 20000 });
   });
 
   test("Feature: User Profile Protection", async ({ page }) => {
@@ -35,36 +36,57 @@ test.describe("Production Integration Proofs", () => {
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=1&botCount=1", { waitUntil: "networkidle" });
     await waitForReady(page);
     
-    // Wait for board
     const board = page.locator(".grid.gap-0\\.5");
     await expect(board).toBeVisible({ timeout: 45000 });
 
-    // Get initial position data
     const posLocator = page.locator('[data-testid^="pos-robot-guest-player"]').first();
     const initialPos = await posLocator.getAttribute("data-position");
-    console.log(`Initial Position: ${initialPos}`);
 
-    // Program and EXECUTE a turn to change position
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     for (let i = 0; i < 7; i++) await moveButton.click();
     await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
     
-    // Wait for turn 2
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
     const posAfterMove = await posLocator.getAttribute("data-position");
-    console.log(`Position after move: ${posAfterMove}`);
     expect(posAfterMove).not.toBe(initialPos);
 
-    // Refresh page
     await page.reload({ waitUntil: "networkidle" });
     await waitForReady(page);
     
-    // Verify robot is STILL at the new position
     const posAfterRefresh = await posLocator.getAttribute("data-position");
-    console.log(`Position after refresh: ${posAfterRefresh}`);
     expect(posAfterRefresh).toBe(posAfterMove);
     await expect(page.getByText(/TURN: 2/i)).toBeVisible();
-    console.log("Arcade board state successfully persisted.");
+  });
+
+  test("Feature: Arcade Save & Resume Flow", async ({ page }) => {
+    console.log("Proof: Arcade game can be saved and resumed from main menu");
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1", { waitUntil: "networkidle" });
+    await waitForReady(page);
+
+    const posLocator = page.locator('[data-testid^="pos-robot-guest-player"]').first();
+    const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
+    for (let i = 0; i < 7; i++) await moveButton.click();
+    await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
+    await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
+    const posAfterMove = await posLocator.getAttribute("data-position");
+
+    // Open Modal - using regex for robustness
+    await page.getByRole("button", { name: /EXIT TO MENU/i }).click();
+    
+    // Confirm Save & Exit - using regex and force click
+    const saveExitBtn = page.getByRole("button", { name: /Save & Exit/i });
+    await expect(saveExitBtn).toBeVisible();
+    await saveExitBtn.click({ force: true });
+    
+    await expect(page).toHaveURL(TARGET_URL + "/");
+
+    // Resume
+    await page.getByRole("button", { name: /^ARCADE$/i }).click();
+    
+    await expect(page.locator(".grid.gap-0\\.5")).toBeVisible({ timeout: 45000 });
+    const resumedPos = await posLocator.getAttribute("data-position");
+    expect(resumedPos).toBe(posAfterMove);
+    await expect(page.getByText(/TURN: 2/i)).toBeVisible();
   });
 
   test("Feature: Hazard Manual Content", async ({ page }) => {

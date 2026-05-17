@@ -397,9 +397,9 @@ const BattleArena: React.FC<{
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
-            <h2 className="text-2xl font-orbitron font-black text-white uppercase">Terminate Session?</h2>
+            <h2 className="text-2xl font-orbitron font-black text-white uppercase">Exit Match?</h2>
             <div className="flex flex-col gap-3">
-              <button onClick={() => onQuit()} className="w-full bg-red-600 hover:bg-red-500 text-white font-orbitron font-black py-3 rounded">TERMINATE MISSION</button>
+              <button onClick={() => onQuit()} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold py-3 rounded uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.2)]">Save & Exit</button>
               <button onClick={() => setShowQuitConfirm(false)} className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded">Resume Battle</button>
             </div>
           </div>
