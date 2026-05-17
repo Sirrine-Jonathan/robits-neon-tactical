@@ -84,7 +84,6 @@ test.describe("Production Feature Proofs", () => {
     console.log("Clicked EXECUTE button. Waiting for turn resolution...");
     
     // Explicitly wait for the turn counter to increment to 2.
-    // This is the most reliable way to know the turn execution has fully completed.
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 90000 });
     
     // Wait an additional moment for any final CSS transition to settle
@@ -131,7 +130,6 @@ test.describe("Production Feature Proofs", () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
     await waitForReady(page);
-    
     await expect(page.locator('nav button:has-text("ARCADE")')).toBeVisible();
     
     // Start arcade and check layout
@@ -140,5 +138,33 @@ test.describe("Production Feature Proofs", () => {
     
     // Check if programming panel execute button is visible
     await expect(page.getByRole("button", { name: /EXECUTE/i })).toBeVisible();
+  });
+
+  test("Feature: Sidebar Scrolling Proof", async ({ page }) => {
+    console.log("Proof: Sidebar and accordions handle long content with scrolling");
+    // Start a game with max bots to fill Field Status
+    await page.goto("/arcade?botCount=9&gridSize=12&test=true");
+    await waitForReady(page);
+
+    // Check Log Accordion
+    const logSection = page.locator('div:has-text("Signal History")');
+    await expect(logSection.first()).toBeVisible();
+    
+    // Target the specific scrollable content div inside the accordion
+    const logScrollable = page.locator('.border-t.border-slate-800\\/50.overflow-y-auto').filter({ has: logSection }).first();
+    await expect(logScrollable).toBeVisible();
+    const logOverflow = await logScrollable.evaluate(el => window.getComputedStyle(el).overflowY);
+    expect(logOverflow).toBe('auto');
+
+    // Check Field Status
+    const fieldPos = page.locator('[data-testid^="pos-bot-8"]').first();
+    await expect(fieldPos).toBeVisible();
+    
+    const fieldScrollable = page.locator('.border-t.border-slate-800\\/50.overflow-y-auto').filter({ has: fieldPos }).first();
+    await expect(fieldScrollable).toBeVisible();
+    const fieldOverflow = await fieldScrollable.evaluate(el => window.getComputedStyle(el).overflowY);
+    expect(fieldOverflow).toBe('auto');
+
+    console.log("Sidebar scrolling verified.");
   });
 });

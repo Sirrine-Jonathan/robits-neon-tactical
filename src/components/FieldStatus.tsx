@@ -26,7 +26,7 @@ export function FieldStatus({ battle }) {
           className="flex items-center justify-between border-b border-slate-800/50 pb-0.5"
         >
           <span
-            data-testid={`pos-${e.id}`}
+            data-testid={`name-${e.id}`}
             className="text-xs font-bold uppercase leading-none"
             style={{
               color: getColorHex(e.color),
