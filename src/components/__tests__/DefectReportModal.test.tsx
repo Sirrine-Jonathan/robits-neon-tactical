@@ -49,9 +49,11 @@ describe('DefectReportModal', () => {
     render(<DefectReportModal isOpen={true} onClose={vi.fn()} />);
     
     const submitBtn = screen.getByRole('button', { name: /SUBMIT REPORT/i });
-    fireEvent.click(submitBtn);
+    await fireEvent.click(submitBtn);
     
-    expect(toast.error).toHaveBeenCalledWith('Please provide a description.');
+    await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith('Please provide a description.');
+    });
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

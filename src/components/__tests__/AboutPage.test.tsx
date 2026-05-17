@@ -20,9 +20,9 @@ describe('AboutPage', () => {
     );
 
     // Verify main headings
-    expect(screen.getByText(/What is Robits/i)).toBeTruthy();
+    expect(screen.getByText(/HOW TO PLAY/i)).toBeTruthy();
     expect(screen.getByText(/OBJECTIVE/i)).toBeTruthy();
-    expect(screen.getByText(/Movement & Commands/i)).toBeTruthy();
+    expect(screen.getByText(/HAZARD DATABASE/i)).toBeTruthy();
 
     // Verify back button exists
     expect(screen.getByText('BACK TO MAIN MENU')).toBeTruthy();

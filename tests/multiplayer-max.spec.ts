@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { generateTestUsername, generateTestEmail, getTestPrefix } from "./test-utils";
 
 // Number of players to test (testing > 4 to avoid auth rate limits while proving multi-player scaling)
 const TEST_PLAYER_COUNT = 5;
@@ -13,17 +14,9 @@ test.describe("Max Multiplayer Game Flow", () => {
     );
     const pages = await Promise.all(contexts.map(c => c.newPage()));
 
-    // Capture console errors for debugging if something goes wrong
-    pages.forEach((p, idx) => {
-        p.on("console", msg => {
-            if (msg.type() === "error") console.error(`[Player ${idx}] Browser Error: ${msg.text()}`);
-        });
-    });
-
     const hostPage = pages[0];
     const guestPages = pages.slice(1);
 
-    const sessionId = Date.now();
     const password = "Password123!";
 
     await test.step(`Register ${TEST_PLAYER_COUNT} Players`, async () => {
@@ -31,9 +24,9 @@ test.describe("Max Multiplayer Game Flow", () => {
         
         for (let index = 0; index < pages.length; index++) {
             const page = pages[index];
-            const isHost = index === 0;
-            const username = isHost ? `hostmax${sessionId}` : `guestmax${sessionId}_${index}`;
-            const email = isHost ? `hostmax_${sessionId}@test.com` : `guestmax_${sessionId}_${index}@test.com`;
+            const baseName = index === 0 ? "hostmax" : `guestmax${index}`;
+            const username = generateTestUsername(baseName);
+            const email = generateTestEmail(baseName);
 
             await page.goto("/register");
             await page.getByLabel("Username").fill(username);
@@ -67,9 +60,7 @@ test.describe("Max Multiplayer Game Flow", () => {
     await test.step(`All ${TEST_PLAYER_COUNT - 1} Guests Join Game`, async () => {
         console.log("Guests joining game...");
         
-        // Have guests join concurrently but slightly staggered to avoid race conditions
         await Promise.all(guestPages.map(async (guestPage, index) => {
-            // Stagger slightly
             await guestPage.waitForTimeout(index * 500);
 
             await guestPage.goto("/lobby");
@@ -82,7 +73,6 @@ test.describe("Max Multiplayer Game Flow", () => {
             await expect(gameCard).toBeVisible({ timeout: 25000 });
             await gameCard.getByRole("button", { name: "JOIN" }).click();
             
-            // Wait for it to enter the match room
             await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`), { timeout: 20000 });
         }));
         console.log("All guests have entered the match room.");
@@ -90,9 +80,8 @@ test.describe("Max Multiplayer Game Flow", () => {
 
     await test.step("Host Verifies Lobby and Starts Game", async () => {
         console.log("Waiting for Host to detect all Guests...");
-        // Wait for all guest usernames to appear in the Host's lobby list
         for (let i = 1; i < TEST_PLAYER_COUNT; i++) {
-            const guestUsername = `guestmax${sessionId}_${i}`;
+            const guestUsername = generateTestUsername(`guestmax${i}`);
             await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 30000 });
         }
         console.log("All players detected by host.");
@@ -102,7 +91,6 @@ test.describe("Max Multiplayer Game Flow", () => {
         await expect(startBtn).toBeEnabled({ timeout: 20000 });
         await startBtn.click();
 
-        // Wait for game start confirmation on all pages
         await Promise.all(pages.map(async (page) => {
             await expect(page.getByText(/PHASE:/i)).toBeVisible({ timeout: 45000 });
         }));
@@ -113,7 +101,6 @@ test.describe("Max Multiplayer Game Flow", () => {
         console.log("Programming moves for all players...");
         
         await Promise.all(pages.map(async (page) => {
-            // Wait for programming phase explicitly
             await expect(page.getByText(/PROGRAMMING/i)).toBeVisible({ timeout: 30000 });
             
             const moveButton = page.getByRole("button", { name: "MOVE", exact: true }); 
@@ -131,30 +118,24 @@ test.describe("Max Multiplayer Game Flow", () => {
 
     await test.step("Execution and Playback Synchronization", async () => {
         console.log("Waiting for Turn 2 for all players...");
-        
-        // Wait for all 10 browsers to independently animate and process the state to Turn 2
         await Promise.all(pages.map(async (page) => {
             await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 90000 });
         }));
-        
         console.log("Max multiplayer turn executed successfully!");
     });
 
     await test.step("Cleanup Users", async () => {
         console.log("Cleaning up all users...");
         await Promise.all(pages.map(async (page, index) => {
-            const result = await page.evaluate(async () => {
+            await page.evaluate(async () => {
                  const token = localStorage.getItem('authToken');
-                 if (!token) return { ok: false, message: "No token" };
-                 const res = await fetch('/.netlify/functions/test-delete-user', {
-                     method: 'POST',
-                     headers: { 'Authorization': `Bearer ${token}` }
-                 });
-                 return { ok: res.ok, msg: await res.text() };
+                 if (token) {
+                    await fetch('/.netlify/functions/test-delete-user', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                 }
             });
-            if (!result.ok) {
-                console.error(`Failed to delete user ${index}:`, result.msg);
-            }
         }));
         console.log("Cleanup complete.");
     });

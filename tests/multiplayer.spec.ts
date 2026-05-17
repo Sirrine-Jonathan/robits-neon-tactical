@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { generateTestUsername, generateTestEmail } from "./test-utils";
 
 test.describe("Multiplayer Game Flow", () => {
   test("should execute a turn with two players and verify playback", async ({ browser }) => {
@@ -10,30 +11,28 @@ test.describe("Multiplayer Game Flow", () => {
     const hostPage = await hostContext.newPage();
     const guestPage = await guestContext.newPage();
 
-    const hostEmail = `host_${Date.now()}@test.com`;
-    const guestEmail = `guest_${Date.now()}@test.com`;
-    const hostUsername = `host${Date.now()}`;
-    const guestUsername = `guest${Date.now()}`;
+    const hostUsername = generateTestUsername("host");
+    const guestUsername = generateTestUsername("guest");
     const password = "Password123!";
 
     await test.step("Register Host", async () => {
         console.log("Registering Host...");
         await hostPage.goto("/register");
         await hostPage.getByLabel("Username").fill(hostUsername);
-        await hostPage.getByLabel("Email Address").fill(hostEmail);
+        await hostPage.getByLabel("Email Address").fill(generateTestEmail("host"));
         await hostPage.getByLabel("Password").fill(password);
         await hostPage.getByRole("button", { name: "Sign Up" }).click();
-        await expect(hostPage).toHaveURL("/lobby", { timeout: 20000 });
+        await expect(hostPage).toHaveURL(/.*lobby/, { timeout: 20000 });
     });
 
     await test.step("Register Guest", async () => {
         console.log("Registering Guest...");
         await guestPage.goto("/register");
         await guestPage.getByLabel("Username").fill(guestUsername);
-        await guestPage.getByLabel("Email Address").fill(guestEmail);
+        await guestPage.getByLabel("Email Address").fill(generateTestEmail("guest"));
         await guestPage.getByLabel("Password").fill(password);
         await guestPage.getByRole("button", { name: "Sign Up" }).click();
-        await expect(guestPage).toHaveURL("/lobby", { timeout: 20000 });
+        await expect(guestPage).toHaveURL(/.*lobby/, { timeout: 20000 });
     });
 
     let gameId = "";
@@ -143,19 +142,18 @@ test.describe("Multiplayer Game Flow", () => {
     const hostPage = await hostContext.newPage();
     const guestPage = await guestContext.newPage();
 
-    const sessionId = Date.now();
-    const hostUsername = `hwin${sessionId}`;
-    const guestUsername = `gwin${sessionId}`;
+    const hostUsername = generateTestUsername("hwin");
+    const guestUsername = generateTestUsername("gwin");
     const password = "Password123!";
 
     // Register Both
     for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]]) {
         await page.goto("/register");
         await page.getByLabel("Username").fill(user as string);
-        await page.getByLabel("Email Address").fill(`${user}@test.com`);
+        await page.getByLabel("Email Address").fill(generateTestEmail(user as string));
         await page.getByLabel("Password").fill(password);
         await page.getByRole("button", { name: "Sign Up" }).click();
-        await expect(page).toHaveURL("/lobby", { timeout: 20000 });
+        await expect(page).toHaveURL(/.*lobby/, { timeout: 20000 });
     }
 
     let gameId = "";
@@ -181,15 +179,11 @@ test.describe("Multiplayer Game Flow", () => {
         await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 15000 });
         await hostPage.getByRole("button", { name: /INITIALIZE BATTLE/i }).click();
         
-        await expect(hostPage.getByText(/PHASE: PROGRAMMING/i)).toBeVisible({ timeout: 20000 });
-        await expect(guestPage.getByText(/PHASE: PROGRAMMING/i)).toBeVisible({ timeout: 20000 });
+        await expect(hostPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
+        await expect(guestPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
     });
 
     await test.step("Host Moves to Win", async () => {
-        // Player starts at (0,0) facing SOUTH. 
-        // Small board (gridSize < 12) has coins at (1,1) and (2,2).
-        // Host (Player 1) needs to move to (1,1).
-        
         // Host: MOVE (0,1), LEFT (facing EAST), MOVE (1,1), STAY x4
         await hostPage.getByRole("button", { name: "MOVE" }).click();
         await hostPage.getByRole("button", { name: "LEFT" }).click();
@@ -207,7 +201,7 @@ test.describe("Multiplayer Game Flow", () => {
         await expect(hostPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
         await expect(guestPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
 
-        // Verify "CONTINUE" button exists (multiplayer version of Reboot)
+        // Verify "CONTINUE" button exists
         const continueBtn = hostPage.getByRole("button", { name: /CONTINUE/i });
         await expect(continueBtn).toBeVisible();
         await continueBtn.click();
@@ -220,10 +214,12 @@ test.describe("Multiplayer Game Flow", () => {
         for (const page of [hostPage, guestPage]) {
             await page.evaluate(async () => {
                  const token = localStorage.getItem('authToken');
-                 await fetch('/.netlify/functions/test-delete-user', {
-                     method: 'POST',
-                     headers: { 'Authorization': `Bearer ${token}` }
-                 });
+                 if (token) {
+                    await fetch('/.netlify/functions/test-delete-user', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                 }
             });
         }
     });

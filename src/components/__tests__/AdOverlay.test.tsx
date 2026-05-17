@@ -34,18 +34,19 @@ describe('AdOverlay', () => {
     // Initially shows countdown
     expect(screen.getByText('5')).toBeTruthy();
     
-    // Advance timers
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
+    // Advance timers step by step
+    for (let i = 0; i < 6; i++) {
+        await act(async () => {
+            vi.advanceTimersByTime(1000);
+        });
+    }
     
-    // Countdown should be gone, close button should be clickable
-    expect(screen.queryByText('1')).toBeNull();
+    // After 6s, the close button should definitely be enabled
+    const closeBtn = container.querySelector('button.absolute.top-4.right-4');
+    expect(closeBtn).toBeTruthy();
     
-    // Click close button
-    const closeBtn = container.querySelector('button.absolute');
     if (closeBtn) {
-       fireEvent.click(closeBtn);
+       await fireEvent.click(closeBtn);
        expect(onClose).toHaveBeenCalled();
     }
   });

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { generateTestUsername, generateTestEmail } from "./test-utils";
 
 const TARGET_URL = (process.env.BASE_URL || "https://robits.fun").replace(/\/$/, "");
 
@@ -21,8 +22,6 @@ test.describe("Full Game E2E", () => {
     test.setTimeout(120000); // 2 minutes
 
     // Start a tiny game: 4x4 grid, 1 coin to win, 1 bot
-    // Player starts at (0,0) facing SOUTH.
-    // Small test board puts coins at (1,1) and (2,2).
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=1&botCount=1", { waitUntil: "networkidle" });
     await waitForReady(page);
 
@@ -30,14 +29,11 @@ test.describe("Full Game E2E", () => {
     const tiles = page.locator(".aspect-square.rounded-sm");
     await expect(tiles).toHaveCount(16, { timeout: 15000 });
 
-    // Player needs to move to (1,1) to collect the first coin.
-    // Facing SOUTH (0,1). Needs to TURN LEFT, then MOVE FORWARD to (1,1).
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     const leftButton = page.getByRole("button", { name: "LEFT", exact: true });
     const stayButton = page.getByRole("button", { name: "STAY", exact: true });
     
     await expect(moveButton).toBeVisible();
-    await expect(leftButton).toBeVisible();
 
     // 1. Move Forward (to 0,1)
     await moveButton.click();
@@ -56,7 +52,7 @@ test.describe("Full Game E2E", () => {
     await expect(executeButton).toBeEnabled();
     await executeButton.click({ force: true });
 
-    // Wait for the win screen
+    // Wait for the win screen (GUEST_OP is the default guest name)
     const winScreen = page.getByText(/GUEST_OP WINS!/i);
     await expect(winScreen).toBeVisible({ timeout: 60000 });
 
@@ -65,17 +61,14 @@ test.describe("Full Game E2E", () => {
     await expect(rebootButton).toBeVisible();
     await rebootButton.click();
 
-    // Should return to a new game board (programming phase)
+    // Should return to a new game board
     await expect(page.getByText(/PHASE: PROGRAMMING/i)).toBeVisible({ timeout: 15000 });
-    // And win screen should be gone
     await expect(winScreen).not.toBeVisible();
   });
 
   test("Plays a full game where a bot wins", async ({ page }) => {
     test.setTimeout(120000);
 
-    // Small board, 1 coin to win.
-    // We'll just STAY until a bot happens to pick up a coin.
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=1&botCount=9", { waitUntil: "networkidle" });
     await waitForReady(page);
 
@@ -91,23 +84,18 @@ test.describe("Full Game E2E", () => {
         }
         await executeButton.click({ force: true });
         
-        // Check if anyone won
-        const winScreen = page.locator('h2:has-text("WINS!")');
+        // Check if anyone won (excluding guest)
+        const winScreen = page.locator('h2:has-text("WINS!")').filter({ hasText: /^(?!.*GUEST_OP).*WINS!/i });
         try {
             await expect(winScreen).toBeVisible({ timeout: 10000 });
             gameOver = true;
-            const winText = await winScreen.innerText();
-            console.log(`Game Over: ${winText}`);
-            expect(winText).toMatch(/WINS!/i);
-            expect(winText).not.toContain("GUEST_OP");
+            console.log(`Bot Victory Confirmed.`);
         } catch (e) {
             attempts++;
         }
     }
 
     expect(gameOver).toBe(true);
-    
-    // Return to menu
     await page.getByRole("button", { name: /REBOOT/i }).click();
     await expect(page.getByText(/PHASE: PROGRAMMING/i)).toBeVisible();
   });

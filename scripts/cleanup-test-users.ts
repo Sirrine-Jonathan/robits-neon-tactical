@@ -15,7 +15,7 @@ const run = async () => {
         const db = drizzle(sql, { schema });
 
         // 1. Identify users to delete
-        // Patterns: 'auth_user_%', 'host_%', 'guest_%'
+        // Patterns: 'auth_user_%', 'host_%', 'guest_%', 'rob_%'
         const usersToDelete = await db.select({
             userId: schema.users.userId,
             username: schema.users.username
@@ -25,7 +25,8 @@ const run = async () => {
                 like(schema.users.username, 'host_%'),
                 like(schema.users.username, 'guest_%'),
                 like(schema.users.username, 'test_%'),
-                like(schema.users.username, 'bug_%')
+                like(schema.users.username, 'bug_%'),
+                like(schema.users.username, 'rob_%')
             )
         );
 

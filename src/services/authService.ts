@@ -70,6 +70,9 @@ export const syncUserWithBackend = async (token: string) => {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+        throw new Error("UNAUTHORIZED");
+    }
     const text = await response.text();
     throw new Error(`Failed to sync user: ${text}`);
   }
