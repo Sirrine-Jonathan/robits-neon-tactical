@@ -383,7 +383,7 @@ const BattleArena: React.FC<{
             onReset={onReset}
           />
         </div>
-        <div className="hidden lg:flex flex-col gap-2 min-h-0 overflow-y-auto pr-1">
+        <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
              <button onClick={() => setShowQuitConfirm(true)} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />

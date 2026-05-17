@@ -15,13 +15,13 @@ export function Log({ battle, executionLog, history }: LogProps) {
   // Player B: MOVE...
 
   return (
-    <div className="space-y-3 h-full flex flex-col">
+    <div className="space-y-3">
       <div className="flex items-center justify-between border-b border-slate-800/50 pb-1 mb-1">
         <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Signal History</span>
         <span className="text-[10px] font-bold text-cyan-500 uppercase">Archive</span>
       </div>
       
-      <div className="flex-grow overflow-y-auto space-y-4 pr-1 scrollbar-thin scrollbar-thumb-slate-800">
+      <div className="space-y-4 pr-1">
         {history && history.length > 0 ? (
           history
             .filter((h, index, self) => index === self.findIndex((t) => t.turnNumber === h.turnNumber))
