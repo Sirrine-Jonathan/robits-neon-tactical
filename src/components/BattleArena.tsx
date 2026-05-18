@@ -361,8 +361,54 @@ const BattleArena: React.FC<{
   return (
     <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
       <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden">
+        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          
+          {/* Mobile Replay Controls */}
+          {isReplaying && (
+            <div className="lg:hidden flex items-center justify-between bg-slate-900/80 p-2 rounded border border-slate-800 backdrop-blur-sm mx-2">
+              <div className="flex items-center gap-2">
+                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400 animate-pulse"} />
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                  {isSkipping ? "Calculating..." : "Replay Active"}
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      checked={isAlwaysSkip}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setIsAlwaysSkip(val);
+                        localStorage.setItem("always_skip_playback", String(val));
+                      }}
+                      className="sr-only"
+                    />
+                    <div className={`w-7 h-3.5 rounded-full transition-colors ${isAlwaysSkip ? "bg-cyan-500" : "bg-slate-700"}`} />
+                    <div className={`absolute top-0.5 left-0.5 w-2.5 h-2.5 bg-white rounded-full transition-transform ${isAlwaysSkip ? "translate-x-3" : ""}`} />
+                  </div>
+                  <span className="text-[9px] font-bold text-slate-500 uppercase">Auto-Skip</span>
+                </label>
+                {!isAlwaysSkip && (
+                  <button
+                    onClick={() => {
+                      setIsSkipping(true);
+                      pushToDataLayer({ event: "playback_skipped", turnNumber: battle?.turnCount });
+                    }}
+                    disabled={isSkipping}
+                    className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${
+                        isSkipping ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"
+                    }`}
+                  >
+                    Skip
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <GameBoard
             battle={battle}
             robotVisualDegrees={robotVisualDegrees}
@@ -384,6 +430,55 @@ const BattleArena: React.FC<{
           />
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
+          {/* Desktop Replay Controls Sidebar Panel */}
+          {isReplaying && (
+            <div className="bg-slate-900 border border-cyan-500/30 rounded-lg p-3 space-y-3 shadow-[0_0_15px_rgba(6,182,212,0.1)] animate-in fade-in slide-in-from-top-2 duration-300">
+               <div className="flex items-center gap-2 mb-1">
+                  <Zap size={16} className="text-cyan-400" />
+                  <h3 className="text-xs font-black text-white uppercase tracking-tighter">Playback Control</h3>
+               </div>
+               
+               {!isAlwaysSkip && (
+                  <button
+                    onClick={() => {
+                      setIsSkipping(true);
+                      pushToDataLayer({ event: "playback_skipped", turnNumber: battle?.turnCount });
+                    }}
+                    disabled={isSkipping}
+                    className={`w-full flex items-center justify-center gap-2 py-2 rounded font-orbitron font-black text-[10px] uppercase tracking-widest transition-all ${
+                      isSkipping
+                        ? "bg-slate-800 text-slate-600 border border-slate-700"
+                        : "bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.3)]"
+                    }`}
+                  >
+                    {isSkipping ? "Processing..." : "Fast Forward"}
+                  </button>
+               )}
+
+               <div className="bg-slate-950/50 p-2 rounded border border-slate-800/50">
+                <label className="flex items-center justify-between cursor-pointer group">
+                    <span className="text-[9px] font-black text-slate-400 group-hover:text-slate-200 uppercase tracking-widest transition-colors">
+                        Auto-Skip Future Turns
+                    </span>
+                    <div className="relative">
+                        <input
+                        type="checkbox"
+                        checked={isAlwaysSkip}
+                        onChange={(e) => {
+                            const val = e.target.checked;
+                            setIsAlwaysSkip(val);
+                            localStorage.setItem("always_skip_playback", String(val));
+                        }}
+                        className="sr-only"
+                        />
+                        <div className={`w-8 h-4 rounded-full transition-colors ${isAlwaysSkip ? "bg-cyan-500" : "bg-slate-700"}`} />
+                        <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full transition-transform ${isAlwaysSkip ? "translate-x-4" : ""}`} />
+                    </div>
+                </label>
+               </div>
+            </div>
+          )}
+
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
              <button onClick={() => setShowQuitConfirm(true)} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
