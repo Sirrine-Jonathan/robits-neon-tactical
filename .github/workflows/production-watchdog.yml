@@ -23,6 +23,11 @@ jobs:
         env:
           BASE_URL: https://robits.fun
           TEST_SESSION_ID: ${{ github.run_id }}_${{ github.run_attempt }}
+      - name: Database Cleanup Scrub
+        if: always() # Run even if tests fail to ensure no users are left behind
+        run: npx tsx scripts/cleanup-test-users.ts
+        env:
+          NETLIFY_DATABASE_URL: ${{ secrets.NETLIFY_DATABASE_URL }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
