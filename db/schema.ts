@@ -123,7 +123,6 @@ export const notifications = pgTable("notifications", {
   message: text("message"),
   // JSON string for related data (e.g., { gameId: 123 })
   payload: text("payload"),
-  isRead: boolean("is_read").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

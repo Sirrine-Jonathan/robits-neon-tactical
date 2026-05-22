@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Bell, Check, Trash2, ExternalLink, X } from "lucide-react";
+import { Bell, Trash2, ExternalLink, X } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -11,7 +11,6 @@ interface Notification {
   title: string;
   message: string;
   payload: string | null;
-  isRead: boolean;
   createdAt: string;
 }
 
@@ -20,7 +19,6 @@ const NotificationDropdown: React.FC = () => {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const fetchNotifications = async () => {
@@ -32,10 +30,6 @@ const NotificationDropdown: React.FC = () => {
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
-        setUnreadCount(
-          (data.notifications || []).filter((n: Notification) => !n.isRead)
-            .length
-        );
       }
     } catch (err) {
       console.error("Failed to fetch notifications", err);
@@ -61,19 +55,26 @@ const NotificationDropdown: React.FC = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const markAsRead = async (ids: number[] = []) => {
+  const dismissAll = async () => {
+    // Optimistically update UI
+    const previousNotifications = [...notifications];
+    setNotifications([]);
+
     try {
-      await fetch(`${API_BASE_URL}/mark-notifications-read`, {
+      const res = await fetch(`${API_BASE_URL}/dismiss-notification`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ notificationIds: ids }),
+        body: JSON.stringify({}), // Empty body to dismiss all
       });
-      fetchNotifications();
+
+      if (!res.ok) throw new Error("Failed to dismiss all");
     } catch (err) {
-      console.error("Failed to mark notifications", err);
+      console.error("Failed to dismiss all notifications", err);
+      // Revert optimistic update
+      setNotifications(previousNotifications);
     }
   };
 
@@ -83,10 +84,6 @@ const NotificationDropdown: React.FC = () => {
     // Optimistically update UI
     const previousNotifications = [...notifications];
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-    setUnreadCount((prev) => {
-      const isUnread = previousNotifications.find((n) => n.id === id && !n.isRead);
-      return isUnread ? Math.max(0, prev - 1) : prev;
-    });
 
     try {
       const res = await fetch(`${API_BASE_URL}/dismiss-notification`, {
@@ -99,22 +96,17 @@ const NotificationDropdown: React.FC = () => {
       });
       
       if (!res.ok) throw new Error("Failed to dismiss");
-      
-      // No need to fetchNotifications if successful, we are already up to date
     } catch (err) {
       console.error("Failed to dismiss notification", err);
       // Revert optimistic update
       setNotifications(previousNotifications);
-      setUnreadCount(
-          previousNotifications.filter((n) => !n.isRead).length
-      );
     }
   };
 
   const handleNotificationClick = (n: Notification) => {
-    if (!n.isRead) {
-      markAsRead([n.id]);
-    }
+    // Dismiss the notification upon interacting with it
+    const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
+    dismissNotification(syntheticEvent, n.id);
 
     if (n.payload) {
       try {
@@ -142,7 +134,7 @@ const NotificationDropdown: React.FC = () => {
         className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
       >
         <Bell size={18} />
-        {unreadCount > 0 && (
+        {notifications.length > 0 && (
           <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border border-slate-900 animate-pulse" />
         )}
       </button>
@@ -156,12 +148,12 @@ const NotificationDropdown: React.FC = () => {
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Notifications
             </span>
-            {unreadCount > 0 && (
+            {notifications.length > 0 && (
               <button
-                onClick={() => markAsRead()}
-                className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-bold uppercase"
+                onClick={() => dismissAll()}
+                className="text-[10px] text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold uppercase transition-colors"
               >
-                <Check size={12} /> Mark all read
+                <Trash2 size={12} /> Dismiss All
               </button>
             )}
           </div>
@@ -176,11 +168,7 @@ const NotificationDropdown: React.FC = () => {
                 <div
                   key={n.id}
                   onClick={() => handleNotificationClick(n)}
-                  className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative ${
-                    n.isRead
-                      ? "bg-slate-900 opacity-60"
-                      : "bg-slate-800/30 hover:bg-slate-800/60"
-                  }`}
+                  className="p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative bg-slate-800/30 hover:bg-slate-800/60"
                 >
                   <button
                     onClick={(e) => dismissNotification(e, n.id)}
@@ -190,9 +178,7 @@ const NotificationDropdown: React.FC = () => {
                   </button>
 
                   <div className="flex justify-between items-start mb-1 pr-4">
-                    <span
-                      className={`text-xs font-bold ${n.isRead ? "text-slate-400" : "text-cyan-400"} uppercase tracking-tight`}
-                    >
+                    <span className="text-xs font-bold text-cyan-400 uppercase tracking-tight">
                       {n.title}
                     </span>
                     <span className="text-[10px] text-slate-600 font-mono">

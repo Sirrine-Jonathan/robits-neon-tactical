@@ -421,6 +421,16 @@ const GameRoom: React.FC = () => {
                 </button>
             </div>
           )}
+          {!isHost && (
+            <div className="flex flex-col gap-3 border-t border-slate-800 pt-6">
+                <button onClick={handleLeaveGame} className="w-full bg-red-900/50 hover:bg-red-800/50 text-red-400 font-bold py-3 rounded border border-red-500/30 transition-all uppercase tracking-widest text-xs">
+                    Leave Game
+                </button>
+                <button onClick={handleBackToLobby} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
+                    Back to Lobby
+                </button>
+            </div>
+          )}
         </div>
         <Modal
           isOpen={showTerminateModal}

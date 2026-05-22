@@ -53,23 +53,29 @@ const GameCard: React.FC<GameCardProps> = ({
     >
       <div className="flex-grow space-y-2">
         {/* Header: Name + Host */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className={`font-bold text-lg uppercase tracking-tight ${
-              isJoined ? "text-fuchsia-100" : "text-cyan-100"
-            }`}
-          >
-            {game.name || `Match #${game.gameId}`}
-          </div>
-          {game.hostName && (
-            <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
-              <User size={10} />
-              <span className="font-bold truncate max-w-[100px]">
-                {game.hostName}
-              </span>
+        <Link
+          to={`/game/${game.gameId}`}
+          className="flex-grow space-y-2 group"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              className={`font-bold text-lg uppercase tracking-tight group-hover:underline ${
+                isJoined ? "text-fuchsia-100" : "text-cyan-100"
+              }`}
+            >
+              {game.name || `Match #${game.gameId}`}
             </div>
-          )}
-        </div>
+            {game.hostName && (
+              <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
+                <User size={10} />
+                <span className="font-bold truncate max-w-[100px]">
+                  {game.hostName}
+                </span>
+              </div>
+            )}
+          </div>
+        </Link>
 
         {/* Details Row */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-bold uppercase tracking-wider">
