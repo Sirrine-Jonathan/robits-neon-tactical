@@ -68,6 +68,13 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
+    
+    let currentGridSize = GRID_SIZE;
+    try {
+        const settings = JSON.parse(game.settings || "{}");
+        if (settings.gridSize) currentGridSize = settings.gridSize;
+    } catch(e) {}
+
     if (game.status !== "waiting") {
       return {
         statusCode: 400,
@@ -98,18 +105,18 @@ export const handler: Handler = async (event) => {
     }
 
     // 3. Add user as a player
-    // Define starting positions for up to 10 players
+    // Define starting positions for up to 10 players based on currentGridSize
     const startPositions = [
         { x: 0, y: 0 },
-        { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-        { x: GRID_SIZE - 1, y: 0 },
-        { x: 0, y: GRID_SIZE - 1 },
-        { x: Math.floor(GRID_SIZE / 2) - 1, y: 0 },
-        { x: Math.floor(GRID_SIZE / 2), y: GRID_SIZE - 1 },
-        { x: 0, y: Math.floor(GRID_SIZE / 2) - 1 },
-        { x: GRID_SIZE - 1, y: Math.floor(GRID_SIZE / 2) },
-        { x: 2, y: 0 },
-        { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }
+        { x: currentGridSize - 1, y: currentGridSize - 1 },
+        { x: currentGridSize - 1, y: 0 },
+        { x: 0, y: currentGridSize - 1 },
+        { x: Math.floor(currentGridSize / 2) - 1, y: 0 },
+        { x: Math.floor(currentGridSize / 2), y: currentGridSize - 1 },
+        { x: 0, y: Math.floor(currentGridSize / 2) - 1 },
+        { x: currentGridSize - 1, y: Math.floor(currentGridSize / 2) },
+        { x: Math.min(2, currentGridSize - 1), y: 0 },
+        { x: Math.max(0, currentGridSize - 3), y: currentGridSize - 1 }
     ];
     const playerColors = PLAYER_COLORS.map(c => c.name);
     const playerFacings = [
