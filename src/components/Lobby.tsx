@@ -47,6 +47,7 @@ const Lobby: React.FC = () => {
   }, []);
 
   const handleCreateGame = async () => {
+    console.log("Entering handleCreateGame...");
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
