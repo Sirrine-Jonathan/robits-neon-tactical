@@ -42,7 +42,8 @@ export const handler: Handler = async (event) => {
     const isTestUser = user.username.startsWith("auth_user_") || 
                        user.username.startsWith("host") || 
                        user.username.startsWith("guest") ||
-                       user.username.startsWith("bug_reporter_");
+                       user.username.startsWith("bug_reporter_") ||
+                       user.username.startsWith("rob_");
 
     if (!isTestUser) {
         return { 

@@ -50,9 +50,13 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
 
     const isTest = event.queryStringParameters?.test === "true";
+    let gridSize = GRID_SIZE;
+    if (event.queryStringParameters?.gridSize) {
+        gridSize = parseInt(event.queryStringParameters.gridSize);
+    }
 
     // 2. Generate Board
-    const { walls, coins, hazards } = generateBoardElements(isTest);
+    const { walls, coins, hazards } = generateBoardElements(isTest, gridSize);
     
     // Check for coinsToWin in body or query params
     let coinsToWin = 10;
@@ -65,7 +69,7 @@ export const handler: Handler = async (event) => {
     }
 
     const boardSettings = {
-        gridSize: GRID_SIZE,
+        gridSize,
         walls,
         coins,
         hazards,
