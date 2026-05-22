@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { Play, Clock, User, Users, Lock } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
