@@ -487,6 +487,7 @@ const GameRoom: React.FC = () => {
     <BattleArena 
         onQuit={handleBackToLobby} 
         onTerminate={handleBackToLobby}
+        onReset={handleBackToLobby}
         battle={gameState}
         setBattle={setGameState}
         isMultiplayer={true} 
