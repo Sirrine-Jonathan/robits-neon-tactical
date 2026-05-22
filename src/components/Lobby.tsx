@@ -77,7 +77,10 @@ const Lobby: React.FC = () => {
       }
 
       if (!response.ok) {
-        const errData = await response.json();
+        const errText = await response.text();
+        console.error("Create game failed. Status:", response.status, "Body:", errText);
+        let errData;
+        try { errData = JSON.parse(errText); } catch(e) { errData = { message: errText }; }
         throw new Error(errData.message || "Failed to create game");
       }
 
