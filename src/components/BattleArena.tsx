@@ -358,6 +358,12 @@ const BattleArena: React.FC<{
     return <div className="h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
   }
 
+  const handleReset = () => {
+    setCommandQueue([]);
+    setBattle(serverBattle);
+    if (onReset) onReset();
+  };
+
   return (
     <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
       <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
@@ -426,7 +432,7 @@ const BattleArena: React.FC<{
             gameId={gameId}
             isMultiplayer={isMultiplayer}
             gameName={gameName}
-            onReset={onReset}
+            onReset={handleReset}
           />
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
