@@ -41,14 +41,15 @@ test.describe("Notifications", () => {
     await test.step("Host Invites Guest", async () => {
         await hostPage.waitForLoadState('networkidle');
         await hostPage.screenshot({ path: './test-results/host-page-before-search.png' });
-        const searchInput = hostPage.getByPlaceholder(/Search operator callsign/i);        await searchInput.waitFor({ state: 'visible', timeout: 30000 });
-        await searchInput.waitFor({ state: 'enabled', timeout: 30000 });
-        console.log('Player search input is visible and enabled.');
+        const searchInput = hostPage.getByPlaceholder(/Search operator callsign/i);
+        await searchInput.waitFor({ state: 'visible', timeout: 30000 });
+        console.log('Player search input is visible.');
         console.log('Attempting to fill search input...');
         await searchInput.fill(guestUsername);
         console.log('Search input filled.');
 
-        // Wait for search result        const inviteBtn = hostPage.getByRole("button", { name: "INVITE" });
+        // Wait for search result
+        const inviteBtn = hostPage.getByRole("button", { name: "INVITE" });
         await expect(inviteBtn).toBeVisible({ timeout: 10000 });
         await inviteBtn.click();
         
@@ -118,9 +119,9 @@ test.describe("Notifications", () => {
 
     await hostPage.waitForLoadState('networkidle');
     await hostPage.screenshot({ path: './test-results/host-page-before-search.png' });
-    const searchInput = hostPage.getByPlaceholder(/Search operator callsign/i);    await searchInput.waitFor({ state: 'visible', timeout: 30000 });
-    await searchInput.waitFor({ state: 'enabled', timeout: 30000 });
-    console.log('Player search input is visible and enabled.');
+    const searchInput = hostPage.getByPlaceholder(/Search operator callsign/i);
+    await searchInput.waitFor({ state: 'visible', timeout: 30000 });
+    console.log('Player search input is visible.');
     console.log('Attempting to fill search input...');
     await searchInput.fill(guestUsername);
     console.log('Search input filled.');
