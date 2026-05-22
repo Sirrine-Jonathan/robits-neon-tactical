@@ -62,6 +62,11 @@ const Lobby: React.FC = () => {
           if (coinsToWin) url += `coinsToWin=${coinsToWin}`;
       }
 
+      console.log(`Fetching: ${url}`);
+      
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 15000); // 15s timeout
+
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -69,7 +74,9 @@ const Lobby: React.FC = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ userId: user?.userId }),
+        signal: controller.signal
       });
+      clearTimeout(id);
 
       if (response.status === 401) {
         logout();
