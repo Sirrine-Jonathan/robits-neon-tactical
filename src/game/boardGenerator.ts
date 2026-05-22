@@ -8,17 +8,27 @@ export const generateBoardElements = (isTest: boolean = false, gridSize: number 
     const hazards: Hazard[] = [];
 
     // Dynamically place bots based on gridSize to avoid them starting off-board or clustered
-    const dynamicBotStarts: Position[] = [
-      { x: gridSize - 1, y: 0 },
-      { x: 0, y: gridSize - 1 },
-      { x: gridSize - 1, y: gridSize - 1 },
-      { x: Math.floor(gridSize / 2) - 1, y: 0 },
-      { x: Math.floor(gridSize / 2), y: gridSize - 1 },
-      { x: 0, y: Math.floor(gridSize / 2) - 1 },
-      { x: gridSize - 1, y: Math.floor(gridSize / 2) },
-      { x: Math.min(2, gridSize - 1), y: 0 },
-      { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
-    ];
+    const dynamicBotStarts: Position[] = [];
+    if (gridSize >= 8) {
+        dynamicBotStarts.push(
+          { x: gridSize - 1, y: 0 },
+          { x: 0, y: gridSize - 1 },
+          { x: gridSize - 1, y: gridSize - 1 },
+          { x: Math.floor(gridSize / 2) - 1, y: 0 },
+          { x: Math.floor(gridSize / 2), y: gridSize - 1 },
+          { x: 0, y: Math.floor(gridSize / 2) - 1 },
+          { x: gridSize - 1, y: Math.floor(gridSize / 2) },
+          { x: Math.min(2, gridSize - 1), y: 0 },
+          { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
+        );
+    } else {
+        // Very small board, only a few bot starts
+        dynamicBotStarts.push(
+            { x: gridSize - 1, y: gridSize - 1 },
+            { x: 0, y: gridSize - 1 },
+            { x: gridSize - 1, y: 0 }
+        );
+    }
 
     const robotStarts: Position[] = [
       { x: 0, y: 0 },
@@ -77,24 +87,31 @@ export const generateBoardElements = (isTest: boolean = false, gridSize: number 
             // Smaller test board (e.g. for full game E2E)
             return {
                 walls: [],
-                coins: [{ x: 1, y: 1 }, { x: 2, y: 2 }],
+                coins: [{ x: 1, y: 1 }, { x: Math.min(2, gridSize-1), y: Math.min(2, gridSize-1) }],
                 hazards: []
             };
         }
     }
 
     // --- STANDARD RANDOM BOARD LOGIC ---
-    // 1. Walls
-    for (let i = 0; i < gridSize * gridSize * 0.05; i++) {
+    const totalTiles = gridSize * gridSize;
+    const reservedTiles = robotStarts.length;
+    const availableForObjects = totalTiles - reservedTiles;
+
+    // 1. Walls (Max 10% of available space)
+    const maxWalls = Math.floor(availableForObjects * 0.1);
+    for (let i = 0; i < maxWalls; i++) {
       const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
       if (!occupied(pos)) walls.push(pos);
     }
 
-    // 2. Initial Coins
-    const targetCoins = Math.min(12, gridSize * 2);
-    while (coins.length < targetCoins) {
+    // 2. Initial Coins (Max 20% of available space or 12)
+    const targetCoins = Math.min(12, Math.floor(availableForObjects * 0.2));
+    let coinAttempts = 0;
+    while (coins.length < targetCoins && coinAttempts < 100) {
       const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
       if (!occupied(pos)) coins.push(pos);
+      coinAttempts++;
     }
 
     // 3. Hand-placed Hazards
