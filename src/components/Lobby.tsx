@@ -47,7 +47,6 @@ const Lobby: React.FC = () => {
   }, []);
 
   const handleCreateGame = async () => {
-    console.log("Entering handleCreateGame...");
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
@@ -61,8 +60,6 @@ const Lobby: React.FC = () => {
           if (gridSize && coinsToWin) url += '&';
           if (coinsToWin) url += `coinsToWin=${coinsToWin}`;
       }
-
-      console.log(`Fetching: ${url}`);
       
       const controller = new AbortController();
       const id = setTimeout(() => controller.abort(), 15000); // 15s timeout
