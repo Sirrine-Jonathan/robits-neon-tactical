@@ -81,6 +81,7 @@ export const handler: Handler = async (event) => {
     let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
 
     if (!game) {
+      console.error(`[GET GAME STATE] Game ${gameId} not found.`);
       return {
         statusCode: 404,
         body: JSON.stringify({ message: "Game not found." }),
@@ -93,12 +94,15 @@ export const handler: Handler = async (event) => {
     const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
 
     if (!currentUserPlayer) {
+      console.warn(`[GET GAME STATE] User ${userId} is not a player in Game ${gameId}. Players:`, gamePlayers.map(p => p.userId));
       return {
         statusCode: 403,
         body: JSON.stringify({ message: "Forbidden. You are not a player in this game." }),
         headers: { "Content-Type": "application/json" },
       };
     }
+
+    console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
