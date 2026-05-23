@@ -74,6 +74,7 @@ const GameRoom: React.FC = () => {
         }
 
         const data = await response.json();
+        setPublicGameInfo(null); // Clear public info on successful private fetch
         setGameState(data.gameState);
         setGameName(data.gameName || null);
         setGameStatus(data.gameStatus);
@@ -96,7 +97,7 @@ const GameRoom: React.FC = () => {
     // Polling while waiting
     let interval: any;
     if (gameStatus === 'waiting' || gameStatus === 'active') {
-        interval = setInterval(fetchGameState, gameStatus === 'active' ? 2000 : 3000);
+        interval = setInterval(fetchGameState, 5000); // More conservative polling
     }
     
     return () => {
@@ -240,7 +241,10 @@ const GameRoom: React.FC = () => {
 
       toast.success("Joined match successfully.");
       setPublicGameInfo(null);
-      window.location.reload();
+      // Small delay before reload to ensure DB consistency
+      setTimeout(() => {
+          window.location.reload();
+      }, 500);
     } catch (err: any) {
       toast.error(err.message);
       setIsLoading(false);

@@ -89,12 +89,14 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // 3. Check if user is a participant
-    const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
-    const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
+    // 3. Check if user is a participant (Direct query for efficiency)
+    const playerRecord = await db.select().from(schema.gamePlayers).where(
+        and(eq(schema.gamePlayers.gameId, gameId), eq(schema.gamePlayers.userId, userId))
+    ).limit(1);
+    const currentUserPlayer = playerRecord[0];
 
     if (!currentUserPlayer) {
-      console.warn(`[GET GAME STATE] User ${userId} is not a player in Game ${gameId}. Players:`, gamePlayers.map(p => p.userId));
+      console.warn(`[GET GAME STATE] User ${userId} is not a player in Game ${gameId}.`);
       return {
         statusCode: 403,
         body: JSON.stringify({ message: "Forbidden. You are not a player in this game." }),
@@ -103,6 +105,8 @@ export const handler: Handler = async (event) => {
     }
 
     console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
+
+    const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
