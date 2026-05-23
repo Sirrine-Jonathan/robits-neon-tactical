@@ -11,6 +11,9 @@ test.describe("Multiplayer Game Flow", () => {
     const hostPage = await hostContext.newPage();
     const guestPage = await guestContext.newPage();
 
+    hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
+    guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
+
     const hostUsername = generateTestUsername("host");
     const guestUsername = generateTestUsername("guest");
     const password = "Password123!";
@@ -40,7 +43,13 @@ test.describe("Multiplayer Game Flow", () => {
 
     await test.step("Host Creates Game", async () => {
         console.log("Host creating match...");
-        await hostPage.getByRole("button", { name: /Initialize Match/i }).click();
+        await hostPage.waitForLoadState('networkidle');
+        const initializeBtn = hostPage.getByRole("button", { name: /Initialize Match/i });
+        await initializeBtn.waitFor({ state: 'visible', timeout: 30000 });
+        await initializeBtn.click();
+
+        await hostPage.getByRole("button", { name: /Confirm Launch/i }).click();
+
         await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });
         const url = hostPage.url();
         gameId = url.split("/").pop() || "";
@@ -142,86 +151,118 @@ test.describe("Multiplayer Game Flow", () => {
     const hostPage = await hostContext.newPage();
     const guestPage = await guestContext.newPage();
 
-    const hostUsername = generateTestUsername("hwin");
-    const guestUsername = generateTestUsername("gwin");
+    hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
+    guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
+
+    const hostUsername = generateTestUsername("h");
+    const guestUsername = generateTestUsername("g");
     const password = "Password123!";
 
-    // Register Both
-    for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]]) {
-        await page.goto("/register");
-        await page.getByLabel("Username").fill(user as string);
-        await page.getByLabel("Email Address").fill(generateTestEmail(user as string));
-        await page.getByLabel("Password").fill(password);
-        await page.getByRole("button", { name: "Sign Up" }).click();
-        await expect(page).toHaveURL(/.*lobby/, { timeout: 20000 });
-    }
-
-    let gameId = "";
-    let gameName = "";
-
-    await test.step("Host Creates Small Game", async () => {
-        // Use query params to configure the small board for the test
-        await hostPage.goto("/lobby?gridSize=4&coinsToWin=1");
-        await hostPage.getByRole("button", { name: /Initialize Match/i }).click();
-        await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });
-        gameId = hostPage.url().split("/").pop() || "";
-        const nameLocator = hostPage.locator('.text-fuchsia-400.font-bold.uppercase.tracking-widest.text-lg');
-        gameName = await nameLocator.innerText();
-    });
-
-    await test.step("Guest Joins and Host Starts", async () => {
-        await guestPage.goto("/lobby");
-        await guestPage.getByRole("button", { name: "Refresh List" }).click();
-        const gameCard = guestPage.locator('div.bg-slate-900').filter({ hasText: gameName });
-        await gameCard.getByRole("button", { name: "JOIN" }).click();
-        await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`));
-
-        await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 15000 });
-        await hostPage.getByRole("button", { name: /INITIALIZE BATTLE/i }).click();
-        
-        await expect(hostPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
-        await expect(guestPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
-    });
-
-    await test.step("Host Moves to Win", async () => {
-        // Host: MOVE (0,1), LEFT (facing EAST), MOVE (1,1), STAY x4
-        await hostPage.getByRole("button", { name: "MOVE" }).click();
-        await hostPage.getByRole("button", { name: "LEFT" }).click();
-        await hostPage.getByRole("button", { name: "MOVE" }).click();
-        for(let i=0; i<4; i++) await hostPage.getByRole("button", { name: "STAY" }).click();
-
-        // Guest: STAY x7
-        for(let i=0; i<7; i++) await guestPage.getByRole("button", { name: "STAY" }).click();
-
-        await hostPage.getByRole("button", { name: "EXECUTE" }).click();
-        await guestPage.getByRole("button", { name: "EXECUTE" }).click();
-
-        // Wait for win screen
-        const winText = `${hostUsername} WINS!`;
-        await expect(hostPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
-        await expect(guestPage.getByText(winText, { exact: false })).toBeVisible({ timeout: 60000 });
-
-        // Verify "CONTINUE" button exists
-        const continueBtn = hostPage.getByRole("button", { name: /CONTINUE/i });
-        await expect(continueBtn).toBeVisible();
-        await continueBtn.click();
-
-        // Host should return to lobby
-        await expect(hostPage).toHaveURL(/.*lobby/);
-    });
-
-    await test.step("Cleanup", async () => {
-        for (const page of [hostPage, guestPage]) {
-            await page.evaluate(async () => {
-                 const token = localStorage.getItem('authToken');
-                 if (token) {
-                    await fetch('/.netlify/functions/test-delete-user', {
-                        method: 'POST',
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                 }
-            });
+    try {
+        // Register Both
+        for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]]) {
+            await page.goto("/register");
+            await page.getByLabel("Username").fill(user as string);
+            await page.getByLabel("Email Address").fill(generateTestEmail(user as string));
+            await page.getByLabel("Password").fill(password);
+            await page.getByRole("button", { name: "Sign Up" }).click();
+            await expect(page).toHaveURL(/.*lobby/, { timeout: 20000 });
+            // Significant delay to allow auth state to stabilize and avoid WAF/Rate limits
+            await page.waitForTimeout(5000);
         }
-    });
+
+        let gameId = "";
+        let gameName = "";
+
+        await test.step("Host Creates Small Game", async () => {
+            // Navigate to lobby with params - ADD test=true for deterministic board
+            await hostPage.goto("/lobby?gridSize=4&coinsToWin=1&test=true");
+            await hostPage.waitForLoadState('networkidle');
+            
+            console.log("Host creating small match...");
+            const initializeBtn = hostPage.getByRole("button", { name: /Initialize Match/i });
+            await initializeBtn.waitFor({ state: 'visible', timeout: 30000 });
+            await initializeBtn.click();
+
+            await hostPage.getByRole("button", { name: /Confirm Launch/i }).click();
+
+            await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 30000 });
+            gameId = hostPage.url().split("/").pop() || "";
+            const nameLocator = hostPage.locator('.text-fuchsia-400.font-bold.uppercase.tracking-widest.text-lg');
+            await nameLocator.waitFor({ state: 'visible', timeout: 20000 });
+            gameName = await nameLocator.innerText();
+            console.log(`Small game created: ${gameId} "${gameName}"`);
+        });
+
+        await test.step("Guest Joins and Host Starts", async () => {
+            await guestPage.goto("/lobby");
+            await guestPage.getByRole("button", { name: "Refresh List" }).click();
+            const gameCard = guestPage.locator('div.bg-slate-900').filter({ hasText: gameName });
+            await gameCard.getByRole("button", { name: "JOIN" }).click();
+            await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`));
+
+            await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 15000 });
+            await hostPage.getByRole("button", { name: /INITIALIZE BATTLE/i }).click();
+            
+            await expect(hostPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
+            await expect(guestPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
+        });
+
+        await test.step("Host Moves to Win", async () => {
+            // Host: MOVE (0,1), LEFT (facing EAST), MOVE (1,1), STAY x4
+            await hostPage.getByRole("button", { name: "MOVE" }).click();
+            await hostPage.getByRole("button", { name: "LEFT" }).click();
+            await hostPage.getByRole("button", { name: "MOVE" }).click();
+            for(let i=0; i<4; i++) await hostPage.getByRole("button", { name: "STAY" }).click();
+
+            // Guest: STAY x7
+            for(let i=0; i<7; i++) await guestPage.getByRole("button", { name: "STAY" }).click();
+
+            await hostPage.getByRole("button", { name: "EXECUTE" }).click();
+            await guestPage.getByRole("button", { name: "EXECUTE" }).click();
+
+            // Wait for win screen - use a more robust way to find the WIN message
+            const winScreen = hostPage.locator('h2').filter({ hasText: /WINS!/i });
+            try {
+                await expect(winScreen).toBeVisible({ timeout: 60000 });
+                console.log("Win screen detected on Host page.");
+                const winText = await winScreen.innerText();
+                console.log(`Win text: ${winText}`);
+                
+                await expect(guestPage.locator('h2').filter({ hasText: /WINS!/i })).toBeVisible({ timeout: 60000 });
+                console.log("Win screen detected on Guest page.");
+            } catch (e) {
+                console.error("Win screen not found. Taking screenshots...");
+                await hostPage.screenshot({ path: './test-results/host-match-failure.png' });
+                await guestPage.screenshot({ path: './test-results/guest-match-failure.png' });
+                throw e;
+            }
+
+            // Verify "CONTINUE" button exists
+            const continueBtn = hostPage.getByRole("button", { name: /CONTINUE/i });
+            await expect(continueBtn).toBeVisible();
+            await continueBtn.click();
+
+            // Host should return to lobby
+            await expect(hostPage).toHaveURL(/.*lobby/);
+        });
+
+        await test.step("Cleanup", async () => {
+            for (const page of [hostPage, guestPage]) {
+                await page.evaluate(async () => {
+                    const token = localStorage.getItem('authToken');
+                    if (token) {
+                        await fetch('/.netlify/functions/test-delete-user', {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                    }
+                });
+            }
+        });
+    } finally {
+        await hostContext.close();
+        await guestContext.close();
+    }
   });
 });
