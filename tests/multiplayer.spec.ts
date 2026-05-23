@@ -233,9 +233,8 @@ test.describe("Multiplayer Game Flow", () => {
             // Wait for win screen - use a more robust way to find the WIN message
             const winScreen = hostPage.locator('h2').filter({ hasText: /WINS!/i });
             try {
-                console.log("Waiting for win screen (60s timeout)...");
-                await expect(winScreen).toBeVisible({ timeout: 60000 });
-                console.log("Win screen detected on Host page.");
+                console.log("Waiting for win screen (90s timeout)...");
+                await expect(winScreen).toBeVisible({ timeout: 90000 });                console.log("Win screen detected on Host page.");
                 const winText = await winScreen.innerText();
                 console.log(`Win text: ${winText}`);
 

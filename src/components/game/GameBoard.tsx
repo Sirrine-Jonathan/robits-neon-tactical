@@ -52,6 +52,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
   );
   const isGameOver = !!winningRobot;
 
+  React.useEffect(() => {
+    if (battle) {
+        console.log(`[BOARD DEBUG] Status: ${battle.gameStatus}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
+    }
+  }, [battle, currentCoinsToWin]);
+
   return (
     <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
       <BattleStatus battle={battle} gameName={gameName} />
