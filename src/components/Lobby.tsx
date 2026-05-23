@@ -6,6 +6,7 @@ import { Play, Plus, RefreshCw, Users } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
+import CreateGameModal from "./CreateGameModal";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
@@ -14,6 +15,7 @@ const Lobby: React.FC = () => {
   const [myGames, setMyGames] = useState<GameCardData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const fetchGames = async () => {
     setIsLoading(true);
@@ -46,19 +48,24 @@ const Lobby: React.FC = () => {
     fetchGames();
   }, []);
 
-  const handleCreateGame = async () => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[] }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
-      const gridSize = queryParams.get("gridSize");
-      const coinsToWin = queryParams.get("coinsToWin");
+      const gridSize = settings?.gridSize || queryParams.get("gridSize");
+      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin");
+      const maxPlayers = settings?.maxPlayers;
+      const enabledHazards = settings?.enabledHazards;
       
       let url = `${API_BASE_URL}/create-game`;
-      if (gridSize || coinsToWin) {
-          url += '?';
-          if (gridSize) url += `gridSize=${gridSize}`;
-          if (gridSize && coinsToWin) url += '&';
-          if (coinsToWin) url += `coinsToWin=${coinsToWin}`;
+      const params = new URLSearchParams();
+      if (gridSize) params.append("gridSize", gridSize.toString());
+      if (coinsToWin) params.append("coinsToWin", coinsToWin.toString());
+      if (maxPlayers) params.append("maxPlayers", maxPlayers.toString());
+      if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
+      
+      if (params.toString()) {
+          url += `?${params.toString()}`;
       }
       
       const controller = new AbortController();
@@ -160,10 +167,10 @@ const Lobby: React.FC = () => {
           {/* Create Game Card */}
           <div
             className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-slate-800/50 transition-colors cursor-pointer group"
-            onClick={handleCreateGame}
+            onClick={() => setIsCreateModalOpen(true)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && handleCreateGame()}
+            onKeyDown={(e) => e.key === 'Enter' && setIsCreateModalOpen(true)}
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
@@ -220,6 +227,13 @@ const Lobby: React.FC = () => {
           </div>
         </div>
       </div>
+      
+      <CreateGameModal 
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreate={handleCreateGame}
+        isLoading={isLoading}
+      />
     </div>
   );
 };

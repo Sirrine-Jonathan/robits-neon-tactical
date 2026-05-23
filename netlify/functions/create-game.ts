@@ -55,8 +55,10 @@ export const handler: Handler = async (event) => {
         gridSize = parseInt(event.queryStringParameters.gridSize);
     }
 
+    const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || undefined;
+
     // 2. Generate Board
-    const { walls, coins, hazards } = generateBoardElements(isTest, gridSize);
+    const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
     
     // Check for coinsToWin in body or query params
     let coinsToWin = 10;
@@ -68,13 +70,20 @@ export const handler: Handler = async (event) => {
         coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
     }
 
+    let maxPlayers = 10;
+    if (event.queryStringParameters?.maxPlayers) {
+        maxPlayers = parseInt(event.queryStringParameters.maxPlayers);
+    }
+
     const boardSettings = {
         gridSize,
         walls,
         coins,
         hazards,
         isTest,
-        coinsToWin
+        coinsToWin,
+        maxPlayers,
+        enabledHazards
     };
 
     // 3. Create Game Record

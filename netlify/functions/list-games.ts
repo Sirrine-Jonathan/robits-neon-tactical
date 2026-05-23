@@ -98,6 +98,7 @@ export const handler: Handler = async (event) => {
         currentTurn: schema.games.currentTurn,
         createdAt: schema.games.createdAt,
         lastTurnAt: schema.games.lastTurnAt,
+        settings: schema.games.settings,
         playersCount: count(schema.gamePlayers.id),
         hostName: schema.users.username,
       })
@@ -115,6 +116,7 @@ export const handler: Handler = async (event) => {
         schema.games.currentTurn, 
         schema.games.createdAt, 
         schema.games.lastTurnAt,
+        schema.games.settings,
         schema.users.username
       );
 
@@ -126,11 +128,17 @@ export const handler: Handler = async (event) => {
     
     const userGameIds = new Set(userGames.map(g => g.gameId));
 
-    const availableGames = gamesWithPlayers.filter(game => 
-        game.status === 'waiting' && 
-        game.playersCount < MAX_PLAYERS && 
-        !userGameIds.has(game.gameId)
-    );
+    const availableGames = gamesWithPlayers.filter(game => {
+        let maxPlayers = MAX_PLAYERS;
+        try {
+            const settings = JSON.parse(game.settings || "{}");
+            if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+        } catch(e) {}
+        
+        return game.status === 'waiting' && 
+               game.playersCount < maxPlayers && 
+               !userGameIds.has(game.gameId);
+    });
 
     const myGames = gamesWithPlayers.filter(game => userGameIds.has(game.gameId));
 

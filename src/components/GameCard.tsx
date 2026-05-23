@@ -13,6 +13,7 @@ export interface GameCardData {
   createdAt: string;
   lastTurnAt?: string;
   hostName?: string;
+  settings?: string;
 }
 
 interface GameCardProps {
@@ -32,6 +33,14 @@ const GameCard: React.FC<GameCardProps> = ({
 }) => {
   const isWaiting = game.status === "waiting";
   const isActive = game.status === "active";
+
+  let maxPlayers = MAX_PLAYERS;
+  try {
+      if (game.settings) {
+          const parsed = JSON.parse(game.settings);
+          if (parsed.maxPlayers) maxPlayers = parsed.maxPlayers;
+      }
+  } catch(e) {}
 
   // Format relative time (e.g. "2h ago")
   const getTimeString = (dateStr?: string) => {
@@ -92,7 +101,9 @@ const GameCard: React.FC<GameCardProps> = ({
           {/* Player Count */}
           <div className="flex items-center gap-1">
             <Users size={10} />
-            <span>{game.playersCount}/{MAX_PLAYERS} Ops</span>
+            <span className={game.playersCount >= maxPlayers ? "text-rose-400" : ""}>
+                {game.playersCount}/{maxPlayers} Ops
+            </span>
           </div>
 
           {/* Status */}

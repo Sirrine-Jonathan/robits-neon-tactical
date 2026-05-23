@@ -70,9 +70,11 @@ export const handler: Handler = async (event) => {
     }
     
     let currentGridSize = GRID_SIZE;
+    let maxPlayers = MAX_PLAYERS;
     try {
         const settings = JSON.parse(game.settings || "{}");
         if (settings.gridSize) currentGridSize = settings.gridSize;
+        if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
     } catch(e) {}
 
     if (game.status !== "waiting") {
@@ -89,7 +91,7 @@ export const handler: Handler = async (event) => {
       .select()
       .from(schema.gamePlayers)
       .where(eq(schema.gamePlayers.gameId, gameId));
-    if (playersInGame.length >= MAX_PLAYERS) {
+    if (playersInGame.length >= maxPlayers) {
       return {
         statusCode: 400,
         body: JSON.stringify({ message: "Game is full." }),
