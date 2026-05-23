@@ -55,6 +55,9 @@ const GameRoom: React.FC = () => {
         }
 
         if (response.status === 403) {
+            const errBody = await response.text();
+            console.warn(`[DEBUG] 403 Forbidden for Game ${gameId}. Body:`, errBody);
+            
             // Not a player? Try fetching public info
             const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
@@ -97,7 +100,7 @@ const GameRoom: React.FC = () => {
     // Polling while waiting
     let interval: any;
     if (gameStatus === 'waiting' || gameStatus === 'active') {
-        interval = setInterval(fetchGameState, 5000); // More conservative polling
+        interval = setInterval(fetchGameState, 8000); // Even more conservative polling
     }
     
     return () => {
