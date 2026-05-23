@@ -26,6 +26,7 @@ export async function executeMultiplayerTurn(
   const hazards = gameSettings.hazards || [];
   const walls = gameSettings.walls || [];
   const coinsToWin = gameSettings.coinsToWin || 10;
+  const gridSize = gameSettings.gridSize || GRID_SIZE;
   let gameStatus = 'active';
 
   // 1. Prepare Robot States with serial ID
@@ -76,7 +77,7 @@ export async function executeMultiplayerTurn(
 
   // Update spawners at START of execution
   updateSpawners(
-    { hazards, robots, coins: currentCoins, turnCount: game.currentTurn },
+    { hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize },
     (reason, activeId, type) => pushSnapshot(reason, activeId, type)
   );
 
@@ -106,7 +107,7 @@ export async function executeMultiplayerTurn(
       } else if (cmd.type === CommandType.MOVE_FORWARD) {
         const delta = DIRECTIONS[robot.facing];
         processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-            walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn
+            walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
         }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
       } else if (cmd.type === CommandType.STAY) {
         pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
@@ -120,14 +121,14 @@ export async function executeMultiplayerTurn(
     
     // Check magnets after each player's full sequence
     resolveMagnets(
-      { walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn },
+      { walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize },
       (reason, activeId, type) => pushSnapshot(reason, activeId, type)
     );
   }
 
   // 4. End of Turn Rules
   if (gameStatus !== 'completed') {
-    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest }, pushSnapshot);
+    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
   }
 
   return {
