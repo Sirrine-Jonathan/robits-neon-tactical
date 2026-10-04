@@ -154,67 +154,69 @@ export async function processTurnExecution(
     allPlayers: any[],
     submittedMoves: any[]
 ) {
-    const latestGame = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    return await db.transaction(async (tx: any) => {
+        const latestGame = (await tx.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     
-    if (!latestGame || latestGame.currentTurn !== turnNumber) {
-        console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
-        return false;
-    }
+        if (!latestGame || latestGame.currentTurn !== turnNumber) {
+            console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
+            return false;
+        }
 
-    console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
+        console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
 
-    const settings = JSON.parse(latestGame.settings);
-    const isTest = settings.isTest || false;
+        const settings = JSON.parse(latestGame.settings);
+        const isTest = settings.isTest || false;
 
-    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+        const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
 
-    settings.coins = updatedCoins;
-    settings.hazards = updatedHazards;
+        settings.coins = updatedCoins;
+        settings.hazards = updatedHazards;
 
-    const atomicUpdate = await db.update(schema.games)
-        .set({ 
-            status: gameStatus,
-            currentTurn: latestGame.currentTurn + 1,
-            lastTurnAt: new Date(),
-            updatedAt: new Date(),
-            settings: JSON.stringify(settings),
-            executionLog: JSON.stringify(executionLog)
-        })
-        .where(and(
-            eq(schema.games.gameId, gameId),
-            eq(schema.games.currentTurn, turnNumber)
-        ))
-        .returning({ updatedId: schema.games.gameId });
+        const atomicUpdate = await tx.update(schema.games)
+            .set({ 
+                status: gameStatus,
+                currentTurn: latestGame.currentTurn + 1,
+                lastTurnAt: new Date(),
+                updatedAt: new Date(),
+                settings: JSON.stringify(settings),
+                executionLog: JSON.stringify(executionLog)
+            })
+            .where(and(
+                eq(schema.games.gameId, gameId),
+                eq(schema.games.currentTurn, turnNumber)
+            ))
+            .returning({ updatedId: schema.games.gameId });
 
-    if (atomicUpdate.length === 0) {
-        console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
-        return false;
-    }
+        if (atomicUpdate.length === 0) {
+            console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
+            return false;
+        }
 
-    for (const update of updatedRobots) {
-        await db.update(schema.gamePlayers)
-            .set({ robotState: JSON.stringify(update.robotState) })
-            .where(eq(schema.gamePlayers.id, update.dbId));
-    }
+        for (const update of updatedRobots) {
+            await tx.update(schema.gamePlayers)
+                .set({ robotState: JSON.stringify(update.robotState) })
+                .where(eq(schema.gamePlayers.id, update.dbId));
+        }
     
-    const orderedMoves = executionOrder.map((m: any) => {
-        const p = allPlayers.find(ap => ap.id === m.playerId);
-        const robotState = p ? JSON.parse(p.robotState) : {};
-        return {
-            playerId: m.playerId.toString(),
-            name: robotState.name || "Unknown",
-            moves: JSON.parse(m.moves),
-            lockedAt: m.lockedAt
-        };
-    });
+        const orderedMoves = executionOrder.map((m: any) => {
+            const p = allPlayers.find(ap => ap.id === m.playerId);
+            const robotState = p ? JSON.parse(p.robotState) : {};
+            return {
+                playerId: m.playerId.toString(),
+                name: robotState.name || "Unknown",
+                moves: JSON.parse(m.moves),
+                lockedAt: m.lockedAt
+            };
+        });
 
-    await db.insert(schema.turnResults).values({
-        gameId: gameId,
-        turnNumber: turnNumber,
-        executionLog: JSON.stringify(executionLog),
-        movesData: JSON.stringify(orderedMoves)
-    });
+        await tx.insert(schema.turnResults).values({
+            gameId: gameId,
+            turnNumber: turnNumber,
+            executionLog: JSON.stringify(executionLog),
+            movesData: JSON.stringify(orderedMoves)
+        });
 
-    console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
-    return true;
+        console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
+        return true;
+    });
 }
