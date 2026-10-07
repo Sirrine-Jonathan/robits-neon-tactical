@@ -6,8 +6,8 @@ import {
   CommandType,
   Command,
   Team,
-} from "../../types";
-import { DIRECTIONS, isSamePos, GRID_SIZE, COINS_TO_WIN } from "../../constants";
+} from "../../src/types";
+import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../../src/game/rules";
@@ -25,6 +25,7 @@ export async function executeMultiplayerTurn(
   let currentCoins = [...(gameSettings.coins || [])];
   const hazards = gameSettings.hazards || [];
   const walls = gameSettings.walls || [];
+  const coinsToWin = gameSettings.coinsToWin || 10;
   let gameStatus = 'active';
 
   // 1. Prepare Robot States with serial ID
@@ -46,7 +47,7 @@ export async function executeMultiplayerTurn(
   const executionLog: any[] = [];
 
   const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number) => {
-    const winner = robots.find(r => r.coins >= COINS_TO_WIN);
+    const winner = robots.find(r => r.coins >= coinsToWin);
     if (winner) gameStatus = 'completed';
 
     executionLog.push({
@@ -111,7 +112,7 @@ export async function executeMultiplayerTurn(
         pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
       }
 
-      if (robot.coins >= COINS_TO_WIN) {
+      if (robot.coins >= coinsToWin) {
           gameStatus = 'completed';
           break;
       }

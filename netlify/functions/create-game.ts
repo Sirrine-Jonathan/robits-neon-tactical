@@ -2,7 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../types";
+import { RobotState, Team, Direction } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
@@ -53,12 +53,24 @@ export const handler: Handler = async (event) => {
 
     // 2. Generate Board
     const { walls, coins, hazards } = generateBoardElements(isTest);
+    
+    // Check for coinsToWin in body or query params
+    let coinsToWin = 10;
+    try {
+        const body = JSON.parse(event.body || "{}");
+        if (body.coinsToWin) coinsToWin = parseInt(body.coinsToWin);
+    } catch(e) {}
+    if (event.queryStringParameters?.coinsToWin) {
+        coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
+    }
+
     const boardSettings = {
         gridSize: GRID_SIZE,
         walls,
         coins,
         hazards,
-        isTest
+        isTest,
+        coinsToWin
     };
 
     // 3. Create Game Record

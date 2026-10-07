@@ -1,0 +1,39 @@
+name: Production Watchdog
+on:
+  schedule:
+    - cron: '0 12 * * *' # Every day at noon UTC
+  workflow_dispatch: # Allows manual trigger
+
+permissions:
+  contents: read
+
+jobs:
+  verify-production:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run Production Feature Proofs
+        run: npx playwright test tests/production.spec.ts tests/integration.spec.ts tests/full-game.spec.ts
+        env:
+          BASE_URL: https://robits.fun
+          TEST_SESSION_ID: ${{ github.run_id }}_${{ github.run_attempt }}
+      - name: Database Cleanup Scrub
+        if: always() # Run even if tests fail to ensure no users are left behind
+        run: npx tsx scripts/cleanup-test-users.ts
+        env:
+          NETLIFY_DATABASE_URL: ${{ secrets.NETLIFY_DATABASE_URL }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-prod
+          path: playwright-report/
+          retention-days: 30

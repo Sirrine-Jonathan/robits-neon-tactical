@@ -1,0 +1,72 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render } from "@testing-library/react";
+import GameBoard from "../GameBoard";
+import React from "react";
+import { Team, Direction } from "../../../types";
+
+describe("GameBoard", () => {
+  beforeEach(() => {
+    global.ResizeObserver = class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    };
+  });
+  const mockBattle = {
+    turnCount: 1,
+    playerRobot: {
+      id: "p1",
+      name: "Alpha",
+      team: Team.PLAYER,
+      position: { x: 0, y: 0 },
+      facing: Direction.NORTH,
+      coins: 0,
+      color: "blue",
+    },
+    enemies: [],
+    walls: [],
+    coins: [],
+    hazards: [],
+    phase: "PROGRAMMING",
+    turn: Team.PLAYER,
+  };
+
+  const defaultProps = {
+    battle: mockBattle as any,
+    robotVisualDegrees: {},
+    coinEffects: [],
+    activeTile: null,
+    onTileClick: vi.fn(),
+    isReplaying: false,
+    isAlwaysSkip: false,
+    isSkipping: false,
+    setIsAlwaysSkip: vi.fn(),
+    setIsSkipping: vi.fn(),
+    onQuit: vi.fn(),
+    setShowQuitConfirm: vi.fn(),
+    setShowMobileIntel: vi.fn(),
+  };
+
+  it("renders the game board grid", () => {
+    const { container } = render(<GameBoard {...defaultProps} />);
+    // Grid size is 12x12, so 144 BoardTile components
+    const tiles = container.querySelectorAll(".aspect-square.rounded-sm");
+    expect(tiles.length).toBe(144);
+  });
+
+  it("shows replay controls when replaying", () => {
+    const { getByText } = render(<GameBoard {...defaultProps} isReplaying={true} />);
+    expect(getByText(/Fast Forward/i)).toBeTruthy();
+  });
+
+  it("shows win screen when game is over", () => {
+    const gameOverBattle = {
+      ...mockBattle,
+      playerRobot: { ...mockBattle.playerRobot, coins: 10 },
+    };
+    const { getByText } = render(
+      <GameBoard {...defaultProps} battle={gameOverBattle as any} />
+    );
+    expect(getByText(/ALPHA WINS!/i)).toBeTruthy();
+  });
+});

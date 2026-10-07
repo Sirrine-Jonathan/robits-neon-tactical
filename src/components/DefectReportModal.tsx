@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Bug, Send } from 'lucide-react';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL } from '../game/utils';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import Modal from './common/Modal';
@@ -84,7 +84,6 @@ const DefectReportModal: React.FC<DefectReportModalProps> = ({ isOpen, onClose, 
             className="w-full bg-slate-950 border border-slate-800 rounded p-3 text-sm text-slate-200 focus:border-red-500/50 focus:outline-none focus:ring-1 focus:ring-red-500/50 transition-all placeholder:text-slate-700 font-rajdhani"
             placeholder="What happened? What did you expect?"
             rows={3}
-            required
           />
         </div>
 

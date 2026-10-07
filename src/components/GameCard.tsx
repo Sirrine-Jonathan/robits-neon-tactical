@@ -1,7 +1,7 @@
 import React from "react";
 import { Play, Clock, User, Users, Lock } from "lucide-react";
 
-import { MAX_PLAYERS } from "../../constants";
+import { MAX_PLAYERS } from "../game/utils";
 
 export interface GameCardData {
   gameId: number;

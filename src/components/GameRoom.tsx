@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
 import PlayerSearch, { UserSearchResult } from './PlayerSearch';
-import { BattleState } from '../../types';
+import { BattleState } from '../types';
 import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
@@ -212,6 +212,38 @@ const GameRoom: React.FC = () => {
     } catch (error) {
        console.error("Invite error", error);
        toast.error("An unexpected error occurred.");
+    }
+  };
+
+  const handleJoinGame = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/join-game`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ gameId: parseInt(gameId!) }),
+      });
+
+      if (response.status === 401) {
+        logout();
+        navigate("/login");
+        return;
+      }
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.message || "Failed to join game");
+      }
+
+      toast.success("Joined match successfully.");
+      setPublicGameInfo(null);
+      window.location.reload();
+    } catch (err: any) {
+      toast.error(err.message);
+      setIsLoading(false);
     }
   };
 

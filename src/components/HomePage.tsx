@@ -10,7 +10,7 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     if (!isLoading) {
       if (isAuthenticated) {
-        navigate('/arena', { replace: true });
+        navigate('/arcade', { replace: true });
       } else {
         navigate('/login', { replace: true });
       }

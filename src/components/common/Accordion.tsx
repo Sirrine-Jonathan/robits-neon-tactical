@@ -38,7 +38,9 @@ export const Accordion: React.FC<AccordionProps> = ({
         {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>
       {isOpen && (
-        <div className="p-2 border-t border-slate-800/50">{children}</div>
+        <div className="p-2 border-t border-slate-800/50 max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-800">
+          {children}
+        </div>
       )}
     </div>
   );

@@ -1,6 +1,25 @@
 // src/game/rules.ts
-import { RobotState, Direction, Hazard, Position } from "../../types";
-import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../constants";
+import {
+  BattleState,
+  RobotState,
+  Command,
+  CommandType,
+  Position,
+  Team,
+  Hazard,
+  Direction,
+} from "../types";
+
+export const GRID_SIZE = 12;
+export const PLAYER_MAX_COMMANDS = 7;
+export const COINS_TO_WIN = 10;
+export const DIRECTIONS = [
+  { name: 'NORTH', dx: 0, dy: -1 },
+  { name: 'EAST', dx: 1, dy: 0 },
+  { name: 'SOUTH', dx: 0, dy: 1 },
+  { name: 'WEST', dx: -1, dy: 0 },
+];
+export const isSamePos = (p1: Position, p2: Position) => p1.x === p2.x && p1.y === p2.y;
 
 /**
  * Basic collision check.
@@ -37,6 +56,8 @@ export function processRobotMove(
     coins: Position[];
     isTest?: boolean;
     turnCount: number;
+    gridSize?: number;
+    coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback
 ): { success: boolean } {
@@ -52,17 +73,18 @@ export function processRobotMove(
     return { success: true };
   }
 
-  const { walls, hazards, allRobots, coins, isTest, turnCount } = gameState;
+  const { walls, hazards, allRobots, coins, isTest, turnCount, gridSize } = gameState;
   const nextPos = { ...targetPos };
 
   // 1. Initial Collision & Wall Check
   const isWall = walls.some((w) => isSamePos(w, nextPos));
   const isOccupied = isOccupiedByAnother(nextPos, robot.id, allRobots);
+  const currentGridSize = gridSize || GRID_SIZE;
   const inBounds =
     nextPos.x >= 0 &&
-    nextPos.x < GRID_SIZE &&
+    nextPos.x < currentGridSize &&
     nextPos.y >= 0 &&
-    nextPos.y < GRID_SIZE;
+    nextPos.y < currentGridSize;
 
   if (!inBounds || isWall || isOccupied) {
     console.log(
@@ -159,11 +181,14 @@ export function resolveInstantHazards(
     coins: Position[];
     isTest?: boolean;
     turnCount: number;
+    gridSize?: number;
+    coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback,
   incomingDirection?: Direction
 ) {
-  const { walls, hazards, allRobots, coins, isTest, turnCount } = gameState;
+  const { walls, hazards, allRobots, coins, isTest, turnCount, gridSize } = gameState;
+  const currentGridSize = gridSize || GRID_SIZE;
 
   // Helper to collect coins at current position
   const collectCoin = () => {
@@ -187,7 +212,7 @@ export function resolveInstantHazards(
 
   let currentMomentum = incomingDirection;
   let loopCount = 0;
-  while (loopCount < GRID_SIZE * 2) {
+  while (loopCount < currentGridSize * 2) {
     let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
 
     const instantHazardsOnTile = hazards.filter(
@@ -241,9 +266,9 @@ export function resolveInstantHazards(
           };
           if (
             cTarget.x >= 0 &&
-            cTarget.x < GRID_SIZE &&
+            cTarget.x < currentGridSize &&
             cTarget.y >= 0 &&
-            cTarget.y < GRID_SIZE &&
+            cTarget.y < currentGridSize &&
             !walls.some((w) => isSamePos(w, cTarget)) &&
             !isOccupiedByAnother(cTarget, robot.id, allRobots)
           ) {
@@ -274,9 +299,9 @@ export function resolveInstantHazards(
         };
         if (
           sTarget.x >= 0 &&
-          sTarget.x < GRID_SIZE &&
+          sTarget.x < currentGridSize &&
           sTarget.y >= 0 &&
-          sTarget.y < GRID_SIZE &&
+          sTarget.y < currentGridSize &&
           !walls.some((w) => isSamePos(w, sTarget)) &&
           !isOccupiedByAnother(sTarget, robot.id, allRobots)
         ) {
@@ -309,7 +334,7 @@ export function resolveInstantHazards(
             // After a warp, we consider this recursive instant hazard resolution complete.
             // The robot has warped; any new hazards at the destination will be processed
             // in subsequent game steps (e.g., next turn or next command).
-            loopCount = GRID_SIZE * 2; // Force break out of the while loop
+            loopCount = currentGridSize * 2; // Force break out of the while loop
             break; // Break out of the 'for (const hazard of instantHazardsOnTile)' loop
           }
         }
@@ -353,6 +378,8 @@ export function resolveMagnets(
     coins: Position[];
     isTest?: boolean;
     turnCount: number;
+    gridSize?: number;
+    coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback
 ) {
@@ -455,11 +482,13 @@ export function applyEndOfTurnRules(
         x: robot.position.x + delta.dx,
         y: robot.position.y + delta.dy,
       };
+      const { gridSize } = gameState;
+      const currentGridSize = gridSize || GRID_SIZE;
       if (
         pTarget.x >= 0 &&
-        pTarget.x < GRID_SIZE &&
+        pTarget.x < currentGridSize &&
         pTarget.y >= 0 &&
-        pTarget.y < GRID_SIZE &&
+        pTarget.y < currentGridSize &&
         !walls.some((w) => isSamePos(w, pTarget)) &&
         !robots.some((r) => isSamePos(r.position, pTarget))
       ) {
@@ -566,4 +595,158 @@ export function updateSpawners(
     }
   });
   if (spawned) onSnapshot("Spawned Coins", undefined, "SPAWN");
+}
+
+export interface ExecutionSnapshot {
+  reason: string;
+  activePlayerId?: string;
+  commandType?: string;
+  commandIndex?: number;
+  robots: RobotState[];
+  coins: Position[];
+}
+
+/**
+ * Executes a full turn simulation.
+ * This logic is SHARED between frontend (Arcade) and backend (Multiplayer).
+ */
+export function executeTurn(
+  battle: BattleState,
+  allMoves: Record<string, Command[]>,
+  isTest: boolean = false
+): { finalState: BattleState; snapshots: ExecutionSnapshot[] } {
+  const snapshots: ExecutionSnapshot[] = [];
+
+  // Local mutable state for simulation
+  let pRobot = { ...battle.playerRobot };
+  let enemies = battle.enemies.map((e) => ({ ...e }));
+  let currentCoins = [...battle.coins];
+  let currentHazards = battle.hazards.map((h) => ({ ...h }));
+  const allRobots = [pRobot, ...enemies];
+  
+  const currentGridSize = battle.gridSize || GRID_SIZE;
+  const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
+
+  const pushSnapshot = (
+    reason: string,
+    activeId?: string,
+    type?: string,
+    cmdIdx?: number
+  ) => {
+    snapshots.push({
+      reason,
+      activePlayerId: activeId,
+      commandType: type,
+      commandIndex: cmdIdx,
+      robots: allRobots.map((r) => ({ ...r })),
+      coins: [...currentCoins],
+    });
+  };
+
+  // 1. Update spawners at START of execution
+  updateSpawners(
+    {
+      hazards: currentHazards,
+      robots: allRobots,
+      coins: currentCoins,
+      turnCount: battle.turnCount,
+      gridSize: currentGridSize,
+      coinsToWin: currentCoinsToWin,
+    },
+    (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+  );
+
+  // 2. Execute Robot Commands
+  for (const robot of allRobots) {
+    if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+
+    const robotMoves = allMoves[robot.id] || [];
+
+    for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
+      const cmd = robotMoves[m];
+      if (!cmd) continue;
+
+      if (robot.skipCommandFlag) {
+        robot.skipCommandFlag = false;
+        pushSnapshot("Skipped", robot.id, "SKIP", m);
+        continue;
+      }
+
+      if (cmd.type === CommandType.TURN_LEFT) {
+        robot.facing = (robot.facing + 3) % 4;
+        pushSnapshot("Turned Left", robot.id, cmd.type, m);
+      } else if (cmd.type === CommandType.TURN_RIGHT) {
+        robot.facing = (robot.facing + 1) % 4;
+        pushSnapshot("Turned Right", robot.id, cmd.type, m);
+      } else if (cmd.type === CommandType.MOVE_FORWARD) {
+        const delta = DIRECTIONS[robot.facing];
+        processRobotMove(
+          robot,
+          { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
+          {
+            walls: battle.walls,
+            hazards: currentHazards,
+            allRobots,
+            coins: currentCoins,
+            isTest,
+            turnCount: battle.turnCount,
+            gridSize: currentGridSize,
+            coinsToWin: currentCoinsToWin,
+          },
+          (reason, activeId, type) => pushSnapshot(reason, activeId, type, m)
+        );
+      } else if (cmd.type === CommandType.STAY) {
+        pushSnapshot("Stayed", robot.id, cmd.type, m);
+      }
+
+      if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+    }
+
+    // 3. Resolve Magnets after each robot's sequence
+    resolveMagnets(
+      {
+        walls: battle.walls,
+        hazards: currentHazards,
+        allRobots,
+        coins: currentCoins,
+        isTest,
+        turnCount: battle.turnCount,
+        gridSize: currentGridSize,
+        coinsToWin: currentCoinsToWin,
+      },
+      (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+    );
+  }
+
+  // 4. Apply End-of-Turn Rules
+  if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
+    applyEndOfTurnRules(
+      allRobots,
+      {
+        walls: battle.walls,
+        hazards: currentHazards,
+        turnCount: battle.turnCount,
+        coins: currentCoins,
+        isTest,
+        gridSize: currentGridSize,
+        coinsToWin: currentCoinsToWin,
+      },
+      pushSnapshot
+    );
+  }
+
+  const finalState: BattleState = {
+    ...battle,
+    playerRobot: pRobot,
+    enemies: enemies,
+    coins: currentCoins,
+    hazards: currentHazards,
+    phase: "PROGRAMMING",
+    turn: Team.PLAYER,
+    turnCount: battle.turnCount + 1,
+    gridSize: currentGridSize,
+    coinsToWin: currentCoinsToWin,
+  };
+
+  return { finalState, snapshots };
 }

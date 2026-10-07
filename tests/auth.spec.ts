@@ -36,7 +36,7 @@ test.describe("Authentication Flow", () => {
       await expect(page).toHaveURL(/\/lobby/);
       // Verify username is displayed (assuming Nav bar shows it or Lobby shows it)
       // We can look for the username in the page content
-      await expect(page.getByText(username, { exact: false })).toBeVisible();
+      await expect(page.getByText(username, { exact: false }).first()).toBeVisible();
     });
 
     await test.step("Logout", async () => {

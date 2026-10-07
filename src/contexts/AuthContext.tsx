@@ -62,8 +62,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             console.warn("User sync failed or invalid response.");
             logout();
           }
-        } catch (e) {
-          console.error("Failed to sync user session:", e);
+        } catch (e: any) {
+          if (e.message === "UNAUTHORIZED") {
+              console.log("Session expired. Logging out.");
+          } else {
+              console.error("Failed to sync user session:", e);
+          }
           logout(); 
         }
       }

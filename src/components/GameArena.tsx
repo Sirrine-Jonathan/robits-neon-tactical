@@ -2,12 +2,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
 import { generateBoardElements } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
-import { GRID_SIZE, BOT_CONFIGS } from '../../constants';
-import { Team, Direction, BattleState } from '../../types';
+import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
+import { Team, Direction, BattleState } from '../types';
 import { pushToDataLayer } from '../utils/gtm';
 
 const GameArena: React.FC = () => {
@@ -24,7 +24,8 @@ const GameArena: React.FC = () => {
 
   const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
-    const { walls, coins, hazards } = generateBoardElements(isTest);
+    const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
+    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
     
     const botConfigs = BOT_CONFIGS.map(config => ({
         ...config,
@@ -45,7 +46,8 @@ const GameArena: React.FC = () => {
     }));
 
     return {
-        gridSize: GRID_SIZE,
+        gridSize: currentGridSize,
+        coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -78,8 +80,17 @@ const GameArena: React.FC = () => {
                 try {
                     const isTest = queryParams.get("test") === "true";
                     const botCount = queryParams.get("botCount") || "3";
+                    const coinsToWinParam = queryParams.get("coinsToWin");
+                    const gridSizeParam = queryParams.get("gridSize");
                     const forceNew = queryParams.get("forceNew") === "true";
-                    const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}${forceNew ? '&forceNew=true' : ''}${isTest ? '&test=true' : ''}`, {
+                    
+                    let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
+                    if (forceNew) url += '&forceNew=true';
+                    if (isTest) url += '&test=true';
+                    if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
+                    if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
+
+                    const response = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
                     if (!response.ok) throw new Error("Failed to initialize arcade session");

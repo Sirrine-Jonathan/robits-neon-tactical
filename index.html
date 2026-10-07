@@ -84,51 +84,7 @@
     <link rel="apple-touch-startup-image" href="/apple-splash-dark-640-1136.jpg" media="(prefers-color-scheme: dark) and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
     <link rel="apple-touch-startup-image" href="/apple-splash-dark-1136-640.jpg" media="(prefers-color-scheme: dark) and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 
-    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            background-color: #020617;
-            color: #f8fafc;
-            font-family: 'Rajdhani', sans-serif;
-            overflow-x: hidden;
-        }
-        .font-orbitron {
-            font-family: 'Orbitron', sans-serif;
-        }
-        .neon-glow-cyan {
-            box-shadow: 0 0 10px rgba(34, 211, 238, 0.5), 0 0 20px rgba(34, 211, 238, 0.2);
-        }
-        .neon-glow-magenta {
-            box-shadow: 0 0 10px rgba(232, 121, 249, 0.5), 0 0 20px rgba(232, 121, 249, 0.2);
-        }
-        .grid-cell {
-            aspect-ratio: 1/1;
-        }
-        @keyframes scanline {
-            0% { transform: translateY(-100%); }
-            100% { transform: translateY(100%); }
-        }
-        .scanline {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 2px;
-            background: rgba(34, 211, 238, 0.1);
-            animation: scanline 4s linear infinite;
-            pointer-events: none;
-        }
-        @keyframes conveyor-scroll {
-            0% { transform: translate3d(0, 0, 0); }
-            100% { transform: translate3d(0, -50%, 0); }
-        }
-        .animate-conveyor-scroll {
-            animation: conveyor-scroll 1s linear infinite;
-        }
-    </style>
-    <!-- Vite will inject the main script tag here based on the build config -->
-    <!-- Explicitly adding script tag for src/main.tsx -->
     <script type="module" src="/src/main.tsx"></script>
     
     <!-- Google AdSense - Conditionally loaded via environment variable -->

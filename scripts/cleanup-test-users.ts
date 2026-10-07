@@ -15,7 +15,7 @@ const run = async () => {
         const db = drizzle(sql, { schema });
 
         // 1. Identify users to delete
-        // Patterns: 'auth_user_%', 'host_%', 'guest_%'
+        // Patterns: 'auth_user_%', 'host_%', 'guest_%', 'rob_%'
         const usersToDelete = await db.select({
             userId: schema.users.userId,
             username: schema.users.username
@@ -25,7 +25,13 @@ const run = async () => {
                 like(schema.users.username, 'host_%'),
                 like(schema.users.username, 'guest_%'),
                 like(schema.users.username, 'test_%'),
-                like(schema.users.username, 'bug_%')
+                like(schema.users.username, 'bug_%'),
+                like(schema.users.username, 'rob_%'),
+                like(schema.users.username, 'guestmax_%'),
+                like(schema.users.username, 'hostmax_%'),
+                like(schema.users.username, 'metauser%'),
+                like(schema.users.username, 'hwin%'),
+                like(schema.users.username, 'gwin%')
             )
         );
 
@@ -74,13 +80,28 @@ const run = async () => {
         await db.delete(schema.gamePlayers).where(inArray(schema.gamePlayers.userId, userIds));
         console.log("Game participations deleted.");
         
-        // 5. Delete Defect Reports & Feedback
+        // 5. Delete Defect Reports & Feedback (Linked to users)
         await db.delete(schema.defectReports).where(inArray(schema.defectReports.userId, userIds));
         await db.delete(schema.feedback).where(inArray(schema.feedback.userId, userIds));
 
+        // 5.5 Delete Anonymous Test Reports & Feedback
+        console.log("Cleaning anonymous test reports...");
+        await db.delete(schema.defectReports).where(
+            or(
+                like(schema.defectReports.description, '%E2E%'),
+                like(schema.defectReports.description, '%Test%')
+            )
+        );
+        await db.delete(schema.feedback).where(
+            or(
+                like(schema.feedback.comment, '%E2E%'),
+                like(schema.feedback.comment, '%Test%')
+            )
+        );
+
         // 6. Delete the users
-        const deletedUsers = await db.delete(schema.users).where(inArray(schema.users.userId, userIds));
-        console.log(`Successfully deleted ${usersToDelete.length} test users.`);
+        await db.delete(schema.users).where(inArray(schema.users.userId, userIds));
+        console.log(`Successfully deleted ${usersToDelete.length} test users and their artifacts.`);
 
     } catch (e) {
         console.error("Cleanup FAILED:", e);

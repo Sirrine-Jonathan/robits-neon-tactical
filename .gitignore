@@ -25,6 +25,7 @@ dist-ssr
 
 # Local Netlify folder
 .netlify
+netlify/functions-build/
 
 playwright-report
 test-results

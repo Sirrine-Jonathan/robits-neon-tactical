@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
 
-import { API_BASE_URL, getColorHex } from "../../constants";
+import { API_BASE_URL, getColorHex } from "../game/utils";
 
 interface ArcadeStatus {
     exists: boolean;

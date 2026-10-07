@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
-import { RobotState, Team, Direction, Hazard } from '../../types';
+import { RobotState, Team, Direction, Hazard, Position } from '../types';
 
 const mockSnapshot = vi.fn();
 
@@ -24,7 +24,7 @@ describe('Hazard Logic Unit Tests', () => {
             const hazards: Hazard[] = [{ type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 0, y: 2 });
@@ -35,7 +35,7 @@ describe('Hazard Logic Unit Tests', () => {
             const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 0, y: 3 });
@@ -49,7 +49,7 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             // Move to (0,1) -> Express pushes 2 tiles to (0,3) -> Standard at (0,3) pushes 1 tile to (0,4)
@@ -64,7 +64,7 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             // Move to (0,1) -> Express (2) - Standard Friction (1) = 1 tile push to (0,2)
@@ -79,7 +79,7 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 1, y: 2 });
@@ -91,7 +91,7 @@ describe('Hazard Logic Unit Tests', () => {
             const hazards: Hazard[] = [{ type: 'SLICK', pos: { x: 1, y: 0 } }];
             
             processRobotMove(robot, { x: 1, y: 0 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             // Move to (1,0) -> Slick slides 1 extra tile in facing direction (East) to (2,0)
@@ -106,7 +106,7 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             
             processRobotMove(robot, { x: 1, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 5, y: 5 });
@@ -117,7 +117,7 @@ describe('Hazard Logic Unit Tests', () => {
             const hazards: Hazard[] = [{ type: 'SHOCK', pos: { x: 1, y: 1 } }];
             
             processRobotMove(robot, { x: 1, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             expect(robot.skipCommandFlag).toBe(true);
@@ -138,7 +138,7 @@ describe('Hazard Logic Unit Tests', () => {
 
             // Robot moves to (1,0)
             processRobotMove(robot, { x: 1, y: 0 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
             // Expected sequence:

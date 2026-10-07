@@ -7,8 +7,8 @@ import {
   RotateCw,
   Circle,
 } from "lucide-react";
-import { BattleState, Command, CommandType } from "../../types";
-import { getColorHex } from "../../constants";
+import { BattleState, Command, CommandType } from "../types";
+import { getColorHex } from "../game/utils";
 
 interface ScoreDisplayProps {
   battle: BattleState;

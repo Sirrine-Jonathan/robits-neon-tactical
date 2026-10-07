@@ -8,6 +8,7 @@
     "run": "netlify dev",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "serve -s dist -l $PORT",
     "build-functions": "tsc --project tsconfig.functions.json",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
@@ -40,21 +41,36 @@
     "react-dom": "^19.2.3",
     "react-router-dom": "^7.11.0",
     "react-zoom-pan-pinch": "^3.7.0",
+    "serve": "^14.2.6",
     "sonner": "^2.0.7"
   },
   "devDependencies": {
     "@netlify/vite-plugin": "^2.7.19",
     "@playwright/test": "^1.57.0",
+    "@tailwindcss/vite": "^4.3.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
     "@types/aws-lambda": "^8.10.142",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "@vitest/coverage-v8": "^4.1.6",
+    "autoprefixer": "^10.5.0",
     "dotenv": "^16.4.5",
     "drizzle-kit": "^0.31.8",
+    "jsdom": "^29.1.1",
+    "msw": "^2.14.6",
     "netlify-cli": "^23.13.1",
+    "postcss": "^8.5.29",
+    "tailwindcss": "^4.3.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.0.16"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

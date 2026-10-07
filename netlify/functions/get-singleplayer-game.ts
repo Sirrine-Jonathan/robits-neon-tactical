@@ -4,7 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { generateBoardElements } from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../types";
+import { RobotState, Team, Direction } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 
@@ -51,7 +51,7 @@ export const handler: Handler = async (event) => {
             status: 'terminated',
             updatedAt: new Date()
         }).where(eq(schema.games.gameId, game.gameId));
-        game = undefined; // Force creation logic to run
+        game = undefined as any; // Force creation logic to run
     }
 
     if (checkOnly) {
@@ -90,9 +90,11 @@ export const handler: Handler = async (event) => {
         const botCountParam = event.queryStringParameters?.botCount;
         const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
         const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
+        const coinsToWinParam = event.queryStringParameters?.coinsToWin;
+        const coinsToWin = coinsToWinParam ? parseInt(coinsToWinParam) : 10;
 
         const { walls, coins, hazards } = generateBoardElements(isTest);
-        const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest };
+        const boardSettings = { gridSize: GRID_SIZE, walls, coins, hazards, isTest, coinsToWin };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name

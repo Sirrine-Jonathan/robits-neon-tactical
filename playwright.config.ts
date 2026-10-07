@@ -5,44 +5,35 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./tests",
-  reporter: [
-    [
-      "html",
-      {
-        open: process.env.CI ? "never" : "always", // if on CI then "never" otherwise "always" show
-      },
-    ],
-    ["list", { printSteps: true }], // another reporter
-  ],
-  /* Maximum time one test can run for. */
-  timeout: 90000,
-  expect: {
-    /**
-     * Maximum time expect() should wait for the condition to be met.
-     * For example in `await expect(locator).toHaveText();`
-     */
-    timeout: 10000,
-  },
-  /* Run tests in files in parallel */
-  fullyParallel: false,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
-  forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: 1,
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  /* 
+     Base URL handling:
+     1. Use BASE_URL environment variable if provided (e.g., from CI for staging/prod)
+     2. Otherwise, use localhost:8888 as default for local development.
+  */
   use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: "http://localhost:8888",
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+    baseURL: process.env.BASE_URL || "http://localhost:8888",
     trace: "on-first-retry",
     video: "on",
     screenshot: "on",
   },
+  reporter: [
+    [
+      "html",
+      {
+        open: process.env.CI ? "never" : "always",
+      },
+    ],
+    ["list", { printSteps: true }],
+  ],
+  timeout: 90000,
+  expect: {
+    timeout: 10000,
+  },
+  fullyParallel: false,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: 1,
 
-  /* Configure projects for major browsers */
   projects: [
     {
       name: "chromium",
@@ -50,13 +41,16 @@ export default defineConfig({
     },
   ],
 
-  /* Run your local dev server before starting the tests */
-  webServer: {
+  /* 
+     Conditionally start local web server only if we are targeting localhost.
+     This allows running tests against live sites without starting a local server.
+  */
+  webServer: !process.env.BASE_URL ? {
     command: "npm run run",
     url: "http://localhost:8888",
     reuseExistingServer: true,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120000,
-  },
+    timeout: 300000,
+  } : undefined,
 });

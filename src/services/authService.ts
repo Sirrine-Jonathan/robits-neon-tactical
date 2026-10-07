@@ -1,5 +1,5 @@
 // src/services/authService.ts
-import { API_BASE_URL } from "../../constants";
+import { API_BASE_URL } from "../game/utils";
 import { createInternalNeonAuth } from '@neondatabase/neon-js/auth';
 
 // --- Configuration ---
@@ -70,6 +70,9 @@ export const syncUserWithBackend = async (token: string) => {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+        throw new Error("UNAUTHORIZED");
+    }
     const text = await response.text();
     throw new Error(`Failed to sync user: ${text}`);
   }

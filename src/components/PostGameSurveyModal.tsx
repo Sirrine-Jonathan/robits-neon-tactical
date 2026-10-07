@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Star, MessageSquare } from 'lucide-react';
-import { API_BASE_URL } from '../../constants';
+import { API_BASE_URL } from '../game/utils';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import Modal from './common/Modal';

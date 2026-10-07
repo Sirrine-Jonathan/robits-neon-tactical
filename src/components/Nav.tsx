@@ -2,14 +2,16 @@
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Home, Users, User, LogOut, Cpu } from "lucide-react";
+import { Home, Users, User, LogOut, Cpu, ShieldAlert } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
 import FeedbackButton from "./FeedbackButton";
 
 const Nav: React.FC = () => {
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, logout, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const isAdmin = user?.username === 'Enirrisky';
 
   const leftNavItems = [
     { path: "/", label: "HOME", icon: <Home size={18} />, alwaysShow: true },
@@ -74,8 +76,21 @@ const Nav: React.FC = () => {
               }`}
             >
               <User size={18} />
-              <span className="hidden sm:inline">PROFILE</span>
+              <span className="hidden sm:inline uppercase">{user?.username || "PROFILE"}</span>
             </button>
+            {isAdmin && (
+              <button
+                onClick={() => navigate("/admin")}
+                className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
+                  location.pathname.startsWith("/admin")
+                    ? "bg-red-500 text-slate-950 shadow-[0_0_10px_rgba(239,68,68,0.5)]"
+                    : "text-slate-400 hover:text-red-400 hover:bg-slate-800/50"
+                }`}
+              >
+                <ShieldAlert size={18} />
+                <span className="hidden sm:inline">ADMIN</span>
+              </button>
+            )}
             <button
               onClick={handleLogout}
               aria-label="Logout"
