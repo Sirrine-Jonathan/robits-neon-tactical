@@ -11,11 +11,10 @@ import {
   Zap,
   Magnet,
 } from "lucide-react";
-import { Hazard, Direction, Position } from "../../types";
-import { DIRECTIONS } from "../../constants";
+import { Hazard, Direction, Position } from "../types";
 
 interface HazardIconProps {
-  type: Hazard["type"];
+  type?: Hazard["type"];
   hazard?: Hazard;
   dir?: Direction;
   turnCount?: number;
