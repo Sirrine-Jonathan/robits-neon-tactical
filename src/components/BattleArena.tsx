@@ -371,12 +371,12 @@ const BattleArena: React.FC<{
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
           
           {/* Mobile Replay Controls */}
-          {isReplaying && (
+          {(isReplaying || isAlwaysSkip) && (
             <div className="lg:hidden flex items-center justify-between bg-slate-900/80 p-2 rounded border border-slate-800 backdrop-blur-sm mx-2">
               <div className="flex items-center gap-2">
                 <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400 animate-pulse"} />
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  {isSkipping ? "Calculating..." : "Replay Active"}
+                  {isSkipping ? "Calculating..." : (isReplaying ? "Replay Active" : "Auto-Skip On")}
                 </span>
               </div>
               <div className="flex items-center gap-3">
@@ -437,7 +437,7 @@ const BattleArena: React.FC<{
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           {/* Desktop Replay Controls Sidebar Panel */}
-          {isReplaying && (
+          {(isReplaying || isAlwaysSkip) && (
             <div className="bg-slate-900 border border-cyan-500/30 rounded-lg p-3 space-y-3 shadow-[0_0_15px_rgba(6,182,212,0.1)] animate-in fade-in slide-in-from-top-2 duration-300">
                <div className="flex items-center gap-2 mb-1">
                   <Zap size={16} className="text-cyan-400" />
