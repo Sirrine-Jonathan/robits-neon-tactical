@@ -219,7 +219,6 @@ export function resolveInstantHazards(
       (h) =>
         isSamePos(h.pos, robot.position) &&
         (h.type === "CONVEYOR" ||
-          h.type === "EXPRESS_CONVEYOR" ||
           h.type === "SLICK" ||
           h.type === "WARP" ||
           h.type === "INSTANT_ROTATOR_CW" ||

@@ -107,7 +107,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
   test("should combine movement across standard conveyor chains", async ({
     page,
   }) => {
-    await setupScenario(page, "conveyor-velocity");
+    await setupScenario(page, "conveyor-chain-combine");
 
     await page.getByRole("button", { name: "MOVE" }).click();
     for (let i = 0; i < 6; i++)

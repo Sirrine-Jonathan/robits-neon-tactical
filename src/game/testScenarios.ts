@@ -99,7 +99,7 @@ export const TEST_SCENARIOS: Record<string, Partial<BattleState>> = {
     walls: [],
     coins: [],
   },
-  "conveyor-velocity": {
+  "conveyor-chain-combine": {
     playerRobot: {
       id: "guest-player",
       name: "GUEST_OP",
