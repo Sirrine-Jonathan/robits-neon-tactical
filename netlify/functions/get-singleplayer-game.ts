@@ -99,9 +99,13 @@ export const handler: Handler = async (event) => {
         const coinsToWin = Number.isFinite(requestedCoinsToWin)
             ? Math.min(50, Math.max(1, requestedCoinsToWin))
             : COINS_TO_WIN;
+        const enabledHazardsParam = event.queryStringParameters?.enabledHazards;
+        const enabledHazards = enabledHazardsParam === undefined
+            ? undefined
+            : enabledHazardsParam.split(",").filter(Boolean);
 
-        const { walls, coins, hazards } = generateBoardElements(isTest, gridSize);
-        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin };
+        const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
+        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name

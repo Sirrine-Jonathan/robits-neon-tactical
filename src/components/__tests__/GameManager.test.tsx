@@ -37,10 +37,15 @@ describe("Arcade initialization settings", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Coins required to win" }), {
       target: { value: "17" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Hazard Protocols/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Conveyors" }));
     fireEvent.click(screen.getByRole("button", { name: "INITIALIZE ARCADE MODE" }));
 
-    expect(navigateMock).toHaveBeenCalledWith(
-      "/arcade?botCount=3&gridSize=8&coinsToWin=17"
-    );
+    const [destination] = navigateMock.mock.calls[0];
+    const params = new URL(destination, "http://localhost").searchParams;
+    expect(params.get("botCount")).toBe("3");
+    expect(params.get("gridSize")).toBe("8");
+    expect(params.get("coinsToWin")).toBe("17");
+    expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
   });
 });

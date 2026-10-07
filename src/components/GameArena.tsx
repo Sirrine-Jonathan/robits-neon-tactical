@@ -25,7 +25,11 @@ const GameArena: React.FC = () => {
   const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
-    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
+    const enabledHazardsParam = queryParams.get("enabledHazards");
+    const enabledHazards = enabledHazardsParam === null
+        ? undefined
+        : enabledHazardsParam.split(",").filter(Boolean);
+    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize, enabledHazards);
     const botStarts = getBotStartPositions(currentGridSize);
     
     const botConfigs = BOT_CONFIGS.map(config => ({
@@ -83,6 +87,7 @@ const GameArena: React.FC = () => {
                     const botCount = queryParams.get("botCount") || "3";
                     const coinsToWinParam = queryParams.get("coinsToWin");
                     const gridSizeParam = queryParams.get("gridSize");
+                    const enabledHazardsParam = queryParams.get("enabledHazards");
                     const forceNew = queryParams.get("forceNew") === "true";
                     
                     let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
@@ -90,6 +95,7 @@ const GameArena: React.FC = () => {
                     if (isTest) url += '&test=true';
                     if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
                     if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
+                    if (enabledHazardsParam !== null) url += `&enabledHazards=${encodeURIComponent(enabledHazardsParam)}`;
 
                     const response = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }

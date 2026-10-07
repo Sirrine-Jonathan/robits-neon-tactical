@@ -4,6 +4,7 @@ import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
+import { HAZARD_OPTIONS } from "./CreateGameModal";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -24,6 +25,8 @@ export const MainMenuUI: React.FC<{
   const [botCount, setBotCount] = React.useState(3);
   const [gridSize, setGridSize] = React.useState(GRID_SIZE);
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
+  const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
+  const [showHazards, setShowHazards] = React.useState(false);
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
 
@@ -259,12 +262,44 @@ export const MainMenuUI: React.FC<{
                 </label>
             </div>
 
+            <div className="w-full">
+                <button
+                    type="button"
+                    aria-expanded={showHazards}
+                    onClick={() => setShowHazards(!showHazards)}
+                    className="w-full flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-cyan-400 transition-colors"
+                >
+                    <span className="flex items-center gap-2"><ShieldAlert size={14} /> Hazard Protocols</span>
+                    <span className="text-cyan-500">{enabledHazards.length} Active</span>
+                </button>
+                {showHazards && (
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                        {HAZARD_OPTIONS.map(({ id, label }) => (
+                            <label key={id} className="flex items-center gap-2 text-[10px] text-slate-400">
+                                <input
+                                    type="checkbox"
+                                    checked={enabledHazards.includes(id)}
+                                    onChange={() => setEnabledHazards(current =>
+                                        current.includes(id)
+                                            ? current.filter(hazard => hazard !== id)
+                                            : [...current, id]
+                                    )}
+                                    className="accent-cyan-500"
+                                />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             <button
               onClick={async () => {
                 const params = new URLSearchParams({
                   botCount: String(botCount),
                   gridSize: String(gridSize),
                   coinsToWin: String(coinsToWin),
+                  enabledHazards: enabledHazards.join(","),
                 });
                 if (arcadeStatus?.exists) params.set("forceNew", "true");
                 navigate(`/arcade?${params.toString()}`);
