@@ -9,7 +9,7 @@ interface CreateGameModalProps {
     isLoading: boolean;
 }
 
-const HAZARD_OPTIONS = [
+export const HAZARD_OPTIONS = [
     { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
     { id: "EXPRESS_CONVEYOR", label: "Express", desc: "Moves robots 2 tiles" },
     { id: "ROTATOR", label: "Rotators", desc: "Rotates robots 90°" },

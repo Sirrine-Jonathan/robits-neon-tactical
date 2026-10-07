@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
-import { generateBoardElements } from '../game/boardGenerator';
+import { generateBoardElements, getBotStartPositions } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState } from '../types';
@@ -25,7 +25,12 @@ const GameArena: React.FC = () => {
   const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
-    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
+    const enabledHazardsParam = queryParams.get("enabledHazards");
+    const enabledHazards = enabledHazardsParam === null
+        ? undefined
+        : enabledHazardsParam.split(",").filter(Boolean);
+    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize, enabledHazards);
+    const botStarts = getBotStartPositions(currentGridSize);
     
     const botConfigs = BOT_CONFIGS.map(config => ({
         ...config,
@@ -36,7 +41,7 @@ const GameArena: React.FC = () => {
         id: `bot-${i}`,
         team: Team.ENEMY,
         name: config.name,
-        position: config.pos,
+        position: botStarts[i],
         facing: config.facing,
         coins: 0,
         currentHp: 100,
@@ -82,6 +87,7 @@ const GameArena: React.FC = () => {
                     const botCount = queryParams.get("botCount") || "3";
                     const coinsToWinParam = queryParams.get("coinsToWin");
                     const gridSizeParam = queryParams.get("gridSize");
+                    const enabledHazardsParam = queryParams.get("enabledHazards");
                     const forceNew = queryParams.get("forceNew") === "true";
                     
                     let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
@@ -89,6 +95,7 @@ const GameArena: React.FC = () => {
                     if (isTest) url += '&test=true';
                     if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
                     if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
+                    if (enabledHazardsParam !== null) url += `&enabledHazards=${encodeURIComponent(enabledHazardsParam)}`;
 
                     const response = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }

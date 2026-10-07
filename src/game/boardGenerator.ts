@@ -1,6 +1,30 @@
 // src/game/boardGenerator.ts
 import { Hazard, Position, Direction } from "../types";
-import { DIRECTIONS, isSamePos, BOT_CONFIGS } from "./utils";
+import { DIRECTIONS, isSamePos } from "./utils";
+
+export const getBotStartPositions = (gridSize: number): Position[] => {
+    if (gridSize >= 8) {
+        return [
+            { x: gridSize - 1, y: 0 },
+            { x: 0, y: gridSize - 1 },
+            { x: gridSize - 1, y: gridSize - 1 },
+            { x: Math.floor(gridSize / 2) - 1, y: 0 },
+            { x: Math.floor(gridSize / 2), y: gridSize - 1 },
+            { x: 0, y: Math.floor(gridSize / 2) - 1 },
+            { x: gridSize - 1, y: Math.floor(gridSize / 2) },
+            { x: Math.min(2, gridSize - 1), y: 0 },
+            { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
+        ];
+    }
+
+    const positions: Position[] = [];
+    for (let y = 0; y < gridSize && positions.length < 9; y++) {
+        for (let x = 0; x < gridSize && positions.length < 9; x++) {
+            if (x !== 0 || y !== 0) positions.push({ x, y });
+        }
+    }
+    return positions;
+};
 
 export const generateBoardElements = (
     isTest: boolean = false, 
@@ -19,32 +43,9 @@ export const generateBoardElements = (
         return enabledHazards.includes(type);
     };
 
-    // Dynamically place bots based on gridSize to avoid them starting off-board or clustered
-    const dynamicBotStarts: Position[] = [];
-    if (gridSize >= 8) {
-        dynamicBotStarts.push(
-          { x: gridSize - 1, y: 0 },
-          { x: 0, y: gridSize - 1 },
-          { x: gridSize - 1, y: gridSize - 1 },
-          { x: Math.floor(gridSize / 2) - 1, y: 0 },
-          { x: Math.floor(gridSize / 2), y: gridSize - 1 },
-          { x: 0, y: Math.floor(gridSize / 2) - 1 },
-          { x: gridSize - 1, y: Math.floor(gridSize / 2) },
-          { x: Math.min(2, gridSize - 1), y: 0 },
-          { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
-        );
-    } else {
-        // Very small board, only a few bot starts
-        dynamicBotStarts.push(
-            { x: gridSize - 1, y: gridSize - 1 },
-            { x: 0, y: gridSize - 1 },
-            { x: gridSize - 1, y: 0 }
-        );
-    }
-
     const robotStarts: Position[] = [
       { x: 0, y: 0 },
-      ...dynamicBotStarts
+      ...getBotStartPositions(gridSize)
     ];
 
     const occupied = (p: Position) =>
