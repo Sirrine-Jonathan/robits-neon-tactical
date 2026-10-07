@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
-import { generateBoardElements } from '../game/boardGenerator';
+import { generateBoardElements, getBotStartPositions } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState } from '../types';
@@ -26,6 +26,7 @@ const GameArena: React.FC = () => {
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
     const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
+    const botStarts = getBotStartPositions(currentGridSize);
     
     const botConfigs = BOT_CONFIGS.map(config => ({
         ...config,
@@ -36,7 +37,7 @@ const GameArena: React.FC = () => {
         id: `bot-${i}`,
         team: Team.ENEMY,
         name: config.name,
-        position: config.pos,
+        position: botStarts[i],
         facing: config.facing,
         coins: 0,
         currentHp: 100,

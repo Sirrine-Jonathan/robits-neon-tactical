@@ -1,11 +1,11 @@
 import React from "react";
-import { Cpu, Users, Zap, Shield, Target, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Users, Zap, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
 
-import { API_BASE_URL, getColorHex } from "../game/utils";
+import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
 interface ArcadeStatus {
     exists: boolean;
@@ -22,6 +22,8 @@ export const MainMenuUI: React.FC<{
   const navigate = useNavigate();
   const { user, token } = useAuth();
   const [botCount, setBotCount] = React.useState(3);
+  const [gridSize, setGridSize] = React.useState(GRID_SIZE);
+  const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
 
@@ -223,9 +225,49 @@ export const MainMenuUI: React.FC<{
                 <p className="text-[9px] text-slate-600 uppercase font-bold tracking-widest mt-1">Select number of AI opponents</p>
             </div>
 
+            <div className="w-full space-y-4">
+                <label className="block space-y-2">
+                    <span className="flex justify-between text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">
+                        <span className="flex items-center gap-2"><Grid size={14} /> Arena Scale</span>
+                        <span className="font-mono">{gridSize}x{gridSize}</span>
+                    </span>
+                    <input
+                        aria-label="Arcade board size"
+                        type="range"
+                        min="4"
+                        max="20"
+                        step="2"
+                        value={gridSize}
+                        onChange={(e) => setGridSize(parseInt(e.target.value))}
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                    />
+                </label>
+                <label className="block space-y-2">
+                    <span className="flex justify-between text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">
+                        <span className="flex items-center gap-2"><Target size={14} /> Objective Target</span>
+                        <span className="font-mono">{coinsToWin} Coins</span>
+                    </span>
+                    <input
+                        aria-label="Coins required to win"
+                        type="range"
+                        min="1"
+                        max="50"
+                        value={coinsToWin}
+                        onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                    />
+                </label>
+            </div>
+
             <button
               onClick={async () => {
-                navigate(`/arcade?botCount=${botCount}${arcadeStatus?.exists ? '&forceNew=true' : ''}`);
+                const params = new URLSearchParams({
+                  botCount: String(botCount),
+                  gridSize: String(gridSize),
+                  coinsToWin: String(coinsToWin),
+                });
+                if (arcadeStatus?.exists) params.set("forceNew", "true");
+                navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
             >
