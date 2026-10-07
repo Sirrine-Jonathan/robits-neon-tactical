@@ -68,8 +68,10 @@ const handler = async (event) => {
         }
         const user = userToDelete[0];
         const isTestUser = user.username.startsWith("auth_user_") ||
-            user.username.startsWith("host_") ||
-            user.username.startsWith("guest_");
+            user.username.startsWith("host") ||
+            user.username.startsWith("guest") ||
+            user.username.startsWith("bug_reporter_") ||
+            user.username.startsWith("rob_");
         if (!isTestUser) {
             return {
                 statusCode: 403,

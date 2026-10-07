@@ -42,8 +42,6 @@ export const getTileDescription = (
         return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
       case "CONVEYOR":
         return "CONVEYOR: Moves 1 tile when occupied.";
-      case "EXPRESS_CONVEYOR":
-        return "EXPRESS CONVEYOR: Moves 2 tiles when occupied.";
       case "ROTATOR":
       case "ROTATOR_CW":
       case "ROTATOR_CCW":

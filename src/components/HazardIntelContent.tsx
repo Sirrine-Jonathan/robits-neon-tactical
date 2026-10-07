@@ -58,19 +58,6 @@ export const HazardIntelContent: React.FC = () => {
             description="Displaces the robot 1 tile immediately upon contact."
           />
           <HazardInfoItem
-            icon={
-              <div className="flex flex-col items-center">
-                <Triangle size={14} className="fill-current" />
-                <Triangle size={14} className="fill-current" />
-                <Triangle size={14} className="fill-current" />
-              </div>
-            }
-            iconBorderColor="border-cyan-500/30"
-            iconTextColor="text-cyan-400"
-            title="Express Conveyor"
-            description="Displaces 2 tiles. Combines velocity with same-direction belts for up to a 3-tile slide."
-          />
-          <HazardInfoItem
             icon={<Droplets size={14} />}
             iconBorderColor="border-blue-500/30"
             iconTextColor="text-blue-400"

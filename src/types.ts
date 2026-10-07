@@ -50,7 +50,6 @@ export interface RobotState {
 
 export type HazardType =
   | "CONVEYOR"
-  | "EXPRESS_CONVEYOR"
   | "ROTATOR"
   | "ROTATOR_CW"
   | "ROTATOR_CCW"
@@ -71,7 +70,6 @@ export interface Hazard {
   targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
   clockwise?: boolean; // For ROTATOR
-  isExpress?: boolean; // For CONVEYOR (legacy/alt)
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic

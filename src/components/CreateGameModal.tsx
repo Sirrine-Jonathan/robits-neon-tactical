@@ -11,7 +11,6 @@ interface CreateGameModalProps {
 
 export const HAZARD_OPTIONS = [
     { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
-    { id: "EXPRESS_CONVEYOR", label: "Express", desc: "Moves robots 2 tiles" },
     { id: "ROTATOR", label: "Rotators", desc: "Rotates robots 90°" },
     { id: "INSTANT_ROTATOR", label: "Fast Rotators", desc: "Rotate mid-move" },
     { id: "PUSHER", label: "Pushers", desc: "Pushes robots off-tile" },

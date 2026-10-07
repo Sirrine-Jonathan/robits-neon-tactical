@@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.executeMultiplayerTurn = executeMultiplayerTurn;
 exports.processTurnExecution = processTurnExecution;
-const types_1 = require("../../types");
-const constants_1 = require("../../constants");
+const types_1 = require("../../src/types");
+const utils_1 = require("../../src/game/utils");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const rules_1 = require("../../src/game/rules");
@@ -49,6 +49,8 @@ async function executeMultiplayerTurn(game, players, moves) {
     let currentCoins = [...(gameSettings.coins || [])];
     const hazards = gameSettings.hazards || [];
     const walls = gameSettings.walls || [];
+    const coinsToWin = gameSettings.coinsToWin || 10;
+    const gridSize = gameSettings.gridSize || utils_1.GRID_SIZE;
     let gameStatus = 'active';
     // 1. Prepare Robot States with serial ID
     let robots = players.map((p) => {
@@ -66,7 +68,7 @@ async function executeMultiplayerTurn(game, players, moves) {
         .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
     const executionLog = [];
     const pushSnapshot = (reason, activePlayerId, commandType, commandIndex) => {
-        const winner = robots.find(r => r.coins >= constants_1.COINS_TO_WIN);
+        const winner = robots.find(r => r.coins >= coinsToWin);
         if (winner)
             gameStatus = 'completed';
         executionLog.push({
@@ -91,6 +93,8 @@ async function executeMultiplayerTurn(game, players, moves) {
         });
     };
     pushSnapshot("INITIAL");
+    // Update spawners at START of execution
+    (0, rules_1.updateSpawners)({ hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
     // 3. Sequential Execution
     for (const moveData of executionOrder) {
         if (gameStatus === 'completed')
@@ -101,6 +105,11 @@ async function executeMultiplayerTurn(game, players, moves) {
         const playerMoves = JSON.parse(moveData.moves);
         for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
             const cmd = playerMoves[cmdIdx];
+            if (robot.skipCommandFlag) {
+                robot.skipCommandFlag = false;
+                pushSnapshot("Skipped", robot.id, "SKIP", cmdIdx);
+                continue;
+            }
             if (cmd.type === types_1.CommandType.TURN_LEFT) {
                 robot.facing = (robot.facing + 3) % 4;
                 pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
@@ -110,23 +119,25 @@ async function executeMultiplayerTurn(game, players, moves) {
                 pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
             }
             else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
-                const delta = constants_1.DIRECTIONS[robot.facing];
+                const delta = utils_1.DIRECTIONS[robot.facing];
                 (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-                    walls, hazards, allRobots: robots, coins: currentCoins, isTest
+                    walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
                 }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
             }
             else if (cmd.type === types_1.CommandType.STAY) {
                 pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
             }
-            if (robot.coins >= constants_1.COINS_TO_WIN) {
+            if (robot.coins >= coinsToWin) {
                 gameStatus = 'completed';
                 break;
             }
         }
+        // Check magnets after each player's full sequence
+        (0, rules_1.resolveMagnets)({ walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
     }
     // 4. End of Turn Rules
     if (gameStatus !== 'completed') {
-        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest }, pushSnapshot);
+        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
     }
     return {
         updatedRobots: robots.map((r) => {
@@ -144,53 +155,55 @@ async function executeMultiplayerTurn(game, players, moves) {
  * Orchestrates the full turn execution process.
  */
 async function processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves) {
-    const latestGame = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
-    if (!latestGame || latestGame.currentTurn !== turnNumber) {
-        console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
-        return false;
-    }
-    console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
-    const settings = JSON.parse(latestGame.settings);
-    const isTest = settings.isTest || false;
-    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
-    settings.coins = updatedCoins;
-    settings.hazards = updatedHazards;
-    const atomicUpdate = await db.update(schema.games)
-        .set({
-        status: gameStatus,
-        currentTurn: latestGame.currentTurn + 1,
-        lastTurnAt: new Date(),
-        updatedAt: new Date(),
-        settings: JSON.stringify(settings),
-        executionLog: JSON.stringify(executionLog)
-    })
-        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.gameId, gameId), (0, drizzle_orm_1.eq)(schema.games.currentTurn, turnNumber)))
-        .returning({ updatedId: schema.games.gameId });
-    if (atomicUpdate.length === 0) {
-        console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
-        return false;
-    }
-    for (const update of updatedRobots) {
-        await db.update(schema.gamePlayers)
-            .set({ robotState: JSON.stringify(update.robotState) })
-            .where((0, drizzle_orm_1.eq)(schema.gamePlayers.id, update.dbId));
-    }
-    const orderedMoves = executionOrder.map((m) => {
-        const p = allPlayers.find(ap => ap.id === m.playerId);
-        const robotState = p ? JSON.parse(p.robotState) : {};
-        return {
-            playerId: m.playerId.toString(),
-            name: robotState.name || "Unknown",
-            moves: JSON.parse(m.moves),
-            lockedAt: m.lockedAt
-        };
+    return await db.transaction(async (tx) => {
+        const latestGame = (await tx.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
+        if (!latestGame || latestGame.currentTurn !== turnNumber) {
+            console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
+            return false;
+        }
+        console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
+        const settings = JSON.parse(latestGame.settings);
+        const isTest = settings.isTest || false;
+        const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+        settings.coins = updatedCoins;
+        settings.hazards = updatedHazards;
+        const atomicUpdate = await tx.update(schema.games)
+            .set({
+            status: gameStatus,
+            currentTurn: latestGame.currentTurn + 1,
+            lastTurnAt: new Date(),
+            updatedAt: new Date(),
+            settings: JSON.stringify(settings),
+            executionLog: JSON.stringify(executionLog)
+        })
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.gameId, gameId), (0, drizzle_orm_1.eq)(schema.games.currentTurn, turnNumber)))
+            .returning({ updatedId: schema.games.gameId });
+        if (atomicUpdate.length === 0) {
+            console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
+            return false;
+        }
+        for (const update of updatedRobots) {
+            await tx.update(schema.gamePlayers)
+                .set({ robotState: JSON.stringify(update.robotState) })
+                .where((0, drizzle_orm_1.eq)(schema.gamePlayers.id, update.dbId));
+        }
+        const orderedMoves = executionOrder.map((m) => {
+            const p = allPlayers.find(ap => ap.id === m.playerId);
+            const robotState = p ? JSON.parse(p.robotState) : {};
+            return {
+                playerId: m.playerId.toString(),
+                name: robotState.name || "Unknown",
+                moves: JSON.parse(m.moves),
+                lockedAt: m.lockedAt
+            };
+        });
+        await tx.insert(schema.turnResults).values({
+            gameId: gameId,
+            turnNumber: turnNumber,
+            executionLog: JSON.stringify(executionLog),
+            movesData: JSON.stringify(orderedMoves)
+        });
+        console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
+        return true;
     });
-    await db.insert(schema.turnResults).values({
-        gameId: gameId,
-        turnNumber: turnNumber,
-        executionLog: JSON.stringify(executionLog),
-        movesData: JSON.stringify(orderedMoves)
-    });
-    console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
-    return true;
 }
