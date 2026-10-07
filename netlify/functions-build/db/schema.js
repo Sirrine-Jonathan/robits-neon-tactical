@@ -96,7 +96,6 @@ exports.notifications = (0, pg_core_1.pgTable)("notifications", {
     message: (0, pg_core_1.text)("message"),
     // JSON string for related data (e.g., { gameId: 123 })
     payload: (0, pg_core_1.text)("payload"),
-    isRead: (0, pg_core_1.boolean)("is_read").default(false).notNull(),
     createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 /**

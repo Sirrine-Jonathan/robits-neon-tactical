@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TEST_SCENARIOS = void 0;
 // src/game/testScenarios.ts
-const types_1 = require("../../types");
+const types_1 = require("../types");
 exports.TEST_SCENARIOS = {
     "conveyor-chain": {
         playerRobot: {
@@ -100,7 +100,7 @@ exports.TEST_SCENARIOS = {
         walls: [],
         coins: [],
     },
-    "conveyor-velocity": {
+    "conveyor-chain-combine": {
         playerRobot: {
             id: "guest-player",
             name: "GUEST_OP",
@@ -114,9 +114,43 @@ exports.TEST_SCENARIOS = {
             skipCommandFlag: false,
         },
         hazards: [
-            { type: "EXPRESS_CONVEYOR", pos: { x: 1, y: 0 }, dir: types_1.Direction.EAST },
-            { type: "CONVEYOR", pos: { x: 3, y: 0 }, dir: types_1.Direction.EAST },
+            { type: "CONVEYOR", pos: { x: 1, y: 0 }, dir: types_1.Direction.EAST },
+            { type: "CONVEYOR", pos: { x: 2, y: 0 }, dir: types_1.Direction.EAST },
         ],
+        walls: [],
+        coins: [],
+    },
+    "magnet-sequence": {
+        playerRobot: {
+            id: "guest-player",
+            name: "GUEST_OP",
+            position: { x: 5, y: 5 },
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
+            coins: 0,
+            currentHp: 100,
+            maxHp: 100,
+            color: "cyan",
+            skipCommandFlag: false,
+        },
+        hazards: [{ type: "MAGNET", pos: { x: 5, y: 7 } }],
+        walls: [],
+        coins: [],
+    },
+    "spawner-check": {
+        playerRobot: {
+            id: "guest-player",
+            name: "GUEST_OP",
+            position: { x: 0, y: 0 },
+            facing: types_1.Direction.SOUTH,
+            team: types_1.Team.PLAYER,
+            coins: 0,
+            currentHp: 100,
+            maxHp: 100,
+            color: "cyan",
+            skipCommandFlag: false,
+        },
+        hazards: [{ type: "COIN_SPAWNER", pos: { x: 0, y: 1 }, interval: 2, spawnOffset: 0 }],
         walls: [],
         coins: [],
     },

@@ -70,15 +70,15 @@ const handler = async (event) => {
     try {
         const db = (0, db_1.getDbClient)();
         const { notificationId } = JSON.parse(event.body || "{}");
-        if (!notificationId) {
-            return {
-                statusCode: 400,
-                body: JSON.stringify({ message: "Notification ID is required." }),
-                headers: { "Content-Type": "application/json" },
-            };
+        if (notificationId) {
+            await db.delete(schema.notifications)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.notifications.id, notificationId), (0, drizzle_orm_1.eq)(schema.notifications.userId, userId)));
         }
-        await db.delete(schema.notifications)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.notifications.id, notificationId), (0, drizzle_orm_1.eq)(schema.notifications.userId, userId)));
+        else {
+            // If no ID provided, dismiss all notifications for the user
+            await db.delete(schema.notifications)
+                .where((0, drizzle_orm_1.eq)(schema.notifications.userId, userId));
+        }
         return {
             statusCode: 200,
             body: JSON.stringify({ message: "Notification dismissed." }),

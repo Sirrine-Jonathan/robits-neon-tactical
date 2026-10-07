@@ -36,7 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
-const types_1 = require("../../types");
+const types_1 = require("../../src/types");
 const gameEngine_1 = require("./gameEngine");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
@@ -103,22 +103,26 @@ const handler = async (event) => {
         // 2. Fetch game details
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
         if (!game) {
+            console.error(`[GET GAME STATE] Game ${gameId} not found.`);
             return {
                 statusCode: 404,
                 body: JSON.stringify({ message: "Game not found." }),
                 headers: { "Content-Type": "application/json" },
             };
         }
-        // 3. Check if user is a participant
-        const gamePlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
-        const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
+        // 3. Check if user is a participant (Direct query for efficiency)
+        const playerRecord = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gamePlayers.userId, userId))).limit(1);
+        const currentUserPlayer = playerRecord[0];
         if (!currentUserPlayer) {
+            console.warn(`[GET GAME STATE] User ${userId} is not a player in Game ${gameId}.`);
             return {
                 statusCode: 403,
                 body: JSON.stringify({ message: "Forbidden. You are not a player in this game." }),
                 headers: { "Content-Type": "application/json" },
             };
         }
+        console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
+        const gamePlayers = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         // --- PROACTIVE EXECUTION CHECK ---
         // Check if the current turn is actually "ready" but hasn't executed yet.
         const currentTurnMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, game.currentTurn)));
@@ -173,6 +177,7 @@ const handler = async (event) => {
         }));
         const battleState = {
             gridSize: gameSettings.gridSize,
+            coinsToWin: gameSettings.coinsToWin || 10,
             turn: types_1.Team.PLAYER, // Always PLAYER in programming phase for the current user
             phase: "PROGRAMMING", // Always start in programming phase when loading
             isThinking: false,

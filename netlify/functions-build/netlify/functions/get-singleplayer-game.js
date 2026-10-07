@@ -38,8 +38,8 @@ const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const boardGenerator_1 = require("../../src/game/boardGenerator");
-const constants_1 = require("../../constants");
-const types_1 = require("../../types");
+const utils_1 = require("../../src/game/utils");
+const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const db_1 = require("./utils/db");
 const handler = async (event) => {
@@ -63,13 +63,66 @@ const handler = async (event) => {
     }
     try {
         const db = (0, db_1.getDbClient)();
+        const isTest = event.queryStringParameters?.test === "true";
+        const checkOnly = event.queryStringParameters?.checkOnly === "true";
+        const forceNew = event.queryStringParameters?.forceNew === "true";
         // Find existing active arcade game
         let game = (await db.select().from(schema.games).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.games.ownerId, userId), (0, drizzle_orm_1.eq)(schema.games.isSingleplayer, true), (0, drizzle_orm_1.eq)(schema.games.status, 'active'))).limit(1))[0];
+        if (forceNew && game) {
+            console.log(`[ARCADE] Force-terminating existing session ${game.gameId} for User ${userId}`);
+            await db.update(schema.games).set({
+                status: 'terminated',
+                updatedAt: new Date()
+            }).where((0, drizzle_orm_1.eq)(schema.games.gameId, game.gameId));
+            game = undefined; // Force creation logic to run
+        }
+        if (checkOnly) {
+            if (!game) {
+                return {
+                    statusCode: 200,
+                    body: JSON.stringify({ exists: false }),
+                    headers: { "Content-Type": "application/json" },
+                };
+            }
+            const players = await db.select().from(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, game.gameId));
+            const botStats = players
+                .filter(p => p.team.startsWith("BOT_"))
+                .map(p => {
+                const state = JSON.parse(p.robotState);
+                return { name: state.name, coins: state.coins };
+            });
+            return {
+                statusCode: 200,
+                body: JSON.stringify({
+                    exists: true,
+                    gameId: game.gameId,
+                    turn: game.currentTurn,
+                    botCount: botStats.length,
+                    botStats
+                }),
+                headers: { "Content-Type": "application/json" },
+            };
+        }
         if (!game) {
             console.log(`[ARCADE] Initializing new session for User ${userId}`);
-            const isTest = event.queryStringParameters?.test === "true";
-            const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
-            const boardSettings = { gridSize: constants_1.GRID_SIZE, walls, coins, hazards, isTest };
+            const botCountParam = event.queryStringParameters?.botCount;
+            const requestedBotCount = botCountParam ? parseInt(botCountParam) : 3;
+            const botCount = Math.min(Math.max(requestedBotCount, 1), 9);
+            const requestedGridSize = Number.parseInt(event.queryStringParameters?.gridSize || "", 10);
+            const gridSize = Number.isFinite(requestedGridSize)
+                ? Math.min(20, Math.max(4, Math.round(requestedGridSize / 2) * 2))
+                : utils_1.GRID_SIZE;
+            const coinsToWinParam = event.queryStringParameters?.coinsToWin;
+            const requestedCoinsToWin = Number.parseInt(coinsToWinParam || "", 10);
+            const coinsToWin = Number.isFinite(requestedCoinsToWin)
+                ? Math.min(50, Math.max(1, requestedCoinsToWin))
+                : utils_1.COINS_TO_WIN;
+            const enabledHazardsParam = event.queryStringParameters?.enabledHazards;
+            const enabledHazards = enabledHazardsParam === undefined
+                ? undefined
+                : enabledHazardsParam.split(",").filter(Boolean);
+            const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest, gridSize, enabledHazards);
+            const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards };
             // Create new game
             const name = (0, nameGenerator_1.generateGameName)(); // or specific arcade name
             const newGame = await db.insert(schema.games).values({
@@ -101,13 +154,14 @@ const handler = async (event) => {
                 team: "PLAYER_1",
                 robotState: JSON.stringify(initialRobotState)
             });
-            // Add 3 AI Bots
-            const botConfigs = [
-                { name: "SIGMA", pos: { x: constants_1.GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: types_1.Direction.SOUTH },
-                { name: "OMEGA", pos: { x: 0, y: constants_1.GRID_SIZE - 1 }, color: "orange", facing: types_1.Direction.NORTH },
-                { name: "DELTA", pos: { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 }, color: "purple", facing: types_1.Direction.NORTH }
-            ];
-            for (let i = 0; i < botConfigs.length; i++) {
+            // Add AI Bots
+            const botStarts = (0, boardGenerator_1.getBotStartPositions)(gridSize);
+            const botConfigs = utils_1.BOT_CONFIGS.map((config, i) => ({
+                ...config,
+                pos: botStarts[i],
+                facing: config.name === "GAMMA" ? types_1.Direction.EAST : (config.name === "ZETA" ? types_1.Direction.WEST : (config.name.match(/SIGMA|ALPHA|ETA/) ? types_1.Direction.SOUTH : types_1.Direction.NORTH))
+            }));
+            for (let i = 0; i < botCount; i++) {
                 const config = botConfigs[i];
                 const botState = {
                     id: `bot-${i}`,

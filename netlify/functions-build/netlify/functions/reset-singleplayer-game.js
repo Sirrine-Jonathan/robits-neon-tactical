@@ -39,7 +39,7 @@ const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
-const types_1 = require("../../types");
+const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const db_1 = require("./utils/db");
 const handler = async (event) => {
