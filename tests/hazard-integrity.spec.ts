@@ -104,7 +104,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     ).toHaveAttribute("data-position", "[5,6]");
   });
 
-  test("should execute conveyor velocity combining correctly", async ({
+  test("should combine movement across standard conveyor chains", async ({
     page,
   }) => {
     await setupScenario(page, "conveyor-velocity");
@@ -119,6 +119,6 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     });
     await expect(
       page.locator('[data-testid="pos-robot-guest-player"]')
-    ).toHaveAttribute("data-position", "[4,0]");
+    ).toHaveAttribute("data-position", "[3,0]");
   });
 });

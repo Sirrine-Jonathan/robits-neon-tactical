@@ -12,13 +12,6 @@ describe("HazardIcon", () => {
     expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
   });
 
-  it("renders an express conveyor belt", () => {
-    const { container } = render(
-      <HazardIcon type="EXPRESS_CONVEYOR" dir={1} pos={{ x: 1, y: 1 }} />
-    );
-    expect(container.querySelector(".text-cyan-400")).toBeTruthy();
-  });
-
   it("renders a coin spawner with turns left", () => {
     const { getByText } = render(
       <HazardIcon

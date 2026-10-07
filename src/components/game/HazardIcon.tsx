@@ -37,14 +37,9 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
 
   switch (type) {
     case "CONVEYOR":
-    case "EXPRESS_CONVEYOR":
-      const isExpress = type === "EXPRESS_CONVEYOR";
-      const iconSize = isExpress ? 10 : 16;
       return (
         <div
-          className={`w-full h-full overflow-hidden flex items-center justify-center ${
-            isExpress ? "text-cyan-400" : "text-emerald-400"
-          }`}
+          className="w-full h-full overflow-hidden flex items-center justify-center text-emerald-400"
           style={{
             transform: `rotate(${dir! * 90}deg)`,
           }}
@@ -59,14 +54,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
           >
             {[...Array(30)].map((_, i) => (
               <div key={i} className="flex gap-1 flex-shrink-0">
-                <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
-                {isExpress && (
-                  <Triangle
-                    size={iconSize}
-                    fill="currentColor"
-                    strokeWidth={1}
-                  />
-                )}
+                <Triangle size={16} fill="currentColor" strokeWidth={1} />
               </div>
             ))}
           </div>

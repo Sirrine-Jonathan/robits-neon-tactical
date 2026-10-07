@@ -113,8 +113,8 @@ export const TEST_SCENARIOS: Record<string, Partial<BattleState>> = {
       skipCommandFlag: false,
     },
     hazards: [
-      { type: "EXPRESS_CONVEYOR", pos: { x: 1, y: 0 }, dir: Direction.EAST },
-      { type: "CONVEYOR", pos: { x: 3, y: 0 }, dir: Direction.EAST },
+      { type: "CONVEYOR", pos: { x: 1, y: 0 }, dir: Direction.EAST },
+      { type: "CONVEYOR", pos: { x: 2, y: 0 }, dir: Direction.EAST },
     ],
     walls: [],
     coins: [],

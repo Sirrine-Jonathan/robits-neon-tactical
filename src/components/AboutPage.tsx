@@ -178,37 +178,6 @@ const AboutPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-cyan-500/50 transition-colors">
-                  <div className="p-3 bg-cyan-900/20 rounded-md text-cyan-400 flex-shrink-0 flex items-center justify-center">
-                    <div className="flex flex-col items-center">
-                      <Triangle size={10} fill="currentColor" />
-                      <Triangle
-                        size={10}
-                        fill="currentColor"
-                        className="-mt-1"
-                      />
-                      <Triangle
-                        size={10}
-                        fill="currentColor"
-                        className="-mt-1"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-cyan-400 uppercase">
-                      Express Conveyor
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Moves 2 tiles. Velocity interaction:
-                    </p>
-                    <ul className="text-[10px] text-slate-500 mt-1 list-disc ml-4 space-y-1 text-left">
-                        <li><strong>Same Direction:</strong> Velocity combines for a total 3-tile slide.</li>
-                        <li><strong>Opposite Direction:</strong> Friction reduces Express push by 1.</li>
-                        <li><strong>Perpendicular:</strong> Express pushes 1 tile, then standard takes over.</li>
-                    </ul>
-                  </div>
-                </div>
-
                 <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-indigo-500/50 transition-colors">
                   <div className="p-3 bg-indigo-900/20 rounded-md text-indigo-500 flex-shrink-0">
                     <Waypoints size={24} />

@@ -229,9 +229,9 @@ export function resolveInstantHazards(
     if (instantHazardsOnTile.length === 0) break; // No instant hazards on current tile, break out
 
     for (const hazard of instantHazardsOnTile) {
-      if (hazard.type === "CONVEYOR" || hazard.type === "EXPRESS_CONVEYOR") {
+      if (hazard.type === "CONVEYOR") {
         const currentDir = hazard.dir!;
-        let distanceToMove = hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1;
+        let distanceToMove = 1;
 
         // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
         const t1Pos = {
@@ -242,15 +242,12 @@ export function resolveInstantHazards(
 
         if (
           t1Hazard &&
-          (t1Hazard.type === "CONVEYOR" || t1Hazard.type === "EXPRESS_CONVEYOR")
+          t1Hazard.type === "CONVEYOR"
         ) {
           if (t1Hazard.dir === currentDir) {
-            distanceToMove = 1 + (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1);
+            distanceToMove = 2;
           } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
-            distanceToMove = Math.max(
-              0,
-              distanceToMove - (t1Hazard.type === "EXPRESS_CONVEYOR" ? 2 : 1)
-            );
+            distanceToMove = 0;
           } else {
             distanceToMove = 1;
             // This logic allows other hazards on the tile to potentially affect the robot.

@@ -80,9 +80,9 @@ export const generateBoardElements = (
             // ROW 9: Magnets (Isolated at y=9)
             hazards.push({ type: "MAGNET", pos: { x: 5, y: 8 } });
 
-            // ROW 8: Express -> Standard Chain (Velocity test)
-            hazards.push({ type: "EXPRESS_CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
-            hazards.push({ type: "CONVEYOR", pos: { x: 2, y: 8 }, dir: Direction.EAST });
+            // ROW 8: Standard Conveyor Chain
+            hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
+            hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 8 }, dir: Direction.EAST });
 
             // ROW 9: Scrambler
             hazards.push({ type: "SCRAMBLER", pos: { x: 1, y: 9 } });
@@ -150,7 +150,6 @@ export const generateBoardElements = (
           spawnOffset: Math.floor(Math.random() * interval) 
       };
     });
-    addHazards("EXPRESS_CONVEYOR", Math.floor(8 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("CONVEYOR", Math.floor(10 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
     addHazards("ROTATOR", Math.floor(8 * hazardCountMultiplier), () => ({ clockwise: Math.random() > 0.5 }));
     addHazards("INSTANT_ROTATOR_CW", Math.floor(4 * hazardCountMultiplier), () => ({}));
@@ -235,7 +234,7 @@ export const generateBoardElements = (
 
         // 3. Hostile Conveyors (pointing AT us)
         const neighborHazard = hazards.find(h => isSamePos(h.pos, neighbor));
-        if (neighborHazard && (neighborHazard.type === "CONVEYOR" || neighborHazard.type === "EXPRESS_CONVEYOR")) {
+        if (neighborHazard?.type === "CONVEYOR") {
              const hazardDir = DIRECTIONS[neighborHazard.dir!];
              if (hazardDir.dx === -dir.dx && hazardDir.dy === -dir.dy) {
                  blockedCount++;
@@ -248,13 +247,13 @@ export const generateBoardElements = (
 
     const hasConveyorLoop = (p: Position) => {
       const hazard = hazards.find(h => isSamePos(h.pos, p));
-      if (!hazard || (hazard.type !== "CONVEYOR" && hazard.type !== "EXPRESS_CONVEYOR")) return false;
+      if (!hazard || hazard.type !== "CONVEYOR") return false;
 
       const dir = DIRECTIONS[hazard.dir!];
       const neighbor = { x: p.x + dir.dx, y: p.y + dir.dy };
 
       const neighborHazard = hazards.find(h => isSamePos(h.pos, neighbor));
-      if (neighborHazard && (neighborHazard.type === "CONVEYOR" || neighborHazard.type === "EXPRESS_CONVEYOR")) {
+      if (neighborHazard?.type === "CONVEYOR") {
           const neighborDir = DIRECTIONS[neighborHazard.dir!];
           if (neighborDir.dx === -dir.dx && neighborDir.dy === -dir.dy) {
               return true;
