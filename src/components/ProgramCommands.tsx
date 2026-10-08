@@ -12,6 +12,7 @@ export function ProgramCommands({
   lockedMoves,
   isMultiplayer,
   isPending,
+  previewResult,
 }) {
   const displayQueue = lockedMoves || commandQueue;
   const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
@@ -47,6 +48,56 @@ export function ProgramCommands({
             </button>
           )}
         </div>
+
+        {previewResult && commandQueue.length > 0 && !isLocked && (
+          <details className="mt-2 rounded border border-cyan-900/50 bg-slate-950/70 p-2 text-[10px]">
+            <summary className="cursor-pointer font-bold uppercase tracking-widest text-cyan-400">
+              Preview planned commands
+            </summary>
+            <p className="mt-2 text-slate-400">
+              Best-effort projection using only your queued commands. Other robots’ actions,
+              multiplayer order, and random hazard outcomes may change this result.
+            </p>
+            <p className="mt-1 text-slate-300">
+              Projected position: [{previewResult.finalState.playerRobot.position.x},
+              {previewResult.finalState.playerRobot.position.y}] · Coins:{" "}
+              {previewResult.finalState.playerRobot.coins}
+            </p>
+            <p className="mt-1 text-slate-400">
+              Coins remaining on board:{" "}
+              {previewResult.finalState.coins.length
+                ? previewResult.finalState.coins
+                    .map((coin: any) => `[${coin.x},${coin.y}]`)
+                    .join(", ")
+                : "none"}
+            </p>
+            <div className="mt-2 space-y-1">
+              {previewResult.snapshots
+                .filter(
+                  (event: any) =>
+                    event.reason !== "INITIAL" &&
+                    (event.activePlayerId === battle.playerRobot.id ||
+                      event.commandType === "SPAWN")
+                )
+                .map((event: any, index: number) => {
+                  const robot = event.robots.find(
+                    (item: any) => item.id === battle.playerRobot.id
+                  );
+                  return (
+                    <div key={`${index}-${event.reason}`} className="text-slate-400">
+                      <span className="text-slate-500">
+                        {event.phase?.replaceAll("_", " ") || "SIMULATION"}:{" "}
+                      </span>
+                      {event.reason}
+                      {robot
+                        ? ` → [${robot.position.x},${robot.position.y}]`
+                        : ""}
+                    </div>
+                  );
+                })}
+            </div>
+          </details>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
           {/* Current Queue */}

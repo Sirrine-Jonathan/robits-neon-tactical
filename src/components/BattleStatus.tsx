@@ -17,7 +17,7 @@ export function BattleStatus({ battle, gameName }) {
               : "text-slate-500"
           }`}
         >
-          PHASE: {battle.phase}
+          PHASE: {battle.phase === "WAITING" ? "WAITING FOR PLAYERS" : battle.phase}
         </div>
       </div>
       {battle.isThinking && (

@@ -47,12 +47,13 @@ export async function executeMultiplayerTurn(
 
   const executionLog: any[] = [];
 
-  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number) => {
+  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number, phase?: string) => {
     const winner = robots.find(r => r.coins >= coinsToWin);
     if (winner) gameStatus = 'completed';
 
     executionLog.push({
       reason,
+      phase: phase || (reason === "INITIAL" ? undefined : "ROBOT_COMMANDS"),
       activePlayerId,
       commandType,
       commandIndex,
@@ -78,7 +79,7 @@ export async function executeMultiplayerTurn(
   // Update spawners at START of execution
   updateSpawners(
     { hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize },
-    (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+    (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase)
   );
 
   // 3. Sequential Execution
@@ -108,7 +109,7 @@ export async function executeMultiplayerTurn(
         const delta = DIRECTIONS[robot.facing];
         processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
             walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
-        }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
+        },         (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, cmdIdx, phase || "ON_MOVE"));
       } else if (cmd.type === CommandType.STAY) {
         pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
       }
@@ -122,13 +123,13 @@ export async function executeMultiplayerTurn(
     // Check magnets after each player's full sequence
     resolveMagnets(
       { walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize },
-      (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+      (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase || "AFTER_ROBOT_SEQUENCE")
     );
   }
 
   // 4. End of Turn Rules
   if (gameStatus !== 'completed') {
-    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
+    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase || "GLOBAL_TURN_END"));
   }
 
   return {

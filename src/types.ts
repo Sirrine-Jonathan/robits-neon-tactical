@@ -79,7 +79,7 @@ export interface BattleState {
   gridSize: number;
   coinsToWin: number;
   turn: Team;
-  phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT";
+  phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT" | "WAITING";
   isThinking: boolean;
   playerRobot: RobotState;
   enemies: RobotState[];
