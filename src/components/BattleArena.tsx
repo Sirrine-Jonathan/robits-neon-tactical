@@ -342,7 +342,7 @@ const BattleArena: React.FC<{
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
-    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true");
+    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
     setCommandQueue([]);
     await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);

@@ -8,6 +8,7 @@ import {
   Team,
   Hazard,
   Direction,
+  TurnSequencingMode,
 } from "../types";
 
 export const GRID_SIZE = 12;
@@ -609,7 +610,8 @@ export interface ExecutionSnapshot {
 export function executeTurn(
   battle: BattleState,
   allMoves: Record<string, Command[]>,
-  isTest: boolean = false
+  isTest: boolean = false,
+  sequencingMode: TurnSequencingMode = battle.turnSequencing || "SEQUENTIAL"
 ): { finalState: BattleState; snapshots: ExecutionSnapshot[] } {
   const snapshots: ExecutionSnapshot[] = [];
 
@@ -652,53 +654,7 @@ export function executeTurn(
     (reason, activeId, type) => pushSnapshot(reason, activeId, type)
   );
 
-  // 2. Execute Robot Commands
-  for (const robot of allRobots) {
-    if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
-
-    const robotMoves = allMoves[robot.id] || [];
-
-    for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
-      const cmd = robotMoves[m];
-      if (!cmd) continue;
-
-      if (robot.skipCommandFlag) {
-        robot.skipCommandFlag = false;
-        pushSnapshot("Skipped", robot.id, "SKIP", m);
-        continue;
-      }
-
-      if (cmd.type === CommandType.TURN_LEFT) {
-        robot.facing = (robot.facing + 3) % 4;
-        pushSnapshot("Turned Left", robot.id, cmd.type, m);
-      } else if (cmd.type === CommandType.TURN_RIGHT) {
-        robot.facing = (robot.facing + 1) % 4;
-        pushSnapshot("Turned Right", robot.id, cmd.type, m);
-      } else if (cmd.type === CommandType.MOVE_FORWARD) {
-        const delta = DIRECTIONS[robot.facing];
-        processRobotMove(
-          robot,
-          { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
-          {
-            walls: battle.walls,
-            hazards: currentHazards,
-            allRobots,
-            coins: currentCoins,
-            isTest,
-            turnCount: battle.turnCount,
-            gridSize: currentGridSize,
-            coinsToWin: currentCoinsToWin,
-          },
-          (reason, activeId, type) => pushSnapshot(reason, activeId, type, m)
-        );
-      } else if (cmd.type === CommandType.STAY) {
-        pushSnapshot("Stayed", robot.id, cmd.type, m);
-      }
-
-      if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
-    }
-
-    // 3. Resolve Magnets after each robot's sequence
+  const resolveRobotMagnets = () =>
     resolveMagnets(
       {
         walls: battle.walls,
@@ -712,6 +668,69 @@ export function executeTurn(
       },
       (reason, activeId, type) => pushSnapshot(reason, activeId, type)
     );
+
+  const executeCommand = (robot: RobotState, cmd: Command, commandIndex: number) => {
+    if (robot.skipCommandFlag) {
+      robot.skipCommandFlag = false;
+      pushSnapshot("Skipped", robot.id, "SKIP", commandIndex);
+      return;
+    }
+
+    if (cmd.type === CommandType.TURN_LEFT) {
+      robot.facing = (robot.facing + 3) % 4;
+      pushSnapshot("Turned Left", robot.id, cmd.type, commandIndex);
+    } else if (cmd.type === CommandType.TURN_RIGHT) {
+      robot.facing = (robot.facing + 1) % 4;
+      pushSnapshot("Turned Right", robot.id, cmd.type, commandIndex);
+    } else if (cmd.type === CommandType.MOVE_FORWARD) {
+      const delta = DIRECTIONS[robot.facing];
+      processRobotMove(
+        robot,
+        { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
+        {
+          walls: battle.walls,
+          hazards: currentHazards,
+          allRobots,
+          coins: currentCoins,
+          isTest,
+          turnCount: battle.turnCount,
+          gridSize: currentGridSize,
+          coinsToWin: currentCoinsToWin,
+        },
+        (reason, activeId, type) => pushSnapshot(reason, activeId, type, commandIndex)
+      );
+    } else if (cmd.type === CommandType.STAY) {
+      pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
+    }
+  };
+
+  // 2. Execute Robot Commands
+  if (sequencingMode === "INTERLEAVED") {
+    for (let commandIndex = 0; commandIndex < PLAYER_MAX_COMMANDS; commandIndex++) {
+      for (const robot of allRobots) {
+        if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+        const cmd = allMoves[robot.id]?.[commandIndex];
+        if (!cmd) continue;
+        executeCommand(robot, cmd, commandIndex);
+        resolveRobotMagnets();
+      }
+      if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+    }
+  } else {
+    for (const robot of allRobots) {
+      if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+      const robotMoves = allMoves[robot.id] || [];
+
+      for (let m = 0; m < PLAYER_MAX_COMMANDS; m++) {
+        const cmd = robotMoves[m];
+        if (!cmd) continue;
+        executeCommand(robot, cmd, m);
+        if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+      }
+
+      // 3. Resolve Magnets after each robot's sequence
+      resolveRobotMagnets();
+    }
   }
 
   // 4. Apply End-of-Turn Rules
