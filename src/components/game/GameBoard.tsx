@@ -158,6 +158,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       isCoin={isCoin}
                       hazardsOnTile={hazardsOnTile}
                       turnCount={battle.turnCount}
+                      turnSequencing={battle.turnSequencing}
                       robotVisualDegrees={robotVisualDegrees}
                       coinEffects={coinEffects}
                       activeTile={activeTile}

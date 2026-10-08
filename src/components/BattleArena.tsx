@@ -25,9 +25,7 @@ import {
   User,
   Cpu,
   Zap,
-  Info,
   Logs,
-  X,
   LogOut,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
@@ -46,6 +44,7 @@ import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
+import Modal from "./common/Modal";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -251,7 +250,7 @@ const BattleArena: React.FC<{
         if (!isReplayingRef.current) {
           const stateToSync = { ...serverBattle };
           if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
-            stateToSync.phase = "ENVIRONMENT" as any;
+            stateToSync.phase = "WAITING";
           }
           setBattle(stateToSync);
         }
@@ -301,6 +300,18 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
+  const previewResult = React.useMemo(
+    () =>
+      commandQueue.length > 0
+        ? simExecuteTurn(
+            battle,
+            { [battle.playerRobot.id]: commandQueue },
+            true
+          )
+        : null,
+    [battle, commandQueue]
+  );
   const addToQueue = (type: CommandType) => {
     if (commandQueue.length < PLAYER_MAX_COMMANDS) {
       setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
@@ -321,7 +332,7 @@ const BattleArena: React.FC<{
         const data = await response.json();
         setCommandQueue([]);
         if (!data.turnExecuted) {
-          startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any })); });
+          startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "WAITING" })); });
         }
       } catch (err: any) {
         startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "PROGRAMMING" })); });
@@ -343,6 +354,18 @@ const BattleArena: React.FC<{
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
     const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    setLocalExecutionHistory((previous) => [
+      ...previous,
+      {
+        turnNumber: battle.turnCount,
+        movesData: [battle.playerRobot, ...battle.enemies].map((robot) => ({
+          playerId: robot.id,
+          name: robot.name,
+          moves: progMoves[robot.id] || [],
+        })),
+        executionLog: snapshots,
+      },
+    ].slice(-10));
     setCommandQueue([]);
     await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);
@@ -489,12 +512,12 @@ const BattleArena: React.FC<{
              <button onClick={() => setShowQuitConfirm(true)} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent /></Accordion>
+          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history} /></Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
+      <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} previewResult={previewResult} />
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
@@ -508,6 +531,16 @@ const BattleArena: React.FC<{
       )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
+      <Modal
+        isOpen={showMobileIntel}
+        onClose={() => setShowMobileIntel(false)}
+        title="Hazard Intel"
+        className="max-w-lg max-h-[85vh]"
+      >
+        <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
+          <HazardIntelContent turnSequencing={battle.turnSequencing} />
+        </div>
+      </Modal>
     </div>
   );
 };

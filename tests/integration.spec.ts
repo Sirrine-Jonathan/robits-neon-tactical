@@ -92,7 +92,8 @@ test.describe("Production Integration Proofs", () => {
   test("Feature: Hazard Manual Content", async ({ page }) => {
       await page.goto("/about");
       await waitForReady(page);
-      await expect(page.getByText(/Standard Conveyor/i)).toBeVisible({ timeout: 15000 });
-      await expect(page.getByText(/moves a robot 1 tile/i)).toBeVisible();
+      await expect(page.getByText(/Execution opening: Checks its schedule/i)).toBeVisible({ timeout: 15000 });
+      await expect(page.getByText(/magnets sweep after each robot's full command sequence/i)).toBeVisible();
+      await expect(page.getByText(/pushers → rotators → scramblers resolve globally in that order/i)).toBeVisible();
   });
 });

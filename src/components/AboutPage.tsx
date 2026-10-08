@@ -2,24 +2,16 @@ import React from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
-  Triangle,
-  RefreshCw,
-  RefreshCcw,
-  MoveRight,
-  Waypoints,
-  Droplets,
   Zap,
-  Shuffle,
-  Magnet,
   Play,
   ArrowUp,
   RotateCcw,
   RotateCw,
   Circle,
   Coins,
-  BrickWall,
 } from "lucide-react";
 import Nav from "./Nav";
+import { HazardIntelContent } from "./HazardIntelContent";
 
 const AboutPage: React.FC = () => {
   return (
@@ -94,14 +86,13 @@ const AboutPage: React.FC = () => {
               <p className="text-slate-400 text-sm md:text-base">
                 Watch the chaos unfold! All robots execute their commands
                 sequentially. If you locked in your moves first, you move first.
-                Magnets activate immediately after each robot completes its moves.
+                Magnets check all robots and may pull robots that have not acted yet. With full turns in order, magnets sweep after each robot's full command sequence; with one command at a time, they sweep after each robot's command.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                After all moves are complete, the arena's hazards activate in a fixed order:
-                Pushers → Rotators → Scramblers → Spawners.
+                At execution opening, spawners check their schedule and may spawn or automatically collect a coin. After command execution and magnet sweeps, pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
               </p>
             </div>
           </div>
@@ -113,179 +104,7 @@ const AboutPage: React.FC = () => {
             <Zap className="text-orange-500 flex-shrink-0" size={28} />
             HAZARD DATABASE
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div className="lg:col-span-2 space-y-4">
-              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
-                STATIC ELEMENTS
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-slate-600/50 transition-colors">
-                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-500 flex-shrink-0">
-                    <BrickWall size={24} />
-                    </div>
-                    <div>
-                    <h4 className="text-base md:text-lg font-bold text-slate-400 uppercase">
-                        Reinforced Wall
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                        Impenetrable structure. Completely blocks all robot movement.
-                    </p>
-                    </div>
-                </div>
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-slate-600/50 transition-colors">
-                    <div className="p-3 bg-slate-800/20 rounded-md text-slate-600 flex-shrink-0">
-                    <Coins size={24} />
-                    </div>
-                    <div>
-                    <h4 className="text-base md:text-lg font-bold text-yellow-600 uppercase">
-                        Credit Spawner
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                        Generates a new coin every few turns. If a robot is on the spawner at spawn time, it collects the coin and the spawner pauses until the tile is clear.
-                    </p>
-                    </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-4">
-              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
-                INSTANT HAZARDS
-              </h3>
-              <p className="text-xs md:text-sm text-slate-400">
-                These hazards execute immediately when a robot moves onto their
-                tile.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-emerald-500/50 transition-colors">
-                  <div className="p-3 bg-emerald-900/20 rounded-md text-emerald-400 flex-shrink-0 flex items-center justify-center">
-                    <div className="flex flex-col items-center">
-                      <Triangle size={12} fill="currentColor" />
-                      <Triangle
-                        size={12}
-                        fill="currentColor"
-                        className="-mt-1"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-emerald-400 uppercase">
-                      Standard Conveyor
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Instantly moves a robot 1 tile in the indicated direction.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-indigo-500/50 transition-colors">
-                  <div className="p-3 bg-indigo-900/20 rounded-md text-indigo-500 flex-shrink-0">
-                    <Waypoints size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-indigo-500 uppercase">
-                      Warp Node
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Teleports a robot instantly to its linked partner warp
-                      node.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-blue-400/50 transition-colors">
-                  <div className="p-3 bg-blue-900/20 rounded-md text-blue-400 flex-shrink-0">
-                    <Droplets size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-blue-400 uppercase">
-                      Oil Slick
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Robots maintain their momentum, sliding 1 extra tile in their facing direction.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-yellow-300/50 transition-colors">
-                  <div className="p-3 bg-yellow-900/20 rounded-md text-yellow-300 flex-shrink-0">
-                    <Zap size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-yellow-300 uppercase">
-                      System Shock
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Fries circuits, forcing the robot to skip its very next command.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-4">
-              <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
-                END-OF-TURN HAZARDS
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-rose-500/50 transition-colors">
-                  <div className="p-3 bg-rose-900/20 rounded-md text-rose-500 flex-shrink-0">
-                    <MoveRight size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-rose-500 uppercase">
-                      1. Pusher
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Shoves any robot standing on it one tile in the indicated direction.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-fuchsia-500/50 transition-colors">
-                  <div className="p-3 bg-fuchsia-900/20 rounded-md text-fuchsia-500 flex-shrink-0">
-                    <RefreshCw size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-fuchsia-500 uppercase">
-                      2. Rotator
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Re-orients the robot 90 degrees Clockwise or Counter-Clockwise.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-orange-400/50 transition-colors">
-                  <div className="p-3 bg-orange-900/20 rounded-md text-orange-400 flex-shrink-0">
-                    <Shuffle size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-orange-400 uppercase">
-                      3. Scrambler
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Randomizes the robot's facing direction.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 bg-slate-950/50 p-4 rounded-lg border border-slate-800 hover:border-purple-400/50 transition-colors">
-                  <div className="p-3 bg-purple-900/20 rounded-md text-purple-400 flex-shrink-0">
-                    <Magnet size={24} />
-                  </div>
-                  <div>
-                    <h4 className="text-base md:text-lg font-bold text-purple-400 uppercase">
-                      4. Magnet
-                    </h4>
-                    <p className="text-xs md:text-sm text-slate-400 mt-1">
-                      Pulls all adjacent robots (including diagonals) onto the magnet tile.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <HazardIntelContent />
         </section>
 
         {/* Footer / Back Button */}

@@ -10,7 +10,7 @@ import {
 import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
-import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners } from "../../src/game/rules";
+import { processRobotMove, applyEndOfTurnRules, resolveMagnets, updateSpawners, ExecutionPhase } from "../../src/game/rules";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -47,12 +47,13 @@ export async function executeMultiplayerTurn(
 
   const executionLog: any[] = [];
 
-  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number) => {
+  const pushSnapshot = (reason: string, activePlayerId?: string, commandType?: string, commandIndex?: number, phase?: string) => {
     const winner = robots.find(r => r.coins >= coinsToWin);
     if (winner) gameStatus = 'completed';
 
     executionLog.push({
       reason,
+      phase: phase || (reason === "INITIAL" ? undefined : "ROBOT_COMMANDS"),
       activePlayerId,
       commandType,
       commandIndex,
@@ -78,7 +79,7 @@ export async function executeMultiplayerTurn(
   // Update spawners at START of execution
   updateSpawners(
     { hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize },
-    (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+    (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase)
   );
 
   const executePlayerCommand = (moveData: any, cmdIdx: number) => {
@@ -101,7 +102,8 @@ export async function executeMultiplayerTurn(
       const delta = DIRECTIONS[robot.facing];
       processRobotMove(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
           walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
-      }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
+      }, (reason, activeId, type, phase) =>
+        pushSnapshot(reason, activeId, type, cmdIdx, phase || "ON_MOVE"));
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
     }
@@ -109,9 +111,11 @@ export async function executeMultiplayerTurn(
     if (robot.coins >= coinsToWin) gameStatus = 'completed';
   };
 
-  const resolvePlayerMagnets = () => resolveMagnets(
+  const resolvePlayerMagnets = (phase: ExecutionPhase) => resolveMagnets(
     { walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize },
-    (reason, activeId, type) => pushSnapshot(reason, activeId, type)
+    (reason, activeId, type, eventPhase) =>
+      pushSnapshot(reason, activeId, type, undefined, eventPhase || phase),
+    phase
   );
 
   // 3. Execute commands in the selected turn order
@@ -126,7 +130,7 @@ export async function executeMultiplayerTurn(
         if (gameStatus === 'completed') break;
         if (!moves[cmdIdx]) continue;
         executePlayerCommand(moveData, cmdIdx);
-        resolvePlayerMagnets();
+        resolvePlayerMagnets("AFTER_ROBOT_COMMAND");
       }
     }
   } else {
@@ -138,13 +142,13 @@ export async function executeMultiplayerTurn(
         if (gameStatus === 'completed') break;
       }
       // Check magnets after each player's full sequence
-      resolvePlayerMagnets();
+      resolvePlayerMagnets("AFTER_ROBOT_SEQUENCE");
     }
   }
 
   // 4. End of Turn Rules
   if (gameStatus !== 'completed') {
-    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
+    applyEndOfTurnRules(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase || "GLOBAL_TURN_END"));
   }
 
   return {

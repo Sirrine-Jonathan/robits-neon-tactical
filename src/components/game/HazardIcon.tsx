@@ -65,31 +65,51 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
       const nextSpawnTurn = extra?.nextSpawnTurn;
       const waitingForClear = extra?.waitingForClear;
 
-      let turnsLeft;
-      if (waitingForClear) {
-        turnsLeft = interval;
-      } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
-        turnsLeft = Math.max(0, nextSpawnTurn - turnCount);
-      } else if (interval && turnCount !== undefined) {
-        const offset = extra?.spawnOffset || 0;
-        turnsLeft = 1 + offset;
-      }
+      const scheduledTurn =
+        nextSpawnTurn !== undefined && turnCount !== undefined
+          ? nextSpawnTurn
+          : interval && turnCount !== undefined
+            ? turnCount + 1 + (extra?.spawnOffset || 0)
+            : undefined;
+      const isDueNextExecution =
+        scheduledTurn !== undefined &&
+        turnCount !== undefined &&
+        scheduledTurn <= turnCount + 1;
+      const label = waitingForClear
+        ? "CLEAR"
+        : isDueNextExecution
+          ? "NOW"
+          : scheduledTurn !== undefined
+            ? `T${scheduledTurn}`
+            : undefined;
+      const scheduleDescription = waitingForClear
+        ? "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
+        : scheduledTurn !== undefined
+          ? `Next coin is scheduled at execution opening for turn ${scheduledTurn}${
+              isDueNextExecution ? " (next execution)" : ""
+            }. A robot occupying this tile when the coin is due collects it automatically.`
+          : "Coin spawner schedule unavailable.";
 
       return (
-        <div className="flex items-center justify-center relative w-full h-full">
+        <div
+          className="flex items-center justify-center relative w-full h-full"
+          title={scheduleDescription}
+          aria-label={scheduleDescription}
+        >
           <Circle
             size="75%"
             className={
               waitingForClear ? "text-red-500/50" : "text-yellow-600/50"
             }
           />
-          {!hasCoin && interval !== undefined && turnsLeft !== undefined && (
+          {!hasCoin && interval !== undefined && label !== undefined && (
             <span
+              aria-hidden="true"
               className={`absolute text-[10px] md:text-xs font-bold ${
                 waitingForClear ? "text-red-500" : "text-yellow-500"
               }`}
             >
-              {waitingForClear ? "wait" : turnsLeft}
+              {label}
             </span>
           )}
         </div>

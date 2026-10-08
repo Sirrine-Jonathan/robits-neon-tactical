@@ -134,6 +134,9 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         <option value="SEQUENTIAL">Full turns in order</option>
                         <option value="INTERLEAVED">One command at a time</option>
                     </select>
+                    <span className="block text-[9px] text-slate-500">
+                        Magnet sweeps occur after each full robot sequence in full-turn mode, or after each robot command in one-command-at-a-time mode.
+                    </span>
                 </label>
 
                 {/* Hazard Toggles */}

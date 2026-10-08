@@ -1,5 +1,6 @@
-import { RobotState, Position, Hazard } from "../types";
+import { RobotState, Position, Hazard, TurnSequencingMode } from "../types";
 import { GRID_SIZE } from "../game/utils";
+import { getHazardInfo } from "../game/hazardInfo";
 
 export const getRobotSymbol = (robot: RobotState) => {
   const name = robot.name.toUpperCase();
@@ -33,37 +34,28 @@ export const getTileDescription = (
   pos: Position,
   isWall: boolean,
   isCoin: boolean,
-  hazard?: Hazard
+  hazard?: Hazard,
+  turnSequencing?: TurnSequencingMode,
+  turnCount?: number
 ) => {
   if (isWall) return "WALL: Blocks movement.";
   if (hazard) {
-    switch (hazard.type) {
-      case "COIN_SPAWNER":
-        return `SPAWNER: Spawns coin every ${hazard.interval} turns.`;
-      case "CONVEYOR":
-        return "CONVEYOR: Moves 1 tile when occupied.";
-      case "ROTATOR":
-      case "ROTATOR_CW":
-      case "ROTATOR_CCW":
-        return "ROTATOR: Re-orients robot.";
-      case "INSTANT_ROTATOR_CW":
-      case "INSTANT_ROTATOR_CCW":
-        return "INSTANT ROTATOR: Re-orients immediately on contact.";
-      case "PUSHER":
-        return "PUSHER: Displacement at turn end.";
-      case "WARP":
-        return "WARP: Teleport.";
-      case "SLICK":
-        return "OIL SLICK: Slide on contact.";
-      case "SCRAMBLER":
-        return "SCRAMBLER: Randomizes robot facing.";
-      case "SHOCK":
-        return "SHOCK: Skips next command.";
-      case "MAGNET":
-        return "MAGNET: Pulls adjacent robots.";
-      default:
-        return "HAZARD: Be careful.";
+    const info = getHazardInfo(hazard.type, turnSequencing);
+    if (hazard.type === "COIN_SPAWNER") {
+      const nextSpawnTurn =
+        hazard.nextSpawnTurn ??
+        (turnCount !== undefined && hazard.interval
+          ? turnCount + 1 + (hazard.spawnOffset || 0)
+          : undefined);
+      return `CREDIT SPAWNER (${info.timing}): ${
+        hazard.waitingForClear
+          ? "Waiting for this tile to clear; its spawn interval restarts when empty."
+          : `Checks every ${hazard.interval} turns. Next scheduled spawn: ${
+              nextSpawnTurn === undefined ? "not yet scheduled" : `turn ${nextSpawnTurn}`
+            }.`
+      } If occupied when due, the robot collects the coin automatically.`;
     }
+    return `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;
   }
   if (isCoin) return "COIN: Collect for points.";
   return "CLEAR: Safe to move.";
