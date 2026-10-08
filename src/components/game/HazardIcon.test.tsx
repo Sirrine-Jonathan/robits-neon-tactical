@@ -12,15 +12,38 @@ describe("HazardIcon", () => {
     expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
   });
 
-  it("renders a coin spawner with turns left", () => {
-    const { getByText } = render(
+  it("shows the next scheduled spawn turn and explains occupancy", () => {
+    const { getByText, container } = render(
       <HazardIcon
         type="COIN_SPAWNER"
         extra={{ interval: 5, nextSpawnTurn: 10 }}
         turnCount={7}
       />
     );
-    expect(getByText("3")).toBeTruthy();
+    expect(getByText("T10")).toBeTruthy();
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("turn 10")
+    );
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("collects it automatically")
+    );
+  });
+
+  it("shows when a spawner is waiting for its tile to clear", () => {
+    const { getByText, container } = render(
+      <HazardIcon
+        type="COIN_SPAWNER"
+        extra={{ interval: 5, waitingForClear: true }}
+        turnCount={7}
+      />
+    );
+    expect(getByText("CLEAR")).toBeTruthy();
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("Waiting for this tile to clear")
+    );
   });
 
   it("renders a rotator", () => {

@@ -33,8 +33,16 @@ export function Log({ battle, executionLog, history }: LogProps) {
         {history && history.length > 0 ? (
           history
             .filter((h, index, self) => index === self.findIndex((t) => t.turnNumber === h.turnNumber))
-            .map((turn) => (
-            <div key={turn.turnNumber} className="space-y-1">
+          .map((turn) => {
+            const events =
+              turn.executionLog
+                ?.map((event: any, index: number) => ({
+                  event,
+                  previous: turn.executionLog[index - 1],
+                }))
+                .filter(({ event }: any) => event.reason !== "INITIAL") || [];
+            return (
+          <div key={turn.turnNumber} className="space-y-1">
               <div className="text-[10px] font-black text-cyan-400/70 border-b border-slate-800/30 pb-0.5 uppercase tracking-tighter">
                 Turn {turn.turnNumber}
               </div>
@@ -46,24 +54,42 @@ export function Log({ battle, executionLog, history }: LogProps) {
                     </span>
                 </div>
               ))}
-              {turn.executionLog?.some((event: any) => event.reason !== "INITIAL") && (
+              {events.length > 0 && (
                 <div className="mt-2 space-y-1 border-t border-slate-800/50 pt-1">
                   <div className="text-[9px] font-bold text-fuchsia-400 uppercase tracking-wider">
                     Resolution events
                   </div>
-                  {turn.executionLog
-                    .filter((event: any) => event.reason !== "INITIAL")
-                    .map((event: any, index: number) => {
+                  {events.map(({ event, previous }: any, index: number) => {
                       const robot = event.robots?.find(
                         (r: any) => r.id === event.activePlayerId
                       );
+                      const previousRobot = previous?.robots?.find(
+                        (r: any) => r.id === event.activePlayerId
+                      );
+                      const moved =
+                        robot &&
+                        previousRobot &&
+                        (robot.position.x !== previousRobot.position.x ||
+                          robot.position.y !== previousRobot.position.y);
+                      const facingChanged =
+                        robot &&
+                        previousRobot &&
+                        robot.facing !== previousRobot.facing;
+                      const direction = (facing: number) =>
+                        ["North", "East", "South", "West"][facing] ?? "Unknown";
                       const phase =
                         phaseNames[event.phase] ||
                         (event.commandType === "SPAWN"
                           ? phaseNames.EXECUTION_OPENING
                           : event.commandType === "MAGNET"
                             ? phaseNames.AFTER_ROBOT_SEQUENCE
-                            : ["PUSHER", "SCRAMBLER"].includes(event.commandType)
+                            : event.reason?.startsWith("Environment:")
+                              ? phaseNames.GLOBAL_TURN_END
+                              : ["CONVEYOR", "SLICK", "WARP", "SHOCK"].includes(
+                                    event.commandType
+                                  ) || event.reason?.startsWith("Instant Rotate")
+                                ? phaseNames.ON_MOVE
+                                : ["PUSHER", "SCRAMBLER"].includes(event.commandType)
                               ? phaseNames.GLOBAL_TURN_END
                               : "Simulation");
                       const coinLocations =
@@ -72,6 +98,14 @@ export function Log({ battle, executionLog, history }: LogProps) {
                               .map((coin: any) => `[${coin.x},${coin.y}]`)
                               .join(", ")}.`
                           : "";
+                      const stateChange = robot
+                        ? moved
+                          ? ` · [${previousRobot.position.x},${previousRobot.position.y}] → [${robot.position.x},${robot.position.y}]`
+                          : ` · at [${robot.position.x},${robot.position.y}]`
+                        : "";
+                      const facingChange = facingChanged
+                        ? ` · facing ${direction(previousRobot.facing)} → ${direction(robot.facing)}`
+                        : "";
                       return (
                         <div
                           key={`${index}-${event.reason}`}
@@ -81,7 +115,8 @@ export function Log({ battle, executionLog, history }: LogProps) {
                           <span className="text-slate-300">
                             {robot ? `${robot.name}: ` : ""}
                             {event.reason}
-                            {robot ? ` → [${robot.position.x},${robot.position.y}]` : ""}
+                            {stateChange}
+                            {facingChange}
                             {coinLocations}
                           </span>
                         </div>
@@ -90,7 +125,8 @@ export function Log({ battle, executionLog, history }: LogProps) {
                 </div>
               )}
             </div>
-          ))
+              );
+            })
         ) : (
           <div className="text-[10px] text-slate-600 italic">
             Waiting for tactical data...

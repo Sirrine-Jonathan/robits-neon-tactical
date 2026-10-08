@@ -40,4 +40,15 @@ describe('BattleStatus', () => {
 
     expect(screen.getByText(/Bots Syncing.../)).toBeTruthy();
   });
+
+  it('labels multiplayer submission wait distinctly from hazard resolution', () => {
+    render(
+      <BattleStatus
+        battle={{ turnCount: 2, phase: 'WAITING', isThinking: false } as any}
+        gameName={null}
+      />
+    );
+
+    expect(screen.getByText(/PHASE: WAITING FOR PLAYERS/)).toBeTruthy();
+  });
 });

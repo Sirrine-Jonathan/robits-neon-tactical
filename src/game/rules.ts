@@ -438,6 +438,8 @@ export function applyEndOfTurnRules(
     turnCount: number;
     coins: Position[];
     isTest?: boolean;
+    gridSize?: number;
+    coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback
 ) {
@@ -553,6 +555,8 @@ export function updateSpawners(
     robots: RobotState[];
     coins: Position[];
     turnCount: number;
+    gridSize?: number;
+    coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback
 ) {

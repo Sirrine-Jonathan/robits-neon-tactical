@@ -19,7 +19,11 @@ export function ProgramCommands({
 
   // On mobile, we hide the planning panel during execution to give more room for the board animations
   // We also hide it when isPending is true to start the animation immediately
-  const isExecuting = battle.phase === "EXECUTION" || battle.phase === "ENVIRONMENT" || isPending;
+  const isExecuting =
+    battle.phase === "EXECUTION" ||
+    battle.phase === "ENVIRONMENT" ||
+    battle.phase === "WAITING" ||
+    isPending;
 
   return (
     <div 
