@@ -5,7 +5,7 @@ import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } fr
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[] }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -27,11 +27,12 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [coinsToWin, setCoinsToWin] = useState(10);
     const [maxPlayers, setMaxPlayers] = useState(4);
     const [enabledHazards, setEnabledHazards] = useState<string[]>(HAZARD_OPTIONS.map(h => h.id));
+    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
     const [showHazards, setShowHazards] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing });
         onClose();
     };
 
@@ -121,6 +122,19 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         <span>Chaos (10)</span>
                     </div>
                 </div>
+
+                <label className="block space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Turn Sequencing</span>
+                    <select
+                        aria-label="Turn sequencing"
+                        value={turnSequencing}
+                        onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
+                        className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
+                    >
+                        <option value="SEQUENTIAL">Full turns in order</option>
+                        <option value="INTERLEAVED">One command at a time</option>
+                    </select>
+                </label>
 
                 {/* Hazard Toggles */}
                 <div className="space-y-4">

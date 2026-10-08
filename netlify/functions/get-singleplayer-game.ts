@@ -103,9 +103,10 @@ export const handler: Handler = async (event) => {
         const enabledHazards = enabledHazardsParam === undefined
             ? undefined
             : enabledHazardsParam.split(",").filter(Boolean);
+        const turnSequencing = event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL";
 
         const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards };
+        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name

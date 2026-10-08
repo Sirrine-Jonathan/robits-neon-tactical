@@ -37,6 +37,9 @@ describe("Arcade initialization settings", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Coins required to win" }), {
       target: { value: "17" },
     });
+    fireEvent.change(screen.getByRole("combobox", { name: "Turn sequencing" }), {
+      target: { value: "INTERLEAVED" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Hazard Protocols/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Conveyors" }));
     fireEvent.click(screen.getByRole("button", { name: "INITIALIZE ARCADE MODE" }));
@@ -46,6 +49,7 @@ describe("Arcade initialization settings", () => {
     expect(params.get("botCount")).toBe("3");
     expect(params.get("gridSize")).toBe("8");
     expect(params.get("coinsToWin")).toBe("17");
+    expect(params.get("turnSequencing")).toBe("INTERLEAVED");
     expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
   });
 });

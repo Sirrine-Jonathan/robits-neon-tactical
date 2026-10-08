@@ -48,7 +48,7 @@ const Lobby: React.FC = () => {
     fetchGames();
   }, []);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[] }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
@@ -56,6 +56,7 @@ const Lobby: React.FC = () => {
       const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin");
       const maxPlayers = settings?.maxPlayers;
       const enabledHazards = settings?.enabledHazards;
+      const turnSequencing = settings?.turnSequencing;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -63,6 +64,7 @@ const Lobby: React.FC = () => {
       if (coinsToWin) params.append("coinsToWin", coinsToWin.toString());
       if (maxPlayers) params.append("maxPlayers", maxPlayers.toString());
       if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
+      if (turnSequencing) params.append("turnSequencing", turnSequencing);
       
       if (params.toString()) {
           url += `?${params.toString()}`;
