@@ -40,6 +40,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
 
   return (
     <div
+      data-testid={`tile-${x}-${y}`}
       onClick={() => onTileClick(pos)}
       className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
     >

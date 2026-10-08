@@ -40,6 +40,18 @@ test.describe("Hazard and coin UX", () => {
     await expect(page.getByText(/Collected Coin/)).toBeVisible();
   });
 
+  test("shows the spawner schedule and automatic-collection rule on its tile", async ({
+    page,
+  }) => {
+    await setupScenario(page, "spawner-check");
+    await page.getByTestId("tile-0-1").click();
+
+    const tooltip = page.locator(".absolute.z-50");
+    await expect(tooltip).toContainText("CREDIT SPAWNER (Execution opening)");
+    await expect(tooltip).toContainText("Next scheduled spawn: turn 2");
+    await expect(tooltip).toContainText("collects the coin automatically");
+  });
+
   for (const sequencing of ["SEQUENTIAL", "INTERLEAVED"] as const) {
     test(`explains a magnet pull in ${sequencing} mode`, async ({ page }) => {
       await page.addInitScript(() =>
