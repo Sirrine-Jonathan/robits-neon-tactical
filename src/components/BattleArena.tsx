@@ -300,6 +300,7 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   const previewResult = React.useMemo(
     () =>
       commandQueue.length > 0
@@ -353,6 +354,18 @@ const BattleArena: React.FC<{
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
     const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    setLocalExecutionHistory((previous) => [
+      ...previous,
+      {
+        turnNumber: battle.turnCount,
+        movesData: [battle.playerRobot, ...battle.enemies].map((robot) => ({
+          playerId: robot.id,
+          name: robot.name,
+          moves: progMoves[robot.id] || [],
+        })),
+        executionLog: snapshots,
+      },
+    ].slice(-10));
     setCommandQueue([]);
     await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);
@@ -501,7 +514,7 @@ const BattleArena: React.FC<{
           </div>
           <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history} /></Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
       <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} previewResult={previewResult} />

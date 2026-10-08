@@ -10,6 +10,31 @@ import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState } from '../types';
 import { pushToDataLayer } from '../utils/gtm';
 
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: any }
+> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, error };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="text-red-500 bg-white p-4">
+          CRASH: {this.state.error?.message} {JSON.stringify(this.state.error?.stack)}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -159,22 +184,6 @@ const GameArena: React.FC = () => {
     }
     navigate('/');
   };
-
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: any}> {
-  constructor(props: any) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-  static getDerivedStateFromError(error: any) {
-    return { hasError: true, error };
-  }
-  render() {
-    if (this.state.hasError) {
-      return <div className="text-red-500 bg-white p-4">CRASH: {this.state.error?.message} {JSON.stringify(this.state.error?.stack)}</div>;
-    }
-    return this.props.children;
-  }
-}
 
   // --- 3. Render Priority ---
   // If we have a scenario, render it IMMEDIATELY and skip all other logic
