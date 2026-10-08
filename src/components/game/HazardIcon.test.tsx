@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { HazardIcon } from "./HazardIcon";
+import HazardIcon from "../HazardIcon";
 import React from "react";
 
 describe("HazardIcon", () => {
@@ -22,18 +22,29 @@ describe("HazardIcon", () => {
   it("renders a coin spawner with turns left", () => {
     const { getByText } = render(
       <HazardIcon
-        type="COIN_SPAWNER"
-        extra={{ interval: 5, nextSpawnTurn: 10 }}
+        hazard={{
+          type: "COIN_SPAWNER",
+          pos: { x: 0, y: 0 },
+          interval: 5,
+          nextSpawnTurn: 10,
+        }}
         turnCount={7}
       />
     );
     expect(getByText("3")).toBeTruthy();
   });
 
-  it("renders a rotator", () => {
-    const { container } = render(<HazardIcon type="ROTATOR" />);
-    // RefreshCw is the default for ROTATOR
-    expect(container.querySelector("svg")).toBeTruthy();
+  it("renders a counterclockwise legacy rotator from the hazard", () => {
+    const { container } = render(
+      <HazardIcon
+        hazard={{
+          type: "ROTATOR",
+          pos: { x: 0, y: 0 },
+          clockwise: false,
+        }}
+      />
+    );
+    expect(container.querySelector("svg.lucide-refresh-ccw")).toBeTruthy();
   });
 
   it("renders a pusher with rotation", () => {

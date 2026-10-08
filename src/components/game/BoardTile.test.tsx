@@ -45,6 +45,19 @@ describe("BoardTile", () => {
     expect(container.querySelector(".text-yellow-400")).toBeTruthy();
   });
 
+  it("renders hazards with the shared hazard icon", () => {
+    const { container } = render(
+      <BoardTile
+        {...defaultProps}
+        hazardsOnTile={[
+          { type: "CONVEYOR", dir: Direction.NORTH, pos: { x: 0, y: 0 } },
+        ]}
+      />
+    );
+    expect(container.querySelector(".text-emerald-400")).toBeTruthy();
+    expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
+  });
+
   it("renders the player robot", () => {
     const { getByTestId } = render(
       <BoardTile {...defaultProps} isPlayer={true} />

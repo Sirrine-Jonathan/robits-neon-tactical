@@ -1,44 +1,49 @@
 import React from "react";
 import {
-  Waypoints,
-  MoveRight,
+  Triangle,
+  Circle,
   RefreshCw,
   RefreshCcw,
-  Triangle,
-  Zap,
+  MoveRight,
+  Waypoints,
   Droplets,
-  Circle,
   Shuffle,
+  Zap,
   Magnet,
 } from "lucide-react";
-import { Hazard, Direction, Position } from "../../types";
+import { Hazard, Direction, Position } from "../types";
 
 interface HazardIconProps {
-  type: Hazard["type"];
+  type?: Hazard["type"];
+  hazard?: Hazard;
   dir?: Direction;
-  extra?: any;
   turnCount?: number;
   hasCoin?: boolean;
   isOccupied?: boolean;
   pos?: Position;
+  size?: string | number;
 }
 
-export const HazardIcon: React.FC<HazardIconProps> = ({
+const HazardIcon: React.FC<HazardIconProps> = ({
   type,
+  hazard,
   dir,
-  extra,
   turnCount,
   hasCoin,
   isOccupied,
   pos,
+  size = "60%",
 }) => {
-  const size = "60%";
   const stableRandom = pos ? ((pos.x * 7 + pos.y * 13) % 40) / 10 : 0; // Stable 0-4s delay based on coordinates
 
-  switch (type) {
+  // Use hazard properties if available, otherwise fallback to props
+  const effectiveDir = hazard?.dir ?? dir;
+  const effectiveType = hazard?.type ?? type;
+
+  switch (effectiveType) {
     case "CONVEYOR":
     case "EXPRESS_CONVEYOR":
-      const isExpress = type === "EXPRESS_CONVEYOR";
+      const isExpress = effectiveType === "EXPRESS_CONVEYOR";
       const iconSize = isExpress ? 10 : 16;
       return (
         <div
@@ -46,7 +51,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
             isExpress ? "text-cyan-400" : "text-emerald-400"
           }`}
           style={{
-            transform: `rotate(${dir! * 90}deg)`,
+            transform: `rotate(${effectiveDir! * 90}deg)`,
           }}
         >
           <div
@@ -72,10 +77,11 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
           </div>
         </div>
       );
+
     case "COIN_SPAWNER":
-      const interval = extra?.interval;
-      const nextSpawnTurn = extra?.nextSpawnTurn;
-      const waitingForClear = extra?.waitingForClear;
+      const interval = hazard?.interval;
+      const nextSpawnTurn = hazard?.nextSpawnTurn;
+      const waitingForClear = hazard?.waitingForClear;
 
       let turnsLeft;
       if (waitingForClear) {
@@ -83,7 +89,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
       } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
         turnsLeft = Math.max(0, nextSpawnTurn - turnCount);
       } else if (interval && turnCount !== undefined) {
-        const offset = extra?.spawnOffset || 0;
+        const offset = hazard?.spawnOffset || 0;
         turnsLeft = 1 + offset;
       }
 
@@ -106,13 +112,16 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
           )}
         </div>
       );
+
     case "ROTATOR":
     case "ROTATOR_CW":
-      if (type === "ROTATOR" && extra?.clockwise === false)
+      if (effectiveType === "ROTATOR" && hazard?.clockwise === false)
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       return <RefreshCw size={size} className="text-fuchsia-500" />;
+
     case "ROTATOR_CCW":
       return <RefreshCcw size={size} className="text-fuchsia-500" />;
+
     case "INSTANT_ROTATOR_CW":
       return (
         <RefreshCw
@@ -122,6 +131,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
           }`}
         />
       );
+
     case "INSTANT_ROTATOR_CCW":
       return (
         <RefreshCcw
@@ -131,25 +141,34 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
           }`}
         />
       );
+
     case "PUSHER":
       return (
         <MoveRight
           size={size}
           className="text-rose-500"
-          style={{ transform: `rotate(${dir! * 90 - 90}deg)` }}
+          style={{ transform: `rotate(${effectiveDir! * 90 - 90}deg)` }}
         />
       );
+
     case "WARP":
       return <Waypoints size={size} className="text-indigo-500" />;
+
     case "SLICK":
       return <Droplets size={size} className="text-blue-400" />;
+
     case "SCRAMBLER":
       return <Shuffle size={size} className="text-orange-400" />;
+
     case "SHOCK":
       return <Zap size={size} className="text-yellow-300" />;
+
     case "MAGNET":
       return <Magnet size={size} className="text-purple-400" />;
+
     default:
       return null;
   }
 };
+
+export default HazardIcon;

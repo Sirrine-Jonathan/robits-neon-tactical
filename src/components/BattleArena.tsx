@@ -363,7 +363,7 @@ const BattleArena: React.FC<{
       <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
-          
+
           {/* Mobile Replay Controls */}
           {isReplaying && (
             <div className="lg:hidden flex items-center justify-between bg-slate-900/80 p-2 rounded border border-slate-800 backdrop-blur-sm mx-2">
@@ -437,7 +437,7 @@ const BattleArena: React.FC<{
                   <Zap size={16} className="text-cyan-400" />
                   <h3 className="text-xs font-black text-white uppercase tracking-tighter">Playback Control</h3>
                </div>
-               
+
                {!isAlwaysSkip && (
                   <button
                     onClick={() => {

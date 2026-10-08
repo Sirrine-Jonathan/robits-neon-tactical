@@ -4,6 +4,9 @@ on:
     - cron: '0 12 * * *' # Every day at noon UTC
   workflow_dispatch: # Allows manual trigger
 
+permissions:
+  contents: read
+
 jobs:
   verify-production:
     timeout-minutes: 60
