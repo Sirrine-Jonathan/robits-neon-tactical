@@ -53,6 +53,7 @@ const GameArena: React.FC = () => {
     return {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
+        turnSequencing: queryParams.get("turnSequencing") === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -88,6 +89,7 @@ const GameArena: React.FC = () => {
                     const coinsToWinParam = queryParams.get("coinsToWin");
                     const gridSizeParam = queryParams.get("gridSize");
                     const enabledHazardsParam = queryParams.get("enabledHazards");
+                    const turnSequencing = queryParams.get("turnSequencing");
                     const forceNew = queryParams.get("forceNew") === "true";
                     
                     let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
@@ -96,6 +98,7 @@ const GameArena: React.FC = () => {
                     if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
                     if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
                     if (enabledHazardsParam !== null) url += `&enabledHazards=${encodeURIComponent(enabledHazardsParam)}`;
+                    if (turnSequencing) url += `&turnSequencing=${turnSequencing}`;
 
                     const response = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }

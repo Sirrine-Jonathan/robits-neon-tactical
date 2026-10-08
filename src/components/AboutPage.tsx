@@ -86,13 +86,13 @@ const AboutPage: React.FC = () => {
               <p className="text-slate-400 text-sm md:text-base">
                 Watch the chaos unfold! All robots execute their commands
                 sequentially. If you locked in your moves first, you move first.
-                After each robot completes its command sequence, magnets check all robots and may pull even robots that have not acted yet.
+                Magnets check all robots and may pull robots that have not acted yet. With full turns in order, magnets sweep after each robot's full command sequence; with one command at a time, they sweep after each robot's command.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Before commands begin, spawners check their schedule and may spawn or automatically collect a coin. After all robot sequences and magnet sweeps, pushers → rotators → scramblers resolve in that order (unless a robot has already won).
+                At execution opening, spawners check their schedule and may spawn or automatically collect a coin. After command execution and magnet sweeps, pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
               </p>
             </div>
           </div>

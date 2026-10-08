@@ -352,7 +352,7 @@ const BattleArena: React.FC<{
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
-    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true");
+    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
     setCommandQueue([]);
     await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);
@@ -499,7 +499,7 @@ const BattleArena: React.FC<{
              <button onClick={() => setShowQuitConfirm(true)} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent /></Accordion>
+          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history} /></Accordion>
         </div>
@@ -525,7 +525,7 @@ const BattleArena: React.FC<{
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} />
         </div>
       </Modal>
     </div>

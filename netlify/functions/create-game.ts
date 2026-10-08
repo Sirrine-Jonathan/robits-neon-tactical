@@ -83,7 +83,8 @@ export const handler: Handler = async (event) => {
         isTest,
         coinsToWin,
         maxPlayers,
-        enabledHazards
+        enabledHazards,
+        turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL"
     };
 
     // 3. Create Game Record

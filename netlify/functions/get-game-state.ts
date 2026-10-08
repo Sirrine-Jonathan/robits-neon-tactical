@@ -184,6 +184,7 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
+                turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
                 isTest: gameSettings.isTest
             };
     

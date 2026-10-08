@@ -1,5 +1,5 @@
 import React from "react";
-import { Position, RobotState, Hazard } from "../../types";
+import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
 import { HazardIcon } from "./HazardIcon";
@@ -14,6 +14,7 @@ interface BoardTileProps {
   isCoin: boolean;
   hazardsOnTile: Hazard[];
   turnCount: number;
+  turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
   coinEffects: { id: string; pos: Position }[];
   activeTile: Position | null;
@@ -29,6 +30,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   isCoin,
   hazardsOnTile,
   turnCount,
+  turnSequencing,
   robotVisualDegrees,
   coinEffects,
   activeTile,
@@ -171,7 +173,9 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             <div className={containerClass}>
               {isWall && "WALL: Blocks movement."}
               {hazardsOnTile
-                .map((h) => getTileDescription(pos, false, false, h))
+                .map((h) =>
+                  getTileDescription(pos, false, false, h, turnSequencing, turnCount)
+                )
                 .join(" | ")}
               {!isWall &&
                 hazardsOnTile.length === 0 &&

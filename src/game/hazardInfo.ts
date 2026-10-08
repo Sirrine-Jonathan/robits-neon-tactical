@@ -1,8 +1,10 @@
-import { HazardType } from "../types";
+import { HazardType, TurnSequencingMode } from "../types";
 
 export type HazardTiming =
   | "Execution opening"
   | "On move"
+  | "Magnet sweep (mode-dependent)"
+  | "After each robot command"
   | "After each robot sequence"
   | "Global turn-end";
 
@@ -63,9 +65,9 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
   MAGNET: {
     title: "Magnet",
-    timing: "After each robot sequence",
+    timing: "Magnet sweep (mode-dependent)",
     description:
-      "After each robot finishes its commands, pulls every adjacent robot (including diagonals) onto this tile if it is unoccupied. This can move a robot before its own sequence.",
+      "The sweep can move any adjacent robot (including diagonals) onto this tile if it is unoccupied. In SEQUENTIAL mode it runs after each robot's full command sequence, so it can move a robot before its own sequence. In INTERLEAVED mode it runs after each robot's command, so it may change positions between commands.",
     group: "afterSequence",
   },
   PUSHER: {
@@ -103,7 +105,24 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
 };
 
-export const getHazardInfo = (type: HazardType): HazardInfo => {
+export const getHazardInfo = (
+  type: HazardType,
+  turnSequencing?: TurnSequencingMode
+): HazardInfo => {
+  if (type === "MAGNET" && turnSequencing) {
+    return {
+      title: "Magnet",
+      timing:
+        turnSequencing === "INTERLEAVED"
+          ? "After each robot command"
+          : "After each robot sequence",
+      description:
+        turnSequencing === "INTERLEAVED"
+          ? "After each robot executes one command, pulls every adjacent robot (including diagonals) onto this tile if it is unoccupied. A pull can change a robot's position between its commands."
+          : "After each robot finishes its full command sequence, pulls every adjacent robot (including diagonals) onto this tile if it is unoccupied. This can move a robot before its own sequence.",
+      group: "afterSequence",
+    };
+  }
   return (
     hazardInfo[type] ?? {
       title: type,
@@ -134,7 +153,7 @@ export const HAZARD_INFO_GROUPS: Array<{
   },
   {
     id: "afterSequence",
-    title: "After Each Robot Sequence",
+    title: "Magnet Sweep (Turn-order dependent)",
     items: ["MAGNET"],
   },
   {

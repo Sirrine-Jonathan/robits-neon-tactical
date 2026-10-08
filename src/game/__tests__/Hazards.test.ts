@@ -117,4 +117,22 @@ describe("TurnOrchestrator - Hazards", () => {
       snapshots.find((snapshot) => snapshot.reason === "Magnet Pull")?.phase
     ).toBe("AFTER_ROBOT_SEQUENCE");
   });
+
+  it("records magnet sweeps after each command in interleaved mode", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      turnSequencing: "INTERLEAVED",
+      hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
+    };
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      { p1: [{ id: "stay", type: CommandType.STAY }] },
+      true
+    );
+
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 2 });
+    expect(
+      snapshots.find((snapshot) => snapshot.reason === "Magnet Pull")?.phase
+    ).toBe("AFTER_ROBOT_COMMAND");
+  });
 });

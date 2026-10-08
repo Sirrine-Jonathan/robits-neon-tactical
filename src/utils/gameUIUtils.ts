@@ -1,4 +1,4 @@
-import { RobotState, Position, Hazard } from "../types";
+import { RobotState, Position, Hazard, TurnSequencingMode } from "../types";
 import { GRID_SIZE } from "../game/utils";
 import { getHazardInfo } from "../game/hazardInfo";
 
@@ -34,17 +34,24 @@ export const getTileDescription = (
   pos: Position,
   isWall: boolean,
   isCoin: boolean,
-  hazard?: Hazard
+  hazard?: Hazard,
+  turnSequencing?: TurnSequencingMode,
+  turnCount?: number
 ) => {
   if (isWall) return "WALL: Blocks movement.";
   if (hazard) {
-    const info = getHazardInfo(hazard.type);
+    const info = getHazardInfo(hazard.type, turnSequencing);
     if (hazard.type === "COIN_SPAWNER") {
+      const nextSpawnTurn =
+        hazard.nextSpawnTurn ??
+        (turnCount !== undefined && hazard.interval
+          ? turnCount + 1 + (hazard.spawnOffset || 0)
+          : undefined);
       return `CREDIT SPAWNER (${info.timing}): ${
         hazard.waitingForClear
           ? "Waiting for this tile to clear; its spawn interval restarts when empty."
-          : `Checks every ${hazard.interval} turns. Next scheduled spawn: turn ${
-              hazard.nextSpawnTurn ?? "not yet scheduled"
+          : `Checks every ${hazard.interval} turns. Next scheduled spawn: ${
+              nextSpawnTurn === undefined ? "not yet scheduled" : `turn ${nextSpawnTurn}`
             }.`
       } If occupied when due, the robot collects the coin automatically.`;
     }

@@ -12,7 +12,7 @@ import {
   Waypoints,
   Zap,
 } from "lucide-react";
-import { HazardType } from "../types";
+import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
 
@@ -53,7 +53,9 @@ const colors: Partial<Record<HazardType, string>> = {
   SCRAMBLER: "text-orange-400",
 };
 
-export const HazardIntelContent: React.FC = () => (
+export const HazardIntelContent: React.FC<{
+  turnSequencing?: TurnSequencingMode;
+}> = ({ turnSequencing }) => (
   <div className="space-y-4 pb-4">
     <section className="space-y-2">
       <h4 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
@@ -73,7 +75,7 @@ export const HazardIntelContent: React.FC = () => (
         </h4>
         <div className="space-y-3">
           {group.items.map((type) => {
-            const info = getHazardInfo(type);
+            const info = getHazardInfo(type, turnSequencing);
             return (
               <HazardInfoItem
                 key={type}

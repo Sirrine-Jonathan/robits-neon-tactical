@@ -25,6 +25,7 @@ export const MainMenuUI: React.FC<{
   const [botCount, setBotCount] = React.useState(3);
   const [gridSize, setGridSize] = React.useState(GRID_SIZE);
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
+  const [turnSequencing, setTurnSequencing] = React.useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
   const [showHazards, setShowHazards] = React.useState(false);
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
@@ -262,6 +263,19 @@ export const MainMenuUI: React.FC<{
                 </label>
             </div>
 
+            <label className="block w-full space-y-2">
+                <span className="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">Turn Sequencing</span>
+                <select
+                    aria-label="Turn sequencing"
+                    value={turnSequencing}
+                    onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
+                    className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
+                >
+                    <option value="SEQUENTIAL">Full turns in order</option>
+                    <option value="INTERLEAVED">One command at a time</option>
+                </select>
+            </label>
+
             <div className="w-full">
                 <button
                     type="button"
@@ -299,6 +313,7 @@ export const MainMenuUI: React.FC<{
                   botCount: String(botCount),
                   gridSize: String(gridSize),
                   coinsToWin: String(coinsToWin),
+                  turnSequencing,
                   enabledHazards: enabledHazards.join(","),
                 });
                 if (arcadeStatus?.exists) params.set("forceNew", "true");

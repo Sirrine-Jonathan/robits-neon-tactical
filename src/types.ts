@@ -23,6 +23,8 @@ export enum CommandType {
   STAY = "STAY",
 }
 
+export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
+
 export interface Command {
   id: string;
   type: CommandType;
@@ -87,5 +89,6 @@ export interface BattleState {
   coins: Position[];
   hazards: Hazard[];
   turnCount: number;
+  turnSequencing?: TurnSequencingMode;
   isTest?: boolean;
 }

@@ -5,6 +5,7 @@ const phaseNames: Record<string, string> = {
   EXECUTION_OPENING: "Execution opening",
   ROBOT_COMMANDS: "Robot commands",
   ON_MOVE: "On move",
+  AFTER_ROBOT_COMMAND: "After robot command",
   AFTER_ROBOT_SEQUENCE: "After robot sequence",
   GLOBAL_TURN_END: "Global turn-end",
 };
