@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@layer utilities {
+    .text-slate-400,
+    .text-slate-500,
+    .text-slate-600 {
+        color: #fff;
+    }
+}
+
 body {
     background-color: #020617;
     color: #f8fafc;

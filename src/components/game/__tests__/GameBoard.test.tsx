@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import GameBoard from "../GameBoard";
 import React from "react";
 import { Team, Direction } from "../../../types";
@@ -68,5 +68,39 @@ describe("GameBoard", () => {
       <GameBoard {...defaultProps} battle={gameOverBattle as any} />
     );
     expect(getByText(/ALPHA WINS!/i)).toBeTruthy();
+  });
+
+  it("offers replay and exit options after an arcade win", () => {
+    const onReset = vi.fn();
+    const onQuit = vi.fn();
+    const gameOverBattle = {
+      ...mockBattle,
+      playerRobot: { ...mockBattle.playerRobot, coins: 10 },
+    };
+    render(
+      <GameBoard
+        {...defaultProps}
+        battle={gameOverBattle as any}
+        onReset={onReset}
+        onQuit={onQuit}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "PLAY AGAIN" }));
+    fireEvent.click(screen.getByRole("button", { name: "EXIT TO MENU" }));
+
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(onQuit).toHaveBeenCalledOnce();
+  });
+
+  it("opens mobile hazard intel from the board toolbar", () => {
+    const setShowMobileIntel = vi.fn();
+    render(
+      <GameBoard {...defaultProps} setShowMobileIntel={setShowMobileIntel} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Hazard Intel" }));
+
+    expect(setShowMobileIntel).toHaveBeenCalledWith(true);
   });
 });

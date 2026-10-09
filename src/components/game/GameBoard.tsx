@@ -102,7 +102,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       location: "mobile_modal",
                     });
                   }}
-                  aria-label="Intel"
+                  aria-label="Hazard Intel"
+                  title="Hazard Intel"
                   className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                 >
                   <Info size={16} />
@@ -182,8 +183,16 @@ const GameBoard: React.FC<GameBoardProps> = ({
             }}
             className="bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase neon-glow-cyan transform hover:scale-105 active:scale-95 text-base"
           >
-            {isMultiplayer ? "CONTINUE" : "REBOOT"}
+            {isMultiplayer ? "CONTINUE" : "PLAY AGAIN"}
           </button>
+          {!isMultiplayer && (
+            <button
+              onClick={onQuit}
+              className="mt-3 border border-white/60 bg-slate-900/80 hover:bg-slate-800 text-white font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase text-sm"
+            >
+              EXIT TO MENU
+            </button>
+          )}
         </div>
       )}
     </div>
