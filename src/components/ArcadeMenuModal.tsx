@@ -128,9 +128,9 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest text-center transition-colors"
+                    className="w-full border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-white hover:text-rose-300 py-3 rounded font-orbitron text-xs font-bold tracking-widest text-center transition-colors"
                 >
-                    Initialize New Campaign (Overwrites Progress)
+                    INITIALIZE NEW CAMPAIGN · OVERWRITES PROGRESS
                 </button>
             </div>
           </div>
@@ -172,7 +172,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 {isStartingNew && (
                     <button
                         onClick={() => setIsStartingNew(false)}
-                        className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                        className="text-sm text-white underline underline-offset-4 hover:text-cyan-300 uppercase font-bold tracking-widest transition-colors"
                     >
                         Back to current session
                     </button>

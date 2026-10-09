@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu, Users, Zap, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Users, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
@@ -83,55 +83,16 @@ export const MainMenuUI: React.FC<{
         </p>
       </div>
 
-      {/* Game Description Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-12">
-        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
-          <div className="flex items-center gap-3 text-cyan-400">
-            <Target size={24} />
-            <h2 className="font-orbitron font-bold uppercase tracking-wider">
-              The Premise
-            </h2>
-          </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            In the neon-drenched arenas of the future, Operators command
-            advanced <span className="text-cyan-300 font-bold">ROBITS</span>.
-            Success requires more than just firepower—you must{" "}
-            <span className="text-fuchsia-400 font-bold">program</span> your
-            machine's entire sequence of moves before seeing what your opponents
-            have planned.
-          </p>
-        </div>
-
-        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
-          <div className="flex items-center gap-3 text-fuchsia-400">
-            <Zap size={24} />
-            <h2 className="font-orbitron font-bold uppercase tracking-wider">
-              Core Gameplay
-            </h2>
-          </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            Queue up 7 commands—Move, Turn, or Stay. Watch as the field
-            transforms! Navigate treacherous
-            <span className="text-slate-200 font-bold"> Hazards</span> like
-            Conveyors, Warps, and Scramblers. Be the first to collect 10 credits
-            to claim victory.
-          </p>
-        </div>
-      </div>
-
-      {/* Feature Cards */}
+      {/* Selling points */}
       <div className="w-full space-y-4 mb-12">
-        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] text-center">
-          System Features
-        </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
             <Cpu className="text-cyan-500/50" size={20} />
             <span className="text-xs font-bold text-slate-300 uppercase">
               Arcade Mode
             </span>
-            <p className="text-[10px] text-slate-500">
-              Test your programs against high-level AI bots.
+            <p className="text-xs text-slate-500">
+              Program moves. Outsmart tactical AI.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
@@ -139,8 +100,8 @@ export const MainMenuUI: React.FC<{
             <span className="text-xs font-bold text-slate-300 uppercase">
               Multiplayer
             </span>
-            <p className="text-[10px] text-slate-500">
-              Battle up to 10 human operators in real-time matches.
+            <p className="text-xs text-slate-500">
+              Challenge other operators in multiplayer battles.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
@@ -148,8 +109,8 @@ export const MainMenuUI: React.FC<{
             <span className="text-xs font-bold text-slate-300 uppercase">
               Async Turns
             </span>
-            <p className="text-[10px] text-slate-500">
-              Lock in your moves when you're ready. 24h turn window.
+            <p className="text-xs text-slate-500">
+              Plan at your pace with 24-hour turns.
             </p>
           </div>
         </div>
@@ -187,9 +148,9 @@ export const MainMenuUI: React.FC<{
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest transition-colors"
+                    className="w-full border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-white hover:text-rose-300 py-3 rounded font-orbitron text-xs font-bold tracking-widest transition-colors"
                 >
-                    Start New Campaign (Overwrites Progress)
+                    START NEW CAMPAIGN · OVERWRITES PROGRESS
                 </button>
              </div>
           </div>
@@ -326,7 +287,7 @@ export const MainMenuUI: React.FC<{
             {isStartingNew && (
                 <button
                     onClick={() => setIsStartingNew(false)}
-                    className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                    className="text-sm text-white underline underline-offset-4 hover:text-cyan-300 uppercase font-bold tracking-widest transition-colors"
                 >
                     Back to current session
                 </button>
