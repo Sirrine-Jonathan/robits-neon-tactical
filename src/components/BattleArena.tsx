@@ -19,6 +19,7 @@ import {
   MOVE_ANIMATION_DELAY,
   getColorHex,
   API_BASE_URL,
+  fillCommandQueue,
 } from "../game/utils";
 import { getEnemyMove } from "../../services/geminiService";
 import {
@@ -320,13 +321,14 @@ const BattleArena: React.FC<{
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
+    const completedMoves = fillCommandQueue(commandQueue);
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
       try {
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: commandQueue }),
+          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: completedMoves }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json();
@@ -344,7 +346,7 @@ const BattleArena: React.FC<{
     // Arcade Mode
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
-    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: commandQueue };
+    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
     for (const enemy of battle.enemies) {
       const res = await getEnemyMove(battle, enemy.id);
       const moves = res.commands.map((type) => ({ id: Math.random().toString(36), type }));

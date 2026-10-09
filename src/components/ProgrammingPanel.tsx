@@ -1,7 +1,7 @@
 // src/components/ProgrammingPanel.tsx
 import React from "react";
 import { Command, CommandType, BattleState } from "../types";
-import { PLAYER_MAX_COMMANDS } from "../game/utils";
+import { fillCommandQueue, PLAYER_MAX_COMMANDS } from "../game/utils";
 import {
   Play,
   RotateCcw,
@@ -43,14 +43,14 @@ const ProgrammingPanel: React.FC<ProgrammingPanelProps> = ({
 
   const handleSubmit = async () => {
     if (onSubmitMoves) {
-      await onSubmitMoves(commandQueue);
+      await onSubmitMoves(fillCommandQueue(commandQueue, playerMaxCommands));
     } else {
       await executeTurn(); // For single player
     }
   };
 
   const isExecuting = battlePhase !== "PROGRAMMING" || isGameOver;
-  const canSubmit = commandQueue.length === playerMaxCommands && !isExecuting && !isSubmittingMoves;
+  const canSubmit = commandQueue.length > 0 && !isExecuting && !isSubmittingMoves;
 
   return (
     <div className="w-full max-w-7xl mt-2 bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)]">
