@@ -192,7 +192,7 @@ export function ProgramCommands({
               onClick={executeTurn}
               disabled={
                 isLocked ||
-                commandQueue.length < PLAYER_MAX_COMMANDS ||
+                commandQueue.length === 0 ||
                 battle.phase !== "PROGRAMMING" ||
                 isGameOver
               }
