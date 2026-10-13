@@ -43,9 +43,11 @@ class ErrorBoundary extends React.Component<
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
+
+  const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);
@@ -81,6 +83,9 @@ const GameArena: React.FC = () => {
         skipCommandFlag: false,
     }));
 
+    const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
+    const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+
     return {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
@@ -93,9 +98,9 @@ const GameArena: React.FC = () => {
         hazards,
         turnCount: 1,
         playerRobot: {
-            id: "guest-player",
+            id: playerId,
             team: Team.PLAYER,
-            name: "GUEST_OP",
+            name: playerName,
             position: playerStart,
             facing: getFacingTowardCenter(playerStart, currentGridSize),
             coins: 0,
@@ -108,139 +113,81 @@ const GameArena: React.FC = () => {
     };
   };
 
+  const initNewGame = () => {
+    const botCount = parseInt(queryParams.get("botCount") || "3");
+    const newState = createNewState(botCount);
+    setLocalBattle(newState);
+    localStorage.setItem(storageKey, JSON.stringify(newState));
+    pushToDataLayer({
+      event: "game_started",
+      game_mode: "arcade",
+      gameId: isAuthenticated && user?.userId ? `arcade-${user.userId}` : "guest-session"
+    });
+  };
+
   // --- 2. Auth/Init Effect ---
   useEffect(() => {
     if (scenario) return;
 
-    if (isAuthenticated) {
-            const initializeArcade = async () => {
-                try {
-                    const isTest = queryParams.get("test") === "true";
-                    const botCount = queryParams.get("botCount") || "3";
-                    const coinsToWinParam = queryParams.get("coinsToWin");
-                    const gridSizeParam = queryParams.get("gridSize");
-                    const enabledHazardsParam = queryParams.get("enabledHazards");
-                    const turnSequencing = queryParams.get("turnSequencing");
-                    const forceNew = queryParams.get("forceNew") === "true";
-                    
-                    let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
-                    if (forceNew) url += '&forceNew=true';
-                    if (isTest) url += '&test=true';
-                    if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
-                    if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
-                    if (enabledHazardsParam !== null) url += `&enabledHazards=${encodeURIComponent(enabledHazardsParam)}`;
-                    if (turnSequencing) url += `&turnSequencing=${turnSequencing}`;
-
-                    const response = await fetch(url, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (!response.ok) throw new Error("Failed to initialize arcade session");
-                    const data = await response.json();
-                    pushToDataLayer({
-                      event: 'game_started',
-                      game_mode: 'arcade',
-                      gameId: data.gameId
-                    });
-                    navigate(`/game/${data.gameId}${isTest ? '?test=true' : ''}`);
-                } catch (err: any) {
-                    setError(err.message);
-                }
-            };        initializeArcade();
+    const saved = localStorage.getItem(storageKey);
+    const forceNew = queryParams.get("forceNew") === "true";
+    if (saved && !forceNew) {
+      try {
+        setLocalBattle(JSON.parse(saved));
+      } catch (e) {
+        initNewGame();
+      }
     } else {
-        const saved = localStorage.getItem('guest_arcade_state');
-        const forceNew = queryParams.get("forceNew") === "true";
-        if (saved && !forceNew) {
-            try {
-                setLocalBattle(JSON.parse(saved));
-            } catch (e) {
-                initNewGuestGame();
-            }
-        } else {
-            initNewGuestGame();
-        }
+      initNewGame();
     }
-  }, [isAuthenticated, token, navigate, !!scenario]);
+  }, [storageKey, !!scenario]);
 
-  const initNewGuestGame = () => {
-    const botCount = parseInt(queryParams.get("botCount") || "3");
-    const newState = createNewState(botCount);
-    setLocalBattle(newState);
-    localStorage.setItem('guest_arcade_state', JSON.stringify(newState));
-    pushToDataLayer({
-      event: 'game_started',
-      game_mode: 'arcade',
-      gameId: 'guest-session'
-    });
-  };
+  const handleQuit = () => navigate("/");
 
-  const handleQuit = () => navigate('/');
-
-  const handleTerminate = async () => {
-    if (isAuthenticated) {
-        try {
-            await fetch(`${API_BASE_URL}/delete-singleplayer-game`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-        } catch (err) {
-            console.error("Failed to delete singleplayer game:", err);
-        }
-    } else {
-        localStorage.removeItem('guest_arcade_state');
-    }
-    navigate('/');
+  const handleTerminate = () => {
+    localStorage.removeItem(storageKey);
+    navigate("/");
   };
 
   // --- 3. Render Priority ---
   // If we have a scenario, render it IMMEDIATELY and skip all other logic
   if (scenario) {
-      const base = createNewState();
-      const injected: BattleState = {
-          ...base,
-          ...scenario,
-          playerRobot: { ...base.playerRobot, ...(scenario.playerRobot || {}) },
-          enemies: scenario.enemies || []
-      };
-      
-      return (
-        <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
-          <ErrorBoundary>
+    const base = createNewState();
+    const injected: BattleState = {
+      ...base,
+      ...scenario,
+      playerRobot: { ...base.playerRobot, ...(scenario.playerRobot || {}) },
+      enemies: scenario.enemies || []
+    };
+
+    return (
+      <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
+        <ErrorBoundary>
           <BattleArena 
             onQuit={handleQuit} 
             onTerminate={handleTerminate}
             battle={localBattle || injected}
             setBattle={(val) => {
-                const next = typeof val === 'function' ? val(localBattle || injected) : val;
-                if (next) setLocalBattle(next);
+              const next = typeof val === "function" ? val(localBattle || injected) : val;
+              if (next) setLocalBattle(next);
             }}
             isMultiplayer={false}
             onReset={() => {}}
           />
-          </ErrorBoundary>
-        </div>
-      );
-  }
-
-  if (isAuthenticated) {
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-rajdhani">
-          <div className="text-center animate-pulse">
-              <h2 className="text-2xl font-orbitron font-black tracking-widest uppercase">Initializing Persistent Session</h2>
-              <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
-          </div>
-        </div>
-      );
+        </ErrorBoundary>
+      </div>
+    );
   }
 
   if (error) {
-      return (
-          <div className="min-h-screen flex items-center justify-center bg-[#020617] text-white p-4">
-              <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
-                  <p>Error: {error}</p>
-                  <button onClick={() => navigate('/')} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
-              </div>
-          </div>
-      );
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-white p-4">
+        <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
+          <p>Error: {error}</p>
+          <button onClick={() => navigate("/")} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
+        </div>
+      </div>
+    );
   }
 
   if (!localBattle) return null;
@@ -252,14 +199,14 @@ const GameArena: React.FC = () => {
         onTerminate={handleTerminate}
         battle={localBattle}
         setBattle={(val) => {
-            const next = typeof val === 'function' ? val(localBattle) : val;
-            if (next) {
-                setLocalBattle(next);
-                localStorage.setItem('guest_arcade_state', JSON.stringify(next));
-            }
+          const next = typeof val === "function" ? val(localBattle) : val;
+          if (next) {
+            setLocalBattle(next);
+            localStorage.setItem(storageKey, JSON.stringify(next));
+          }
         }}
         isMultiplayer={false}
-        onReset={initNewGuestGame}
+        onReset={initNewGame}
       />
     </div>
   );
