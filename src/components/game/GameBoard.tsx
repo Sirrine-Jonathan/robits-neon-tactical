@@ -27,6 +27,8 @@ interface GameBoardProps {
   onReset?: () => void;
 }
 
+export const DEFAULT_BOARD_SCALE = 0.9;
+
 const GameBoard: React.FC<GameBoardProps> = ({
   battle,
   robotVisualDegrees,
@@ -63,7 +65,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
-        initialScale={1}
+        initialScale={DEFAULT_BOARD_SCALE}
         minScale={0.5}
         maxScale={4}
         wheel={{ step: 0.1 }}

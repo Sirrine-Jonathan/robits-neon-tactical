@@ -12,7 +12,7 @@ describe("HazardIcon", () => {
     expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
   });
 
-  it("shows the next scheduled spawn turn and explains occupancy", () => {
+  it("shows turns until the next spawn and explains occupancy", () => {
     const { getByText, container } = render(
       <HazardIcon
         type="COIN_SPAWNER"
@@ -20,10 +20,10 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("T10")).toBeTruthy();
+    expect(getByText("T3")).toBeTruthy();
     expect(container.firstChild).toHaveProperty(
       "title",
-      expect.stringContaining("turn 10")
+      expect.stringContaining("in 3 turns")
     );
     expect(container.firstChild).toHaveProperty(
       "title",

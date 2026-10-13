@@ -92,7 +92,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                At execution opening, spawners check their schedule and may spawn or automatically collect a coin. After command execution and magnet sweeps, pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
+                Spawner tiles count down the turns until a coin appears. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. After command execution and magnet sweeps, pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
               </p>
             </div>
           </div>

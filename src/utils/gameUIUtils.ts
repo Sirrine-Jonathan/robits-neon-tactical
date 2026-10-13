@@ -47,12 +47,18 @@ export const getTileDescription = (
         (turnCount !== undefined && hazard.interval
           ? turnCount + 1 + (hazard.spawnOffset || 0)
           : undefined);
+      const turnsUntilSpawn =
+        nextSpawnTurn !== undefined && turnCount !== undefined
+          ? Math.max(0, nextSpawnTurn - turnCount)
+          : undefined;
+      const countdown =
+        turnsUntilSpawn === undefined
+          ? "an unknown number of turns"
+          : `${turnsUntilSpawn} ${turnsUntilSpawn === 1 ? "turn" : "turns"}`;
       return `CREDIT SPAWNER (${info.timing}): ${
         hazard.waitingForClear
           ? "Waiting for this tile to clear; its spawn interval restarts when empty."
-          : `Checks every ${hazard.interval} turns. Next scheduled spawn: ${
-              nextSpawnTurn === undefined ? "not yet scheduled" : `turn ${nextSpawnTurn}`
-            }.`
+          : `Checks every ${hazard.interval} turns. Next coin in ${countdown}.`
       } If occupied when due, the robot collects the coin automatically.`;
     }
     return `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;
