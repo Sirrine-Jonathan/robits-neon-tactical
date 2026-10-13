@@ -67,12 +67,13 @@ async function executeMultiplayerTurn(game, players, moves) {
         .filter((m) => m.lockedAt)
         .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
     const executionLog = [];
-    const pushSnapshot = (reason, activePlayerId, commandType, commandIndex) => {
+    const pushSnapshot = (reason, activePlayerId, commandType, commandIndex, phase) => {
         const winner = robots.find(r => r.coins >= coinsToWin);
         if (winner)
             gameStatus = 'completed';
         executionLog.push({
             reason,
+            phase: phase || (reason === "INITIAL" ? undefined : "ROBOT_COMMANDS"),
             activePlayerId,
             commandType,
             commandIndex,
@@ -94,50 +95,75 @@ async function executeMultiplayerTurn(game, players, moves) {
     };
     pushSnapshot("INITIAL");
     // Update spawners at START of execution
-    (0, rules_1.updateSpawners)({ hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
-    // 3. Sequential Execution
-    for (const moveData of executionOrder) {
-        if (gameStatus === 'completed')
-            break;
+    (0, rules_1.updateSpawners)({ hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize }, (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase));
+    const executePlayerCommand = (moveData, cmdIdx) => {
         const robot = robots.find((r) => r.dbId === moveData.playerId);
         if (!robot)
-            continue;
+            return;
         const playerMoves = JSON.parse(moveData.moves);
-        for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
-            const cmd = playerMoves[cmdIdx];
-            if (robot.skipCommandFlag) {
-                robot.skipCommandFlag = false;
-                pushSnapshot("Skipped", robot.id, "SKIP", cmdIdx);
-                continue;
-            }
-            if (cmd.type === types_1.CommandType.TURN_LEFT) {
-                robot.facing = (robot.facing + 3) % 4;
-                pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
-            }
-            else if (cmd.type === types_1.CommandType.TURN_RIGHT) {
-                robot.facing = (robot.facing + 1) % 4;
-                pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
-            }
-            else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
-                const delta = utils_1.DIRECTIONS[robot.facing];
-                (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-                    walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
-                }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
-            }
-            else if (cmd.type === types_1.CommandType.STAY) {
-                pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
-            }
-            if (robot.coins >= coinsToWin) {
-                gameStatus = 'completed';
-                break;
+        const cmd = playerMoves[cmdIdx];
+        if (!cmd)
+            return;
+        if (robot.skipCommandFlag) {
+            robot.skipCommandFlag = false;
+            pushSnapshot("Skipped", robot.id, "SKIP", cmdIdx);
+        }
+        else if (cmd.type === types_1.CommandType.TURN_LEFT) {
+            robot.facing = (robot.facing + 3) % 4;
+            pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
+        }
+        else if (cmd.type === types_1.CommandType.TURN_RIGHT) {
+            robot.facing = (robot.facing + 1) % 4;
+            pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
+        }
+        else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
+            const delta = utils_1.DIRECTIONS[robot.facing];
+            (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
+                walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
+            }, (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, cmdIdx, phase || "ON_MOVE"));
+        }
+        else if (cmd.type === types_1.CommandType.STAY) {
+            pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
+        }
+        if (robot.coins >= coinsToWin)
+            gameStatus = 'completed';
+    };
+    const resolvePlayerMagnets = (phase) => (0, rules_1.resolveMagnets)({ walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize }, (reason, activeId, type, eventPhase) => pushSnapshot(reason, activeId, type, undefined, eventPhase || phase), phase);
+    // 3. Execute commands in the selected turn order
+    if (gameSettings.turnSequencing === "INTERLEAVED") {
+        const movesByPlayer = executionOrder.map((moveData) => ({
+            moveData,
+            moves: JSON.parse(moveData.moves)
+        }));
+        const maxCommands = Math.max(0, ...movesByPlayer.map(({ moves }) => moves.length));
+        for (let cmdIdx = 0; cmdIdx < maxCommands && gameStatus !== 'completed'; cmdIdx++) {
+            for (const { moveData, moves } of movesByPlayer) {
+                if (gameStatus === 'completed')
+                    break;
+                if (!moves[cmdIdx])
+                    continue;
+                executePlayerCommand(moveData, cmdIdx);
+                resolvePlayerMagnets("AFTER_ROBOT_COMMAND");
             }
         }
-        // Check magnets after each player's full sequence
-        (0, rules_1.resolveMagnets)({ walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
+    }
+    else {
+        for (const moveData of executionOrder) {
+            if (gameStatus === 'completed')
+                break;
+            const playerMoves = JSON.parse(moveData.moves);
+            for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
+                executePlayerCommand(moveData, cmdIdx);
+                if (gameStatus === 'completed')
+                    break;
+            }
+            // Check magnets after each player's full sequence
+            resolvePlayerMagnets("AFTER_ROBOT_SEQUENCE");
+        }
     }
     // 4. End of Turn Rules
     if (gameStatus !== 'completed') {
-        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
+        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase || "GLOBAL_TURN_END"));
     }
     return {
         updatedRobots: robots.map((r) => {

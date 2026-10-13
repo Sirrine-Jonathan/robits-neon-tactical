@@ -121,8 +121,9 @@ const handler = async (event) => {
             const enabledHazards = enabledHazardsParam === undefined
                 ? undefined
                 : enabledHazardsParam.split(",").filter(Boolean);
+            const turnSequencing = event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL";
             const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest, gridSize, enabledHazards);
-            const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards };
+            const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing };
             // Create new game
             const name = (0, nameGenerator_1.generateGameName)(); // or specific arcade name
             const newGame = await db.insert(schema.games).values({
@@ -136,12 +137,13 @@ const handler = async (event) => {
             game = newGame[0];
             const gameId = game.gameId;
             // Add Player 1
+            const playerStart = (0, boardGenerator_1.getArenaStartPositions)(gridSize)[0];
             const initialRobotState = {
                 id: `player-${userId}`,
                 team: types_1.Team.PLAYER,
                 name: username,
-                position: { x: 0, y: 0 },
-                facing: types_1.Direction.SOUTH,
+                position: playerStart,
+                facing: (0, boardGenerator_1.getFacingTowardCenter)(playerStart, gridSize),
                 maxHp: 100,
                 currentHp: 100,
                 coins: 0,
@@ -159,7 +161,7 @@ const handler = async (event) => {
             const botConfigs = utils_1.BOT_CONFIGS.map((config, i) => ({
                 ...config,
                 pos: botStarts[i],
-                facing: config.name === "GAMMA" ? types_1.Direction.EAST : (config.name === "ZETA" ? types_1.Direction.WEST : (config.name.match(/SIGMA|ALPHA|ETA/) ? types_1.Direction.SOUTH : types_1.Direction.NORTH))
+                facing: (0, boardGenerator_1.getFacingTowardCenter)(botStarts[i], gridSize)
             }));
             for (let i = 0; i < botCount; i++) {
                 const config = botConfigs[i];
