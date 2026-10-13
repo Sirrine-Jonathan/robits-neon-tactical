@@ -4,7 +4,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
-import { generateBoardElements, getBotStartPositions } from '../game/boardGenerator';
+import {
+  generateBoardElements,
+  getBotStartPositions,
+  getFacingTowardCenter,
+  getArenaStartPositions,
+} from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState } from '../types';
@@ -56,10 +61,11 @@ const GameArena: React.FC = () => {
         : enabledHazardsParam.split(",").filter(Boolean);
     const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize, enabledHazards);
     const botStarts = getBotStartPositions(currentGridSize);
+    const playerStart = getArenaStartPositions(currentGridSize)[0];
     
-    const botConfigs = BOT_CONFIGS.map(config => ({
+    const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
-        facing: config.name === "GAMMA" ? Direction.EAST : (config.name === "ZETA" ? Direction.WEST : (config.name.match(/SIGMA|ALPHA|ETA/) ? Direction.SOUTH : Direction.NORTH))
+        facing: getFacingTowardCenter(botStarts[i], currentGridSize)
     }));
 
     const enemies = botConfigs.slice(0, botCount).map((config, i) => ({
@@ -90,8 +96,8 @@ const GameArena: React.FC = () => {
             id: "guest-player",
             team: Team.PLAYER,
             name: "GUEST_OP",
-            position: { x: 0, y: 0 },
-            facing: Direction.SOUTH,
+            position: playerStart,
+            facing: getFacingTowardCenter(playerStart, currentGridSize),
             coins: 0,
             currentHp: 100,
             maxHp: 100,

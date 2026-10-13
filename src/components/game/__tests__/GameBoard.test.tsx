@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import GameBoard from "../GameBoard";
+import GameBoard, { DEFAULT_BOARD_SCALE } from "../GameBoard";
 import React from "react";
 import { Team, Direction } from "../../../types";
 
 describe("GameBoard", () => {
+  it("uses a zoomed-out default scale for the board and reset control", () => {
+    expect(DEFAULT_BOARD_SCALE).toBe(0.9);
+  });
+
   beforeEach(() => {
     global.ResizeObserver = class {
       observe = vi.fn();

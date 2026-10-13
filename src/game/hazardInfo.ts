@@ -20,7 +20,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Credit Spawner",
     timing: "Execution opening",
     description:
-      "Checks its schedule before commands run. A due coin appears here, or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
+      "The tile indicator counts down the turns until its next coin. At execution opening, a due coin appears here or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
     group: "static",
   },
   CONVEYOR: {

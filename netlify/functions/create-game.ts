@@ -1,8 +1,12 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { generateBoardElements } from "../../src/game/boardGenerator";
+import {
+    generateBoardElements,
+    getArenaStartPositions,
+    getFacingTowardCenter,
+} from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../src/types";
+import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
@@ -115,12 +119,13 @@ export const handler: Handler = async (event) => {
     }
 
     // 4. Add Creator as Player 1
+    const playerStart = getArenaStartPositions(gridSize, maxPlayers)[0];
     const initialRobotState: RobotState = {
         id: "TEMP_ID", // Will be replaced by serial ID on fetch
         team: Team.PLAYER, 
         name: username, // Use username from token
-        position: { x: 0, y: 0 }, // Player 1 start
-        facing: Direction.SOUTH,
+        position: playerStart,
+        facing: getFacingTowardCenter(playerStart, gridSize),
         maxHp: 100,
         currentHp: 100,
         coins: 0,

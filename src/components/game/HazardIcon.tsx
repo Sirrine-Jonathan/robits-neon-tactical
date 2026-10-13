@@ -69,25 +69,25 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
         nextSpawnTurn !== undefined && turnCount !== undefined
           ? nextSpawnTurn
           : interval && turnCount !== undefined
-            ? turnCount + 1 + (extra?.spawnOffset || 0)
+              ? turnCount + 1 + (extra?.spawnOffset || 0)
+              : undefined;
+      const turnsUntilSpawn =
+        scheduledTurn !== undefined && turnCount !== undefined
+            ? Math.max(0, scheduledTurn - turnCount)
             : undefined;
-      const isDueNextExecution =
-        scheduledTurn !== undefined &&
-        turnCount !== undefined &&
-        scheduledTurn <= turnCount + 1;
+      const countdown =
+        turnsUntilSpawn === undefined
+            ? undefined
+            : `${turnsUntilSpawn} ${turnsUntilSpawn === 1 ? "turn" : "turns"}`;
       const label = waitingForClear
         ? "CLEAR"
-        : isDueNextExecution
-          ? "NOW"
-          : scheduledTurn !== undefined
-            ? `T${scheduledTurn}`
+        : turnsUntilSpawn !== undefined
+            ? `T${turnsUntilSpawn}`
             : undefined;
       const scheduleDescription = waitingForClear
         ? "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
-        : scheduledTurn !== undefined
-          ? `Next coin is scheduled at execution opening for turn ${scheduledTurn}${
-              isDueNextExecution ? " (next execution)" : ""
-            }. A robot occupying this tile when the coin is due collects it automatically.`
+        : turnsUntilSpawn !== undefined
+            ? `Next coin spawns in ${countdown} at execution opening. A robot occupying this tile when the coin is due collects it automatically.`
           : "Coin spawner schedule unavailable.";
 
       return (

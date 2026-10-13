@@ -2,9 +2,13 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
-import { generateBoardElements } from "../../src/game/boardGenerator";
+import {
+    generateBoardElements,
+    getArenaStartPositions,
+    getFacingTowardCenter,
+} from "../../src/game/boardGenerator";
 import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../src/types";
+import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 
@@ -77,9 +81,10 @@ export const handler: Handler = async (event) => {
 
     const gameId = newGame[0].gameId;
 
+    const startPositions = getArenaStartPositions(GRID_SIZE, 4);
     const initialRobotState: RobotState = {
         id: `player-${userId}`, team: Team.PLAYER, name: username,
-        position: { x: 0, y: 0 }, facing: Direction.SOUTH,
+        position: startPositions[0], facing: getFacingTowardCenter(startPositions[0], GRID_SIZE),
         maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
     };
 
@@ -89,10 +94,14 @@ export const handler: Handler = async (event) => {
     });
 
     const botConfigs = [
-        { name: "SIGMA", pos: { x: GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: Direction.SOUTH },
-        { name: "OMEGA", pos: { x: 0, y: GRID_SIZE - 1 }, color: "orange", facing: Direction.NORTH },
-        { name: "DELTA", pos: { x: GRID_SIZE - 1, y: GRID_SIZE - 1 }, color: "purple", facing: Direction.NORTH }
-    ];
+        { name: "SIGMA", color: "fuchsia" },
+        { name: "OMEGA", color: "orange" },
+        { name: "DELTA", color: "purple" }
+    ].map((config, index) => ({
+        ...config,
+        pos: startPositions[index + 1],
+        facing: getFacingTowardCenter(startPositions[index + 1], GRID_SIZE),
+    }));
 
     for (let i = 0; i < botConfigs.length; i++) {
         const config = botConfigs[i];

@@ -4,6 +4,31 @@ import { CommandType } from "../../types";
 import { ProgramCommands } from "../ProgramCommands";
 
 describe("ProgramCommands", () => {
+  it("shows preview when enabled with no planned commands", () => {
+    const props = {
+      commandQueue: [],
+      setCommandQueue: vi.fn(),
+      addToQueue: vi.fn(),
+      executeTurn: vi.fn(),
+      battle: {
+        phase: "PROGRAMMING",
+        turnCount: 1,
+        playerRobot: { id: "p1" },
+      },
+      isGameOver: false,
+      isMultiplayer: false,
+      isPending: false,
+      showPreview: true,
+    };
+
+    render(<ProgramCommands {...props} />);
+
+    expect(screen.getByText("Preview planned commands")).toBeTruthy();
+    expect(
+      screen.getByText("Queue commands to preview their projected outcome.")
+    ).toBeTruthy();
+  });
+
   it("enables Execute when at least one command is queued", () => {
     const props = {
       commandQueue: [],

@@ -2,29 +2,37 @@
 import { Hazard, Position, Direction } from "../types";
 import { DIRECTIONS, isSamePos } from "./utils";
 
-export const getBotStartPositions = (gridSize: number): Position[] => {
-    if (gridSize >= 8) {
-        return [
-            { x: gridSize - 1, y: 0 },
-            { x: 0, y: gridSize - 1 },
-            { x: gridSize - 1, y: gridSize - 1 },
-            { x: Math.floor(gridSize / 2) - 1, y: 0 },
-            { x: Math.floor(gridSize / 2), y: gridSize - 1 },
-            { x: 0, y: Math.floor(gridSize / 2) - 1 },
-            { x: gridSize - 1, y: Math.floor(gridSize / 2) },
-            { x: Math.min(2, gridSize - 1), y: 0 },
-            { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
-        ];
-    }
+export const getArenaStartPositions = (
+    gridSize: number,
+    playerCount = 10
+): Position[] => {
+    const perimeter: Position[] = [];
+    for (let x = 0; x < gridSize; x++) perimeter.push({ x, y: 0 });
+    for (let y = 1; y < gridSize; y++) perimeter.push({ x: gridSize - 1, y });
+    for (let x = gridSize - 2; x >= 0; x--) perimeter.push({ x, y: gridSize - 1 });
+    for (let y = gridSize - 2; y > 0; y--) perimeter.push({ x: 0, y });
 
-    const positions: Position[] = [];
-    for (let y = 0; y < gridSize && positions.length < 9; y++) {
-        for (let x = 0; x < gridSize && positions.length < 9; x++) {
-            if (x !== 0 || y !== 0) positions.push({ x, y });
-        }
-    }
-    return positions;
+    const count = Math.min(Math.max(0, playerCount), perimeter.length);
+    return Array.from(
+        { length: count },
+        (_, index) => perimeter[Math.floor((index * perimeter.length) / count)]
+    );
 };
+
+export const getFacingTowardCenter = (
+    position: Position,
+    gridSize: number
+): Direction => {
+    const dx = (gridSize - 1) / 2 - position.x;
+    const dy = (gridSize - 1) / 2 - position.y;
+    if (Math.abs(dx) > Math.abs(dy)) {
+        return dx > 0 ? Direction.EAST : Direction.WEST;
+    }
+    return dy > 0 ? Direction.SOUTH : Direction.NORTH;
+};
+
+export const getBotStartPositions = (gridSize: number): Position[] =>
+    getArenaStartPositions(gridSize).slice(1);
 
 export const generateBoardElements = (
     isTest: boolean = false, 
@@ -44,7 +52,7 @@ export const generateBoardElements = (
     };
 
     const robotStarts: Position[] = [
-      { x: 0, y: 0 },
+      getArenaStartPositions(gridSize)[0],
       ...getBotStartPositions(gridSize)
     ];
 

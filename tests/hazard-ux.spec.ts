@@ -28,8 +28,7 @@ test.describe("Hazard and coin UX", () => {
     await setupScenario(page, "spawner-check");
 
     await page.getByRole("button", { name: "MOVE" }).click();
-    await page.getByText("Preview planned commands").click();
-
+    await page.getByRole("checkbox", { name: "Preview planned commands" }).check();
     await expect(
       page.getByText(/Best-effort projection using only your queued commands/)
     ).toBeVisible();
@@ -48,8 +47,27 @@ test.describe("Hazard and coin UX", () => {
 
     const tooltip = page.locator(".absolute.z-50");
     await expect(tooltip).toContainText("CREDIT SPAWNER (Execution opening)");
-    await expect(tooltip).toContainText("Next scheduled spawn: turn 2");
+    await expect(tooltip).toContainText("Next coin in 1 turn");
     await expect(tooltip).toContainText("collects the coin automatically");
+  });
+
+  test("keeps playback controls visible and previews an empty command queue when enabled", async ({
+    page,
+  }) => {
+    await setupScenario(page, "spawner-check");
+
+    await expect(page.getByRole("checkbox", { name: "Auto-Skip" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip playback" })).toBeVisible();
+    const previewToggle = page.getByRole("checkbox", {
+      name: "Preview planned commands",
+    });
+    await expect(page.getByText("Preview planned commands")).not.toBeVisible();
+    await previewToggle.check();
+    await expect(
+      page.getByText("Queue commands to preview their projected outcome.")
+    ).toBeVisible();
+    await previewToggle.uncheck();
+    await expect(page.getByText("Queue commands to preview their projected outcome.")).not.toBeVisible();
   });
 
   for (const sequencing of ["SEQUENTIAL", "INTERLEAVED"] as const) {

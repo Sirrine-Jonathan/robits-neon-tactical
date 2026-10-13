@@ -8,7 +8,7 @@ import {
   Circle,
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
-import { getColorHex } from "../game/utils";
+import { COINS_TO_WIN, getColorHex } from "../game/utils";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -27,6 +27,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   currentCommandIndex = -1,
   completedPlayerIds = [],
 }) => {
+  const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
@@ -192,7 +193,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </span>
         </div>
         <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}
+          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}/{coinsToWin}
         </div>
         {renderMoves(battle.playerRobot.id)}
       </div>
@@ -231,7 +232,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             </span>
           </div>
           <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}
+            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}/{coinsToWin}
           </div>
           {renderMoves(enemy.id)}
         </div>
