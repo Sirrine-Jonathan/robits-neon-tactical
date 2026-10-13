@@ -408,6 +408,7 @@ const BattleArena: React.FC<{
                 <input
                   type="checkbox"
                   aria-label="Auto-Skip"
+                  className="sr-only peer"
                   checked={isAlwaysSkip}
                   onChange={(e) => {
                     const val = e.target.checked;
@@ -416,6 +417,7 @@ const BattleArena: React.FC<{
                   }}
                 />
                 <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
+                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
               </label>
               <button
                 onClick={() => {
@@ -436,10 +438,12 @@ const BattleArena: React.FC<{
                 <input
                   type="checkbox"
                   aria-label="Preview planned commands"
+                  className="sr-only peer"
                   checked={showCommandPreview}
                   onChange={(e) => setShowCommandPreview(e.target.checked)}
                 />
                 <span className="text-[9px] font-bold text-slate-400 uppercase">Preview</span>
+                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
               </label>
             </div>
           </div>
