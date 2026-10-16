@@ -217,6 +217,17 @@ export const removeAuthToken = () => {
   }
 };
 
+// JWT payloads use unpadded Base64url containing UTF-8 JSON. This only
+// decodes display metadata; backend authentication verifies the signature.
+const decodeJwtPayload = (token: string) => {
+  const encoded = token.split(".")[1];
+  if (!encoded) throw new Error("Missing JWT payload");
+  const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  const bytes = Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+};
+
 /**
  * Decodes the JWT to get basic info (expiry, sub).
  * Note: Full user profile should be fetched from backend or context.
@@ -226,7 +237,7 @@ export const getUserInfo = (): any | null => {
   if (!token || isTokenExpired(token)) return null;
 
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
+    const payload = decodeJwtPayload(token);
     return {
       userId: payload.sub,
       email: payload.email,
@@ -240,7 +251,7 @@ export const getUserInfo = (): any | null => {
 export const isTokenExpired = (token: string | null): boolean => {
   if (!token) return true;
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
+    const payload = decodeJwtPayload(token);
     if (!payload.exp) return false;
     const now = Math.floor(Date.now() / 1000);
     return payload.exp < now;
