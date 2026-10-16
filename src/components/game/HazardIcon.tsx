@@ -150,7 +150,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
     case "WARP":
       return <Waypoints size={size} className="text-indigo-500" />;
     case "SLICK":
-      return <Droplets size={size} className="text-blue-400" />;
+      return <Droplets size={size} className="fill-black stroke-white" />;
     case "SCRAMBLER":
       return <Shuffle size={size} className="text-orange-400" />;
     case "SHOCK":

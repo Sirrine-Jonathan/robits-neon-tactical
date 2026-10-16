@@ -23,4 +23,13 @@ describe("HazardIntelContent", () => {
     expect(screen.getByText(/After each robot command:/)).toBeTruthy();
     expect(screen.getByText(/between its commands/i)).toBeTruthy();
   });
+
+  it("shows the oil slick with a black fill and white outline", () => {
+    render(<HazardIntelContent />);
+    const slick = screen.getByText("Oil Slick");
+    const svg = slick.closest(".flex.gap-3")?.querySelector("svg");
+
+    expect(svg?.classList.contains("fill-black")).toBe(true);
+    expect(svg?.classList.contains("stroke-white")).toBe(true);
+  });
 });

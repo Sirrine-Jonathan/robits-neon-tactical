@@ -24,7 +24,7 @@ const icons: Partial<Record<HazardType, React.ReactNode>> = {
       <Triangle size={14} className="fill-current -mt-1" />
     </div>
   ),
-  SLICK: <Droplets size={14} />,
+  SLICK: <Droplets size={14} className="fill-black stroke-white" />,
   WARP: <Waypoints size={14} />,
   SHOCK: <Zap size={14} />,
   INSTANT_ROTATOR_CW: <RefreshCw size={14} />,
@@ -40,7 +40,7 @@ const icons: Partial<Record<HazardType, React.ReactNode>> = {
 const colors: Partial<Record<HazardType, string>> = {
   COIN_SPAWNER: "text-yellow-500",
   CONVEYOR: "text-emerald-400",
-  SLICK: "text-blue-400",
+  SLICK: "text-white",
   WARP: "text-indigo-400",
   SHOCK: "text-yellow-400",
   INSTANT_ROTATOR_CW: "text-cyan-400",

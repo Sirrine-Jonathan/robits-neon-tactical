@@ -52,6 +52,14 @@ describe("HazardIcon", () => {
     expect(container.querySelector("svg")).toBeTruthy();
   });
 
+  it("renders an oil slick with a black fill and white outline", () => {
+    const { container } = render(<HazardIcon type="SLICK" />);
+    const svg = container.querySelector("svg");
+
+    expect(svg?.classList.contains("fill-black")).toBe(true);
+    expect(svg?.classList.contains("stroke-white")).toBe(true);
+  });
+
   it("renders a pusher with rotation", () => {
     const { container } = render(<HazardIcon type="PUSHER" dir={1} />);
     const svg = container.querySelector("svg");
