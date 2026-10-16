@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import GameCard from '../GameCard';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+
+const renderCard = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('GameCard', () => {
   const mockGame = {
@@ -15,7 +18,7 @@ describe('GameCard', () => {
   };
 
   it('renders game details correctly', () => {
-    render(<GameCard game={mockGame} onAction={vi.fn()} />);
+    renderCard(<GameCard game={mockGame} onAction={vi.fn()} />);
 
     expect(screen.getByText('Test Match')).toBeTruthy();
     expect(screen.getByText('HostUser')).toBeTruthy();
@@ -30,21 +33,21 @@ describe('GameCard', () => {
       status: 'active',
       currentTurn: 5
     };
-    render(<GameCard game={activeGame} onAction={vi.fn()} />);
+    renderCard(<GameCard game={activeGame} onAction={vi.fn()} />);
 
     expect(screen.getByText('Turn 5')).toBeTruthy();
     expect(screen.getByText('active')).toBeTruthy();
   });
 
   it('renders correctly when joined', () => {
-    render(<GameCard game={mockGame} isJoined={true} onAction={vi.fn()} />);
+    renderCard(<GameCard game={mockGame} isJoined={true} onAction={vi.fn()} />);
 
     expect(screen.getByText('RE-ENTER')).toBeTruthy();
   });
 
   it('triggers onAction when button is clicked', () => {
     const onAction = vi.fn();
-    render(<GameCard game={mockGame} onAction={onAction} />);
+    renderCard(<GameCard game={mockGame} onAction={onAction} />);
 
     fireEvent.click(screen.getByText('JOIN'));
     expect(onAction).toHaveBeenCalledTimes(1);

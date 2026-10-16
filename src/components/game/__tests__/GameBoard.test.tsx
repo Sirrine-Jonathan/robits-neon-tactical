@@ -58,9 +58,11 @@ describe("GameBoard", () => {
     expect(tiles.length).toBe(144);
   });
 
-  it("shows replay controls when replaying", () => {
-    const { getByText } = render(<GameBoard {...defaultProps} isReplaying={true} />);
-    expect(getByText(/Fast Forward/i)).toBeTruthy();
+  it("keeps the board and zoom controls available while replaying", () => {
+    const { container } = render(<GameBoard {...defaultProps} isReplaying={true} />);
+    expect(container.querySelectorAll(".aspect-square.rounded-sm")).toHaveLength(144);
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeTruthy();
   });
 
   it("shows win screen when game is over", () => {

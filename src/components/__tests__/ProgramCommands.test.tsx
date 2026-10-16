@@ -18,6 +18,8 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
+      lockedMoves: null,
+      previewResult: null,
       showPreview: true,
     };
 
@@ -43,6 +45,8 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
+      lockedMoves: null,
+      previewResult: null,
     };
     const { rerender } = render(<ProgramCommands {...props} />);
 

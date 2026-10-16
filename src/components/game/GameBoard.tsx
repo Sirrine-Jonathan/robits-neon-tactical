@@ -56,7 +56,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
 
   React.useEffect(() => {
     if (battle) {
-        console.log(`[BOARD DEBUG] Status: ${battle.gameStatus}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
+        console.log(`[BOARD DEBUG] Status: ${battle.phase}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
     }
   }, [battle, currentCoinsToWin]);
 

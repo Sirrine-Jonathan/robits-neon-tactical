@@ -41,7 +41,7 @@ test.describe("Lobby and Game Room Flow", () => {
         console.log('Host Page HTML before Initialize Match:', await hostPage.content());
         const initializeMatchButton = hostPage.getByRole("button", { name: /Initialize Match/i });
         await initializeMatchButton.waitFor({ state: 'visible', timeout: 30000 });
-        await initializeMatchButton.waitFor({ state: 'enabled', timeout: 30000 });
+        await expect(initializeMatchButton).toBeEnabled({ timeout: 30000 });
         console.log('Initialize Match button is visible and enabled.');
         await initializeMatchButton.click();
         await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });

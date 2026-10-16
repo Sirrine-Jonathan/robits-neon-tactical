@@ -106,7 +106,7 @@ export const registerUser = async (userData: {
       throw new Error(error.message || "Registration failed");
   }
   
-  const validSession = data?.session || data?.token;
+  const validSession = (data && 'session' in data ? data.session : null) || data?.token;
 
   if (!validSession) {
     console.warn("Registration successful (API), but no session. User object:", data?.user);
@@ -159,7 +159,7 @@ export const loginUser = async (credentials: {
       throw new Error(error.message || "Login failed");
   }
   
-  const validSession = data?.session || data?.token;
+  const validSession = (data && 'session' in data ? data.session : null) || data?.token;
 
   if (!validSession) {
       console.warn("Neon Login Success but No Session:", data);
