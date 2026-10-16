@@ -1,3 +1,4 @@
+import { collectCoin, checkSpawnerVacated } from "./utils";
 // src/game/rules.ts
 import {
   BattleState,
@@ -116,28 +117,10 @@ export function processRobotMove(
 
   checkSpawnerVacated(prevPos, hazards, allRobots, turnCount);
 
-  // Helper to collect coins at current position
-  const collectCoin = () => {
-    const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (coinIdx !== -1) {
-      robot.coins += 1;
-      coins.splice(coinIdx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-      return true;
-    }
-    return false;
-  };
+  const collectAtPosition = () => collectCoin(robot, coins, hazards, onSnapshot, undefined);
 
   // Initial Move Collection
-  collectCoin();
+  collectAtPosition();
 
   let moveDir: Direction | undefined;
   const dx = nextPos.x - prevPos.x;
@@ -159,24 +142,6 @@ export function processRobotMove(
   }
 
   return { success: true };
-}
-
-function checkSpawnerVacated(
-  pos: Position,
-  hazards: Hazard[],
-  allRobots: RobotState[],
-  turnCount: number
-) {
-  const spawner = hazards.find(
-    (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos)
-  );
-  if (spawner && spawner.waitingForClear) {
-    const isOccupied = allRobots.some((r) => isSamePos(r.position, pos));
-    if (!isOccupied) {
-      spawner.waitingForClear = false;
-      spawner.nextSpawnTurn = turnCount + (spawner.interval || 0);
-    }
-  }
 }
 
 interface InstantHazardContext {
@@ -363,25 +328,7 @@ export function resolveInstantHazards(
   const { walls, hazards, allRobots, coins, isTest, turnCount, gridSize } = gameState;
   const currentGridSize = gridSize || GRID_SIZE;
 
-  // Helper to collect coins at current position
-  const collectCoin = () => {
-    const coinIdx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (coinIdx !== -1) {
-      robot.coins += 1;
-      coins.splice(coinIdx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN", phase);
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-      return true;
-    }
-    return false;
-  };
+  const collectAtPosition = () => collectCoin(robot, coins, hazards, onSnapshot, phase);
 
   let currentMomentum = incomingDirection;
   let loopCount = 0;
@@ -402,7 +349,7 @@ export function resolveInstantHazards(
 
     const context: InstantHazardContext = {
       robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest,
-      onSnapshot, phase, collectCoin, changed: false, momentum: currentMomentum, stop: false,
+      onSnapshot, phase, collectCoin: collectAtPosition, changed: false, momentum: currentMomentum, stop: false,
     };
     for (const hazard of instantHazardsOnTile) {
       if (hazard.type === "CONVEYOR") handleConveyor(hazard, context);
@@ -442,23 +389,7 @@ export function resolveMagnets(
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
   const magnets = hazards.filter((h) => h.type === "MAGNET");
 
-  // Helper to collect coins
-  const collectForRobot = (robot: RobotState) => {
-    const idx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (idx !== -1) {
-      robot.coins += 1;
-      coins.splice(idx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN", phase);
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-    }
-  };
+  const collectForRobot = (robot: RobotState) => collectCoin(robot, coins, hazards, onSnapshot, phase);
 
   magnets.forEach((magnet) => {
     allRobots.forEach((robot) => {
@@ -511,23 +442,7 @@ export function applyEndOfTurnRules(
     }
   }
 
-  // Helper to collect coins
-  const collectForRobot = (robot: RobotState) => {
-    const idx = coins.findIndex((c) => isSamePos(c, robot.position));
-    if (idx !== -1) {
-      robot.coins += 1;
-      coins.splice(idx, 1);
-      onSnapshot(`Collected Coin`, robot.id, "COIN", "GLOBAL_TURN_END");
-
-      // If coin was on a spawner, set spawner to wait for robot to leave
-      const spawner = hazards.find(
-        (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-      );
-      if (spawner) {
-        spawner.waitingForClear = true;
-      }
-    }
-  };
+  const collectForRobot = (robot: RobotState) => collectCoin(robot, coins, hazards, onSnapshot, "GLOBAL_TURN_END");
 
   // 1. Pushers
   for (const robot of robots) {
