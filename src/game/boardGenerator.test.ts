@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   generateBoardElements,
   getArenaStartPositions,
@@ -63,5 +63,47 @@ describe("getBotStartPositions", () => {
     expect(getBotStartPositions(gridSize).some((start) =>
       occupiedByObjects.some(({ x, y }) => x === start.x && y === start.y)
     )).toBe(false);
+  });
+
+  it("distributes hazards evenly among enabled types and always includes spawners", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.314159);
+    try {
+      const { hazards } = generateBoardElements(false, 12, ["CONVEYOR", "SLICK"]);
+      const counts = hazards.reduce<Record<string, number>>((result, hazard) => {
+        result[hazard.type] = (result[hazard.type] ?? 0) + 1;
+        return result;
+      }, {});
+
+      expect(Object.keys(counts).sort()).toEqual(["COIN_SPAWNER", "CONVEYOR", "SLICK"]);
+      expect(counts.COIN_SPAWNER).toBeGreaterThan(0);
+      expect(Math.max(...Object.values(counts)) - Math.min(...Object.values(counts))).toBeLessThanOrEqual(1);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it("generates only required spawners when every optional hazard is disabled", () => {
+    const { hazards } = generateBoardElements(false, 12, []);
+
+    expect(hazards.length).toBeGreaterThan(0);
+    expect(hazards.every(({ type }) => type === "COIN_SPAWNER")).toBe(true);
+  });
+
+  it("scales hazard counts with board size and the number of enabled types", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.314159);
+    try {
+      const countConveyors = (gridSize: number, enabledHazards: string[]) =>
+        generateBoardElements(false, gridSize, enabledHazards).hazards
+          .filter(({ type }) => type === "CONVEYOR").length;
+
+      const smallBoard = countConveyors(8, ["CONVEYOR"]);
+      const largeBoard = countConveyors(12, ["CONVEYOR"]);
+      const withMoreTypes = countConveyors(12, ["CONVEYOR", "SLICK"]);
+
+      expect(largeBoard).toBeGreaterThan(smallBoard);
+      expect(withMoreTypes).toBeLessThan(largeBoard);
+    } finally {
+      random.mockRestore();
+    }
   });
 });

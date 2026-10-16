@@ -19,7 +19,7 @@ export const HAZARD_OPTIONS = [
     { id: "SCRAMBLER", label: "Scramblers", desc: "Randomizes facing" },
     { id: "MAGNET", label: "Magnets", desc: "Pulls robots closer" },
     { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
-    { id: "COIN_SPAWNER", label: "Spawners", desc: "Generates new coins" },
+    { id: "COIN_SPAWNER", label: "Spawners (Required)", desc: "Generates new coins" },
 ];
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
@@ -37,6 +37,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     };
 
     const toggleHazard = (id: string) => {
+        if (id === "COIN_SPAWNER") return;
         setEnabledHazards(prev => 
             prev.includes(id) ? prev.filter(h => h !== id) : [...prev, id]
         );
@@ -173,6 +174,8 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                                     <input
                                         type="checkbox"
                                         checked={enabledHazards.includes(h.id)}
+                                        disabled={h.id === "COIN_SPAWNER"}
+                                        title={h.id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
                                         onChange={() => toggleHazard(h.id)}
                                         className="sr-only"
                                     />

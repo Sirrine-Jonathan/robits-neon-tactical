@@ -254,11 +254,16 @@ export const MainMenuUI: React.FC<{
                                 <input
                                     type="checkbox"
                                     checked={enabledHazards.includes(id)}
-                                    onChange={() => setEnabledHazards(current =>
-                                        current.includes(id)
-                                            ? current.filter(hazard => hazard !== id)
-                                            : [...current, id]
-                                    )}
+                                    disabled={id === "COIN_SPAWNER"}
+                                    title={id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
+                                    onChange={() => {
+                                        if (id === "COIN_SPAWNER") return;
+                                        setEnabledHazards(current =>
+                                            current.includes(id)
+                                                ? current.filter(hazard => hazard !== id)
+                                                : [...current, id]
+                                        );
+                                    }}
                                     className="accent-cyan-500"
                                 />
                                 {label}
