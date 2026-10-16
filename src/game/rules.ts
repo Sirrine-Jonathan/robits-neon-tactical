@@ -282,9 +282,8 @@ function handleInstantRotatorCW(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 1) % 4;
-        // mark this false always, because letting it be true means that the same rotation
-        // will take effect over and over
-        context.changed = false;
+        // Rotation alone must not repeat this tile, but preserve movement
+        // already recorded by a co-located conveyor or slick.
         if (originalFacing !== robot.facing) {
           onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR", phase);
         }
@@ -296,9 +295,8 @@ function handleInstantRotatorCCW(hazard: Hazard, context: InstantHazardContext) 
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
         const originalFacing = robot.facing;
         robot.facing = (robot.facing + 3) % 4;
-        // mark this false always, because letting it be true means that the same rotation
-        // will take effect over and over
-        context.changed = false;
+        // Rotation alone must not repeat this tile, but preserve movement
+        // already recorded by a co-located conveyor or slick.
         if (originalFacing !== robot.facing) {
           onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR", phase);
         }

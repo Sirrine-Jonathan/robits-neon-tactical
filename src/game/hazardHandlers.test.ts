@@ -12,7 +12,7 @@ const stateFor = (robot: RobotState, hazards: Hazard[], gridSize = 6) => ({
 });
 
 describe('instant hazard extraction behavior', () => {
-  it('keeps same-direction normal conveyors at one tile per hazard', () => {
+  it('preserves two slides along a same-direction conveyor chain', () => {
     const robot = robotAt();
     const snapshot = vi.fn();
     resolveInstantHazards(robot, stateFor(robot, [
@@ -48,4 +48,40 @@ describe('instant hazard extraction behavior', () => {
     expect(robot.position).toEqual({ x: 1, y: 3 });
     expect(snapshot).toHaveBeenCalledTimes(1);
   });
+});
+
+// A tile may contain multiple hazards. Movement earlier in its dispatch must
+// still trigger evaluation of the destination after the origin rotator runs.
+describe('co-located movement and instant rotation', () => {
+  for (const movement of ['CONVEYOR', 'SLICK'] as const) {
+    for (const rotation of ['INSTANT_ROTATOR_CW', 'INSTANT_ROTATOR_CCW'] as const) {
+      it(`continues the destination chain after ${movement} plus ${rotation}`, () => {
+        const robot = robotAt();
+        const snapshot = vi.fn();
+        resolveInstantHazards(robot, stateFor(robot, [
+          { type: movement, pos: { x: 1, y: 1 }, dir: Direction.EAST },
+          { type: rotation, pos: { x: 1, y: 1 } },
+          { type: 'SLICK', pos: { x: 2, y: 1 } },
+        ]), snapshot, Direction.EAST, 'GLOBAL_TURN_END');
+        expect(robot.position).toEqual({ x: 3, y: 1 });
+        expect(robot.facing).toBe(rotation === 'INSTANT_ROTATOR_CW' ? Direction.SOUTH : Direction.NORTH);
+        expect(snapshot.mock.calls).toEqual([
+          [movement === 'CONVEYOR' ? 'Conveyor Slide' : 'Oil Slide', 'r1', movement, 'GLOBAL_TURN_END'],
+          [rotation === 'INSTANT_ROTATOR_CW' ? 'Instant Rotate CW' : 'Instant Rotate CCW', 'r1', 'ROTATOR', 'GLOBAL_TURN_END'],
+          ['Oil Slide', 'r1', 'SLICK', 'GLOBAL_TURN_END'],
+        ]);
+      });
+    }
+  }
+
+  for (const rotation of ['INSTANT_ROTATOR_CW', 'INSTANT_ROTATOR_CCW'] as const) {
+    it(`applies ${rotation} once and terminates when no movement occurred`, () => {
+      const robot = robotAt();
+      const snapshot = vi.fn();
+      resolveInstantHazards(robot, stateFor(robot, [{ type: rotation, pos: { x: 1, y: 1 } }]), snapshot);
+      expect(robot.position).toEqual({ x: 1, y: 1 });
+      expect(robot.facing).toBe(rotation === 'INSTANT_ROTATOR_CW' ? Direction.SOUTH : Direction.NORTH);
+      expect(snapshot).toHaveBeenCalledTimes(1);
+    });
+  }
 });
