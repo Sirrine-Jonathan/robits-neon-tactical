@@ -34,6 +34,8 @@ export const getFacingTowardCenter = (
 export const getBotStartPositions = (gridSize: number): Position[] =>
     getArenaStartPositions(gridSize).slice(1);
 
+const HAZARD_COVERAGE = 0.4;
+
 export const generateBoardElements = (
     isTest: boolean = false, 
     gridSize: number = 12,
@@ -44,6 +46,7 @@ export const generateBoardElements = (
     const hazards: Hazard[] = [];
 
     const isHazardEnabled = (type: string) => {
+        if (type === "COIN_SPAWNER") return true;
         if (!enabledHazards) return true;
         // Handle special cases where multiple internal types map to one UI toggle
         if (type === "ROTATOR_CW" || type === "ROTATOR_CCW") return enabledHazards.includes("ROTATOR");
@@ -135,92 +138,63 @@ export const generateBoardElements = (
       coinAttempts++;
     }
 
-    // 3. Hand-placed Hazards
-    const addHazards = (type: Hazard["type"], count: number, extraPropsFactory: () => Partial<Hazard>) => {
-      if (!isHazardEnabled(type)) return;
-      let added = 0; let attempts = 0;
-      while (added < count && attempts < 200) {
-        const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
-        if (!occupied(pos)) {
-          hazards.push({ type, pos, ...extraPropsFactory() });
-          added++;
-        }
-        attempts++;
-      }
+    // 3. Distribute a fixed share of the map evenly across enabled hazard types.
+    const hazardFactories: Record<string, (pos: Position) => Hazard> = {
+        COIN_SPAWNER: (pos) => {
+            const interval = Math.random() > 0.5 ? 5 : 7;
+            return { type: "COIN_SPAWNER", pos, interval, spawnOffset: Math.floor(Math.random() * interval) };
+        },
+        CONVEYOR: (pos) => ({ type: "CONVEYOR", pos, dir: Math.floor(Math.random() * 4) as Direction }),
+        ROTATOR: (pos) => ({ type: "ROTATOR", pos, clockwise: Math.random() > 0.5 }),
+        INSTANT_ROTATOR: (pos) => ({
+            type: Math.random() > 0.5 ? "INSTANT_ROTATOR_CW" : "INSTANT_ROTATOR_CCW",
+            pos,
+        }),
+        PUSHER: (pos) => ({ type: "PUSHER", pos, dir: Math.floor(Math.random() * 4) as Direction }),
+        SLICK: (pos) => ({ type: "SLICK", pos }),
+        SHOCK: (pos) => ({ type: "SHOCK", pos }),
+        SCRAMBLER: (pos) => ({ type: "SCRAMBLER", pos }),
+        MAGNET: (pos) => ({ type: "MAGNET", pos }),
+        WARP: (pos) => ({ type: "WARP", pos }),
     };
+    const hazardTypes = Object.keys(hazardFactories).filter(isHazardEnabled);
+    const availableHazardTiles = totalTiles - robotStarts.length - walls.length - coins.length;
+    const hazardBudget = Math.floor(availableHazardTiles * HAZARD_COVERAGE);
+    const hazardCounts = hazardTypes.map(() => Math.floor(hazardBudget / hazardTypes.length));
+    for (let i = 0; i < hazardBudget % hazardTypes.length; i++) hazardCounts[i]++;
 
-    const hazardCountMultiplier = gridSize / 12;
-    
-    addHazards("COIN_SPAWNER", Math.floor(12 * hazardCountMultiplier), () => {
-      const interval = Math.random() > 0.5 ? 5 : 7;
-      return { 
-          interval: interval,
-          spawnOffset: Math.floor(Math.random() * interval) 
-      };
-    });
-    addHazards("CONVEYOR", Math.floor(10 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
-    addHazards("ROTATOR", Math.floor(8 * hazardCountMultiplier), () => ({ clockwise: Math.random() > 0.5 }));
-    addHazards("INSTANT_ROTATOR_CW", Math.floor(4 * hazardCountMultiplier), () => ({}));
-    addHazards("INSTANT_ROTATOR_CCW", Math.floor(4 * hazardCountMultiplier), () => ({}));
-    addHazards("PUSHER", Math.floor(6 * hazardCountMultiplier), () => ({ dir: Math.floor(Math.random() * 4) as Direction }));
-    addHazards("SLICK", Math.floor(8 * hazardCountMultiplier), () => ({}));
-    addHazards("SHOCK", Math.floor(6 * hazardCountMultiplier), () => ({}));
-    addHazards("SCRAMBLER", Math.floor(6 * hazardCountMultiplier), () => ({}));
-    
-    const isTooCloseToAnotherMagnet = (pos: Position) => {
-        return hazards.some(h => h.type === "MAGNET" && 
-            Math.abs(h.pos.x - pos.x) <= 3 && 
-            Math.abs(h.pos.y - pos.y) <= 3
-        );
-    };
-
-    if (isHazardEnabled("MAGNET")) {
-        let magnetsAdded = 0;
-        let magnetAttempts = 0;
-        const targetMagnets = Math.floor(4 * hazardCountMultiplier);
-        while (magnetsAdded < targetMagnets && magnetAttempts < 200) {
-            const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
-            if (!occupied(pos) && !isTooCloseToAnotherMagnet(pos)) {
-                hazards.push({ type: "MAGNET", pos });
-                magnetsAdded++;
-            }
-            magnetAttempts++;
-        }
-    }
-
-    // Warps
-    if (isHazardEnabled("WARP")) {
-        const warpPairs = Math.max(1, Math.floor(Math.random() * 2) + Math.floor(1 * hazardCountMultiplier)); 
-        let warpsAdded = 0;
-        let warpAttempts = 0;
-
-        while (warpsAdded < warpPairs && warpAttempts < 200) {
-          const p1 = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
-          const p2 = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
-          
-          // Ensure distinct positions and not occupied
-          if (!isSamePos(p1, p2) && !occupied(p1) && !occupied(p2)) {
-            hazards.push({ type: "WARP", pos: p1, targetPos: p2 });
-            hazards.push({ type: "WARP", pos: p2, targetPos: p1 });
-            warpsAdded++;
-          }
-          warpAttempts++;
-        }
-    }
-
-    // 4. Fill remaining empty spots with random hazards
+    const openTiles: Position[] = [];
     for (let x = 0; x < gridSize; x++) {
-      for (let y = 0; y < gridSize; y++) {
-        const pos = { x, y };
-        if (!occupied(pos)) {
-          const rand = Math.random();
-          if (rand < 0.2 && isHazardEnabled("CONVEYOR")) hazards.push({ type: "CONVEYOR", pos, dir: Math.floor(Math.random() * 4) as Direction });
-          else if (rand < 0.3 && isHazardEnabled("ROTATOR")) hazards.push({ type: "ROTATOR", pos, clockwise: Math.random() > 0.5 });
-          else if (rand < 0.35 && isHazardEnabled("SLICK")) hazards.push({ type: "SLICK", pos });
-          else if (rand < 0.4 && isHazardEnabled("SHOCK")) hazards.push({ type: "SHOCK", pos });
+        for (let y = 0; y < gridSize; y++) {
+            const pos = { x, y };
+            if (!occupied(pos)) openTiles.push(pos);
         }
-      }
     }
+    for (let i = openTiles.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [openTiles[i], openTiles[j]] = [openTiles[j], openTiles[i]];
+    }
+
+    let nextTile = 0;
+    hazardTypes.forEach((type, typeIndex) => {
+        const requestedCount = hazardCounts[typeIndex];
+        if (type === "WARP") {
+            const warpCount = requestedCount - (requestedCount % 2);
+            for (let i = 0; i < warpCount; i += 2) {
+                const firstPos = openTiles[nextTile++];
+                const secondPos = openTiles[nextTile++];
+                hazards.push(
+                    { type: "WARP", pos: firstPos, targetPos: secondPos },
+                    { type: "WARP", pos: secondPos, targetPos: firstPos }
+                );
+            }
+            return;
+        }
+
+        for (let i = 0; i < requestedCount; i++) {
+            hazards.push(hazardFactories[type](openTiles[nextTile++]));
+        }
+    });
 
     // --- BOARD VALIDATION ---
     const isTrapped = (p: Position) => {

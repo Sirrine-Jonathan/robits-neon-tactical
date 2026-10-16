@@ -41,6 +41,9 @@ describe("Arcade initialization settings", () => {
       target: { value: "INTERLEAVED" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Hazard Protocols/ }));
+    const spawners = screen.getByRole("checkbox", { name: "Spawners (Required)" }) as HTMLInputElement;
+    expect(spawners.checked).toBe(true);
+    expect(spawners.disabled).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: "Conveyors" }));
     fireEvent.click(screen.getByRole("button", { name: "INITIALIZE ARCADE MODE" }));
 
@@ -51,5 +54,6 @@ describe("Arcade initialization settings", () => {
     expect(params.get("coinsToWin")).toBe("17");
     expect(params.get("turnSequencing")).toBe("INTERLEAVED");
     expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
+    expect(params.get("enabledHazards")?.split(",")).toContain("COIN_SPAWNER");
   });
 });
