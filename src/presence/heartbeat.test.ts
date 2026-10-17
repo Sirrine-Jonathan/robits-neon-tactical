@@ -1,0 +1,33 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { startPresenceHeartbeat } from './heartbeat';
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+it('does not refresh a hidden viewer and refreshes immediately on return', () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  visibility.mockReturnValue('hidden');
+  const send = vi.fn().mockResolvedValue(undefined);
+  const stop = startPresenceHeartbeat(send);
+  vi.advanceTimersByTime(60000);
+  expect(send).not.toHaveBeenCalled();
+  visibility.mockReturnValue('visible');
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(30000);
+  expect(send).toHaveBeenCalledTimes(2);
+  stop();
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(60000);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+it('lets an existing viewer lease expire after hiding the tab', () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const send = vi.fn().mockResolvedValue(undefined);
+  const stop = startPresenceHeartbeat(send);
+  expect(send).toHaveBeenCalledTimes(1);
+  visibility.mockReturnValue('hidden');
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(5 * 60 * 1000 + 30000);
+  expect(send).toHaveBeenCalledTimes(1);
+  stop();
+});

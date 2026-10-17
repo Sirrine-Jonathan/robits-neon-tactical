@@ -1,6 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, gt } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
@@ -168,8 +168,20 @@ export const handler: Handler = async (event) => {
         turnExecuted = await processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves);
         
         if (turnExecuted) {
+             // Find users currently viewing the game to suppress notifications
+             const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+             const activeViewers = await db.select({ userId: schema.presence.userId })
+                 .from(schema.presence)
+                 .where(
+                     and(
+                         eq(schema.presence.gameId, gameId),
+                         gt(schema.presence.lastSeenAt, fiveMinutesAgo)
+                     )
+                 );
+             const activeViewerIds = new Set(activeViewers.map(v => v.userId));
+
              const notificationValues = allPlayers
-                 .filter(p => p.userId !== null && p.userId !== userId)
+                 .filter(p => p.userId !== null && p.userId !== userId && !activeViewerIds.has(p.userId))
                  .map(p => ({
                      userId: p.userId!,
                      type: "turn_execution",

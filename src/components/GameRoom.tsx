@@ -1,3 +1,4 @@
+import { startPresenceHeartbeat } from '../presence/heartbeat';
 // src/components/GameRoom.tsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -107,6 +108,28 @@ const GameRoom: React.FC = () => {
         if (interval) clearInterval(interval);
     };
   }, [gameId, isAuthenticated, navigate, token, gameStatus]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !token || !gameId) return;
+
+    const updatePresence = async () => {
+      try {
+        await fetch(`${API_BASE_URL}/update-presence`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ gameId: parseInt(gameId) })
+        });
+      } catch (err) {
+        // Silent failure for presence
+        console.warn("Presence update failed", err);
+      }
+    };
+
+    return startPresenceHeartbeat(updatePresence);
+  }, [gameId, isAuthenticated, token]);
 
   const handleLeaveGame = async () => {
     try {

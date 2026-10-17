@@ -15,6 +15,13 @@
       "when": 1792205032562,
       "tag": "0001_robot_appearance",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792205291233,
+      "tag": "0002_game_presence",
+      "breakpoints": true
     }
   ]
 }
