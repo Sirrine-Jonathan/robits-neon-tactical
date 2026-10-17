@@ -1,6 +1,6 @@
 import type { ExecutionPhase, SnapshotCallback } from "./rules";
 import { Command, CommandType, Position, RobotState, Hazard } from '../types';
-import { PLAYER_COLORS, PLAYER_MAX_COMMANDS } from './constants';
+import { PLAYER_COLORS, PLAYER_MAX_COMMANDS, ROBOT_COLORS } from './constants';
 
 export * from './constants';
 
@@ -18,7 +18,7 @@ export const fillCommandQueue = (commands: Command[], maxCommands = PLAYER_MAX_C
 ];
 
 export const getColorHex = (colorName: string) => {
-  const color = PLAYER_COLORS.find((c) => c.name === colorName);
+  const color = ROBOT_COLORS.find((c) => c.name === colorName) || PLAYER_COLORS.find((c) => c.name === colorName);
   return color ? color.hex : colorName;
 };
 

@@ -51,6 +51,8 @@ export interface RobotState extends RobotIdentity {
   currentHp: number;
   coins: number;
   color: string;
+  shape?: string;
+  symbol?: string;
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 

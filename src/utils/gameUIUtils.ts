@@ -1,15 +1,9 @@
+import { getRobotSymbol as resolveRobotSymbol } from "./robot";
 import { RobotState, Position, Hazard, TurnSequencingMode } from "../types";
 import { GRID_SIZE } from "../game/utils";
 import { getHazardInfo } from "../game/hazardInfo";
 
-export const getRobotSymbol = (robot: RobotState) => {
-  const name = robot.name.toUpperCase();
-  if (name === "SIGMA") return "Σ";
-  if (name === "OMEGA") return "Ω";
-  if (name === "DELTA") return "Δ";
-  if (name === "ALPHA") return "α";
-  return robot.name.charAt(0).toUpperCase();
-};
+export const getRobotSymbol = (robot: RobotState) => resolveRobotSymbol(robot.symbol, robot.name);
 
 export const getTooltipPosition = (x: number, y: number) => {
   const isTop = y < 3;

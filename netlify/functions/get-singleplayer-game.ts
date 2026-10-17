@@ -1,3 +1,4 @@
+import { getSavedRobotAppearance } from "./utils/appearance";
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
@@ -113,6 +114,8 @@ export const handler: Handler = async (event) => {
         const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
         const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing };
 
+        const appearance = await getSavedRobotAppearance(db, userId);
+
         // Create new game
         const name = generateGameName(); // or specific arcade name
         const newGame = await db.insert(schema.games).values({
@@ -138,7 +141,7 @@ export const handler: Handler = async (event) => {
             maxHp: 100,
             currentHp: 100,
             coins: 0,
-            color: "cyan",
+            ...appearance,
             skipCommandFlag: false
         };
 

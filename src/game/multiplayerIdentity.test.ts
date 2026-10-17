@@ -7,7 +7,7 @@ const makePlayer = (id: number, userId: string | null, name: string, role: strin
   robotState: JSON.stringify({
     id: "0", dbId: 0, userId: "stale-user", name, role: "stale-role",
     team: Team.PLAYER, position: { x: id, y: 2 }, facing: 0,
-    coins: 0, currentHp: 3, maxHp: 3, color: "cyan", skipCommandFlag: false,
+    coins: 0, currentHp: 3, maxHp: 3, color: "cyan", skipCommandFlag: false, shape: "tank", symbol: "⚡",
   }),
 });
 
@@ -32,6 +32,8 @@ describe("multiplayer identity in execution and replay", () => {
     for (const snapshot of result.executionLog) {
       expect(snapshot.robots.map((robot: any) => robot.id)).toEqual(["1", "2", "3"]);
       expect(snapshot.robots.map((robot: any) => robot.dbId)).toEqual([1, 2, 3]);
+      expect(snapshot.robots.map((robot: any) => robot.shape)).toEqual(["tank", "tank", "tank"]);
+      expect(snapshot.robots.map((robot: any) => robot.symbol)).toEqual(["⚡", "⚡", "⚡"]);
       expect(snapshot.robots.map((robot: any) => robot.role)).toEqual(["PLAYER_1", "PLAYER_2", "BOT"]);
       expect(snapshot.robots.map((robot: any) => robot.userId)).toEqual(["fixture-user-a", "fixture-user-b", undefined]);
       expect(snapshot.robots.map((robot: any) => robot.name)).toEqual(["Alice", "Bob", "Unknown"]);
@@ -39,6 +41,8 @@ describe("multiplayer identity in execution and replay", () => {
     expect(result.executionLog.filter((snapshot: any) => snapshot.commandType === CommandType.TURN_RIGHT)
       .map((snapshot: any) => snapshot.activePlayerId)).toEqual(["1", "2", "3"]);
     for (const row of result.updatedRobots) {
+      expect(row.robotState.shape).toBe("tank");
+      expect(row.robotState.symbol).toBe("⚡");
       expect(row.robotState).not.toHaveProperty("dbId");
       expect(row.robotState).not.toHaveProperty("userId");
       expect(row.robotState.role).toBe(players[row.dbId - 1].team);

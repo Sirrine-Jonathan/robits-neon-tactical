@@ -1,3 +1,4 @@
+import { getSavedRobotAppearance } from "./utils/appearance";
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import {
@@ -52,6 +53,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const appearance = await getSavedRobotAppearance(db, userId);
 
     const isTest = event.queryStringParameters?.test === "true";
     let gridSize = GRID_SIZE;
@@ -131,7 +133,7 @@ export const handler: Handler = async (event) => {
         maxHp: 100,
         currentHp: 100,
         coins: 0,
-        color: "cyan",
+        ...appearance,
         skipCommandFlag: false
     };
 

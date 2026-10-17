@@ -1,3 +1,4 @@
+import { getSavedRobotAppearance } from "./utils/appearance";
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
@@ -107,9 +108,10 @@ export const handler: Handler = async (event) => {
       };
     }
 
+    const appearance = await getSavedRobotAppearance(db, userId);
+
     // 3. Add user as a player
     const startPositions = getArenaStartPositions(currentGridSize, maxPlayers);
-    const playerColors = PLAYER_COLORS.map(c => c.name);
     const playerIndex = playersInGame.length;
     const initialRobotState: RobotState = {
       id: "TEMP_ID", // Will be replaced by serial ID on fetch
@@ -122,7 +124,7 @@ export const handler: Handler = async (event) => {
       maxHp: 100,
       currentHp: 100,
       coins: 0,
-      color: playerColors[playerIndex],
+      ...appearance,
       skipCommandFlag: false,
     };
 

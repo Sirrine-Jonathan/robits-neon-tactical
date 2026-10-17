@@ -1,3 +1,4 @@
+import { getRobotShapeStyle } from "../../utils/robot";
 import React from "react";
 import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
@@ -96,8 +97,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             className="w-full h-full flex items-center justify-center"
             style={{
               backgroundColor: getColorHex(playerRobot.color),
-              borderRadius: "40% 40% 8% 8%",
-              clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
+              ...getRobotShapeStyle(playerRobot.shape),
             }}
           >
             <span
@@ -133,8 +133,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             className={`w-full h-full flex items-center justify-center`}
             style={{
               backgroundColor: getColorHex(enemyRobot.color),
-              borderRadius: "40% 40% 8% 8%",
-              clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
+              ...getRobotShapeStyle(enemyRobot.shape),
             }}
           >
             <span

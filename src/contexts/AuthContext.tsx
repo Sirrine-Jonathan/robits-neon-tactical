@@ -7,7 +7,9 @@ interface User {
   username: string;
   email: string;
   isPremiumUser: boolean;
-  // Add other user properties as needed
+  robotColor: string;
+  robotShape: string;
+  robotSymbol: string;
 }
 
 interface AuthContextType {

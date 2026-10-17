@@ -1,3 +1,4 @@
+import { getSavedRobotAppearance } from "./utils/appearance";
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
@@ -36,6 +37,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const appearance = await getSavedRobotAppearance(db, userId);
     // Find the existing active arcade game to "reset" (or cancel and create new)
     const existingGame = (await db.select().from(schema.games).where(
         and(
@@ -85,7 +87,7 @@ export const handler: Handler = async (event) => {
     const initialRobotState: RobotState = {
         id: `player-${userId}`, team: Team.PLAYER, name: username,
         position: startPositions[0], facing: getFacingTowardCenter(startPositions[0], GRID_SIZE),
-        maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
+        maxHp: 100, currentHp: 100, coins: 0, ...appearance, skipCommandFlag: false
     };
 
     await db.insert(schema.gamePlayers).values({

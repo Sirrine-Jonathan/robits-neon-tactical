@@ -28,7 +28,7 @@ export const MAX_PLAYERS = 10;
 
 // Authentication Constants
 export const AUTH_TOKEN_STORAGE_KEY = 'authToken';
-export const JWT_SECRET_KEY = 'your-fallback-secret-for-dev'; 
+export const JWT_SECRET_KEY = 'your-fallback-secret-for-dev';
 export const JWT_EXPIRES_IN = '1h';
 export const RESET_TOKEN_EXPIRY_HOURS = 1;
 export const SALT_ROUNDS = 10;
@@ -44,3 +44,22 @@ export const BOT_CONFIGS = [
     { name: "ETA", pos: { x: 2, y: 0 }, color: "amber" },
     { name: "THETA", pos: { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }, color: "emerald" }
 ];
+
+export const ROBOT_COLORS = [
+  { name: 'cyan', hex: '#06b6d4' },
+  { name: 'fuchsia', hex: '#e879f9' },
+  { name: 'orange', hex: '#fb923c' },
+  { name: 'purple', hex: '#a855f7' },
+  { name: 'emerald', hex: '#10b981' },
+  { name: 'rose', hex: '#f43f5e' },
+  { name: 'amber', hex: '#f59e0b' },
+  { name: 'blue', hex: '#3b82f6' },
+  { name: 'indigo', hex: '#6366f1' },
+  { name: 'lime', hex: '#84cc16' },
+  { name: 'slate', hex: '#64748b' },
+  { name: 'red', hex: '#ef4444' },
+];
+
+export const ROBOT_SHAPES = ['default', 'capsule', 'tank', 'shield', 'hexagon'];
+
+export const ROBOT_SYMBOLS = ['default', '◈', '◆', '❖', '✖', '✚', '✱', '⚡', '⚙'];

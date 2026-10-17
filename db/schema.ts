@@ -25,6 +25,11 @@ export const users = pgTable(
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
     premiumExpiresAt: timestamp("premium_expires_at", { withTimezone: true }),
 
+    // Robot appearance preferences, applied to new games.
+    robotColor: varchar("robot_color", { length: 50 }).default("cyan").notNull(),
+    robotShape: varchar("robot_shape", { length: 50 }).default("default").notNull(),
+    robotSymbol: varchar("robot_symbol", { length: 50 }).default("default").notNull(),
+
     // Timestamps
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

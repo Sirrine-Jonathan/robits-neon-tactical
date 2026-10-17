@@ -1,3 +1,4 @@
+import { getRobotSymbol } from "../utils/gameUIUtils";
 import React from "react";
 import {
   Coins,
@@ -30,15 +31,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
-  };
-
-  const getRobotSymbol = (name: string) => {
-    const n = name.toUpperCase();
-    if (n === "SIGMA") return "Σ";
-    if (n === "OMEGA") return "Ω";
-    if (n === "DELTA") return "Δ";
-    if (n === "ALPHA") return "α";
-    return name.charAt(0).toUpperCase();
   };
 
   const getActiveStyles = (robotId: string, color: string) => {
@@ -186,7 +178,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           style={{ color: getColorHex(battle.playerRobot.color) }}
         >
           <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-            {getRobotSymbol(battle.playerRobot.name)}
+            {getRobotSymbol(battle.playerRobot)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
             {battle.playerRobot.name}
@@ -225,7 +217,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             style={{ color: getColorHex(enemy.color) }}
           >
             <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
-              {getRobotSymbol(enemy.name)}
+              {getRobotSymbol(enemy)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
               {enemy.name}

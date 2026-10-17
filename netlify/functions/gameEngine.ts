@@ -72,6 +72,8 @@ export async function executeMultiplayerTurn(
         currentHp: r.currentHp,
         maxHp: r.maxHp,
         color: r.color,
+        shape: r.shape,
+        symbol: r.symbol,
         skipCommandFlag: r.skipCommandFlag,
         role: (r as any).role || players.find(p => p.id === (r as any).dbId)?.team
       })),
