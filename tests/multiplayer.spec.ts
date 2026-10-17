@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 import { generateTestUsername, generateTestEmail } from "./test-utils";
 
 test.describe("Multiplayer Game Flow", () => {
@@ -6,19 +6,22 @@ test.describe("Multiplayer Game Flow", () => {
     test.setTimeout(120000);
 
     // Create two isolated browser contexts
-    const hostContext = await browser.newContext();
-    const guestContext = await browser.newContext();
-    const hostPage = await hostContext.newPage();
-    const guestPage = await guestContext.newPage();
-
-    hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
-    guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
-
-    const hostUsername = generateTestUsername("h");
-    const guestUsername = generateTestUsername("g");
-    const password = "Password123!";
-
+    const contexts: BrowserContext[] = [];
     try {
+      const hostContext = await browser.newContext();
+      contexts.push(hostContext);
+      const guestContext = await browser.newContext();
+      contexts.push(guestContext);
+      const hostPage = await hostContext.newPage();
+      const guestPage = await guestContext.newPage();
+
+      hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
+      guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
+
+      const hostUsername = generateTestUsername("h");
+      const guestUsername = generateTestUsername("g");
+      const password = "Password123!";
+
         await test.step("Register Host", async () => {
             console.log("Registering Host...");
             await hostPage.goto("/register");
@@ -55,7 +58,7 @@ test.describe("Multiplayer Game Flow", () => {
             await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });
             const url = hostPage.url();
             gameId = url.split("/").pop() || "";
-            
+
             // Capture the thematic game name
             const nameLocator = hostPage.locator('.text-fuchsia-400.font-bold.uppercase.tracking-widest.text-lg');
             await expect(nameLocator).toBeVisible();
@@ -72,12 +75,12 @@ test.describe("Multiplayer Game Flow", () => {
             const gameCard = guestPage.locator('div.bg-slate-900')
                 .filter({ hasText: gameName })
                 .filter({ has: guestPage.getByRole("button", { name: "JOIN" }) });
-                
+
             await expect(gameCard).toBeVisible({ timeout: 15000 });
-            
+
             console.log("Clicking JOIN button...");
             await gameCard.getByRole("button", { name: "JOIN" }).click();
-            
+
             // Wait for navigation
             await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`));
 
@@ -119,7 +122,7 @@ test.describe("Multiplayer Game Flow", () => {
             // Wait for Turn 2 to start (which implies execution finished)
             await expect(hostPage.getByText(/Turn 2/i)).toBeVisible({ timeout: 60000 });
             await expect(guestPage.getByText(/Turn 2/i)).toBeVisible({ timeout: 60000 });
-            
+
             console.log("Multiplayer turn executed successfully!");
         });
 
@@ -143,27 +146,31 @@ test.describe("Multiplayer Game Flow", () => {
             await cleanupUser(guestPage, "Guest");
         });
     } finally {
-        await hostContext.close();
-        await guestContext.close();
+        const results = await Promise.allSettled(contexts.map(context => context.close()));
+        const failure = results.find(result => result.status === "rejected");
+        if (failure?.status === "rejected") throw failure.reason;
     }
   });
 
   test("should play a full match with two players until one wins", async ({ browser }) => {
     test.setTimeout(180000); // 3 minutes
 
-    const hostContext = await browser.newContext();
-    const guestContext = await browser.newContext();
-    const hostPage = await hostContext.newPage();
-    const guestPage = await guestContext.newPage();
-
-    hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
-    guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
-
-    const hostUsername = generateTestUsername("h");
-    const guestUsername = generateTestUsername("g");
-    const password = "Password123!";
-
+    const contexts: BrowserContext[] = [];
     try {
+      const hostContext = await browser.newContext();
+      contexts.push(hostContext);
+      const guestContext = await browser.newContext();
+      contexts.push(guestContext);
+      const hostPage = await hostContext.newPage();
+      const guestPage = await guestContext.newPage();
+
+      hostPage.on('console', msg => console.log(`HOST CONSOLE: ${msg.text()}`));
+      guestPage.on('console', msg => console.log(`GUEST CONSOLE: ${msg.text()}`));
+
+      const hostUsername = generateTestUsername("h");
+      const guestUsername = generateTestUsername("g");
+      const password = "Password123!";
+
         // Register Both
         for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]] as const) {
             await page.goto("/register");
@@ -181,7 +188,7 @@ test.describe("Multiplayer Game Flow", () => {
             // Navigate to lobby with params - ADD test=true for deterministic board
             await hostPage.goto("/lobby?gridSize=4&coinsToWin=1&test=true");
             await hostPage.waitForLoadState('networkidle');
-            
+
             console.log("Host creating small match...");
             const initializeBtn = hostPage.getByRole("button", { name: /Initialize Match/i });
             await initializeBtn.waitFor({ state: 'visible', timeout: 30000 });
@@ -206,7 +213,7 @@ test.describe("Multiplayer Game Flow", () => {
 
             await expect(hostPage.getByText(guestUsername)).toBeVisible({ timeout: 15000 });
             await hostPage.getByRole("button", { name: /INITIALIZE BATTLE/i }).click();
-            
+
             await expect(hostPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
             await expect(guestPage.getByText(/Tactical Planning/i)).toBeVisible({ timeout: 20000 });
         });
@@ -267,8 +274,9 @@ test.describe("Multiplayer Game Flow", () => {
             }
         });
     } finally {
-        await hostContext.close();
-        await guestContext.close();
+        const results = await Promise.allSettled(contexts.map(context => context.close()));
+        const failure = results.find(result => result.status === "rejected");
+        if (failure?.status === "rejected") throw failure.reason;
     }
   });
 });

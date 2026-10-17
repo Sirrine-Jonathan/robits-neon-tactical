@@ -33,6 +33,13 @@ describe('JWT display information and expiry', () => {
     }
   });
 
+  it('rejects display metadata without string identity claims', () => {
+    for (const payload of [{ sub: 12, email: 'a@b.c' }, { sub: 'user' }, { sub: 'user', email: null }]) {
+      setAuthToken(tokenFor(payload));
+      expect(getUserInfo()).toBeNull();
+    }
+  });
+
   it('retains the existing behavior for payloads without expiry', () => {
     const token = tokenFor({ sub: 'user', email: 'user@example.com' });
     setAuthToken(token);

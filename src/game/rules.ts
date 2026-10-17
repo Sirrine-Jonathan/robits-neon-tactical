@@ -72,13 +72,7 @@ export function processRobotMove(
   },
   onSnapshot: SnapshotCallback
 ): { success: boolean } {
-  console.log(
-    `[RULES] processRobotMove START for ${robot.id} (${robot.name}). Current: ${robot.position.x},${robot.position.y}. Target: ${targetPos.x},${targetPos.y}. SkipFlag: ${robot.skipCommandFlag}`
-  );
   if (robot.skipCommandFlag) {
-    console.log(
-      `[RULES] Skipping move for robot ${robot.id} at ${robot.position.x},${robot.position.y}`
-    );
     robot.skipCommandFlag = false;
     onSnapshot(`Skipped`, robot.id, "SKIP");
     return { success: true };
@@ -98,17 +92,11 @@ export function processRobotMove(
     nextPos.y < currentGridSize;
 
   if (!inBounds || isWall || isOccupied) {
-    console.log(
-      `[RULES] Move BLOCKED for ${robot.name}: target ${nextPos.x},${nextPos.y}. InBounds: ${inBounds}, Wall: ${isWall}, Occupied: ${isOccupied}`
-    );
     return { success: false };
   }
 
   const prevPos = { ...robot.position };
   robot.position = nextPos;
-  console.log(
-    `[RULES] ${robot.name} moved to ${robot.position.x},${robot.position.y}`
-  );
   onSnapshot(
     `Moved to ${robot.position.x},${robot.position.y}`,
     robot.id,
@@ -162,145 +150,141 @@ interface InstantHazardContext {
 
 function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-        const currentDir = hazard.dir!;
-        let distanceToMove = 1;
+  const currentDir = hazard.dir!;
+  let distanceToMove = 1;
 
-        // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
-        const t1Pos = {
-          x: robot.position.x + DIRECTIONS[currentDir].dx,
-          y: robot.position.y + DIRECTIONS[currentDir].dy,
-        };
-        const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
+  // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
+  const t1Pos = {
+    x: robot.position.x + DIRECTIONS[currentDir].dx,
+    y: robot.position.y + DIRECTIONS[currentDir].dy,
+  };
+  const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
 
-        if (
-          t1Hazard &&
-          t1Hazard.type === "CONVEYOR"
-        ) {
-          if (t1Hazard.dir === currentDir) {
-            distanceToMove = 2;
-          } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
-            distanceToMove = 0;
-          } else {
-            distanceToMove = 1;
-            // This logic allows other hazards on the tile to potentially affect the robot.
-          }
-        }
+  if (
+    t1Hazard &&
+    t1Hazard.type === "CONVEYOR"
+  ) {
+    if (t1Hazard.dir === currentDir) {
+      distanceToMove = 2;
+    } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
+      distanceToMove = 0;
+    } else {
+      distanceToMove = 1;
+      // This logic allows other hazards on the tile to potentially affect the robot.
+    }
+  }
 
-        for (let i = 0; i < distanceToMove; i++) {
-          const originalPos = { ...robot.position };
-          const delta = DIRECTIONS[currentDir];
-          const cTarget = {
-            x: robot.position.x + delta.dx,
-            y: robot.position.y + delta.dy,
-          };
-          if (
-            cTarget.x >= 0 &&
-            cTarget.x < currentGridSize &&
-            cTarget.y >= 0 &&
-            cTarget.y < currentGridSize &&
-            !walls.some((w) => isSamePos(w, cTarget)) &&
-            !isOccupiedByAnother(cTarget, robot.id, allRobots)
-          ) {
-            robot.position = cTarget;
-            context.changed = true;
-            onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR", phase);
-            checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-            collectCoin();
-            context.momentum = currentDir;
-          } else {
-            // If collision or wall, stop conveyor movement
-            if (!isSamePos(originalPos, robot.position)) {
-              // Only break the conveyor's movement sequence if some movement occurred
-              // and then was blocked.
-            }
-            break; // Break out of this conveyor's for loop
-          }
-        }
+  for (let i = 0; i < distanceToMove; i++) {
+    const originalPos = { ...robot.position };
+    const delta = DIRECTIONS[currentDir];
+    const cTarget = {
+      x: robot.position.x + delta.dx,
+      y: robot.position.y + delta.dy,
+    };
+    if (
+      cTarget.x >= 0 &&
+      cTarget.x < currentGridSize &&
+      cTarget.y >= 0 &&
+      cTarget.y < currentGridSize &&
+      !walls.some((w) => isSamePos(w, cTarget)) &&
+      !isOccupiedByAnother(cTarget, robot.id, allRobots)
+    ) {
+      robot.position = cTarget;
+      context.changed = true;
+      onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR", phase);
+      checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+      collectCoin();
+      context.momentum = currentDir;
+    } else {
+      // If collision or wall, stop conveyor movement
+      break; // Break out of this conveyor's for loop
+    }
+  }
 
 }
 
 function handleSlick(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-        const originalPos = { ...robot.position };
-        // Use momentum if available, otherwise fallback to facing
-        const slideDir =
-          context.momentum !== undefined ? context.momentum : robot.facing;
-        const delta = DIRECTIONS[slideDir];
-        const sTarget = {
-          x: robot.position.x + delta.dx,
-          y: robot.position.y + delta.dy,
-        };
-        if (
-          sTarget.x >= 0 &&
-          sTarget.x < currentGridSize &&
-          sTarget.y >= 0 &&
-          sTarget.y < currentGridSize &&
-          !walls.some((w) => isSamePos(w, sTarget)) &&
-          !isOccupiedByAnother(sTarget, robot.id, allRobots)
-        ) {
-          robot.position = sTarget;
-          context.changed = true;
-          onSnapshot(`Oil Slide`, robot.id, "SLICK", phase);
-          checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-          collectCoin();
-          context.momentum = slideDir;
-        }
+  const originalPos = { ...robot.position };
+  // Use momentum if available, otherwise fallback to facing
+  const slideDir =
+    context.momentum !== undefined ? context.momentum : robot.facing;
+  const delta = DIRECTIONS[slideDir];
+  const sTarget = {
+    x: robot.position.x + delta.dx,
+    y: robot.position.y + delta.dy,
+  };
+  if (
+    sTarget.x >= 0 &&
+    sTarget.x < currentGridSize &&
+    sTarget.y >= 0 &&
+    sTarget.y < currentGridSize &&
+    !walls.some((w) => isSamePos(w, sTarget)) &&
+    !isOccupiedByAnother(sTarget, robot.id, allRobots)
+  ) {
+    robot.position = sTarget;
+    context.changed = true;
+    onSnapshot(`Oil Slide`, robot.id, "SLICK", phase);
+    checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+    collectCoin();
+    context.momentum = slideDir;
+  }
 
 }
 
 function handleWarp(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-        const availableWarps = hazards.filter(
-          (h) =>
-            h.type === "WARP" &&
-            !isSamePos(h.pos, robot.position) &&
-            !allRobots.some((r) => isSamePos(r.position, h.pos))
-        );
-        if (availableWarps.length > 0) {
-          const destination = isTest
-            ? availableWarps[0]
-            : availableWarps[Math.floor(Math.random() * availableWarps.length)];
-          const originalPos = { ...robot.position };
-          robot.position = { ...destination.pos };
-          onSnapshot(`Teleported`, robot.id, "WARP", phase);
-          checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-          collectCoin();
-          context.momentum = undefined;
-          if (!isSamePos(originalPos, robot.position)) {
-            context.changed = true;
-            // After a warp, we consider this recursive instant hazard resolution complete.
-            // The robot has warped; any new hazards at the destination will be processed
-            // in subsequent game steps (e.g., next turn or next command).
-            context.stop = true; // Force break out of the while loop
-            return;
-          }
-        }
+  const availableWarps = hazards.filter(
+    (h) =>
+      h.type === "WARP" &&
+      !isSamePos(h.pos, robot.position) &&
+      !allRobots.some((r) => isSamePos(r.position, h.pos))
+  );
+  if (availableWarps.length > 0) {
+    const destination = isTest
+      ? availableWarps[0]
+      : availableWarps[Math.floor(Math.random() * availableWarps.length)];
+    const originalPos = { ...robot.position };
+    robot.position = { ...destination.pos };
+    onSnapshot(`Teleported`, robot.id, "WARP", phase);
+    checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
+    collectCoin();
+    context.momentum = undefined;
+    if (!isSamePos(originalPos, robot.position)) {
+      context.changed = true;
+      // After a warp, we consider this recursive instant hazard resolution complete.
+      // The robot has warped; any new hazards at the destination will be processed
+      // in subsequent game steps (e.g., next turn or next command).
+      context.stop = true; // Force break out of the while loop
+      return;
+    }
+  }
 
 }
 
 function handleInstantRotatorCW(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-        const originalFacing = robot.facing;
-        robot.facing = (robot.facing + 1) % 4;
-        // Rotation alone must not repeat this tile, but preserve movement
-        // already recorded by a co-located conveyor or slick.
-        if (originalFacing !== robot.facing) {
-          onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR", phase);
-        }
-        collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
+  const originalFacing = robot.facing;
+  robot.facing = (robot.facing + 1) % 4;
+  // Rotation alone must not repeat this tile, but preserve movement
+  // already recorded by a co-located conveyor or slick.
+  if (originalFacing !== robot.facing) {
+    onSnapshot(`Instant Rotate CW`, robot.id, "ROTATOR", phase);
+  }
+  collectCoin(); // Check for coin after rotation (position didn't change, but facing did)
 
 }
 
 function handleInstantRotatorCCW(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-        const originalFacing = robot.facing;
-        robot.facing = (robot.facing + 3) % 4;
-        // Rotation alone must not repeat this tile, but preserve movement
-        // already recorded by a co-located conveyor or slick.
-        if (originalFacing !== robot.facing) {
-          onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR", phase);
-        }
-        collectCoin(); // Check for coin after rotation
+  const originalFacing = robot.facing;
+  robot.facing = (robot.facing + 3) % 4;
+  // Rotation alone must not repeat this tile, but preserve movement
+  // already recorded by a co-located conveyor or slick.
+  if (originalFacing !== robot.facing) {
+    onSnapshot(`Instant Rotate CCW`, robot.id, "ROTATOR", phase);
+  }
+  collectCoin(); // Check for coin after rotation
 
 }
 
@@ -424,18 +408,10 @@ export function applyEndOfTurnRules(
   onSnapshot: SnapshotCallback
 ) {
   const { walls, hazards, turnCount, coins, isTest } = gameState;
-  console.log(
-    `[RULES] applyEndOfTurnRules START for turn ${turnCount}. Robots: ${robots
-      .map((r) => `${r.id}:${r.position.x},${r.position.y}`)
-      .join(" | ")}`
-  );
 
   // 0. Reset ephemeral status flags (e.g. Shock)
   for (const robot of robots) {
     if (robot.skipCommandFlag) {
-      console.log(
-        `[RULES] Resetting skipCommandFlag for ${robot.id} at end of turn.`
-      );
       robot.skipCommandFlag = false;
     }
   }

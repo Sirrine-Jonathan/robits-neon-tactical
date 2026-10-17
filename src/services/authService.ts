@@ -6,10 +6,6 @@ import { createInternalNeonAuth } from '@neondatabase/neon-js/auth';
 const AUTH_API_BASE = API_BASE_URL.replace(/\/$/, "");
 const NEON_AUTH_URL = import.meta.env.VITE_NEON_AUTH_URL;
 
-if (!NEON_AUTH_URL) {
-  console.error("VITE_NEON_AUTH_URL is not set!");
-}
-
 // createInternalNeonAuth gives us access to getJWTToken which we need for our backend
 const neonAuth = createInternalNeonAuth(NEON_AUTH_URL || "");
 const client = neonAuth.adapter; // The BetterAuth client
@@ -88,7 +84,6 @@ export const registerUser = async (userData: {
   email: string;
   password: string;
 }) => {
-  console.log("Attempting registration for:", userData.email);
 
   // 1. Sign up with Neon (BetterAuth)
   const response = await client.signUp.email({
@@ -97,19 +92,15 @@ export const registerUser = async (userData: {
     name: userData.username
   });
 
-  console.log("Neon Registration Response:", response);
-
   const { data, error } = response;
 
   if (error) {
-      console.error("Registration Error:", error);
       throw new Error(error.message || "Registration failed");
   }
   
   const validSession = (data && 'session' in data ? data.session : null) || data?.token;
 
   if (!validSession) {
-    console.warn("Registration successful (API), but no session. User object:", data?.user);
     return {
         verificationRequired: true,
         user: data?.user || null,
@@ -149,24 +140,20 @@ export const loginUser = async (credentials: {
     email: credentials.email,
     password: credentials.password,
   });
-  
-  console.log("Neon Login Response:", response);
 
   const { data, error } = response;
 
   if (error) {
-      console.error("Neon Login Error:", error);
       throw new Error(error.message || "Login failed");
   }
   
   const validSession = (data && 'session' in data ? data.session : null) || data?.token;
 
   if (!validSession) {
-      console.warn("Neon Login Success but No Session:", data);
       if (data?.user) {
           throw new Error("Login successful, but session not created. Please verify your email address.");
       }
-      throw new Error(`No session created. Response: ${JSON.stringify(data)}`);
+      throw new Error("No session created.");
   }
 
   // 2. Get JWT Token
@@ -190,8 +177,8 @@ export const loginUser = async (credentials: {
 export const logoutUser = async () => {
   try {
     await client.signOut();
-  } catch (e) {
-    console.warn("Neon signOut failed", e);
+  } catch {
+    // Local logout must complete even if the remote session cannot be closed.
   }
   removeAuthToken();
 };
@@ -232,18 +219,23 @@ const decodeJwtPayload = (token: string) => {
  * Decodes the JWT to get basic info (expiry, sub).
  * Note: Full user profile should be fetched from backend or context.
  */
-export const getUserInfo = (): any | null => {
+export interface AuthUserInfo {
+  userId: string;
+  email: string;
+}
+
+export const getUserInfo = (): AuthUserInfo | null => {
   const token = getAuthToken();
   if (!token || isTokenExpired(token)) return null;
 
   try {
     const payload = decodeJwtPayload(token);
+    if (typeof payload.sub !== "string" || typeof payload.email !== "string") return null;
     return {
       userId: payload.sub,
       email: payload.email,
     };
-  } catch (e) {
-    console.error("Failed to decode JWT:", e);
+  } catch {
     return null;
   }
 };
