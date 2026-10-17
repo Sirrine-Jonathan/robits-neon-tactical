@@ -19,7 +19,7 @@ presence, not proof someone is reading a particular state or delivery confirmati
 
 ## Rollout and limits
 
-This is a local replacement for the presence portion of historical PR19. Existing
+This is a candidate replacement for the presence portion of historical PR19. Existing
 main already defines JOIN MATCH's handler; unrelated cosmetic changes are excluded.
 Apply the 0001 robot appearance and 0002 game presence migrations in ledger order before
 code deployment, after reconciling the actual target ledger/schema via approved
