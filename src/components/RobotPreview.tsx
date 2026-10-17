@@ -23,7 +23,7 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
   direction = 0,
   glow = false,
 }) => {
-  const colorHex = (ROBOT_COLORS && Array.isArray(ROBOT_COLORS)) 
+  const colorHex = (ROBOT_COLORS && Array.isArray(ROBOT_COLORS))
     ? (ROBOT_COLORS.find(c => c.name === color)?.hex || color)
     : color;
 
@@ -43,17 +43,17 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
         b = parseInt(h.substring(4, 6), 16);
       }
     }
-    
+
     // Simple inversion for complementary effect
     const compR = 255 - r;
     const compG = 255 - g;
     const compB = 255 - b;
-    
+
     return `rgb(${compR}, ${compG}, ${compB})`;
   };
 
   const indicatorColor = getIndicatorColor(colorHex);
-  
+
   const sizeClasses = {
     xs: 'w-4 h-4 text-[5px]',
     sm: 'w-8 h-8 text-[8px]',
@@ -113,7 +113,7 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
   const indicatorStyles = getIndicatorStyles();
 
   return (
-    <div 
+    <div
       className={`${sizeClasses[size]} ${className} flex items-center justify-center transition-all duration-300 relative`}
       style={{
         backgroundColor: colorHex,
@@ -125,17 +125,17 @@ const RobotPreview: React.FC<RobotPreviewProps> = ({
       }}
     >
       {/* Front direction indicator - Tailored to shape */}
-      <div 
+      <div
         className="absolute left-1/2 -translate-x-1/2 z-20 shadow-[0_0_5px_rgba(255,255,255,0.3)]"
-        style={{ 
+        style={{
           backgroundColor: indicatorColor,
           ...indicatorStyles
         }}
       />
-      
-      <span 
+
+      <span
         className="font-black font-orbitron text-slate-950 select-none z-10"
-        style={{ 
+        style={{
           transform: `rotate(-${direction * 90}deg)`,
           fontSize: size === 'full' ? '32cqmin' : undefined,
           lineHeight: 1

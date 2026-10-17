@@ -11,7 +11,7 @@ name-derived symbol. Explicit symbols take precedence over Greek bot-name symbol
 
 ## Deployment prerequisite
 
-This branch is a local candidate, not a deployed feature. Apply the additive
+This branch is a candidate for review, not a deployed feature. Apply the additive
 `drizzle/0001_robot_appearance.sql` migration before deploying code which selects
 users or the new profile fields. It adds three NOT NULL varchar(50) columns with
 cyan/default/default backfill defaults. No live migration has been run here.
