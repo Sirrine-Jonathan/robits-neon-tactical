@@ -16,7 +16,7 @@ export const handler: Handler = async (event) => {
   }
 
   // 1. Authentication
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
       statusCode: 401,
