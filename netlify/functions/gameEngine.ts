@@ -36,7 +36,10 @@ export async function executeMultiplayerTurn(
       ...rs,
       id: p.id.toString(),
       dbId: p.id,
-      userId: p.userId,
+      userId: p.userId || undefined,
+      role: p.team,
+      team: rs.team || Team.PLAYER,
+      name: rs.name ? rs.name : `Robot ${p.id}`,
     };
   });
 
@@ -60,6 +63,8 @@ export async function executeMultiplayerTurn(
       gameStatus,
       robots: robots.map((r) => ({
         id: r.id,
+        dbId: r.dbId,
+        userId: r.userId,
         name: r.name,
         position: { ...r.position },
         facing: r.facing,
@@ -223,7 +228,7 @@ export async function processTurnExecution(
             const robotState = p ? JSON.parse(p.robotState) : {};
             return {
                 playerId: m.playerId.toString(),
-                name: robotState.name || "Unknown",
+                name: robotState.name ? robotState.name : `Robot ${m.playerId}`,
                 moves: JSON.parse(m.moves),
                 lockedAt: m.lockedAt
             };

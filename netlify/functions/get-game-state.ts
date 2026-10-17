@@ -150,7 +150,9 @@ export const handler: Handler = async (event) => {
         return {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
-            userId: p.userId,
+            dbId: p.id,
+            userId: p.userId || undefined,
+            name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team
         };
     });
