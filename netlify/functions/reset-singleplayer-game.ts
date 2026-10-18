@@ -18,7 +18,7 @@ export const handler: Handler = async (event) => {
     return { statusCode: 405, body: "Method Not Allowed" };
   }
 
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return { statusCode: 401, body: "Unauthorized" };
   }
@@ -54,10 +54,15 @@ export const handler: Handler = async (event) => {
     // Actually, 'reset' usually implies wiping clean.
     if (existingGame) {
         const gameId = existingGame.gameId;
-        await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, gameId));
-        await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, gameId));
-        await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
-        await db.delete(schema.games).where(eq(schema.games.gameId, gameId));
+        // Neon HTTP batches execute as one transaction; do not await individual builders.
+        // Keep defect reports while unlinking their optional context before deleting the game.
+        await db.batch([
+            db.update(schema.defectReports).set({ gameId: null }).where(eq(schema.defectReports.gameId, gameId)),
+            db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, gameId)),
+            db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, gameId)),
+            db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId)),
+            db.delete(schema.games).where(eq(schema.games.gameId, gameId)),
+        ]);
     }
 
     // 2. Re-initialize immediately
@@ -126,6 +131,6 @@ export const handler: Handler = async (event) => {
 
   } catch (error: any) {
     console.error("Reset arcade error:", error);
-    return { statusCode: 500, body: error.message };
+    return { statusCode: 500, body: JSON.stringify({ message: "Internal Server Error" }), headers: { "Content-Type": "application/json" } };
   }
 };

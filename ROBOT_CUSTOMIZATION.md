@@ -28,3 +28,11 @@ Offline tests mock database/auth interfaces and exercise real handlers, renderin
 in jsdom, identity, and replay. They do not establish real database concurrency,
 migration application, native browser rendering or deployed account behavior.
 Use the preview and authenticated production acceptance checks after rollout.
+
+Review follow-through: multiplayer creation clamps grid size to even 4–20,
+coin target to 1–50 and player capacity to 2–10, with finite defaults for invalid
+input. Profile requests encode usernames and compare UUIDs as strings. Creation,
+arcade initialization and reset return generic errors to callers. Reset cleanup
+uses one Neon HTTP transactional batch, preserving defect reports while unlinking
+their optional game context. Replacement creation follows that cleanup separately;
+this does not establish atomic reset-and-replacement or concurrent-reset safety.

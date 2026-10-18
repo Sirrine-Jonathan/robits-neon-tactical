@@ -26,7 +26,7 @@ import { toast } from "sonner";
 
 interface PlayerRanking {
   username: string;
-  userId: number | null;
+  userId: string | null;
   coins: number;
   rank: number;
 }
@@ -67,7 +67,7 @@ const ProfilePage: React.FC = () => {
     const fetchProfileData = async () => {
       try {
         const fetchStatsUrl = routeUsername
-            ? `${API_BASE_URL}/get-profile-stats?username=${routeUsername}`
+            ? `${API_BASE_URL}/get-profile-stats?username=${encodeURIComponent(routeUsername)}`
             : `${API_BASE_URL}/get-profile-stats`;
 
         const promises = [
@@ -492,7 +492,7 @@ const ProfilePage: React.FC = () => {
                               }`}>
                                 {p.rank}
                               </span>
-                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                              <span className={`font-bold ${p.userId === user?.userId ? 'text-cyan-400' : 'text-slate-400'}`}>
                                 {p.username}
                               </span>
                             </div>

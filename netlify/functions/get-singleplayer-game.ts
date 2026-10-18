@@ -19,7 +19,7 @@ export const handler: Handler = async (event) => {
     return { statusCode: 405, body: "Method Not Allowed" };
   }
 
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return { statusCode: 401, body: "Unauthorized" };
   }
@@ -189,6 +189,6 @@ export const handler: Handler = async (event) => {
 
   } catch (error: any) {
     console.error("Get arcade game error:", error);
-    return { statusCode: 500, body: error.message };
+    return { statusCode: 500, body: JSON.stringify({ message: "Internal Server Error" }), headers: { "Content-Type": "application/json" } };
   }
 };

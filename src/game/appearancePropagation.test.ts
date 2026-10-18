@@ -38,7 +38,11 @@ function fixture(mode: 'create' | 'join' | 'arcade-new' | 'arcade-existing' | 'r
       return { returning: async () => [{ ...game, ...value }], then: (resolve: any) => Promise.resolve([]).then(resolve) };
     } }),
     delete: () => ({ where: async () => [] }),
-    update: vi.fn(() => { throw new Error('Existing robot snapshots must not be rewritten'); }),
+    batch: async (queries: any[]) => Promise.all(queries),
+    update: vi.fn((table: any) => {
+      if (table !== schema.defectReports) throw new Error('Existing robot snapshots must not be rewritten');
+      return { set: () => ({ where: async () => [] }) };
+    }),
   };
   return { inserted, existingPlayer, oldState, profileUserIds };
 }

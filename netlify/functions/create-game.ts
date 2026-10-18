@@ -56,30 +56,17 @@ export const handler: Handler = async (event) => {
     const appearance = await getSavedRobotAppearance(db, userId);
 
     const isTest = event.queryStringParameters?.test === "true";
-    let gridSize = GRID_SIZE;
-    if (event.queryStringParameters?.gridSize) {
-        gridSize = parseInt(event.queryStringParameters.gridSize);
-    }
-
+    const boundedInteger = (value: unknown, fallback: number, min: number, max: number) => {
+      const parsed = Number.parseInt(String(value ?? ''), 10);
+      return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+    };
+    const gridSize = Math.round(boundedInteger(event.queryStringParameters?.gridSize, GRID_SIZE, 4, 20) / 2) * 2;
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || undefined;
-
-    // 2. Generate Board
+    let bodyCoinsToWin: unknown;
+    try { bodyCoinsToWin = JSON.parse(event.body || "{}")?.coinsToWin; } catch {}
+    const coinsToWin = boundedInteger(event.queryStringParameters?.coinsToWin ?? bodyCoinsToWin, 10, 1, 50);
+    const maxPlayers = boundedInteger(event.queryStringParameters?.maxPlayers, 10, 2, 10);
     const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-    
-    // Check for coinsToWin in body or query params
-    let coinsToWin = 10;
-    try {
-        const body = JSON.parse(event.body || "{}");
-        if (body.coinsToWin) coinsToWin = parseInt(body.coinsToWin);
-    } catch(e) {}
-    if (event.queryStringParameters?.coinsToWin) {
-        coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
-    }
-
-    let maxPlayers = 10;
-    if (event.queryStringParameters?.maxPlayers) {
-        maxPlayers = parseInt(event.queryStringParameters.maxPlayers);
-    }
 
     const boardSettings = {
         gridSize,
@@ -159,7 +146,6 @@ export const handler: Handler = async (event) => {
       statusCode: 500,
       body: JSON.stringify({
         message: "Internal Server Error creating game.",
-        error: error.message,
       }),
       headers: { "Content-Type": "application/json" },
     };
