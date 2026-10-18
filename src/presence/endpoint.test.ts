@@ -18,12 +18,16 @@ it('uses a conflict-safe write for simultaneous heartbeats', async () => {
   expect(conflict).toHaveBeenCalledTimes(2);
 });
 it.each(['{', '{"gameId":-1}', '{"gameId":1.5}', '{"gameId":"1"}'])('rejects invalid payload %s', async body => {
-  expect((await request(body)).statusCode).toBe(400);
+  const response = await request(body);
+  expect(response.statusCode).toBe(400);
+  expect(response.headers['Content-Type']).toBe('application/json');
   expect(mocks.db.insert).not.toHaveBeenCalled();
 });
 it('denies authenticated nonparticipants without writing presence', async () => {
   mocks.db.select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [] }) }) });
-  expect((await request('{"gameId":1}')).statusCode).toBe(403);
+  const response = await request('{"gameId":1}');
+  expect(response.statusCode).toBe(403);
+  expect(response.headers['Content-Type']).toBe('application/json');
   expect(mocks.db.insert).not.toHaveBeenCalled();
 });
 it('does not return internal database errors', async () => {

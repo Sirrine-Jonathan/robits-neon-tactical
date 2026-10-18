@@ -84,7 +84,7 @@ export const handler: Handler = async (event) => {
 
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
-    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+    const isTimeout = !game.isSingleplayer && (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
 
     const existingMoves = await db.select().from(schema.gameMoves).where(
       and(

@@ -29,3 +29,14 @@ and unrelated baseline columns; no DROP operations are introduced.
 Offline endpoint/SQL-contract, notification integration and jsdom lifecycle checks
 are distinct from real PostgreSQL concurrency, native browser visibility behavior,
 production deployment and delivered notifications. Those require runtime acceptance.
+
+## Deadline behavior
+
+The 24-hour deadline applies to multiplayer only. After that deadline, submission
+requests execute the previously persisted programs; a late program is forfeited,
+not inserted. Empty expired multiplayer turns still apply end-of-turn rules.
+Execution resets lastTurnAt, so repeated immediate polls do not repeatedly expire.
+Singleplayer has no waiting opponent and no deadline: a returning player's program
+must be stored normally, and polling must not advance an idle arcade game.
+Presence filtering applies only after the executor confirms success, including
+expired multiplayer turns. A losing concurrent worker sends no reminders.

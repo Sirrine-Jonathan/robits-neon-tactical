@@ -42,7 +42,7 @@ export const handler: Handler = async (event) => {
     gameId = body?.gameId;
     if (!Number.isSafeInteger(gameId) || gameId <= 0) throw new Error("Invalid game ID");
   } catch {
-    return { statusCode: 400, body: JSON.stringify({ message: "A positive integer game ID is required." }) };
+    return { statusCode: 400, body: JSON.stringify({ message: "A positive integer game ID is required." }), headers: { "Content-Type": "application/json" } };
   }
 
   try {
@@ -51,7 +51,7 @@ export const handler: Handler = async (event) => {
       and(eq(schema.gamePlayers.userId, userId), eq(schema.gamePlayers.gameId, gameId))
     ).limit(1);
     if (!participants.length) {
-      return { statusCode: 403, body: JSON.stringify({ message: "Game participation required." }) };
+      return { statusCode: 403, body: JSON.stringify({ message: "Game participation required." }), headers: { "Content-Type": "application/json" } };
     }
     const now = new Date();
     await db.insert(schema.presence).values({ userId, gameId, lastSeenAt: now })

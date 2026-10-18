@@ -116,7 +116,7 @@ export const handler: Handler = async (event) => {
 
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
-    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+    const isTimeout = !game.isSingleplayer && (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
 
     if ((currentTurnMoves.length === gamePlayers.length || isTimeout) && 
         (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
