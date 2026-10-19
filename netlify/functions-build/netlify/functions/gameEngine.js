@@ -46,106 +46,113 @@ const rules_1 = require("../../src/game/rules");
 async function executeMultiplayerTurn(game, players, moves) {
     const gameSettings = JSON.parse(game.settings);
     const isTest = gameSettings.isTest || false;
-    let currentCoins = [...(gameSettings.coins || [])];
+    const currentCoins = [...(gameSettings.coins || [])];
     const hazards = gameSettings.hazards || [];
     const walls = gameSettings.walls || [];
     const coinsToWin = gameSettings.coinsToWin || 10;
     const gridSize = gameSettings.gridSize || utils_1.GRID_SIZE;
-    let gameStatus = 'active';
-    // 1. Prepare Robot States with serial ID
-    let robots = players.map((p) => {
+    // 1. Sort execution order based on move locking time
+    const executionOrder = moves
+        .filter((m) => m.lockedAt)
+        .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
+    // 2. Order players by execution order, followed by players who didn't move
+    const orderedPlayers = [
+        ...executionOrder.map((m) => players.find((p) => p.id === m.playerId)).filter(Boolean),
+        ...players.filter((p) => !executionOrder.some((m) => m.playerId === p.id)),
+    ];
+    // 3. Prepare Robot States with serial ID matching players
+    const robots = orderedPlayers.map((p) => {
         const rs = JSON.parse(p.robotState);
         return {
             ...rs,
             id: p.id.toString(),
+            role: rs.role || p.team,
             dbId: p.id,
             userId: p.userId,
         };
     });
-    // 2. Sort execution order based on move locking time
-    const executionOrder = moves
-        .filter((m) => m.lockedAt)
-        .sort((a, b) => new Date(a.lockedAt).getTime() - new Date(b.lockedAt).getTime());
-    const executionLog = [];
-    const pushSnapshot = (reason, activePlayerId, commandType, commandIndex) => {
-        const winner = robots.find(r => r.coins >= coinsToWin);
-        if (winner)
-            gameStatus = 'completed';
-        executionLog.push({
-            reason,
-            activePlayerId,
-            commandType,
-            commandIndex,
-            gameStatus,
-            robots: robots.map((r) => ({
-                id: r.id,
-                name: r.name,
-                position: { ...r.position },
-                facing: r.facing,
-                coins: r.coins,
-                currentHp: r.currentHp,
-                maxHp: r.maxHp,
-                color: r.color,
-                skipCommandFlag: r.skipCommandFlag,
-                role: r.role || players.find(p => p.id === r.dbId)?.team
-            })),
-            coins: [...currentCoins],
-        });
+    if (robots.length === 0) {
+        return {
+            updatedRobots: [],
+            updatedCoins: currentCoins,
+            updatedHazards: hazards,
+            executionLog: [],
+            executionOrder,
+            gameStatus: 'active',
+        };
+    }
+    // 4. Build allMoves record for executeTurn
+    const allMoves = {};
+    for (const m of moves) {
+        allMoves[m.playerId.toString()] = JSON.parse(m.moves);
+    }
+    // 5. Construct BattleState
+    const battleState = {
+        gridSize,
+        coinsToWin,
+        turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+        turn: types_1.Team.PLAYER,
+        phase: "PROGRAMMING",
+        isThinking: false,
+        walls,
+        coins: currentCoins,
+        hazards,
+        turnCount: game.currentTurn,
+        playerRobot: robots[0],
+        enemies: robots.slice(1),
+        isTest,
     };
-    pushSnapshot("INITIAL");
-    // Update spawners at START of execution
-    (0, rules_1.updateSpawners)({ hazards, robots, coins: currentCoins, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
-    // 3. Sequential Execution
-    for (const moveData of executionOrder) {
-        if (gameStatus === 'completed')
-            break;
-        const robot = robots.find((r) => r.dbId === moveData.playerId);
-        if (!robot)
-            continue;
-        const playerMoves = JSON.parse(moveData.moves);
-        for (let cmdIdx = 0; cmdIdx < playerMoves.length; cmdIdx++) {
-            const cmd = playerMoves[cmdIdx];
-            if (robot.skipCommandFlag) {
-                robot.skipCommandFlag = false;
-                pushSnapshot("Skipped", robot.id, "SKIP", cmdIdx);
-                continue;
-            }
-            if (cmd.type === types_1.CommandType.TURN_LEFT) {
-                robot.facing = (robot.facing + 3) % 4;
-                pushSnapshot(`Turned Left`, robot.id, cmd.type, cmdIdx);
-            }
-            else if (cmd.type === types_1.CommandType.TURN_RIGHT) {
-                robot.facing = (robot.facing + 1) % 4;
-                pushSnapshot(`Turned Right`, robot.id, cmd.type, cmdIdx);
-            }
-            else if (cmd.type === types_1.CommandType.MOVE_FORWARD) {
-                const delta = utils_1.DIRECTIONS[robot.facing];
-                (0, rules_1.processRobotMove)(robot, { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy }, {
-                    walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize
-                }, (reason, activeId, type) => pushSnapshot(reason, activeId, type, cmdIdx));
-            }
-            else if (cmd.type === types_1.CommandType.STAY) {
-                pushSnapshot(`Stayed`, robot.id, cmd.type, cmdIdx);
-            }
-            if (robot.coins >= coinsToWin) {
-                gameStatus = 'completed';
-                break;
-            }
-        }
-        // Check magnets after each player's full sequence
-        (0, rules_1.resolveMagnets)({ walls, hazards, allRobots: robots, coins: currentCoins, isTest, turnCount: game.currentTurn, gridSize }, (reason, activeId, type) => pushSnapshot(reason, activeId, type));
-    }
-    // 4. End of Turn Rules
-    if (gameStatus !== 'completed') {
-        (0, rules_1.applyEndOfTurnRules)(robots, { walls, hazards, turnCount: game.currentTurn, coins: currentCoins, isTest, gridSize }, pushSnapshot);
-    }
+    // 6. Execute turn using shared rules
+    const { finalState, snapshots } = (0, rules_1.executeTurn)(battleState, allMoves, isTest, gameSettings.turnSequencing || "SEQUENTIAL");
+    const allUpdatedRobots = [finalState.playerRobot, ...finalState.enemies];
+    const winner = allUpdatedRobots.find((r) => r.coins >= coinsToWin);
+    const gameStatus = winner ? 'completed' : 'active';
+    const getFrameGameStatus = (frameRobots) => frameRobots.some((robot) => robot.coins >= coinsToWin) ? 'completed' : 'active';
+    // 7. Format executionLog snapshots with gameStatus and robot roles
+    const executionLog = [
+        {
+            reason: "INITIAL",
+            robots: robots.map((r) => {
+                const p = players.find((pl) => pl.id.toString() === r.id);
+                return {
+                    id: r.id,
+                    name: r.name,
+                    position: { ...r.position },
+                    facing: r.facing,
+                    coins: r.coins,
+                    currentHp: r.currentHp,
+                    maxHp: r.maxHp,
+                    color: r.color,
+                    skipCommandFlag: r.skipCommandFlag,
+                    role: r.role || p?.team,
+                };
+            }),
+            coins: [...currentCoins],
+            gameStatus: getFrameGameStatus(robots),
+        },
+        ...snapshots.map((s) => ({
+            ...s,
+            gameStatus: getFrameGameStatus(s.robots),
+            robots: s.robots.map((r) => {
+                const p = players.find((pl) => pl.id.toString() === r.id);
+                return {
+                    ...r,
+                    role: r.role || p?.team,
+                };
+            }),
+        })),
+    ];
     return {
-        updatedRobots: robots.map((r) => {
-            const { dbId, userId, ...cleanRobot } = r;
-            return { dbId, robotState: cleanRobot };
+        updatedRobots: players.map((p) => {
+            const robot = allUpdatedRobots.find((r) => r.id === p.id.toString());
+            if (robot) {
+                const { dbId, userId, role, ...cleanRobot } = robot;
+                return { dbId: p.id, robotState: cleanRobot };
+            }
+            return { dbId: p.id, robotState: JSON.parse(p.robotState) };
         }),
-        updatedCoins: currentCoins,
-        updatedHazards: hazards,
+        updatedCoins: finalState.coins,
+        updatedHazards: finalState.hazards,
         executionLog,
         executionOrder,
         gameStatus,

@@ -95,9 +95,10 @@ const handler = async (event) => {
             name: `${name} (Arcade)`
         }).returning();
         const gameId = newGame[0].gameId;
+        const startPositions = (0, boardGenerator_1.getArenaStartPositions)(constants_1.GRID_SIZE, 4);
         const initialRobotState = {
             id: `player-${userId}`, team: types_1.Team.PLAYER, name: username,
-            position: { x: 0, y: 0 }, facing: types_1.Direction.SOUTH,
+            position: startPositions[0], facing: (0, boardGenerator_1.getFacingTowardCenter)(startPositions[0], constants_1.GRID_SIZE),
             maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
         };
         await db.insert(schema.gamePlayers).values({
@@ -105,10 +106,14 @@ const handler = async (event) => {
             robotState: JSON.stringify(initialRobotState)
         });
         const botConfigs = [
-            { name: "SIGMA", pos: { x: constants_1.GRID_SIZE - 1, y: 0 }, color: "fuchsia", facing: types_1.Direction.SOUTH },
-            { name: "OMEGA", pos: { x: 0, y: constants_1.GRID_SIZE - 1 }, color: "orange", facing: types_1.Direction.NORTH },
-            { name: "DELTA", pos: { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 }, color: "purple", facing: types_1.Direction.NORTH }
-        ];
+            { name: "SIGMA", color: "fuchsia" },
+            { name: "OMEGA", color: "orange" },
+            { name: "DELTA", color: "purple" }
+        ].map((config, index) => ({
+            ...config,
+            pos: startPositions[index + 1],
+            facing: (0, boardGenerator_1.getFacingTowardCenter)(startPositions[index + 1], constants_1.GRID_SIZE),
+        }));
         for (let i = 0; i < botConfigs.length; i++) {
             const config = botConfigs[i];
             const botState = {

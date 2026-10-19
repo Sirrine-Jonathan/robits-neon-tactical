@@ -32,43 +32,42 @@ export const MainMenuUI: React.FC<{
   const [isStartingNew, setIsStartingNew] = React.useState(false);
 
   const fetchArcadeStatus = async () => {
-    if (!isAuthenticated) {
-        const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
-            try {
-                const state = JSON.parse(saved);
-                setArcadeStatus({
-                    exists: true,
-                    turn: state.turnCount,
-                    botCount: state.enemies.length,
-                    botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
-                });
-            } catch (e) {
-                setArcadeStatus({ exists: false });
-            }
-        } else {
-            setArcadeStatus({ exists: false });
-        }
+    const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      try {
+        const state = JSON.parse(saved);
+        setArcadeStatus({
+          exists: true,
+          turn: state.turnCount,
+          botCount: state.enemies.length,
+          botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
+        });
         return;
+      } catch (e) {
+        localStorage.removeItem(storageKey);
+      }
     }
 
-    try {
-        const res = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+    if (isAuthenticated && user?.userId && token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
+          headers: { Authorization: "Bearer " + token },
         });
-        if (res.ok) {
-            const data = await res.json();
-            setArcadeStatus(data);
+        if (response.ok) {
+          setArcadeStatus(await response.json());
+          return;
         }
-    } catch (e) {
-        console.error("Failed to fetch arcade status", e);
+      } catch (e) {
+        // Keep the local campaign available if the legacy lookup fails.
+      }
     }
+    setArcadeStatus({ exists: false });
   };
 
   React.useEffect(() => {
     fetchArcadeStatus();
-  }, [isAuthenticated, token]);
-
+  }, [isAuthenticated, user?.userId, token]);
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
       <div className="scanline" />

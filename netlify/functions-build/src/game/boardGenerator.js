@@ -1,32 +1,33 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateBoardElements = exports.getBotStartPositions = void 0;
+exports.generateBoardElements = exports.getBotStartPositions = exports.getFacingTowardCenter = exports.getArenaStartPositions = void 0;
 // src/game/boardGenerator.ts
 const types_1 = require("../types");
 const utils_1 = require("./utils");
-const getBotStartPositions = (gridSize) => {
-    if (gridSize >= 8) {
-        return [
-            { x: gridSize - 1, y: 0 },
-            { x: 0, y: gridSize - 1 },
-            { x: gridSize - 1, y: gridSize - 1 },
-            { x: Math.floor(gridSize / 2) - 1, y: 0 },
-            { x: Math.floor(gridSize / 2), y: gridSize - 1 },
-            { x: 0, y: Math.floor(gridSize / 2) - 1 },
-            { x: gridSize - 1, y: Math.floor(gridSize / 2) },
-            { x: Math.min(2, gridSize - 1), y: 0 },
-            { x: Math.max(0, gridSize - 3), y: gridSize - 1 }
-        ];
-    }
-    const positions = [];
-    for (let y = 0; y < gridSize && positions.length < 9; y++) {
-        for (let x = 0; x < gridSize && positions.length < 9; x++) {
-            if (x !== 0 || y !== 0)
-                positions.push({ x, y });
-        }
-    }
-    return positions;
+const getArenaStartPositions = (gridSize, playerCount = 10) => {
+    const perimeter = [];
+    for (let x = 0; x < gridSize; x++)
+        perimeter.push({ x, y: 0 });
+    for (let y = 1; y < gridSize; y++)
+        perimeter.push({ x: gridSize - 1, y });
+    for (let x = gridSize - 2; x >= 0; x--)
+        perimeter.push({ x, y: gridSize - 1 });
+    for (let y = gridSize - 2; y > 0; y--)
+        perimeter.push({ x: 0, y });
+    const count = Math.min(Math.max(0, playerCount), perimeter.length);
+    return Array.from({ length: count }, (_, index) => perimeter[Math.floor((index * perimeter.length) / count)]);
 };
+exports.getArenaStartPositions = getArenaStartPositions;
+const getFacingTowardCenter = (position, gridSize) => {
+    const dx = (gridSize - 1) / 2 - position.x;
+    const dy = (gridSize - 1) / 2 - position.y;
+    if (Math.abs(dx) > Math.abs(dy)) {
+        return dx > 0 ? types_1.Direction.EAST : types_1.Direction.WEST;
+    }
+    return dy > 0 ? types_1.Direction.SOUTH : types_1.Direction.NORTH;
+};
+exports.getFacingTowardCenter = getFacingTowardCenter;
+const getBotStartPositions = (gridSize) => (0, exports.getArenaStartPositions)(gridSize).slice(1);
 exports.getBotStartPositions = getBotStartPositions;
 const generateBoardElements = (isTest = false, gridSize = 12, enabledHazards) => {
     const walls = [];
@@ -43,7 +44,7 @@ const generateBoardElements = (isTest = false, gridSize = 12, enabledHazards) =>
         return enabledHazards.includes(type);
     };
     const robotStarts = [
-        { x: 0, y: 0 },
+        (0, exports.getArenaStartPositions)(gridSize)[0],
         ...(0, exports.getBotStartPositions)(gridSize)
     ];
     const occupied = (p) => walls.some((w) => (0, utils_1.isSamePos)(w, p)) ||

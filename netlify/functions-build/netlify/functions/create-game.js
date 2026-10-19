@@ -110,7 +110,8 @@ const handler = async (event) => {
             isTest,
             coinsToWin,
             maxPlayers,
-            enabledHazards
+            enabledHazards,
+            turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL"
         };
         // 3. Create Game Record
         let gameId;
@@ -140,12 +141,13 @@ const handler = async (event) => {
             }
         }
         // 4. Add Creator as Player 1
+        const playerStart = (0, boardGenerator_1.getArenaStartPositions)(gridSize, maxPlayers)[0];
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: types_1.Team.PLAYER,
             name: username, // Use username from token
-            position: { x: 0, y: 0 }, // Player 1 start
-            facing: types_1.Direction.SOUTH,
+            position: playerStart,
+            facing: (0, boardGenerator_1.getFacingTowardCenter)(playerStart, gridSize),
             maxHp: 100,
             currentHp: 100,
             coins: 0,

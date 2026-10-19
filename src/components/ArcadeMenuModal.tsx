@@ -20,7 +20,7 @@ interface ArcadeMenuModalProps {
 
 const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, user, token } = useAuth();
   const [botCount, setBotCount] = useState(3);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
@@ -28,40 +28,40 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
 
   const fetchStatus = async () => {
     setIsLoading(true);
-    if (!isAuthenticated) {
-        const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
-            try {
-                const state = JSON.parse(saved);
-                setStatus({
-                    exists: true,
-                    turn: state.turnCount,
-                    botCount: state.enemies.length,
-                    botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
-                });
-            } catch (e) {
-                setStatus({ exists: false });
-            }
-        } else {
-            setStatus({ exists: false });
-        }
+    const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      try {
+        const state = JSON.parse(saved);
+        setStatus({
+          exists: true,
+          turn: state.turnCount,
+          botCount: state.enemies.length,
+          botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
+        });
         setIsLoading(false);
         return;
+      } catch (e) {
+        localStorage.removeItem(storageKey);
+      }
     }
 
-    try {
-        const res = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+    if (isAuthenticated && user?.userId && token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
+          headers: { Authorization: "Bearer " + token },
         });
-        if (res.ok) {
-            const data = await res.json();
-            setStatus(data);
+        if (response.ok) {
+          setStatus(await response.json());
+          setIsLoading(false);
+          return;
         }
-    } catch (e) {
-        console.error("Failed to fetch arcade status", e);
-    } finally {
-        setIsLoading(false);
+      } catch (e) {
+        // Keep the local campaign available if the legacy lookup fails.
+      }
     }
+    setStatus({ exists: false });
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -69,7 +69,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
       fetchStatus();
       setIsStartingNew(false);
     }
-  }, [isOpen, isAuthenticated, token]);
+  }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
     navigate(`/arcade?botCount=${botCount}${status?.exists ? '&forceNew=true' : ''}`);

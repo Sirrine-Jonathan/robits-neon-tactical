@@ -143,6 +143,7 @@ const handler = async (event) => {
                         coins: gameSettings.coins,
                         hazards: gameSettings.hazards,
                         turnCount: game.currentTurn,
+                        coinsToWin: gameSettings.coinsToWin || 10,
                         phase: 'PROGRAMMING',
                         turn: types_1.Team.PLAYER,
                         isThinking: false,

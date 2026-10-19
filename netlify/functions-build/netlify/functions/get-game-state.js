@@ -187,6 +187,7 @@ const handler = async (event) => {
             coins: gameSettings.coins,
             hazards: gameSettings.hazards,
             turnCount: game.currentTurn,
+            turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
             isTest: gameSettings.isTest
         };
         // 5. Fetch full match history
