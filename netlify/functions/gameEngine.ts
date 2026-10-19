@@ -97,6 +97,8 @@ export async function executeMultiplayerTurn(
   const allUpdatedRobots = [finalState.playerRobot, ...finalState.enemies];
   const winner = allUpdatedRobots.find((r) => r.coins >= coinsToWin);
   const gameStatus = winner ? 'completed' : 'active';
+  const getFrameGameStatus = (frameRobots: RobotState[]) =>
+    frameRobots.some((robot) => robot.coins >= coinsToWin) ? 'completed' : 'active';
 
   // 7. Format executionLog snapshots with gameStatus and robot roles
   const executionLog = [
@@ -118,11 +120,11 @@ export async function executeMultiplayerTurn(
         };
       }),
       coins: [...currentCoins],
-      gameStatus,
+      gameStatus: getFrameGameStatus(robots),
     },
     ...snapshots.map((s) => ({
       ...s,
-      gameStatus,
+      gameStatus: getFrameGameStatus(s.robots),
       robots: s.robots.map((r) => {
         const p = players.find((pl) => pl.id.toString() === r.id);
         return {

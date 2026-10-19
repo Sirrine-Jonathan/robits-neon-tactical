@@ -20,13 +20,13 @@ interface ArcadeMenuModalProps {
 
 const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, token } = useAuth();
   const [botCount, setBotCount] = useState(3);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const fetchStatus = () => {
+  const fetchStatus = async () => {
     setIsLoading(true);
     const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
     const saved = localStorage.getItem(storageKey);
@@ -39,12 +39,28 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
           botCount: state.enemies.length,
           botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
         });
+        setIsLoading(false);
+        return;
       } catch (e) {
-        setStatus({ exists: false });
+        localStorage.removeItem(storageKey);
       }
-    } else {
-      setStatus({ exists: false });
     }
+
+    if (isAuthenticated && user?.userId && token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (response.ok) {
+          setStatus(await response.json());
+          setIsLoading(false);
+          return;
+        }
+      } catch (e) {
+        // Keep the local campaign available if the legacy lookup fails.
+      }
+    }
+    setStatus({ exists: false });
     setIsLoading(false);
   };
 
@@ -53,7 +69,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
       fetchStatus();
       setIsStartingNew(false);
     }
-  }, [isOpen, isAuthenticated, user?.userId]);
+  }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
     navigate(`/arcade?botCount=${botCount}${status?.exists ? '&forceNew=true' : ''}`);

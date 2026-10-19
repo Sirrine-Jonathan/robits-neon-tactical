@@ -4,7 +4,10 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MainMenuUI } from "../GameManager";
 
-const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
+const { navigateMock, authMock } = vi.hoisted(() => ({
+  navigateMock: vi.fn(),
+  authMock: { user: null as any, token: null as string | null },
+}));
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-router-dom")>(),
@@ -12,7 +15,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
 }));
 
 vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => ({ user: null, token: null }),
+  useAuth: () => authMock,
 }));
 
 vi.mock("../Nav", () => ({ default: () => null }));
@@ -21,7 +24,10 @@ vi.mock("../FeedbackButton", () => ({ default: () => null }));
 describe("Arcade initialization settings", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    authMock.user = null;
+    authMock.token = null;
     localStorage.clear();
+    vi.unstubAllGlobals();
   });
 
   it("passes the selected board size and coin target to Arcade", async () => {
@@ -51,5 +57,28 @@ describe("Arcade initialization settings", () => {
     expect(params.get("coinsToWin")).toBe("17");
     expect(params.get("turnSequencing")).toBe("INTERLEAVED");
     expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
+  });
+
+  it("detects an existing database arcade campaign", async () => {
+    authMock.user = { userId: "user-1" };
+    authMock.token = "test-token";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        exists: true,
+        turn: 4,
+        botCount: 1,
+        botStats: [{ name: "Legacy Bot", coins: 2 }],
+      }),
+    }));
+
+    render(
+      <MemoryRouter>
+        <MainMenuUI isAuthenticated />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Turn 4")).toBeTruthy();
+    expect(await screen.findByText("Legacy Bot")).toBeTruthy();
   });
 });

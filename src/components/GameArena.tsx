@@ -93,6 +93,7 @@ const GameArena: React.FC = () => {
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
+        isTest,
         walls,
         coins,
         hazards,
@@ -118,6 +119,14 @@ const GameArena: React.FC = () => {
     const newState = createNewState(botCount);
     setLocalBattle(newState);
     localStorage.setItem(storageKey, JSON.stringify(newState));
+    if (queryParams.get("forceNew") === "true") {
+      const params = new URLSearchParams(location.search);
+      params.delete("forceNew");
+      navigate(
+        { pathname: location.pathname, search: params.toString() ? `?${params}` : "" },
+        { replace: true }
+      );
+    }
     pushToDataLayer({
       event: "game_started",
       game_mode: "arcade",
@@ -129,18 +138,54 @@ const GameArena: React.FC = () => {
   useEffect(() => {
     if (scenario) return;
 
-    const saved = localStorage.getItem(storageKey);
     const forceNew = queryParams.get("forceNew") === "true";
-    if (saved && !forceNew) {
-      try {
-        setLocalBattle(JSON.parse(saved));
-      } catch (e) {
+    let cancelled = false;
+
+    const initialize = async () => {
+      const saved = localStorage.getItem(storageKey);
+      if (saved && !forceNew) {
+        try {
+          setLocalBattle(JSON.parse(saved));
+          return;
+        } catch {
+          localStorage.removeItem(storageKey);
+        }
+      }
+
+      if (!forceNew && isAuthenticated && token) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/get-game-state/arcade`, {
+            headers: { Authorization: "Bearer " + token },
+          });
+          if (response.ok) {
+            const data = await response.json();
+            if (data.gameState) {
+              if (!cancelled) {
+                setLocalBattle(data.gameState);
+                localStorage.setItem(storageKey, JSON.stringify(data.gameState));
+              }
+              return;
+            }
+            throw new Error("Unable to load your saved Arcade campaign.");
+          } else if (response.status !== 404) {
+            throw new Error("Unable to load your saved Arcade campaign.");
+          }
+        } catch (loadError: any) {
+          if (!cancelled) setError(loadError.message || "Unable to load your saved Arcade campaign.");
+          return;
+        }
+      }
+
+      if (!cancelled) {
         initNewGame();
       }
-    } else {
-      initNewGame();
-    }
-  }, [storageKey, !!scenario]);
+    };
+
+    initialize();
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey, !!scenario, isAuthenticated, token, location.search]);
 
   const handleQuit = () => navigate("/");
 
