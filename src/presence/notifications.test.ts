@@ -10,7 +10,7 @@ import { handler } from '../../netlify/functions/submit-moves';
 import * as schema from '../../db/schema';
 
 const clock = new Date('2026-10-16T12:00:00Z');
-function fixture(executed = true, ready = true) {
+function fixture(executed = true, ready = true, presenceReadFails = false) {
   vi.useFakeTimers(); vi.setSystemTime(clock);
   const ids = ['actor', 'active', 'absent', 'expired', 'other-game', 'boundary', null];
   const players = ids.map((userId, i) => ({ id: i + 1, userId, team: `PLAYER_${i + 1}`, robotState: '{}' }));
@@ -29,7 +29,7 @@ function fixture(executed = true, ready = true) {
   mocks.db = {
     select: () => ({ from: (table: any) => {
       let condition: any;
-      const q: any = { where: (value: any) => { condition = value; return q; }, limit: () => q, then: (resolve: any) => {
+      const q: any = { where: (value: any) => { condition = value; return q; }, limit: () => q, then: (resolve: any, reject: any) => {
         let rows: any[] = [];
         if (table === schema.gamePlayers) rows = ++playerReads === 1 ? [players[0]] : players;
         if (table === schema.games) rows = [{ gameId: 7, status: 'active', currentTurn: 2, lastTurnAt: clock, isSingleplayer: false }];
@@ -40,7 +40,10 @@ function fixture(executed = true, ready = true) {
           const [gameId, cutoff] = query.params as [number, Date];
           rows = presence.filter(p => p.gameId === gameId && p.lastSeenAt > new Date(cutoff));
         }
-        return Promise.resolve(rows).then(resolve);
+        if (table === schema.presence && presenceReadFails) {
+          return Promise.reject(new Error('presence migration unavailable')).then(resolve, reject);
+        }
+        return Promise.resolve(rows).then(resolve, reject);
       } }; return q;
     } }),
     insert: (table: any) => ({ values: async (value: any) => { if (table === schema.notifications) notifications.push(...value); } }),
@@ -76,6 +79,18 @@ describe('turn execution presence notification integration', () => {
     expect(mocks.execute).toHaveBeenCalledTimes(1);
     expect(presenceQueries).toEqual([]);
     expect(notifications).toEqual([]);
+  });
+  it('keeps a committed turn successful when the post-execution presence lookup fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { notifications } = fixture(true, true, true);
+      expect((await submit()).turnExecuted).toBe(true);
+      expect(mocks.execute).toHaveBeenCalledTimes(1);
+      expect(notifications).toEqual([]);
+      expect(warn).toHaveBeenCalledWith('[submit-moves] Turn reminders were not delivered after execution.');
+    } finally {
+      warn.mockRestore();
+    }
   });
   it('does not execute or notify before all players lock moves', async () => {
     const { notifications, presenceQueries } = fixture(true, false);

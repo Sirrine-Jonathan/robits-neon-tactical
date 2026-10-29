@@ -168,31 +168,37 @@ export const handler: Handler = async (event) => {
         turnExecuted = await processTurnExecution(db, gameId, turnNumber, allPlayers, submittedMoves);
         
         if (turnExecuted) {
-             // Find users currently viewing the game to suppress notifications
-             const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-             const activeViewers = await db.select({ userId: schema.presence.userId })
-                 .from(schema.presence)
-                 .where(
-                     and(
-                         eq(schema.presence.gameId, gameId),
-                         gt(schema.presence.lastSeenAt, fiveMinutesAgo)
-                     )
-                 );
-             const activeViewerIds = new Set(activeViewers.map(v => v.userId));
+            // Turn execution is already committed. Reminder delivery is best-effort so
+            // a presence/migration/notification failure cannot make clients retry a
+            // turn that has already advanced.
+            try {
+                const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+                const activeViewers = await db.select({ userId: schema.presence.userId })
+                    .from(schema.presence)
+                    .where(
+                        and(
+                            eq(schema.presence.gameId, gameId),
+                            gt(schema.presence.lastSeenAt, fiveMinutesAgo)
+                        )
+                    );
+                const activeViewerIds = new Set(activeViewers.map(v => v.userId));
 
-             const notificationValues = allPlayers
-                 .filter(p => p.userId !== null && p.userId !== userId && !activeViewerIds.has(p.userId))
-                 .map(p => ({
-                     userId: p.userId!,
-                     type: "turn_execution",
-                     title: "Turn Executed",
-                     message: `Turn ${turnNumber} for Game #${gameId} has been executed. View the results now.`,
-                     payload: JSON.stringify({ gameId, turnNumber }),
-                 }));
+                const notificationValues = allPlayers
+                    .filter(p => p.userId !== null && p.userId !== userId && !activeViewerIds.has(p.userId))
+                    .map(p => ({
+                        userId: p.userId!,
+                        type: "turn_execution",
+                        title: "Turn Executed",
+                        message: `Turn ${turnNumber} for Game #${gameId} has been executed. View the results now.`,
+                        payload: JSON.stringify({ gameId, turnNumber }),
+                    }));
 
-             if (notificationValues.length > 0) {
-                 await db.insert(schema.notifications).values(notificationValues);
-             }
+                if (notificationValues.length > 0) {
+                    await db.insert(schema.notifications).values(notificationValues);
+                }
+            } catch {
+                console.warn("[submit-moves] Turn reminders were not delivered after execution.");
+            }
         }
     }
 
