@@ -177,6 +177,7 @@ export function createHandlers(state: MockApiState) {
         lockedMoves: null,
         playerLockStatus: [],
         outstandingInvites: state.outstandingInvites,
+        maxPlayers: 4,
       });
     }),
 
@@ -233,6 +234,12 @@ export const handlers = createHandlers(
         playersCount: 1,
         maxPlayers: 4,
         status: "waiting",
+        currentTurn: 1,
+        players: [
+          { username: "System", coins: 0, hasLockedMoves: false },
+        ],
+        lockedCount: 0,
+        turnDeadlineAt: null,
       },
     ],
     gameStatus: "active",

@@ -131,6 +131,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
               contentStyle={{ width: "100%", height: "100%" }}
             >
               <div
+                data-testid="game-grid"
                 className="grid gap-0.5 max-w-[700px] max-h-full aspect-square"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,

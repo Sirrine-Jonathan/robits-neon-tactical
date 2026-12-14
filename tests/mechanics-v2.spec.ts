@@ -24,7 +24,7 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
 
-    const executeBtn = page.getByRole("button", { name: "EXECUTE" });
+    const executeBtn = page.getByRole("button", { name: "LOCK PROGRAM" });
     await expect(executeBtn).toBeEnabled();
     await executeBtn.click();
 
@@ -51,7 +51,7 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
 
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
     
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
         timeout: 60000,
@@ -76,7 +76,7 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
     
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 3")).toBeVisible();
 

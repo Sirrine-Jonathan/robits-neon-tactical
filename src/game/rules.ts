@@ -690,6 +690,20 @@ export function executeTurn(
       phase
     );
 
+  // Occupying a coin collects it, as the help text promises. This
+  // covers coins that spawned under a robot or were left under one
+  // by end-of-turn effects; preview uses this same code path, so
+  // projection and execution agree.
+  const collectOccupiedCoin = (robot: RobotState, commandIndex?: number) => {
+    const idx = currentCoins.findIndex((c) => isSamePos(c, robot.position));
+    if (idx !== -1) {
+      currentCoins.splice(idx, 1);
+      robot.coins += 1;
+      pushSnapshot("Coin Collected", robot.id, "COIN", commandIndex);
+    }
+  };
+  for (const robot of allRobots) collectOccupiedCoin(robot);
+
   const executeCommand = (robot: RobotState, cmd: Command, commandIndex: number) => {
     if (robot.skipCommandFlag) {
       robot.skipCommandFlag = false;
@@ -700,9 +714,11 @@ export function executeTurn(
     if (cmd.type === CommandType.TURN_LEFT) {
       robot.facing = (robot.facing + 3) % 4;
       pushSnapshot("Turned Left", robot.id, cmd.type, commandIndex);
+      collectOccupiedCoin(robot, commandIndex);
     } else if (cmd.type === CommandType.TURN_RIGHT) {
       robot.facing = (robot.facing + 1) % 4;
       pushSnapshot("Turned Right", robot.id, cmd.type, commandIndex);
+      collectOccupiedCoin(robot, commandIndex);
     } else if (cmd.type === CommandType.MOVE_FORWARD) {
       const delta = DIRECTIONS[robot.facing];
       processRobotMove(
@@ -723,6 +739,7 @@ export function executeTurn(
       );
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
+      collectOccupiedCoin(robot, commandIndex);
     }
   };
 

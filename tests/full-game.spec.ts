@@ -48,7 +48,7 @@ test.describe("Full Game E2E", () => {
     }
 
     // Execute
-    const executeButton = page.getByRole("button", { name: "EXECUTE", exact: true });
+    const executeButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
     await expect(executeButton).toBeEnabled();
     await executeButton.click({ force: true });
 
@@ -73,7 +73,7 @@ test.describe("Full Game E2E", () => {
     await waitForReady(page);
 
     const stayButton = page.getByRole("button", { name: "STAY", exact: true });
-    const executeButton = page.getByRole("button", { name: "EXECUTE", exact: true });
+    const executeButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
 
     let gameOver = false;
     let attempts = 0;

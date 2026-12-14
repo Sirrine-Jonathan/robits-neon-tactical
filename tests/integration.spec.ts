@@ -60,7 +60,7 @@ test.describe("Production Integration Proofs", () => {
 
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     for (let i = 0; i < 7; i++) await moveButton.click();
-    await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
     
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
     const posAfterMove = await posLocator.getAttribute("data-position");
@@ -82,7 +82,7 @@ test.describe("Production Integration Proofs", () => {
     const posLocator = page.locator('[data-testid^="pos-robot-guest-player"]').first();
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     for (let i = 0; i < 7; i++) await moveButton.click();
-    await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
     const posAfterMove = await posLocator.getAttribute("data-position");
 

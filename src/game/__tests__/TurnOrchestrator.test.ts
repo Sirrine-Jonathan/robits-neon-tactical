@@ -41,6 +41,17 @@ describe("TurnOrchestrator", () => {
     expect(snapshots.some((s) => s.reason.includes("Moved"))).toBe(true);
   });
 
+  it("collects a coin the robot is already occupying, even on STAY", () => {
+    const battle = { ...mockBattle, coins: [{ x: 5, y: 5 }] };
+    const { finalState } = executeTurn(
+      battle as any,
+      { p1: [{ id: "c1", type: CommandType.STAY }] },
+      true
+    );
+    expect(finalState.playerRobot.coins).toBe(1);
+    expect(finalState.coins).toEqual([]);
+  });
+
   it("handles rotations", () => {
     const moves = {
       p1: [{ id: "c1", type: CommandType.TURN_RIGHT }],

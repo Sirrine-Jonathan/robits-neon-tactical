@@ -153,3 +153,71 @@ test.describe("join failure and invite sending", () => {
     expect(state.calls).toContain("invite-player");
   });
 });
+
+test.describe("active signals detail", () => {
+  test("my active game shows turn, players, coins, locked-in donut and time left", async ({ page }) => {
+    const state = makeState({
+      myGames: [
+        {
+          gameId: 42,
+          name: "Regression Match",
+          status: "active",
+          currentTurn: 3,
+          playersCount: 2,
+          hostName: "HostBot",
+          createdAt: new Date().toISOString(),
+          lastTurnAt: new Date().toISOString(),
+          players: [
+            { username: "HostBot", coins: 4, hasLockedMoves: true },
+            { username: "MockRobot", coins: 2, hasLockedMoves: false, isYou: true },
+          ],
+          lockedCount: 1,
+          turnDeadlineAt: new Date(Date.now() + 5.5 * 3600_000).toISOString(),
+        },
+      ],
+    });
+    await mockApi(page, state);
+    await page.goto("/lobby");
+
+    await expect(page.getByText("Your Active Signals")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Turn 3")).toBeVisible();
+    await expect(page.getByRole("list").getByText("HostBot", { exact: true })).toBeVisible();
+    await expect(page.getByText(/MockRobot \(you\)/)).toBeVisible();
+    await expect(page.getByText("Locked in")).toBeVisible();
+    await expect(page.getByText("Programming")).toBeVisible();
+    await expect(page.getByTestId("locked-in-donut")).toBeVisible();
+    await expect(page.getByText("50%")).toBeVisible();
+    await expect(page.getByText(/left to lock in/)).toBeVisible();
+    await expect(page.getByText("Waiting on your program")).toBeVisible();
+  });
+});
+
+test.describe("lock program and grid stability", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("submit button says LOCK PROGRAM and grid size is constant into playback", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+
+    const grid = page.getByTestId("game-grid");
+    await expect(grid).toBeVisible({ timeout: 15000 });
+    const programmingBox = await grid.boundingBox();
+    expect(programmingBox).not.toBeNull();
+
+    // No EXECUTE button anywhere; locking in is the wording.
+    await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: /MOVE/ }).click();
+    const lockButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
+    await expect(lockButton).toBeEnabled();
+    await lockButton.click();
+
+    // During playback the panel used to collapse on mobile and the
+    // grid grew; it must now keep the exact same size.
+    await expect(page.getByText("Replay Active")).toBeVisible({ timeout: 15000 });
+    const playbackBox = await grid.boundingBox();
+    expect(playbackBox).not.toBeNull();
+    expect(Math.abs(playbackBox!.width - programmingBox!.width)).toBeLessThan(1);
+    expect(Math.abs(playbackBox!.height - programmingBox!.height)).toBeLessThan(1);
+  });
+});

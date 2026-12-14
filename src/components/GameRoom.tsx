@@ -29,6 +29,7 @@ const GameRoom: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
+  const [maxPlayers, setMaxPlayers] = useState<number>(MAX_PLAYERS);
   const [showTerminateModal, setShowTerminateModal] = useState(false);
 
   // Previous poll's opponent names / status, to toast arrivals and
@@ -96,18 +97,23 @@ const GameRoom: React.FC = () => {
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
       }
-      prevStatusRef.current = data.gameStatus;
+      // A poll that started before the host pressed start can land
+      // after it; never bounce an active game back to the waiting room.
+      if (!(prevStatusRef.current === 'active' && data.gameStatus === 'waiting')) {
+        prevStatusRef.current = data.gameStatus;
+      }
 
       setPublicGameInfo(null); // Clear public info on successful private fetch
       setGameState(data.gameState);
       setGameName(data.gameName || null);
-      setGameStatus(data.gameStatus);
+      setGameStatus(prev => (prev === 'active' && data.gameStatus === 'waiting' ? prev : data.gameStatus));
       setExecutionLog(data.executionLog);
       setHistory(data.history || []);
       setHasLockedMoves(data.hasLockedMoves || false);
       setLockedMoves(data.lockedMoves || null);
       setPlayerLockStatus(data.playerLockStatus || []);
       setOutstandingInvites(data.outstandingInvites || []);
+      if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
       hasLoadedRef.current = true;
     } catch (err: any) {
       console.error("Error fetching game state:", err);
@@ -195,6 +201,7 @@ const GameRoom: React.FC = () => {
           throw new Error(errData.message || "Failed to start game");
       }
       toast.success("Battle started!");
+      setEnteredArenaEarly(true);
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
@@ -393,7 +400,7 @@ const GameRoom: React.FC = () => {
                   <span className="font-bold text-slate-400 italic">Invited: {username}</span>
                </div>
             ))}
-            {Array.from({ length: Math.max(0, MAX_PLAYERS - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
+            {Array.from({ length: Math.max(0, maxPlayers - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
                 <span>Waiting for signal...</span>
               </div>

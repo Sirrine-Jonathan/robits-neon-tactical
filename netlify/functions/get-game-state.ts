@@ -230,6 +230,7 @@ export const handler: Handler = async (event) => {
                     playerLockStatus: playerLockStatus,
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
+                    maxPlayers: gameSettings.maxPlayers || 10,
                     executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                     history: history.map(h => ({
                         turnNumber: h.turnNumber,
