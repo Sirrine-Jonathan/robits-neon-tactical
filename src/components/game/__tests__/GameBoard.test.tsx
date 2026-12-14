@@ -58,9 +58,12 @@ describe("GameBoard", () => {
     expect(tiles.length).toBe(144);
   });
 
-  it("shows replay controls when replaying", () => {
-    const { getByText } = render(<GameBoard {...defaultProps} isReplaying={true} />);
-    expect(getByText(/Fast Forward/i)).toBeTruthy();
+  it("renders the board while replaying", () => {
+    // Replay controls (Auto-Skip, Replay Active) live in the BattleArena
+    // sidebar, not GameBoard; the board itself just keeps rendering.
+    const { container } = render(<GameBoard {...defaultProps} isReplaying={true} />);
+    const tiles = container.querySelectorAll(".aspect-square.rounded-sm");
+    expect(tiles.length).toBe(144);
   });
 
   it("shows win screen when game is over", () => {
