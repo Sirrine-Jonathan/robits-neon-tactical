@@ -47,6 +47,11 @@ export const users = pgTable(
  */
 export const games = pgTable("games", {
   gameId: serial("game_id").primaryKey(),
+  // Unguessable public identifier used in shareable URLs
+  // (/game/<publicId>). Numeric PK stays internal; legacy
+  // /game/<number> links still resolve. Null on pre-existing rows
+  // until lazily backfilled on first read.
+  publicId: varchar("public_id", { length: 16 }).unique(),
   // Thematic identifier name (e.g., "Heavenly Freakazoids")
   name: varchar("name", { length: 255 }).unique(),
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
