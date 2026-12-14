@@ -107,11 +107,11 @@ test.describe("Multiplayer Game Flow", () => {
             }
 
             console.log("Submitting Host moves...");
-            await hostPage.getByRole("button", { name: "EXECUTE" }).click();
+            await hostPage.getByRole("button", { name: "LOCK PROGRAM" }).click();
             await expect(hostPage.getByText(/COMMANDS LOCKED/i)).toBeVisible({ timeout: 10000 });
 
             console.log("Submitting Guest moves...");
-            await guestPage.getByRole("button", { name: "EXECUTE" }).click();
+            await guestPage.getByRole("button", { name: "LOCK PROGRAM" }).click();
         });
 
         await test.step("Execution and Playback", async () => {
@@ -223,12 +223,12 @@ test.describe("Multiplayer Game Flow", () => {
             // Guest: STAY x7
             for(let i=0; i<7; i++) await guestPage.getByRole("button", { name: "STAY" }).click();
 
-            await hostPage.getByRole("button", { name: "EXECUTE" }).click();
+            await hostPage.getByRole("button", { name: "LOCK PROGRAM" }).click();
             console.log("Waiting for Host moves to lock...");
             await expect(hostPage.getByText(/COMMANDS LOCKED/i)).toBeVisible({ timeout: 20000 });
 
             console.log("Submitting Guest moves...");
-            await guestPage.getByRole("button", { name: "EXECUTE" }).click();
+            await guestPage.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
             // Wait for win screen - use a more robust way to find the WIN message
             const winScreen = hostPage.locator('h2').filter({ hasText: /WINS!/i });

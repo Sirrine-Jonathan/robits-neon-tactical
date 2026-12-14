@@ -136,7 +136,7 @@ const ProgrammingPanel: React.FC<ProgrammingPanelProps> = ({
             disabled={!canSubmit}
             className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
           >
-            {isSubmittingMoves ? "SUBMITTING..." : "EXECUTE"}
+            {isSubmittingMoves ? "LOCKING..." : "LOCK PROGRAM"}
           </button>
         </div>
       </div>

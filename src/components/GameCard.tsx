@@ -1,8 +1,15 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Play, Clock, User, Users, Lock } from "lucide-react";
+import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
+
+export interface GameCardPlayer {
+  username: string;
+  coins: number;
+  hasLockedMoves: boolean;
+  isYou?: boolean;
+}
 
 export interface GameCardData {
   gameId: number;
@@ -14,6 +21,9 @@ export interface GameCardData {
   lastTurnAt?: string;
   hostName?: string;
   settings?: string;
+  players?: GameCardPlayer[];
+  lockedCount?: number;
+  turnDeadlineAt?: string | null;
 }
 
 interface GameCardProps {
@@ -52,6 +62,50 @@ const GameCard: React.FC<GameCardProps> = ({
     if (hours < 24) return `${hours}h ago`;
     return `${Math.floor(hours / 24)}d ago`;
   };
+
+  const players = game.players ?? [];
+  const lockedCount =
+    game.lockedCount ?? players.filter((p) => p.hasLockedMoves).length;
+  const submittedPct =
+    players.length > 0 ? Math.round((lockedCount / players.length) * 100) : 0;
+  const youLocked = players.find((p) => p.isYou)?.hasLockedMoves;
+
+  // Time left to lock in a program before the turn times out
+  // (server deadline: 24h after the last turn executed).
+  const getTimeLeftString = () => {
+    if (!game.turnDeadlineAt) return null;
+    const msLeft = new Date(game.turnDeadlineAt).getTime() - Date.now();
+    if (msLeft <= 0) return "Turn overdue";
+    const totalMins = Math.floor(msLeft / 60000);
+    const hours = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    return hours > 0 ? `${hours}h ${mins}m left to lock in` : `${mins}m left to lock in`;
+  };
+  const timeLeft = isActive ? getTimeLeftString() : null;
+
+  // Donut showing the share of players who have locked in.
+  const donutR = 15.9155; // circumference ~= 100, so dash = percent
+  const submittedDonut = (
+    <div
+      className="relative w-11 h-11 shrink-0"
+      role="img"
+      aria-label={`${lockedCount} of ${players.length} players locked in (${submittedPct}%)`}
+      data-testid="locked-in-donut"
+    >
+      <svg viewBox="0 0 36 36" className="w-11 h-11 -rotate-90">
+        <circle cx="18" cy="18" r={donutR} fill="none" strokeWidth="4" className="stroke-slate-800" />
+        <circle
+          cx="18" cy="18" r={donutR} fill="none" strokeWidth="4"
+          strokeDasharray={`${submittedPct} ${100 - submittedPct}`}
+          strokeLinecap="round"
+          className={submittedPct === 100 ? "stroke-emerald-400" : "stroke-fuchsia-500"}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-slate-200">
+        {submittedPct}%
+      </span>
+    </div>
+  );
 
   return (
     <div
@@ -125,6 +179,62 @@ const GameCard: React.FC<GameCardProps> = ({
             </div>
           )}
         </div>
+
+        {/* Players: coins + who has locked in this turn */}
+        {players.length > 0 && (
+          <div className="flex items-center gap-3 pt-1">
+            {isActive && submittedDonut}
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {players.map((player) => (
+                <li
+                  key={player.username}
+                  className={`flex items-center gap-1.5 ${
+                    player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"
+                  }`}
+                >
+                  <span className="truncate max-w-[110px]">
+                    {player.username}
+                    {player.isYou ? " (you)" : ""}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
+                    <Coins size={10} /> {player.coins}
+                  </span>
+                  {isActive &&
+                    (player.hasLockedMoves ? (
+                      <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]">
+                        <Lock size={10} /> Locked in
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-0.5 text-slate-500 font-bold uppercase text-[10px]">
+                        <Hourglass size={10} /> Programming
+                      </span>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Submission status: deadline + whether we're waiting on you */}
+        {isActive && (timeLeft || youLocked !== undefined) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold uppercase tracking-wider">
+            {timeLeft && (
+              <span className="flex items-center gap-1 text-slate-400">
+                <Clock size={10} /> {timeLeft}
+              </span>
+            )}
+            {youLocked !== undefined &&
+              (youLocked ? (
+                <span className="text-emerald-400">
+                  Your program is locked in
+                </span>
+              ) : (
+                <span className="text-fuchsia-400 animate-pulse">
+                  Waiting on your program
+                </span>
+              ))}
+          </div>
+        )}
       </div>
 
       {/* Action Button */}

@@ -303,16 +303,17 @@ const BattleArena: React.FC<{
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
+  const previewQueue = lockedMoves && lockedMoves.length > 0 ? lockedMoves : commandQueue;
   const previewResult = React.useMemo(
     () =>
-      commandQueue.length > 0
+      previewQueue.length > 0
         ? simExecuteTurn(
             battle,
-            { [battle.playerRobot.id]: commandQueue },
+            { [battle.playerRobot.id]: previewQueue },
             true
           )
         : null,
-    [battle, commandQueue]
+    [battle, previewQueue]
   );
   const addToQueue = (type: CommandType) => {
     if (commandQueue.length < PLAYER_MAX_COMMANDS) {
@@ -400,7 +401,15 @@ const BattleArena: React.FC<{
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                {isSkipping ? "Calculating..." : isReplaying ? "Replay Active" : "Playback Ready"}
+                {isSkipping
+                  ? "Calculating..."
+                  : isReplaying
+                    ? "Replay Active"
+                    : battle.phase === "WAITING"
+                      ? "Waiting for other operators"
+                      : battle.phase === "PROGRAMMING"
+                        ? "Programming phase"
+                        : "Playback"}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -478,7 +487,7 @@ const BattleArena: React.FC<{
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} previewResult={previewResult} showPreview={showCommandPreview} />
+      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} previewResult={previewResult} showPreview={showCommandPreview} />
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">

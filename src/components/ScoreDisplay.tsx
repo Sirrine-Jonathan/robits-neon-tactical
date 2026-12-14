@@ -74,12 +74,16 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   };
 
   const renderMoves = (robotId: string) => {
-    if (battle.phase !== "EXECUTION" || !programmedMoves) return null;
-    
+    // Always reserve the moves-row height, even outside playback:
+    // rendering it only during EXECUTION grew the score bar and
+    // shrank the board grid below it between play states.
+    const reserved = <div className="mt-1.5 pb-1 w-full h-6 md:h-5" aria-hidden="true" />;
+    if (battle.phase !== "EXECUTION" || !programmedMoves) return reserved;
+
     const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
     const moves = (progMovesObj as Record<string, Command[]>)[robotId];
-    
-    if (!moves || !Array.isArray(moves) || moves.length === 0) return null;
+
+    if (!moves || !Array.isArray(moves) || moves.length === 0) return reserved;
 
     const isActiveRobot = robotId === activePlayerId;
     const isCompleted = completedPlayerIds.includes(robotId);

@@ -82,7 +82,7 @@ test.describe("Hazard and coin UX", () => {
       );
 
       await queueStayCommands(page);
-      await page.getByRole("button", { name: "EXECUTE" }).click();
+      await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
       await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
         timeout: 60000,

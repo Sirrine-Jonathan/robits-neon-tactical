@@ -78,7 +78,7 @@ test.describe("Production Feature Proofs", () => {
     console.log("Clicked MOVE button 7 times.");
     
     // Execute
-    const executeButton = page.getByRole("button", { name: "EXECUTE", exact: true });
+    const executeButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
     await expect(executeButton).toBeEnabled();
     await executeButton.click();
     console.log("Clicked EXECUTE button. Waiting for turn resolution...");
@@ -137,7 +137,7 @@ test.describe("Production Feature Proofs", () => {
     await expect(page.locator(".grid.gap-0\\.5")).toBeVisible({ timeout: 20000 });
     
     // Check if programming panel execute button is visible
-    await expect(page.getByRole("button", { name: /EXECUTE/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /LOCK PROGRAM/i })).toBeVisible();
   });
 
   test("Feature: Sidebar Scrolling Proof", async ({ page }) => {
