@@ -79,6 +79,27 @@ export function ProgramCommands({
           </div>
         )}
 
+        <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
+          {(() => {
+            if (!displayQueue.length) return "No commands queued yet.";
+            let { x, y } = battle.playerRobot.position;
+            let facing = battle.playerRobot.facing;
+            const steps = displayQueue.map((cmd: any, i: number) => {
+              if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
+              else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
+              else if (cmd.type === CommandType.MOVE_FORWARD) {
+                const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
+                x += d[0]; y += d[1];
+              }
+              const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
+                : cmd.type === CommandType.TURN_LEFT ? "Turn left"
+                : cmd.type === CommandType.TURN_RIGHT ? "Turn right" : "Stay";
+              return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
+            });
+            return `Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+          })()}
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
           {/* Current Queue */}
           <div className="lg:col-span-2 relative">

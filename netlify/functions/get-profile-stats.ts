@@ -185,6 +185,7 @@ export const handler: Handler = async (event) => {
             if (!isSingleplayer) {
                 historyData.push({
                     gameId: game.gameId,
+                    publicId: (game as any).publicId || null,
                     name: game.name,
                     dateFinished: game.updatedAt,
                     players: rankedPlayers
