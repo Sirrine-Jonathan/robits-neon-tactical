@@ -221,3 +221,35 @@ test.describe("lock program and grid stability", () => {
     expect(Math.abs(playbackBox!.height - programmingBox!.height)).toBeLessThan(1);
   });
 });
+
+test.describe("username change", () => {
+  test("changes callsign with success announcement", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/profile");
+    await page.getByLabel("New username").fill("Mica");
+    await page.getByRole("button", { name: "Change Username" }).click();
+    await expect(page.getByText("Your callsign is now Mica.")).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("change-username");
+  });
+
+  test("taken name is rejected with associated error", async ({ page }) => {
+    const state = makeState({ changeUsernameError: "That username is already taken." });
+    await mockApi(page, state);
+    await page.goto("/profile");
+    await page.getByLabel("New username").fill("Enirrisky");
+    await page.getByRole("button", { name: "Change Username" }).click();
+    await expect(page.getByRole("alert")).toHaveText("That username is already taken.");
+  });
+
+  test("cooldown shows next available date and disables the form", async ({ page }) => {
+    const state = makeState({
+      nextUsernameChangeAt: new Date(Date.now() + 5 * 24 * 3600_000).toISOString(),
+    });
+    await mockApi(page, state);
+    await page.goto("/profile");
+    await expect(page.getByText(/Next change available/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByLabel("New username")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Change Username" })).toBeDisabled();
+  });
+});
