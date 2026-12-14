@@ -126,11 +126,14 @@ export const handler: Handler = async (event) => {
         if (executed) {
             console.log(`[SYNC ${gameId}] Turn executed successfully.`);
             // Re-fetch the game after execution to get the NEW currentTurn and executionLog
-            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-            gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
-            currentTurnMoves = await db.select().from(schema.gameMoves).where(
-                and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
-            );
+            const refreshedGame = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+            if (refreshedGame) {
+                game = refreshedGame;
+                gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+                currentTurnMoves = await db.select().from(schema.gameMoves).where(
+                    and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
+                );
+            }
         }
     }
     // ---------------------------------
