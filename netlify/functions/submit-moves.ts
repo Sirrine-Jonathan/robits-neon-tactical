@@ -6,6 +6,7 @@ import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
+import { isPastTurnDeadline } from "./utils/turnDeadline";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -82,9 +83,7 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const now = new Date();
-    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+    const isTimeout = isPastTurnDeadline(game);
 
     const existingMoves = await db.select().from(schema.gameMoves).where(
       and(

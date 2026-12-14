@@ -5,6 +5,7 @@ import { BattleState, RobotState, Team } from "../../src/types";
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { isPastTurnDeadline } from "./utils/turnDeadline";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -124,9 +125,7 @@ export const handler: Handler = async (event) => {
         lockedAt: m.lockedAt
     }));
 
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const now = new Date();
-    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+    const isTimeout = isPastTurnDeadline(game);
 
     if ((currentTurnMoves.length === gamePlayers.length || isTimeout) && 
         (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {

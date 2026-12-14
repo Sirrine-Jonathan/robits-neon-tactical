@@ -61,7 +61,7 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
@@ -70,6 +70,7 @@ const Lobby: React.FC = () => {
       const maxPlayers = settings?.maxPlayers || GAME_DEFAULTS.maxPlayers;
       const enabledHazards = settings?.enabledHazards || [...GAME_DEFAULTS.enabledHazards];
       const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
+      const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -78,6 +79,7 @@ const Lobby: React.FC = () => {
       if (maxPlayers) params.append("maxPlayers", maxPlayers.toString());
       if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
       if (turnSequencing) params.append("turnSequencing", turnSequencing);
+      if (turnDeadlineHours) params.append("turnDeadlineHours", turnDeadlineHours.toString());
       
       if (params.toString()) {
           url += `?${params.toString()}`;
