@@ -20,7 +20,8 @@
     "test:e2e": "cross-env CI=true playwright test",
     "test:ui": "playwright test --ui",
     "test:unit": "vitest run",
-    "check": "run-s build build-functions test:unit test"
+    "check": "run-s build build-functions test:unit test",
+    "test:e2e:regression": "playwright test --config playwright.regression.config.ts"
   },
   "dependencies": {
     "@google/genai": "^1.34.0",

@@ -1,93 +1,240 @@
-import { http, HttpResponse } from 'msw';
-import { API_BASE_URL } from '../../constants';
+import { http, HttpResponse } from "msw";
 
-export const handlers = [
-  // Auth Sync
-  http.post(`${API_BASE_URL}/auth-sync`, () => {
-    return HttpResponse.json({
-      user: {
-        userId: 'mock-user-123',
-        username: 'MockRobot',
-        email: 'mock@example.com',
-        isPremiumUser: false,
-      },
-    });
-  }),
+/**
+ * Shared MSW handlers for every `/.netlify/functions/*` endpoint the
+ * frontend calls. One definition, three consumers:
+ *
+ * - `src/mocks/browser.ts`  - service worker for `vite dev`
+ * - `src/mocks/node.ts`     - setupServer for Vitest unit tests
+ * - `tests/regression/`     - Playwright regression suite, which runs
+ *   these handlers in the Node test process (see mock-api.ts there)
+ *   so each test owns a mutable state object it can change mid-test
+ *   to simulate polling updates (new games, invites, game start).
+ *
+ * Masks use a leading `*` so they match absolute request URLs in Node
+ * as well as relative ones in the browser worker.
+ */
 
-  // List Games
-  http.get(`${API_BASE_URL}/list-games`, () => {
-    return HttpResponse.json({
-      availableGames: [
-        {
-          id: 1,
-          name: 'Practice Match',
-          hostName: 'System',
-          playerCount: 1,
-          status: 'waiting',
+const FN = "*/.netlify/functions";
+
+export interface MockApiState {
+  availableGames: any[];
+  myGames: any[];
+  notifications: any[];
+  outstandingInvites: any[];
+  searchUsers: any[];
+  /** gameStatus returned by get-game-state; mutate to simulate polls. */
+  gameStatus: string;
+  /** Enemy names in the mocked battle; mutate to simulate joins. */
+  enemyNames: string[];
+  joinShouldFail: boolean;
+  /** Function names called, in order (asserted on by tests). */
+  calls: string[];
+}
+
+export const createMockState = (
+  overrides: Partial<MockApiState> = {}
+): MockApiState => ({
+  availableGames: [],
+  myGames: [],
+  notifications: [],
+  outstandingInvites: [],
+  searchUsers: [],
+  gameStatus: "waiting",
+  enemyNames: ["HostBot"],
+  joinShouldFail: false,
+  calls: [],
+  ...overrides,
+});
+
+const robot = (id: string, name: string, role: string, x: number) => ({
+  id,
+  name,
+  role,
+  team: role === "PLAYER_1" ? "PLAYER" : "ENEMY",
+  position: { x, y: x },
+  facing: 0,
+  coins: 0,
+  currentHp: 100,
+  maxHp: 100,
+  color: role === "PLAYER_1" ? "cyan" : "red",
+  skipCommandFlag: false,
+});
+
+const battleState = (state: MockApiState) => ({
+  gridSize: 12,
+  coinsToWin: 10,
+  turnSequencing: "SEQUENTIAL",
+  turn: "PLAYER",
+  phase: "PROGRAMMING",
+  isThinking: false,
+  walls: [],
+  coins: [],
+  hazards: [],
+  turnCount: 1,
+  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1),
+  enemies: state.enemyNames.map((name, i) =>
+    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i)
+  ),
+});
+
+export function createHandlers(state: MockApiState) {
+  const track = (name: string) => state.calls.push(name);
+
+  return [
+    http.post(`${FN}/auth-sync`, () => {
+      track("auth-sync");
+      return HttpResponse.json({
+        user: {
+          userId: "mock-user-1",
+          username: "MockRobot",
+          email: "mock@robits.test",
+          isPremiumUser: false,
         },
-      ],
-      myGames: [],
-    });
-  }),
+      });
+    }),
 
-  // Create Game
-  http.post(`${API_BASE_URL}/create-game`, () => {
-    return HttpResponse.json({
-      gameId: 101,
-    });
-  }),
+    http.get(`${FN}/list-games`, () => {
+      track("list-games");
+      return HttpResponse.json({
+        availableGames: state.availableGames,
+        myGames: state.myGames,
+      });
+    }),
 
-  // Get Game State
-  http.get(`${API_BASE_URL}/get-game-state/:id`, ({ params }) => {
-    const { id } = params;
-    return HttpResponse.json({
-      gameId: Number(id),
-      gameStatus: 'active',
-      turnCount: 1,
-      playerRobot: {
-        id: 'p1',
-        name: 'Alpha',
-        team: 'PLAYER',
-        position: { x: 1, y: 1 },
-        facing: 0,
-        coins: 0,
-        color: 'blue',
+    http.post(`${FN}/create-game`, () => {
+      track("create-game");
+      return HttpResponse.json({ gameId: 42 });
+    }),
+
+    http.post(`${FN}/join-game`, () => {
+      track("join-game");
+      return state.joinShouldFail
+        ? HttpResponse.json({ message: "Match is full" }, { status: 409 })
+        : HttpResponse.json({ success: true });
+    }),
+
+    http.post(`${FN}/leave-game`, () => {
+      track("leave-game");
+      return HttpResponse.json({ success: true });
+    }),
+
+    http.post(`${FN}/start-game`, () => {
+      track("start-game");
+      state.gameStatus = "active";
+      return HttpResponse.json({ success: true });
+    }),
+
+    http.post(`${FN}/terminate-game`, () => {
+      track("terminate-game");
+      return HttpResponse.json({ success: true });
+    }),
+
+    http.post(`${FN}/invite-player`, async ({ request }) => {
+      track("invite-player");
+      const body: any = await request.json().catch(() => ({}));
+      // get-game-state returns outstandingInvites as username strings.
+      const username =
+        body?.username ??
+        state.searchUsers.find((u) => u.userId === body?.targetUserId)
+          ?.username ??
+        "GuestBot";
+      if (!state.outstandingInvites.includes(username)) {
+        state.outstandingInvites = [...state.outstandingInvites, username];
+      }
+      return HttpResponse.json({ success: true });
+    }),
+
+    http.get(`${FN}/search-users`, () => {
+      track("search-users");
+      return HttpResponse.json({ users: state.searchUsers });
+    }),
+
+    http.get(`${FN}/get-notifications`, () => {
+      track("get-notifications");
+      return HttpResponse.json({ notifications: state.notifications });
+    }),
+
+    http.post(`${FN}/dismiss-notification`, async ({ request }) => {
+      track("dismiss-notification");
+      const body: any = await request.json().catch(() => ({}));
+      const id = body?.notificationId ?? body?.id;
+      if (id !== undefined) {
+        state.notifications = state.notifications.filter((n) => n.id !== id);
+      }
+      return HttpResponse.json({ success: true });
+    }),
+
+    http.get(`${FN}/get-game-state/:id`, () => {
+      track("get-game-state");
+      return HttpResponse.json({
+        gameStatus: state.gameStatus,
+        gameName: "Regression Match",
+        gameState: battleState(state),
+        executionLog: [],
+        history: [],
+        hasLockedMoves: false,
+        lockedMoves: null,
+        playerLockStatus: [],
+        outstandingInvites: state.outstandingInvites,
+      });
+    }),
+
+    http.get(`${FN}/get-game-info/:id`, () => {
+      track("get-game-info");
+      return HttpResponse.json({
+        status: state.gameStatus,
+        name: "Regression Match",
+        players: [{ username: "HostBot" }],
+      });
+    }),
+
+    http.post(`${FN}/submit-moves`, () => {
+      track("submit-moves");
+      return HttpResponse.json({ success: true, turnExecuted: false });
+    }),
+
+    http.get(`${FN}/get-singleplayer-game`, () => {
+      track("get-singleplayer-game");
+      return HttpResponse.json({ exists: false });
+    }),
+
+    http.get(`${FN}/check-survey-status`, () => {
+      track("check-survey-status");
+      return HttpResponse.json({ completed: true });
+    }),
+
+    http.get(`${FN}/get-profile-stats`, () => {
+      track("get-profile-stats");
+      return HttpResponse.json({ gamesPlayed: 0, wins: 0, coinsCollected: 0 });
+    }),
+
+    // Anything else fails loudly instead of silently reaching a real
+    // backend; add a handler above when the app grows a new function.
+    http.all(`${FN}/*`, ({ request }) => {
+      const fn = new URL(request.url).pathname.split("/").pop() || "";
+      track(fn);
+      return HttpResponse.json(
+        { message: `Unmocked function: ${fn}` },
+        { status: 501 }
+      );
+    }),
+  ];
+}
+
+/** Default handlers for `vite dev` and Vitest (see browser.ts/node.ts). */
+export const handlers = createHandlers(
+  createMockState({
+    availableGames: [
+      {
+        gameId: 1,
+        name: "Practice Match",
+        hostName: "System",
+        playersCount: 1,
+        maxPlayers: 4,
+        status: "waiting",
       },
-      enemies: [],
-      walls: [],
-      coins: [],
-      hazards: [],
-      phase: 'PROGRAMMING',
-      turn: 'PLAYER',
-    });
-  }),
-
-  // Submit Moves
-  http.post(`${API_BASE_URL}/submit-moves`, () => {
-    return HttpResponse.json({
-      success: true,
-      turnExecuted: false,
-    });
-  }),
-
-  // Check Survey Status
-  http.get(`${API_BASE_URL}/check-survey-status`, () => {
-    return HttpResponse.json({
-      completed: true,
-    });
-  }),
-  
-  // Profile Stats
-  http.get(`${API_BASE_URL}/get-profile-stats`, () => {
-    return HttpResponse.json({
-      gamesPlayed: 10,
-      wins: 5,
-      coinsCollected: 100,
-    });
-  }),
-
-  // Notifications
-  http.get(`${API_BASE_URL}/get-notifications`, () => {
-    return HttpResponse.json([]);
-  }),
-];
+    ],
+    gameStatus: "active",
+  })
+);
