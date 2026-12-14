@@ -463,6 +463,31 @@ const BattleArena: React.FC<{
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
+      {winningRobot && isMultiplayer && gameId && (
+        <div className="w-full max-w-7xl flex-shrink-0 mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+          <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
+            {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
+          </span>
+          <button
+            onClick={async () => {
+              try {
+                const res = await fetch(`${API_BASE_URL}/create-rematch`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ gameId: parseInt(gameId) }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || "Rematch failed");
+                navigate(`/game/${data.gameId}`);
+              } catch (e: any) { alert(e.message); }
+            }}
+            className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
+          >
+            Rematch
+          </button>
+          <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
+        </div>
+      )}
       <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">

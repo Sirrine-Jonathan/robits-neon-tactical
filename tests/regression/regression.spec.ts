@@ -267,3 +267,32 @@ test.describe("draft autosave + no preview", () => {
     await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible({ timeout: 15000 });
   });
 });
+
+test.describe("friends + rematch", () => {
+  test("add a friend from the lobby panel", async ({ page }) => {
+    const state = makeState({ recentOpponents: [{ userId: "u-douglas", username: "Douglas" }] });
+    await mockApi(page, state);
+    await page.goto("/lobby");
+    await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Douglas")).toBeVisible();
+    await page.getByLabel("Friend callsign").fill("Enirrisky");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Remove Enirrisky from friends" })).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("friends-add");
+  });
+
+  test("rematch lobby shows opt-in status and opt-in works", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "waiting",
+      rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user"] },
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("OPTED IN")).toBeVisible();
+    await expect(page.getByText("NOT IN YET")).toBeVisible();
+    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await expect(page.getByText("OPTED IN")).toHaveCount(2, { timeout: 15000 });
+    expect(state.calls).toContain("rematch-opt-in");
+  });
+});

@@ -66,7 +66,21 @@ export const handler: Handler = async (event) => {
         return { statusCode: 403, body: JSON.stringify({ message: "Forbidden. Only the host can start the game." }) };
     }
 
-    if (players.length < 2) {
+    // Rematch lobbies: only opted-in players play. Starting removes
+    // everyone who never opted in; at least 2 must be in.
+    const gameSettings = JSON.parse(game.settings || "{}");
+    let startingPlayers = players;
+    if (gameSettings.rematchOf) {
+        const optIns: string[] = gameSettings.rematchOptIns || [];
+        startingPlayers = players.filter(p => p.userId && optIns.includes(p.userId));
+        if (startingPlayers.length < 2) {
+            return { statusCode: 400, body: JSON.stringify({ message: "At least 2 operators must opt in to the rematch before starting." }) };
+        }
+        const kicked = players.filter(p => !startingPlayers.includes(p));
+        for (const p of kicked) {
+            await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.id, p.id));
+        }
+    } else if (players.length < 2) {
         return { statusCode: 400, body: JSON.stringify({ message: "At least 2 players are required to start." }) };
     }
 
@@ -77,7 +91,7 @@ export const handler: Handler = async (event) => {
     }).where(eq(schema.games.gameId, gameId));
 
     // 4. Notify all players
-    const notificationValues = players
+    const notificationValues = startingPlayers
       .filter(p => p.userId !== null)
       .map(p => ({
           userId: p.userId!,

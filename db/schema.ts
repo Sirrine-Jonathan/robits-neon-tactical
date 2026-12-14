@@ -153,3 +153,19 @@ export const feedback = pgTable("feedback", {
   surveyId: varchar("survey_id", { length: 50 }).notNull(), // e.g., "post_first_game"
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+/**
+ * Friendships are one-directional bookmarks (add by callsign, no
+ * acceptance step) used for one-tap invites.
+ */
+export const friendships = pgTable(
+  "friendships",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+    friendId: text("friend_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    uniqueFriendship: unique("unique_friendship").on(table.userId, table.friendId),
+  })
+);

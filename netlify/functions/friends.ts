@@ -1,0 +1,77 @@
+import type { Handler } from "@netlify/functions";
+import * as schema from "../../db/schema";
+import { eq, and, ilike, desc, inArray, ne } from "drizzle-orm";
+import { getDbClient } from "./utils/db";
+import { requireAuth, json } from "./utils/requireAuth";
+
+/**
+ * Friends (one-directional bookmarks) + recent opponents.
+ * GET: { friends: [{userId, username}], recentOpponents: [...] }
+ * POST { username }: add friend by callsign (case-insensitive)
+ * DELETE { friendId }: remove
+ */
+export const handler: Handler = async (event) => {
+  const userId = await requireAuth(event);
+  if (!userId) return json(401, { message: "Unauthorized." });
+  const db = getDbClient();
+  try {
+    if (event.httpMethod === "POST") {
+      const { username } = JSON.parse(event.body || "{}");
+      if (!username) return json(400, { message: "Username is required." });
+      const escaped = String(username).replace(/[%_\\]/g, "\\$&");
+      const friend = (await db.select().from(schema.users)
+        .where(ilike(schema.users.username, escaped)).limit(1))[0];
+      if (!friend) return json(404, { message: "No operator with that callsign." });
+      if (friend.userId === userId) return json(400, { message: "You cannot friend yourself." });
+      await db.insert(schema.friendships)
+        .values({ userId, friendId: friend.userId })
+        .onConflictDoNothing();
+      return json(200, { friend: { userId: friend.userId, username: friend.username } });
+    }
+    if (event.httpMethod === "DELETE") {
+      const { friendId } = JSON.parse(event.body || "{}");
+      await db.delete(schema.friendships).where(and(
+        eq(schema.friendships.userId, userId),
+        eq(schema.friendships.friendId, friendId)
+      ));
+      return json(200, { removed: true });
+    }
+    if (event.httpMethod !== "GET") return json(405, { message: "Method Not Allowed" });
+
+    const friendRows = await db.select().from(schema.friendships)
+      .where(eq(schema.friendships.userId, userId));
+    const friendIds = friendRows.map((f) => f.friendId);
+    const friendUsers = friendIds.length
+      ? await db.select().from(schema.users).where(inArray(schema.users.userId, friendIds))
+      : [];
+
+    // Recent opponents: distinct humans from your most recent games.
+    const myGames = await db.select().from(schema.gamePlayers)
+      .where(eq(schema.gamePlayers.userId, userId))
+      .orderBy(desc(schema.gamePlayers.joinedAt)).limit(20);
+    const gameIds = [...new Set(myGames.map((g) => g.gameId))];
+    let recentOpponents: { userId: string; username: string }[] = [];
+    if (gameIds.length) {
+      const others = await db.select().from(schema.gamePlayers).where(and(
+        inArray(schema.gamePlayers.gameId, gameIds),
+        ne(schema.gamePlayers.userId, userId)
+      ));
+      const seen = new Set<string>();
+      const opponentIds: string[] = [];
+      for (const row of others) {
+        if (row.userId && !seen.has(row.userId)) { seen.add(row.userId); opponentIds.push(row.userId); }
+      }
+      const opponentUsers = opponentIds.length
+        ? await db.select().from(schema.users).where(inArray(schema.users.userId, opponentIds.slice(0, 10)))
+        : [];
+      recentOpponents = opponentUsers.map((u) => ({ userId: u.userId, username: u.username }));
+    }
+    return json(200, {
+      friends: friendUsers.map((u) => ({ userId: u.userId, username: u.username })),
+      recentOpponents,
+    });
+  } catch (error: any) {
+    console.error("Friends error:", error);
+    return json(500, { message: "Internal Server Error" });
+  }
+};
