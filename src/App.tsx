@@ -36,11 +36,18 @@ const AppRoutesContent: React.FC = () => {
       data-neural-link={isLoading ? "loading" : "ready"}
       className="min-h-screen flex flex-col"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-[10001] focus:bg-cyan-500 focus:text-slate-950 focus:font-bold focus:px-4 focus:py-2"
+      >
+        Skip to main content
+      </a>
       {isLoading ? (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
         </div>
       ) : (
+        <main id="main-content" className="flex flex-col flex-grow">
         <Routes>
           {/* Public Authentication Routes */}
           <Route path="/register" element={<RegisterForm />} />
@@ -69,6 +76,7 @@ const AppRoutesContent: React.FC = () => {
             element={<GameManager isAuthenticated={isAuthenticated} />}
           />
         </Routes>
+        </main>
       )}
     </div>
   );

@@ -19,6 +19,9 @@ interface BoardTileProps {
   coinEffects: { id: string; pos: Position }[];
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
+  tabIndex?: number;
+  ariaLabel?: string;
+  onFocus?: () => void;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -35,12 +38,20 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   coinEffects,
   activeTile,
   onTileClick,
+  tabIndex = -1,
+  ariaLabel,
+  onFocus,
 }) => {
   const { x, y } = pos;
 
   return (
     <div
       data-testid={`tile-${x}-${y}`}
+      role="gridcell"
+      tabIndex={tabIndex}
+      aria-label={ariaLabel}
+      aria-selected={!!activeTile && isSamePos(activeTile, pos)}
+      onFocus={onFocus}
       onClick={() => onTileClick(pos)}
       className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
     >

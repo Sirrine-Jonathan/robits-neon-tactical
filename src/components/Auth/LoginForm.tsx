@@ -82,6 +82,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           </label>
           <input
             type="email"
+            autoComplete="email"
             id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -99,6 +100,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           <div className="mt-1 relative">
             <input
               type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              aria-describedby={error ? "auth-error" : undefined}
+              aria-invalid={!!error}
               id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -107,6 +111,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
               onClick={() => setShowPassword(!showPassword)}
               className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-cyan-400 transition-colors"
             >
@@ -115,7 +121,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           </div>
         </div>
 
-        {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+        {error && <p id="auth-error" role="alert" className="text-red-400 text-sm text-center">{error}</p>}
 
         <button
           type="submit"

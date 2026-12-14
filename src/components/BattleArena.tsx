@@ -110,7 +110,10 @@ const BattleArena: React.FC<{
   const [showCommandPreview, setShowCommandPreview] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
-    return localStorage.getItem("always_skip_playback") === "true";
+    const stored = localStorage.getItem("always_skip_playback");
+    if (stored !== null) return stored === "true";
+    // Respect prefers-reduced-motion: skip playback animation by default.
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   });
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1);
   const [showAd, setShowAd] = useState(false);
@@ -393,6 +396,9 @@ const BattleArena: React.FC<{
 
   return (
     <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
+      <div className="sr-only" role="status" aria-live="polite">
+        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
+      </div>
       <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
