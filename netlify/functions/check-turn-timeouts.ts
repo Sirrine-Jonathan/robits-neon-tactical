@@ -2,6 +2,7 @@ import { schedule } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
+import { inReminderWindow, turnDeadlineAt } from "./utils/turnDeadline";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
@@ -14,16 +15,11 @@ export const handler = schedule("@hourly", async (event) => {
       where: eq(schema.games.status, "active"),
     });
 
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const REMINDER_THRESHOLD = 21 * 60 * 60 * 1000; // 21 hours (3 hours left)
-
     for (const game of activeGames) {
-      const elapsed = now.getTime() - new Date(game.lastTurnAt).getTime();
-      
-      // Check if we are in the "reminder window" (between 21h and 24h)
-      // Or if it's overtime, we might want to remind too? 
-      // Requirement says: "if there is only 3 hours left".
-      if (elapsed >= REMINDER_THRESHOLD && elapsed < TWENTY_FOUR_HOURS) {
+      // Reminder window: last 3 hours before the per-game deadline
+      // (last quarter for short deadlines). See utils/turnDeadline.
+      if (inReminderWindow(game, now)) {
+        const hoursLeft = Math.max(1, Math.round((turnDeadlineAt(game).getTime() - now.getTime()) / 3600_000));
         
         // Find players who haven't moved
         const gamePlayers = await db.query.gamePlayers.findMany({
@@ -64,7 +60,7 @@ export const handler = schedule("@hourly", async (event) => {
                     userId: player.userId!,
                     type: "move_reminder",
                     title: "Action Required",
-                    message: `Only 3 hours remaining to submit moves for Game #${game.gameId}, Turn ${game.currentTurn}.`,
+                    message: `Only about ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                     payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
                 });
                 console.log(`Sent reminder to User ${player.userId} for Game ${game.gameId}`);
