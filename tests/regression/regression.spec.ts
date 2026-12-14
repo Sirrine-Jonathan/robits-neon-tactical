@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 import { mockApi, makeState, openGame } from "./mock-api";
 
 /**
- * PR regression suite (mocked API, no DB, never touches production).
+ * Regression suite (MSW-mocked API, no DB, never touches production).
+ * Run locally with: npm run test:e2e:regression
  * Each test guards a behavior that previously required a manual
  * refresh or leaked across game modes. Poll intervals in the app are
  * 3-5s, so web-first assertions get generous timeouts instead of sleeps.
@@ -110,11 +111,45 @@ test.describe("match room live updates", () => {
 
     // Another operator joins; the waiting room updates on its poll.
     state.enemyNames = ["HostBot", "GuestBot"];
-    await expect(page.getByText("GuestBot")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GuestBot joined the match.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GuestBot", { exact: true })).toBeVisible();
 
     // Host starts; waiting player transitions with a toast, no refresh.
     state.gameStatus = "active";
     await expect(page.getByText("Battle started!")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("MATCH ROOM")).toHaveCount(0);
+  });
+});
+test.describe("join failure and invite sending", () => {
+  test("failed join toasts the error and stays in the lobby", async ({ page }) => {
+    const state = makeState({ availableGames: [openGame()], joinShouldFail: true });
+    await mockApi(page, state);
+    await page.goto("/lobby");
+
+    await expect(page.getByText("Regression Match")).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "JOIN", exact: true }).click();
+
+    // Error surfaces as both a toast and an inline lobby banner.
+    await expect(
+      page.getByRole("region", { name: /Notifications/ }).getByText("Match is full")
+    ).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/lobby/);
+  });
+
+  test("sending an invite confirms and marks it sent without refresh", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "waiting",
+      searchUsers: [{ userId: 7, username: "GuestBot" }],
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+
+    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await page.getByPlaceholder("Search operator callsign...").fill("Guest");
+    await page.getByRole("button", { name: "INVITE", exact: true }).click();
+
+    await expect(page.getByText("Invite sent to GuestBot")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Invited: GuestBot")).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("invite-player");
   });
 });

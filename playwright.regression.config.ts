@@ -1,11 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * PR regression suite: mocked API against a locally built frontend.
- * No database, no secrets, never touches production. This is the
- * suite that runs on every pull request (see .github/workflows/pr-e2e.yml).
- * The full-stack specs in tests/ run separately against an ephemeral
- * Neon branch when its secrets are configured.
+ * Regression suite: MSW-mocked API against a locally built frontend.
+ * No database, no secrets, never touches production.
+ *
+ * Run it with:  npm run test:e2e:regression
+ * (first time only: npx playwright install chromium)
+ *
+ * This suite is run locally/manually, not in CI: the GitHub App used
+ * for pushes lacks workflows permission, and that was judged not
+ * worth pursuing (2026-12-14). The full-stack specs in tests/ are a
+ * separate suite against a real backend.
  */
 export default defineConfig({
   testDir: "./tests/regression",
