@@ -1,6 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
@@ -44,6 +44,13 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    // Username may have changed since the JWT was issued; the users
+    // table is authoritative for robotState.name.
+    try {
+        const me = (await db.select().from(schema.users)
+            .where(eq(schema.users.userId, userId)).limit(1))[0];
+        if (me?.username) username = me.username;
+    } catch { /* fall back to JWT claim */ }
     const { gameId } = JSON.parse(event.body || "{}");
 
     if (!gameId) {
@@ -132,6 +139,22 @@ export const handler: Handler = async (event) => {
     });
 
     console.log(`[JOIN GAME] User ${userId} (${username}) joined Match ${gameId}. Slot: ${playerIndex + 1}`);
+
+    // Joining a rematch lobby counts as opting in, so invited
+    // friends are not kicked at start for missing a second click.
+    try {
+      const settings = JSON.parse(game.settings || "{}");
+      if (settings.rematchOf) {
+        await db.execute(sql`
+          UPDATE games SET settings = jsonb_set(
+            settings::jsonb, '{rematchOptIns}',
+            (SELECT COALESCE(jsonb_agg(DISTINCT v), '[]'::jsonb)
+             FROM jsonb_array_elements_text(
+               COALESCE(settings::jsonb->'rematchOptIns', '[]'::jsonb) || to_jsonb(${userId}::text)
+             ) AS v)
+          )::text WHERE game_id = ${gameId}`);
+      }
+    } catch { /* opt-in button remains as fallback */ }
 
     // 4. Note: Game status is no longer automatically set to 'active'.
     // The host must start the game manually.

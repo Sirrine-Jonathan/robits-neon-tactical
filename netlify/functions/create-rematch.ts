@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { generateGameName } from "./utils/nameGenerator";
+import { generatePublicId } from "./utils/publicId";
 import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
@@ -27,6 +28,7 @@ export const handler: Handler = async (event) => {
       .where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (!original) return json(404, { message: "Game not found." });
     if (original.isSingleplayer) return json(400, { message: "Arcade games cannot rematch." });
+    if (original.status !== "completed") return json(400, { message: "Rematch is available once the game is completed." });
 
     const originalPlayers = await db.select().from(schema.gamePlayers)
       .where(eq(schema.gamePlayers.gameId, gameId));
@@ -53,7 +55,7 @@ export const handler: Handler = async (event) => {
     for (let attempt = 0; attempt < 20 && !newGameId; attempt++) {
       try {
         const inserted = await db.insert(schema.games).values({
-          status: "waiting", currentTurn: 1,
+          status: "waiting", publicId: generatePublicId(), currentTurn: 1,
           settings: JSON.stringify(settings),
           name: generateGameName() + (attempt > 5 ? ` ${attempt}` : ""),
         }).returning({ gameId: schema.games.gameId });
@@ -70,7 +72,7 @@ export const handler: Handler = async (event) => {
     const userRows = await db.select().from(schema.users)
       .where(inArray(schema.users.userId, ordered.map((p) => p.userId!)));
     const nameById = new Map(userRows.map((u) => [u.userId, u.username]));
-    const starts = getArenaStartPositions(gridSize, maxPlayers);
+    const starts = getArenaStartPositions(gridSize, Math.max(ordered.length, 2));
     const colors = PLAYER_COLORS.map((c) => c.name);
     await db.insert(schema.gamePlayers).values(ordered.map((p, i) => ({
       gameId: newGameId!,

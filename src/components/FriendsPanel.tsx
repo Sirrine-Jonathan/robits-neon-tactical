@@ -74,7 +74,7 @@ export default function FriendsPanel() {
           aria-invalid={!!error} aria-describedby={error ? "friend-error" : undefined}
           className="flex-1 bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200"
         />
-        <button type="submit" className="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-4 rounded text-xs uppercase tracking-wider">Add</button>
+        <button type="submit" className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-4 rounded text-xs uppercase tracking-wider">Add</button>
       </form>
       {error && <p id="friend-error" role="alert" className="text-rose-400 text-xs font-bold">{error}</p>}
       {friends.length === 0 ? (

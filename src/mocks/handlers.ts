@@ -35,6 +35,7 @@ export interface MockApiState {
   recentOpponents: any[];
   /** Rematch info returned by get-game-state, or null. */
   rematch: any;
+  spectator: any;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -55,12 +56,14 @@ export const createMockState = (
   friends: [],
   recentOpponents: [],
   rematch: null,
+  spectator: null,
   calls: [],
   ...overrides,
 });
 
-const robot = (id: string, name: string, role: string, x: number) => ({
+const robot = (id: string, name: string, role: string, x: number, userId?: string) => ({
   id,
+  userId: userId || `user-${id}`,
   name,
   role,
   team: role === "PLAYER_1" ? "PLAYER" : "ENEMY",
@@ -84,9 +87,9 @@ const battleState = (state: MockApiState) => ({
   coins: [],
   hazards: [],
   turnCount: 1,
-  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1),
+  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1, "mock-user"),
   enemies: state.enemyNames.map((name, i) =>
-    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i)
+    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
   ),
 });
 
@@ -179,6 +182,7 @@ export function createHandlers(state: MockApiState) {
 
     http.get(`${FN}/get-game-state/:id`, () => {
       track("get-game-state");
+      if (state.spectator) return HttpResponse.json(state.spectator);
       return HttpResponse.json({
         gameStatus: state.gameStatus,
         gameName: "Regression Match",

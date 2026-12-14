@@ -115,6 +115,7 @@ const Lobby: React.FC = () => {
       }
 
       const data = await response.json();
+      setIsLoading(false);
       toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);

@@ -30,6 +30,7 @@ export const handler: Handler = async (event) => {
     }
     if (event.httpMethod === "DELETE") {
       const { friendId } = JSON.parse(event.body || "{}");
+      if (!friendId) return json(400, { message: "friendId is required." });
       await db.delete(schema.friendships).where(and(
         eq(schema.friendships.userId, userId),
         eq(schema.friendships.friendId, friendId)

@@ -1,5 +1,6 @@
 // src/components/GameRoom.tsx
 import React, { useState, useEffect, useRef } from 'react';
+import GamePlayback from './GamePlayback';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
@@ -31,6 +32,7 @@ const GameRoom: React.FC = () => {
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
   const [maxPlayers, setMaxPlayers] = useState<number>(MAX_PLAYERS);
   const [rematch, setRematch] = useState<any>(null);
+  const [publicId, setPublicId] = useState<string | null>(null);
   const [quickInvite, setQuickInvite] = useState<any[]>([]);
   const [showTerminateModal, setShowTerminateModal] = useState(false);
 
@@ -82,6 +84,22 @@ const GameRoom: React.FC = () => {
       }
 
       const data = await response.json();
+
+      if (data.spectator) {
+        // Share-link limited view for non-players.
+        setPublicGameInfo({
+          name: data.gameName, status: data.gameStatus,
+          players: data.players || [], history: data.history || [],
+          gridSize: data.gridSize, numericGameId: data.gameId,
+          currentTurn: data.currentTurn,
+        });
+        setPublicId(data.publicId || null);
+        setGameStatus(data.gameStatus);
+        hasLoadedRef.current = true;
+        setIsLoading(false);
+        return;
+      }
+      if (data.publicId) setPublicId(data.publicId);
 
       // Toast new arrivals and the game starting (host included: the
       // start handler also toasts, but this covers every other player).
@@ -168,7 +186,7 @@ const GameRoom: React.FC = () => {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ gameId: parseInt(gameId!) })
+            body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) })
         });
         if (response.ok) {
             toast.success("You have left the game.");
@@ -208,7 +226,7 @@ const GameRoom: React.FC = () => {
       const res = await fetch(`${API_BASE_URL}/rematch-opt-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ gameId: parseInt(gameId!) }),
+        body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
@@ -314,7 +332,7 @@ const GameRoom: React.FC = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ gameId: parseInt(gameId!) }),
+        body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) }),
       });
 
       if (response.status === 401) {
@@ -390,8 +408,21 @@ const GameRoom: React.FC = () => {
                     JOIN MATCH
                 </button>
             ) : (
-                <div className="text-center text-red-400 text-sm font-bold uppercase tracking-widest">
-                    Match in progress or ended.
+                <div className="space-y-4 text-left">
+                    <p className="text-center text-slate-400 text-sm font-bold uppercase tracking-widest">
+                        {publicGameInfo.status === 'completed' ? "Match completed" : `Match in progress — turn ${publicGameInfo.currentTurn || ""}`}
+                    </p>
+                    <ol className="space-y-1" aria-label="Standings">
+                        {(publicGameInfo.players || []).map((p: any, i: number) => (
+                            <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
+                                <span className="font-bold text-slate-200">{i + 1}. {p.username}</span>
+                                <span className="text-cyan-300 font-bold">{p.coins ?? 0} coins</span>
+                            </li>
+                        ))}
+                    </ol>
+                    {publicGameInfo.status === 'completed' && (
+                        <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
+                    )}
                 </div>
             )}
             
@@ -415,6 +446,16 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
+            <button
+              onClick={async () => {
+                const url = `${window.location.origin}/game/${publicId || gameId}`;
+                try { await navigator.clipboard.writeText(url); toast.success("Share link copied."); }
+                catch { toast.info(url); }
+              }}
+              className="mt-2 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 px-3 py-2 rounded border border-slate-600 font-bold uppercase tracking-wider"
+            >
+              Copy share link
+            </button>
           </div>
 
           <div className="space-y-4">
@@ -424,8 +465,8 @@ const GameRoom: React.FC = () => {
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
                 <span className="font-bold">{p.name}</span>
                 {rematch && (
-                  <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes(rematch.playerUserIds?.[i]) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
-                    {rematch.optIns?.includes(rematch.playerUserIds?.[i]) ? "OPTED IN" : "NOT IN YET"}
+                  <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
+                    {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
                   </span>
                 )}
                 {p.role === 'PLAYER_1' && <span className={`${rematch ? "" : "ml-auto"} text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black`}>HOST</span>}

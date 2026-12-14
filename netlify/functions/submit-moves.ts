@@ -190,6 +190,10 @@ export const handler: Handler = async (event) => {
         gameId,
         turnNumber,
         turnExecuted,
+        deadlinePassed: isTimeout,
+        message: isTimeout
+          ? "The turn deadline passed before your program locked in, so your robit auto-STAYed this turn."
+          : undefined,
       }),
       headers: { "Content-Type": "application/json" },
     };

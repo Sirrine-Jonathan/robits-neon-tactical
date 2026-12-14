@@ -56,7 +56,7 @@ export const handler: Handler = async (event) => {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
     await db.update(schema.games)
-      .set({ status: 'cancelled' })
+      .set({ status: 'cancelled', updatedAt: new Date() })
       .where(and(
         eq(schema.games.status, 'waiting'),
         lt(schema.games.createdAt, threeDaysAgo)
@@ -151,9 +151,9 @@ export const handler: Handler = async (event) => {
         inArray(schema.gameMoves.turnNumber, currentTurns)
       )) : [];
 
-    // Turns time out 24h after the last turn executed (see
-    // submit-moves / check-turn-timeouts), so active games have a
-    // real submission deadline: lastTurnAt + 24h.
+    // Per-game turn deadline (settings.turnDeadlineHours, default
+    // 24h; see utils/turnDeadline). moveRows is filtered per
+    // (gameId, currentTurn) below, so historical rows never count.
     const enrichedGames = gamesWithPlayers.map(game => {
       const lockedPlayerIds = new Set(
         moveRows

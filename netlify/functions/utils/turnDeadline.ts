@@ -21,6 +21,8 @@ export function turnDeadlineHours(settings: any): number {
 export function turnDeadlineAt(game: { settings: string; lastTurnAt: any }): Date {
   let settings: any = {};
   try { settings = JSON.parse(game.settings || "{}"); } catch { /* default */ }
+  // No turn has started yet (null lastTurnAt): deadline is not running.
+  if (!game.lastTurnAt) return new Date(Date.now() + turnDeadlineHours(settings) * 3600_000);
   return new Date(new Date(game.lastTurnAt).getTime() + turnDeadlineHours(settings) * 3600_000);
 }
 
@@ -33,7 +35,9 @@ export function inReminderWindow(game: { settings: string; lastTurnAt: any }, no
   const deadline = turnDeadlineAt(game).getTime();
   let settings: any = {};
   try { settings = JSON.parse(game.settings || "{}"); } catch { /* default */ }
-  const windowMs = Math.min(3 * 3600_000, turnDeadlineHours(settings) * 3600_000 * 0.25);
+  // At least ~65min wide so the hourly reminder cron cannot skip it
+  // (a 15min window for 1h games was almost always missed).
+  const windowMs = Math.max(65 * 60_000, Math.min(3 * 3600_000, turnDeadlineHours(settings) * 3600_000 * 0.25));
   return now.getTime() >= deadline - windowMs && now.getTime() < deadline;
 }
 

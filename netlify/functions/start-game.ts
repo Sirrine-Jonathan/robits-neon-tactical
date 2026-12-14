@@ -76,7 +76,8 @@ export const handler: Handler = async (event) => {
         if (startingPlayers.length < 2) {
             return { statusCode: 400, body: JSON.stringify({ message: "At least 2 operators must opt in to the rematch before starting." }) };
         }
-        const kicked = players.filter(p => !startingPlayers.includes(p));
+        const startingIds = new Set(startingPlayers.map(p => p.id));
+        const kicked = players.filter(p => !startingIds.has(p.id));
         for (const p of kicked) {
             await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.id, p.id));
         }

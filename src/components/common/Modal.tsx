@@ -26,6 +26,8 @@ const Modal: React.FC<ModalProps> = ({
   const [mounted, setMounted] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Focus management: move focus into the dialog on open, trap Tab,
   // close on Escape, and return focus to the opener on close.
@@ -45,7 +47,7 @@ const Modal: React.FC<ModalProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       } else if (e.key === 'Tab') {
         const items = focusables();
         if (items.length === 0) return;
@@ -100,11 +102,12 @@ const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
+        aria-labelledby={title && typeof title !== 'string' ? 'modal-title' : undefined}
       >
         {/* Header - only render if title or close button exists */}
         {(title || showCloseButton) && (
           <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950/50">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" id="modal-title">
               {title}
             </div>
             {showCloseButton && (

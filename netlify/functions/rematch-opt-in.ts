@@ -1,6 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 
@@ -23,14 +23,21 @@ export const handler: Handler = async (event) => {
       eq(schema.gamePlayers.userId, userId)
     )).limit(1))[0];
     if (!player) return json(403, { message: "You were not in the original game." });
-    const optIns: string[] = settings.rematchOptIns || [];
-    if (!optIns.includes(userId)) {
-      settings.rematchOptIns = [...optIns, userId];
-      await db.update(schema.games)
-        .set({ settings: JSON.stringify(settings) })
-        .where(eq(schema.games.gameId, gameId));
-    }
-    return json(200, { optedIn: true, optIns: settings.rematchOptIns });
+    // Atomic append: one UPDATE merges the opt-in into the JSON
+    // settings, so concurrent opt-ins cannot overwrite each other
+    // (neon-http has no interactive transactions).
+    await db.execute(sql`
+      UPDATE games SET settings = jsonb_set(
+        settings::jsonb, '{rematchOptIns}',
+        (SELECT COALESCE(jsonb_agg(DISTINCT v), '[]'::jsonb)
+         FROM jsonb_array_elements_text(
+           COALESCE(settings::jsonb->'rematchOptIns', '[]'::jsonb) || to_jsonb(${userId}::text)
+         ) AS v)
+      )::text WHERE game_id = ${gameId}`);
+    const updated = (await db.select().from(schema.games)
+      .where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    const optIns = JSON.parse(updated.settings || "{}").rematchOptIns || [];
+    return json(200, { optedIn: true, optIns });
   } catch (error: any) {
     console.error("Rematch opt-in error:", error);
     return json(500, { message: "Internal Server Error" });

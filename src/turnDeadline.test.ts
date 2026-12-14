@@ -19,6 +19,7 @@ describe("turn deadline", () => {
     expect(inReminderWindow(game(24), new Date("2026-12-14T22:00:00Z"))).toBe(true);
     expect(inReminderWindow(game(24), new Date("2026-12-14T20:00:00Z"))).toBe(false);
     expect(inReminderWindow(game(1), new Date("2026-12-14T00:50:00Z"))).toBe(true);
-    expect(inReminderWindow(game(1), new Date("2026-12-14T00:30:00Z"))).toBe(false);
+    // 1h games: window is floored at ~65min so the hourly cron sees it.
+    expect(inReminderWindow(game(1), new Date("2026-12-14T00:30:00Z"))).toBe(true);
   });
 });

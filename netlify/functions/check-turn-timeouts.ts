@@ -19,7 +19,8 @@ export const handler = schedule("@hourly", async (event) => {
       // Reminder window: last 3 hours before the per-game deadline
       // (last quarter for short deadlines). See utils/turnDeadline.
       if (inReminderWindow(game, now)) {
-        const hoursLeft = Math.max(1, Math.round((turnDeadlineAt(game).getTime() - now.getTime()) / 3600_000));
+        const minutesLeft = Math.max(1, Math.round((turnDeadlineAt(game).getTime() - now.getTime()) / 60_000));
+        const timeLeft = minutesLeft >= 90 ? `about ${Math.round(minutesLeft / 60)} hours` : `about ${minutesLeft} minutes`;
         
         // Find players who haven't moved
         const gamePlayers = await db.query.gamePlayers.findMany({
@@ -47,12 +48,17 @@ export const handler = schedule("@hourly", async (event) => {
             // Check if reminder already sent for this turn
             // We use a LIKE query on payload for simplicity, assuming standard formatting
             // Payload: {"gameId":123,"turnNumber":5}
-            const existingNotification = await db.query.notifications.findFirst({
+            const priorReminders = await db.query.notifications.findMany({
                 where: and(
                     eq(schema.notifications.userId, player.userId!),
-                    eq(schema.notifications.type, "move_reminder"),
-                    like(schema.notifications.payload, `%"gameId":${game.gameId}%"turnNumber":${game.currentTurn}%`)
+                    eq(schema.notifications.type, "move_reminder")
                 )
+            });
+            const existingNotification = priorReminders.find((n: any) => {
+                try {
+                    const payload = JSON.parse(n.payload || "{}");
+                    return payload.gameId === game.gameId && payload.turnNumber === game.currentTurn;
+                } catch { return false; }
             });
 
             if (!existingNotification) {
@@ -60,7 +66,7 @@ export const handler = schedule("@hourly", async (event) => {
                     userId: player.userId!,
                     type: "move_reminder",
                     title: "Action Required",
-                    message: `Only about ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
+                    message: `Only ${timeLeft} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                     payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
                 });
                 console.log(`Sent reminder to User ${player.userId} for Game ${game.gameId}`);

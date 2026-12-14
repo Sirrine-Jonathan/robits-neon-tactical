@@ -1,4 +1,5 @@
 import React, { useState, startTransition } from "react";
+import BoardSummary from './BoardSummary';
 import { useNavigate } from "react-router-dom";
 import {
   Team,
@@ -317,7 +318,11 @@ const BattleArena: React.FC<{
       const raw = localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) setCommandQueue(parsed);
+        const validTypes = new Set(Object.values(CommandType));
+        if (Array.isArray(parsed) && parsed.length > 0 &&
+            parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
+          setCommandQueue(parsed.slice(0, PLAYER_MAX_COMMANDS));
+        }
       }
     } catch { /* corrupt draft: start fresh */ }
   }, [draftKey, lockedMoves]);
@@ -348,6 +353,7 @@ const BattleArena: React.FC<{
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json();
+        if (data.deadlinePassed) alert(data.message || "Turn deadline passed; your robit auto-STAYed.");
         setCommandQueue([]);
         if (!data.turnExecuted) {
           startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "WAITING" })); });
@@ -407,6 +413,17 @@ const BattleArena: React.FC<{
 
   return (
     <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
+      <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
+        {(() => {
+          const last = history && history.length ? history[history.length - 1] : null;
+          const snaps = last?.executionLog || executionLog || [];
+          const final = snaps.length ? snaps[snaps.length - 1] : null;
+          if (!final || battle.turnCount <= 1) return "";
+          const robots = (final.robots || []).map((r: any) =>
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins`).join("; ");
+          return `Turn ${battle.turnCount - 1} results: ${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
+        })()}
+      </div>
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
@@ -430,6 +447,25 @@ const BattleArena: React.FC<{
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => setIsSkipping(true)}
+                disabled={!isReplaying || isSkipping || isAlwaysSkip}
+                aria-label="Skip playback"
+                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
+              >
+                {isSkipping ? "Processing..." : "Skip"}
+              </button>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Auto-skip playback"
+                  className="sr-only peer"
+                  checked={isAlwaysSkip}
+                  onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
+                />
+                <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
+                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
+              </label>
             </div>
           </div>
 
@@ -458,6 +494,7 @@ const BattleArena: React.FC<{
              <button onClick={() => { if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
+          <BoardSummary battle={battle} />
           <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
