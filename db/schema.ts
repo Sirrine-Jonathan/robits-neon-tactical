@@ -19,6 +19,9 @@ export const users = pgTable(
     // Neon Auth User ID (UUID string)
     userId: text("user_id").primaryKey(),
     username: varchar("username", { length: 255 }).notNull(),
+    // Last username change; null = never changed (first change is free).
+    // Cooldown enforced server-side in change-username.ts (10 days).
+    usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     email: varchar("email", { length: 255 }).notNull(),
 
     // Subscription/Premium status

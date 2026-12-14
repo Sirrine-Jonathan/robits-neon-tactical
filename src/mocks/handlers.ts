@@ -28,6 +28,9 @@ export interface MockApiState {
   /** Enemy names in the mocked battle; mutate to simulate joins. */
   enemyNames: string[];
   joinShouldFail: boolean;
+  /** Error message the change-username mock returns, or null for success. */
+  changeUsernameError: string | null;
+  nextUsernameChangeAt: string | null;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -43,6 +46,8 @@ export const createMockState = (
   gameStatus: "waiting",
   enemyNames: ["HostBot"],
   joinShouldFail: false,
+  changeUsernameError: null,
+  nextUsernameChangeAt: null,
   calls: [],
   ...overrides,
 });
@@ -195,6 +200,22 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ success: true, turnExecuted: false });
     }),
 
+    http.post(`${FN}/change-username`, async ({ request }) => {
+      track("change-username");
+      const body: any = await request.json().catch(() => ({}));
+      if (state.changeUsernameError) {
+        return HttpResponse.json(
+          { message: state.changeUsernameError, nextChangeAt: state.nextUsernameChangeAt },
+          { status: state.changeUsernameError.includes("again on") ? 429 : 409 }
+        );
+      }
+      return HttpResponse.json({
+        message: "Username updated.",
+        username: body?.username,
+        nextChangeAt: new Date(Date.now() + 10 * 24 * 3600_000).toISOString(),
+      });
+    }),
+
     http.get(`${FN}/get-singleplayer-game`, () => {
       track("get-singleplayer-game");
       return HttpResponse.json({ exists: false });
@@ -207,7 +228,13 @@ export function createHandlers(state: MockApiState) {
 
     http.get(`${FN}/get-profile-stats`, () => {
       track("get-profile-stats");
-      return HttpResponse.json({ gamesPlayed: 0, wins: 0, coinsCollected: 0 });
+      return HttpResponse.json({
+        username: "MockRobot",
+        joinedAt: new Date().toISOString(),
+        nextUsernameChangeAt: state.nextUsernameChangeAt,
+        stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
+        gameHistory: [],
+      });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

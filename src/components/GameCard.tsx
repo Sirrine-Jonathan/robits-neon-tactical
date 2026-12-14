@@ -229,7 +229,7 @@ const GameCard: React.FC<GameCardProps> = ({
                   Your program is locked in
                 </span>
               ) : (
-                <span className="text-fuchsia-400 animate-pulse">
+                <span className="text-fuchsia-300">
                   Waiting on your program
                 </span>
               ))}
