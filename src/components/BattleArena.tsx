@@ -107,7 +107,6 @@ const BattleArena: React.FC<{
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
-  const [showCommandPreview, setShowCommandPreview] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
@@ -305,19 +304,31 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  // Draft autosave: programmed-but-not-locked moves survive reload /
+  // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
+  // and when the turn advances (stale key simply never restores).
+  const draftKey = gameId ? `robits-draft-${gameId}-${battle.turnCount}` : null;
+  const draftRestoredFor = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!draftKey || draftRestoredFor.current === draftKey) return;
+    draftRestoredFor.current = draftKey;
+    if (lockedMoves && lockedMoves.length > 0) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) setCommandQueue(parsed);
+      }
+    } catch { /* corrupt draft: start fresh */ }
+  }, [draftKey, lockedMoves]);
+  React.useEffect(() => {
+    if (!draftKey) return;
+    try {
+      if (commandQueue.length > 0) localStorage.setItem(draftKey, JSON.stringify(commandQueue));
+      else localStorage.removeItem(draftKey);
+    } catch { /* storage full/blocked: draft is best-effort */ }
+  }, [draftKey, commandQueue]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
-  const previewQueue = lockedMoves && lockedMoves.length > 0 ? lockedMoves : commandQueue;
-  const previewResult = React.useMemo(
-    () =>
-      previewQueue.length > 0
-        ? simExecuteTurn(
-            battle,
-            { [battle.playerRobot.id]: previewQueue },
-            true
-          )
-        : null,
-    [battle, previewQueue]
-  );
   const addToQueue = (type: CommandType) => {
     if (commandQueue.length < PLAYER_MAX_COMMANDS) {
       setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
@@ -419,47 +430,6 @@ const BattleArena: React.FC<{
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label="Auto-Skip"
-                  className="sr-only peer"
-                  checked={isAlwaysSkip}
-                  onChange={(e) => {
-                    const val = e.target.checked;
-                    setIsAlwaysSkip(val);
-                    localStorage.setItem("always_skip_playback", String(val));
-                  }}
-                />
-                <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
-                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
-              </label>
-              <button
-                onClick={() => {
-                  setIsSkipping(true);
-                  pushToDataLayer({ event: "playback_skipped", turnNumber: battle?.turnCount });
-                }}
-                disabled={!isReplaying || isSkipping || isAlwaysSkip}
-                aria-label="Skip playback"
-                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${
-                  !isReplaying || isSkipping || isAlwaysSkip
-                    ? "bg-slate-800 text-slate-600"
-                    : "bg-cyan-500 text-slate-950"
-                }`}
-              >
-                {isSkipping ? "Processing..." : "Skip"}
-              </button>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label="Preview planned commands"
-                  className="sr-only peer"
-                  checked={showCommandPreview}
-                  onChange={(e) => setShowCommandPreview(e.target.checked)}
-                />
-                <span className="text-[9px] font-bold text-slate-400 uppercase">Preview</span>
-                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
-              </label>
             </div>
           </div>
 
@@ -493,7 +463,7 @@ const BattleArena: React.FC<{
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} previewResult={previewResult} showPreview={showCommandPreview} />
+      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
