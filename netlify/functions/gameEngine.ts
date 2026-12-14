@@ -10,7 +10,7 @@ import {
 } from "../../src/types";
 import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
 
 /**
@@ -154,6 +154,21 @@ export async function executeMultiplayerTurn(
 
 /**
  * Orchestrates the full turn execution process.
+ *
+ * The functions run on drizzle's neon-http driver, which is stateless and
+ * throws on db.transaction(). db.batch() is the supported equivalent: Neon
+ * executes the whole array as one server-side transaction, so the writes
+ * below land together or not at all.
+ *
+ * Because a batch cannot branch on intermediate results, the first query is
+ * an atomic claim (compare-and-swap on currentTurn) and every following
+ * write is guarded on that claim having landed: it only applies while the
+ * game row shows the next turn number and this execution's log. If another
+ * executor claimed the turn first, the claim updates zero rows, the guards
+ * keep the robot/turn-result writes from applying, and we report false.
+ * (If the winning executor produced an identical log, the guarded robot
+ * writes are idempotent and the turn-result insert is suppressed by its
+ * NOT EXISTS check, so the outcome is still exactly one execution.)
  */
 export async function processTurnExecution(
     db: any,
@@ -162,69 +177,91 @@ export async function processTurnExecution(
     allPlayers: any[],
     submittedMoves: any[]
 ) {
-    return await db.transaction(async (tx: any) => {
-        const latestGame = (await tx.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    
-        if (!latestGame || latestGame.currentTurn !== turnNumber) {
-            console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
-            return false;
-        }
+    const latestGame = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
 
-        console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
+    if (!latestGame || latestGame.currentTurn !== turnNumber) {
+        console.log(`[PROCESS TURN ${gameId}] Execution skipped: Turn ${turnNumber} already processed.`);
+        return false;
+    }
 
-        const settings = JSON.parse(latestGame.settings);
-        const isTest = settings.isTest || false;
+    console.log(`[PROCESS TURN ${gameId}] Attempting Execution for Turn ${turnNumber}...`);
 
-        const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+    const settings = JSON.parse(latestGame.settings);
+    const isTest = settings.isTest || false;
 
-        settings.coins = updatedCoins;
-        settings.hazards = updatedHazards;
+    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
 
-        const atomicUpdate = await tx.update(schema.games)
-            .set({ 
+    settings.coins = updatedCoins;
+    settings.hazards = updatedHazards;
+
+    const executionLogJson = JSON.stringify(executionLog);
+
+    const orderedMoves = executionOrder.map((m: any) => {
+        const p = allPlayers.find(ap => ap.id === m.playerId);
+        const robotState = p ? JSON.parse(p.robotState) : {};
+        return {
+            playerId: m.playerId.toString(),
+            name: robotState.name || "Unknown",
+            moves: JSON.parse(m.moves),
+            lockedAt: m.lockedAt
+        };
+    });
+    const movesDataJson = JSON.stringify(orderedMoves);
+
+    // True only while the game row carries this execution's claim.
+    const claimLanded = () => db.select({ one: sql`1` }).from(schema.games).where(and(
+        eq(schema.games.gameId, gameId),
+        eq(schema.games.currentTurn, turnNumber + 1),
+        eq(schema.games.executionLog, executionLogJson)
+    ));
+
+    const results = await db.batch([
+        // Atomic claim: only the executor that moves currentTurn past
+        // turnNumber wins; everyone else updates zero rows.
+        db.update(schema.games)
+            .set({
                 status: gameStatus,
                 currentTurn: latestGame.currentTurn + 1,
                 lastTurnAt: new Date(),
                 updatedAt: new Date(),
                 settings: JSON.stringify(settings),
-                executionLog: JSON.stringify(executionLog)
+                executionLog: executionLogJson
             })
             .where(and(
                 eq(schema.games.gameId, gameId),
                 eq(schema.games.currentTurn, turnNumber)
             ))
-            .returning({ updatedId: schema.games.gameId });
-
-        if (atomicUpdate.length === 0) {
-            console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
-            return false;
-        }
-
-        for (const update of updatedRobots) {
-            await tx.update(schema.gamePlayers)
+            .returning({ updatedId: schema.games.gameId }),
+        ...updatedRobots.map((update: any) =>
+            db.update(schema.gamePlayers)
                 .set({ robotState: JSON.stringify(update.robotState) })
-                .where(eq(schema.gamePlayers.id, update.dbId));
-        }
-    
-        const orderedMoves = executionOrder.map((m: any) => {
-            const p = allPlayers.find(ap => ap.id === m.playerId);
-            const robotState = p ? JSON.parse(p.robotState) : {};
-            return {
-                playerId: m.playerId.toString(),
-                name: robotState.name || "Unknown",
-                moves: JSON.parse(m.moves),
-                lockedAt: m.lockedAt
-            };
-        });
+                .where(and(
+                    eq(schema.gamePlayers.id, update.dbId),
+                    exists(claimLanded())
+                ))
+        ),
+        db.execute(sql`
+            insert into ${schema.turnResults} (game_id, turn_number, execution_log, moves_data)
+            select ${gameId}, ${turnNumber}, ${executionLogJson}, ${movesDataJson}
+            where exists (
+                select 1 from ${schema.games}
+                where ${schema.games.gameId} = ${gameId}
+                  and ${schema.games.currentTurn} = ${turnNumber + 1}
+                  and ${schema.games.executionLog} = ${executionLogJson}
+            )
+            and not exists (
+                select 1 from ${schema.turnResults}
+                where ${schema.turnResults.gameId} = ${gameId}
+                  and ${schema.turnResults.turnNumber} = ${turnNumber}
+            )
+        `),
+    ]);
 
-        await tx.insert(schema.turnResults).values({
-            gameId: gameId,
-            turnNumber: turnNumber,
-            executionLog: JSON.stringify(executionLog),
-            movesData: JSON.stringify(orderedMoves)
-        });
+    if (!results[0] || results[0].length === 0) {
+        console.log(`[PROCESS TURN ${gameId}] Race condition detected: Turn ${turnNumber} already incremented.`);
+        return false;
+    }
 
-        console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
-        return true;
-    });
+    console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
+    return true;
 }
