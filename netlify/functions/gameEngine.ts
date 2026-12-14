@@ -46,9 +46,11 @@ export async function executeMultiplayerTurn(
     return {
       ...rs,
       id: p.id.toString(),
-      role: rs.role || p.team,
+      role: p.team,
+      team: rs.team || Team.PLAYER,
+      name: rs.name ? rs.name : `Robot ${p.id}`,
       dbId: p.id,
-      userId: p.userId,
+      userId: p.userId || undefined,
     };
   });
 
@@ -108,6 +110,8 @@ export async function executeMultiplayerTurn(
         const p = players.find((pl) => pl.id.toString() === r.id);
         return {
           id: r.id,
+          dbId: r.dbId,
+          userId: r.userId,
           name: r.name,
           position: { ...r.position },
           facing: r.facing,
@@ -139,7 +143,8 @@ export async function executeMultiplayerTurn(
     updatedRobots: players.map((p) => {
       const robot = allUpdatedRobots.find((r) => r.id === p.id.toString());
       if (robot) {
-        const { dbId, userId, role, ...cleanRobot } = robot as any;
+        const { dbId, userId, ...cleanRobot } = robot as any;
+        cleanRobot.role = p.team;
         return { dbId: p.id, robotState: cleanRobot };
       }
       return { dbId: p.id, robotState: JSON.parse(p.robotState) };
@@ -197,11 +202,12 @@ export async function processTurnExecution(
     const executionLogJson = JSON.stringify(executionLog);
 
     const orderedMoves = executionOrder.map((m: any) => {
+        const updated = updatedRobots.find((u: any) => u.dbId === m.playerId);
         const p = allPlayers.find(ap => ap.id === m.playerId);
         const robotState = p ? JSON.parse(p.robotState) : {};
         return {
             playerId: m.playerId.toString(),
-            name: robotState.name || "Unknown",
+            name: updated?.robotState?.name || (robotState.name ? robotState.name : `Robot ${m.playerId}`),
             moves: JSON.parse(m.moves),
             lockedAt: m.lockedAt
         };

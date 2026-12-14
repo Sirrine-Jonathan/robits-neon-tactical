@@ -40,7 +40,7 @@ export const handler: Handler = async (event) => {
     userId = decoded.userId;
     // Neon token might not have username, or it might be in 'name'. 
     // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
-    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
+    username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", { error: error.message });
     return {
@@ -122,6 +122,8 @@ export const handler: Handler = async (event) => {
     const playerStart = getArenaStartPositions(gridSize, maxPlayers)[0];
     const initialRobotState: RobotState = {
         id: "TEMP_ID", // Will be replaced by serial ID on fetch
+        userId,
+        role: "PLAYER_1",
         team: Team.PLAYER, 
         name: username, // Use username from token
         position: playerStart,

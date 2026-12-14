@@ -16,7 +16,7 @@ export const handler: Handler = async (event) => {
   }
 
   // 1. Authentication
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
       statusCode: 401,
@@ -106,29 +106,19 @@ export const handler: Handler = async (event) => {
 
     console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
 
-    const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
-    const currentTurnMoves = await db.select().from(schema.gameMoves).where(
+    let currentTurnMoves = await db.select().from(schema.gameMoves).where(
         and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
     );
-
-    const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
-    const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
-    
-    // Map lock status for all players to display in Scoreboard
-    const playerLockStatus = currentTurnMoves.map(m => ({
-        playerId: m.playerId.toString(),
-        lockedAt: m.lockedAt
-    }));
 
     const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
     const now = new Date();
     const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
 
-    if ((currentTurnMoves.length === gamePlayers.length || isTimeout) && 
+    if ((currentTurnMoves.length === gamePlayers.length || (isTimeout && currentTurnMoves.length > 0)) && 
         (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
         
         console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
@@ -137,9 +127,23 @@ export const handler: Handler = async (event) => {
             console.log(`[SYNC ${gameId}] Turn executed successfully.`);
             // Re-fetch the game after execution to get the NEW currentTurn and executionLog
             game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+            gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+            currentTurnMoves = await db.select().from(schema.gameMoves).where(
+                and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
+            );
         }
     }
     // ---------------------------------
+
+    const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
+    const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
+    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
+
+    // Map lock status for all players to display in Scoreboard
+    const playerLockStatus = currentTurnMoves.map(m => ({
+        playerId: m.playerId.toString(),
+        lockedAt: m.lockedAt
+    }));
 
     // 4. Construct BattleState
     const gameSettings = JSON.parse(game.settings); // Assuming settings are JSON string
@@ -150,7 +154,9 @@ export const handler: Handler = async (event) => {
         return {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
-            userId: p.userId,
+            dbId: p.id,
+            userId: p.userId || undefined,
+            name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team
         };
     });
