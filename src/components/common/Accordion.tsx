@@ -20,6 +20,7 @@ export const Accordion: React.FC<AccordionProps> = ({
   return (
     <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/30">
       <button
+        aria-expanded={isOpen}
         onClick={() => {
           const nextState = !isOpen;
           setIsOpen(nextState);
@@ -38,7 +39,7 @@ export const Accordion: React.FC<AccordionProps> = ({
         {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>
       {isOpen && (
-        <div className="p-2 border-t border-slate-800/50 max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-800">
+        <div tabIndex={0} role="region" aria-label={title} className="p-2 border-t border-slate-800/50 max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-800">
           {children}
         </div>
       )}

@@ -401,7 +401,7 @@ const GameRoom: React.FC = () => {
                </div>
             ))}
             {Array.from({ length: Math.max(0, maxPlayers - allPlayers.length - outstandingInvites.length) }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-700 italic text-sm">
+              <div key={i} className="flex items-center gap-3 bg-slate-950/30 p-3 rounded border border-dashed border-slate-800/50 text-slate-400 italic text-sm">
                 <span>Waiting for signal...</span>
               </div>
             ))}

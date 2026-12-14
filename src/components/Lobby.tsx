@@ -173,6 +173,7 @@ const Lobby: React.FC = () => {
             onClick={() => fetchGames()}
             className="p-2 bg-slate-800 rounded hover:bg-slate-700 text-cyan-400 transition-colors"
             title="Refresh List"
+            aria-label="Refresh game list"
           >
             <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
           </button>
@@ -191,7 +192,8 @@ const Lobby: React.FC = () => {
             onClick={() => setIsCreateModalOpen(true)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setIsCreateModalOpen(true)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}
+            aria-label="Initialize Match"
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
