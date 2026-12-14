@@ -6,6 +6,7 @@ import {
     getFacingTowardCenter,
 } from "../../src/game/boardGenerator";
 import { GAME_DEFAULTS } from "../../src/game/defaults";
+import { ALLOWED_TURN_DEADLINE_HOURS } from "./utils/turnDeadline";
 import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
@@ -88,7 +89,10 @@ export const handler: Handler = async (event) => {
         coinsToWin,
         maxPlayers,
         enabledHazards,
-        turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL"
+        turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        turnDeadlineHours: ALLOWED_TURN_DEADLINE_HOURS.includes(parseInt(event.queryStringParameters?.turnDeadlineHours || ""))
+            ? parseInt(event.queryStringParameters!.turnDeadlineHours!)
+            : GAME_DEFAULTS.turnDeadlineHours
     };
 
     // 3. Create Game Record
