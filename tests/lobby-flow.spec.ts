@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { generateTestUsername, generateTestEmail } from "./test-utils";
+import { generateTestUsername, generateTestEmail, deleteTestUser } from "./test-utils";
 
 test.describe("Lobby and Game Room Flow", () => {
   test("should allow inspecting a game from the lobby, joining, and then leaving", async ({ browser }) => {
@@ -91,5 +91,10 @@ test.describe("Lobby and Game Room Flow", () => {
         const gameCard = guestPage.locator('div.bg-slate-900').filter({ hasText: gameName });
         await expect(gameCard).toBeVisible();
     });
+
+    await deleteTestUser(hostPage, "host_flow");
+    await deleteTestUser(guestPage, "guest_flow");
+    await hostContext.close();
+    await guestContext.close();
   });
 });

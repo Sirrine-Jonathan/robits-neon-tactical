@@ -7,6 +7,8 @@ import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
 import CreateGameModal from "./CreateGameModal";
+import { toast } from "sonner";
+import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
@@ -16,10 +18,15 @@ const Lobby: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [joiningGameId, setJoiningGameId] = useState<number | null>(null);
 
-  const fetchGames = async () => {
-    setIsLoading(true);
-    setError(null);
+  // `silent` polls refresh the list in the background without flashing
+  // the loading spinner or wiping the list behind an error banner.
+  const fetchGames = async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const response = await fetch(`${API_BASE_URL}/list-games`, {
         headers: {
@@ -38,15 +45,20 @@ const Lobby: React.FC = () => {
       setAvailableGames(data.availableGames || []);
       setMyGames(data.myGames || []);
     } catch (err: any) {
-      setError(err.message);
+      if (!silent) setError(err.message);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     fetchGames();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // New joinable games (and changes to your own) appear without a
+  // manual refresh; pauses in background tabs, refetches on focus.
+  usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
   const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => {
     setIsLoading(true);
@@ -99,6 +111,7 @@ const Lobby: React.FC = () => {
       }
 
       const data = await response.json();
+      toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);
     } catch (err: any) {
@@ -108,7 +121,8 @@ const Lobby: React.FC = () => {
   };
 
   const handleJoinGame = async (gameId: number) => {
-    setIsLoading(true);
+    if (joiningGameId !== null) return;
+    setJoiningGameId(gameId);
     try {
       const response = await fetch(`${API_BASE_URL}/join-game`, {
         method: "POST",
@@ -130,10 +144,15 @@ const Lobby: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
+      toast.success("Joined match successfully.");
       navigate(`/game/${gameId}`);
     } catch (err: any) {
       setError(err.message);
-      setIsLoading(false);
+      toast.error(err.message || "Failed to join game");
+      setJoiningGameId(null);
+      // The game may have filled up or started; refresh the list so
+      // the stale card doesn't invite another doomed click.
+      fetchGames(true);
     }
   };
 
@@ -151,7 +170,7 @@ const Lobby: React.FC = () => {
             </p>
           </div>
           <button
-            onClick={fetchGames}
+            onClick={() => fetchGames()}
             className="p-2 bg-slate-800 rounded hover:bg-slate-700 text-cyan-400 transition-colors"
             title="Refresh List"
           >
@@ -220,6 +239,7 @@ const Lobby: React.FC = () => {
                       key={game.gameId}
                       game={game}
                       isJoined={false}
+                      actionLabel={joiningGameId === game.gameId ? "JOINING..." : undefined}
                       onAction={() => handleJoinGame(game.gameId)}
                     />
                   ))}

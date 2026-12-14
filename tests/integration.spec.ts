@@ -15,6 +15,21 @@ test.describe("Production Integration Proofs", () => {
   }
 
   test("Feature: Defect Reporting Flow", async ({ page }) => {
+    // Intercept the submission: this spec runs against production by
+    // default, and actually submitting created an anonymous
+    // "E2E Test" defect report in the prod DB on every run, with no
+    // way to clean it up (anonymous rows have no owner to delete by).
+    // Mocking the endpoint still proves the full UI flow and payload.
+    let submittedBody: any = null;
+    await page.route("**/.netlify/functions/submit-defect", async (route) => {
+      submittedBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Defect report submitted successfully." }),
+      });
+    });
+
     await page.goto("/");
     await waitForReady(page);
     await page.getByRole("button", { name: /BUG/i }).click();
@@ -23,6 +38,7 @@ test.describe("Production Integration Proofs", () => {
     await page.getByRole("button", { name: /SUBMIT REPORT/i }).click();
     // Using a very loose text search for the success message
     await expect(page.getByText(/Report submitted successfully/i)).toBeVisible({ timeout: 20000 });
+    expect(submittedBody?.description).toBe("E2E Test");
   });
 
   test("Feature: User Profile Protection", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { generateTestUsername, generateTestEmail } from "./test-utils";
+import { generateTestUsername, generateTestEmail, deleteTestUser } from "./test-utils";
 
 test.describe("Notifications", () => {
   test("should be able to dismiss a notification", async ({ browser }) => {
@@ -86,6 +86,11 @@ test.describe("Notifications", () => {
         await bellBtn.click();
         await expect(guestPage.getByText(/No new signals/i)).toBeVisible();
     });
+
+    await deleteTestUser(hostPage, "host_notif");
+    await deleteTestUser(guestPage, "guest_notif");
+    await hostContext.close();
+    await guestContext.close();
   });
 
   test("should be able to dismiss all notifications", async ({ browser }) => {
@@ -144,5 +149,10 @@ test.describe("Notifications", () => {
     
     // Verify notifications are gone
     await expect(guestPage.getByText(/No new signals/i)).toBeVisible();
+
+    await deleteTestUser(hostPage, "host_read");
+    await deleteTestUser(guestPage, "guest_read");
+    await hostContext.close();
+    await guestContext.close();
   });
 });
