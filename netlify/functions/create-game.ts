@@ -5,7 +5,7 @@ import {
     getArenaStartPositions,
     getFacingTowardCenter,
 } from "../../src/game/boardGenerator";
-import { GRID_SIZE } from "../../constants";
+import { GAME_DEFAULTS } from "../../src/game/defaults";
 import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { verifyNeonToken } from "./utils/auth";
@@ -54,18 +54,18 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
 
     const isTest = event.queryStringParameters?.test === "true";
-    let gridSize = GRID_SIZE;
+    let gridSize: number = GAME_DEFAULTS.gridSize;
     if (event.queryStringParameters?.gridSize) {
         gridSize = parseInt(event.queryStringParameters.gridSize);
     }
 
-    const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || undefined;
+    const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
     // 2. Generate Board
     const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
     
     // Check for coinsToWin in body or query params
-    let coinsToWin = 10;
+    let coinsToWin: number = GAME_DEFAULTS.coinsToWin;
     try {
         const body = JSON.parse(event.body || "{}");
         if (body.coinsToWin) coinsToWin = parseInt(body.coinsToWin);
@@ -74,7 +74,7 @@ export const handler: Handler = async (event) => {
         coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
     }
 
-    let maxPlayers = 10;
+    let maxPlayers: number = GAME_DEFAULTS.maxPlayers;
     if (event.queryStringParameters?.maxPlayers) {
         maxPlayers = parseInt(event.queryStringParameters.maxPlayers);
     }

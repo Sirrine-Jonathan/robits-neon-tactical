@@ -4,29 +4,25 @@ import { CommandType } from "../../types";
 import { ProgramCommands } from "../ProgramCommands";
 
 describe("ProgramCommands", () => {
-  it("shows preview when enabled with no planned commands", () => {
+  it("never shows a move preview (visualize it yourself)", () => {
     const props = {
-      commandQueue: [],
+      commandQueue: [{ id: "m1", type: CommandType.MOVE_FORWARD }],
       setCommandQueue: vi.fn(),
       addToQueue: vi.fn(),
       executeTurn: vi.fn(),
       battle: {
         phase: "PROGRAMMING",
         turnCount: 1,
-        playerRobot: { id: "p1" },
+        playerRobot: { id: "p1", facing: 0 },
+        enemies: [],
       },
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
-      showPreview: true,
     };
-
     render(<ProgramCommands {...props} />);
-
-    expect(screen.getByText("Preview planned commands")).toBeTruthy();
-    expect(
-      screen.getByText("Queue commands to preview their projected outcome.")
-    ).toBeTruthy();
+    expect(screen.queryByText(/preview/i)).toBeNull();
+    expect(screen.queryByText(/projected/i)).toBeNull();
   });
 
   it("enables Lock Program when at least one command is queued", () => {
