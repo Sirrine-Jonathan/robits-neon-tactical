@@ -1,5 +1,5 @@
 // src/components/GameRoom.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
@@ -9,6 +9,8 @@ import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
+import NotificationDropdown from './NotificationDropdown';
+import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -29,6 +31,96 @@ const GameRoom: React.FC = () => {
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
   const [showTerminateModal, setShowTerminateModal] = useState(false);
 
+  // Previous poll's opponent names / status, to toast arrivals and
+  // the waiting -> active transition exactly once.
+  const prevOpponentNamesRef = useRef<Set<string> | null>(null);
+  const prevStatusRef = useRef<string | null>(null);
+  const hasLoadedRef = useRef(false);
+
+  const fetchGameState = async () => {
+    if (!gameId || !token) return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/get-game-state/${gameId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.status === 401) {
+          logout();
+          navigate('/login');
+          return;
+      }
+
+      if (response.status === 403) {
+          // Not a player (yet)? Fetch public info so the join screen
+          // stays live: new players and a game starting show up here
+          // without a refresh, and joining flips us to the match room.
+          const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
+              headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (infoRes.ok) {
+              const info = await infoRes.json();
+              if (prevStatusRef.current === 'waiting' && info.status === 'active') {
+                  toast.info("That match has started.");
+              }
+              prevStatusRef.current = info.status;
+              setPublicGameInfo(info);
+              setGameStatus(info.status);
+              hasLoadedRef.current = true;
+              setIsLoading(false);
+              return;
+          }
+      }
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Failed to fetch game state: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // Toast new arrivals and the game starting (host included: the
+      // start handler also toasts, but this covers every other player).
+      const opponentNames: string[] = (data.gameState?.enemies || [])
+        .map((e: any) => e?.name)
+        .filter(Boolean);
+      if (prevOpponentNamesRef.current) {
+        for (const name of opponentNames) {
+          if (!prevOpponentNamesRef.current.has(name)) {
+            toast.info(`${name} joined the match.`);
+          }
+        }
+      }
+      prevOpponentNamesRef.current = new Set(opponentNames);
+      if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
+        toast.success("Battle started!");
+      }
+      prevStatusRef.current = data.gameStatus;
+
+      setPublicGameInfo(null); // Clear public info on successful private fetch
+      setGameState(data.gameState);
+      setGameName(data.gameName || null);
+      setGameStatus(data.gameStatus);
+      setExecutionLog(data.executionLog);
+      setHistory(data.history || []);
+      setHasLockedMoves(data.hasLockedMoves || false);
+      setLockedMoves(data.lockedMoves || null);
+      setPlayerLockStatus(data.playerLockStatus || []);
+      setOutstandingInvites(data.outstandingInvites || []);
+      hasLoadedRef.current = true;
+    } catch (err: any) {
+      console.error("Error fetching game state:", err);
+      // A failed background poll shouldn't replace a working screen
+      // with an error page; only surface errors on the initial load.
+      if (!hasLoadedRef.current) {
+        setError(err.message || "An unknown error occurred while fetching game state.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!isAuthenticated || !token) {
       navigate('/login');
@@ -39,74 +131,25 @@ const GameRoom: React.FC = () => {
       setIsLoading(false);
       return;
     }
-
-    const fetchGameState = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/get-game-state/${gameId}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-
-        if (response.status === 401) {
-            logout();
-            navigate('/login');
-            return;
-        }
-
-        if (response.status === 403) {
-            const errBody = await response.text();
-            console.warn(`[DEBUG] 403 Forbidden for Game ${gameId}. Body:`, errBody);
-            
-            // Not a player? Try fetching public info
-            const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (infoRes.ok) {
-                const info = await infoRes.json();
-                setPublicGameInfo(info);
-                setGameStatus(info.status); // Keep status for UI
-                setIsLoading(false);
-                return;
-            }
-        }
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || `Failed to fetch game state: ${response.status}`);
-        }
-
-        const data = await response.json();
-        setPublicGameInfo(null); // Clear public info on successful private fetch
-        setGameState(data.gameState);
-        setGameName(data.gameName || null);
-        setGameStatus(data.gameStatus);
-        setExecutionLog(data.executionLog);
-        setHistory(data.history || []);
-        setHasLockedMoves(data.hasLockedMoves || false);
-        setLockedMoves(data.lockedMoves || null);
-        setPlayerLockStatus(data.playerLockStatus || []);
-        setOutstandingInvites(data.outstandingInvites || []);
-      } catch (err: any) {
-        console.error("Error fetching game state:", err);
-        setError(err.message || "An unknown error occurred while fetching game state.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
+    prevOpponentNamesRef.current = null;
+    prevStatusRef.current = null;
+    hasLoadedRef.current = false;
     fetchGameState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId, isAuthenticated, navigate, token]);
 
-    // Polling while waiting
-    let interval: any;
-    if (gameStatus === 'waiting' || gameStatus === 'active') {
-        interval = setInterval(fetchGameState, 8000); // Even more conservative polling
-    }
-    
-    return () => {
-        if (interval) clearInterval(interval);
-    };
-  }, [gameId, isAuthenticated, navigate, token, gameStatus]);
+  // Live updates without refreshing: player joins, invites being
+  // accepted, and the host starting the game all land via this poll.
+  // Faster while waiting in the match room, slower during a battle,
+  // off once the game is over. Pauses in background tabs and
+  // refetches on focus (see usePolling).
+  const pollInterval =
+    gameStatus === 'waiting'
+      ? POLL_INTERVALS.matchRoom
+      : gameStatus === 'active'
+        ? POLL_INTERVALS.activeGame
+        : 0;
+  usePolling(fetchGameState, pollInterval, pollInterval > 0 && isAuthenticated);
 
   const handleLeaveGame = async () => {
     try {
@@ -151,7 +194,10 @@ const GameRoom: React.FC = () => {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to start game");
       }
+      toast.success("Battle started!");
+      prevStatusRef.current = 'active';
       setGameStatus('active');
+      fetchGameState();
       pushToDataLayer({
         event: 'game_started',
         game_mode: 'multiplayer',
@@ -203,7 +249,8 @@ const GameRoom: React.FC = () => {
       });
       if (response.ok) {
           toast.success(`Invite sent to ${user.username}`);
-          setOutstandingInvites(prev => [...prev, user.username]);
+          setOutstandingInvites(prev => prev.includes(user.username) ? prev : [...prev, user.username]);
+          fetchGameState();
           pushToDataLayer({
             event: 'multiplayer-invite-sent',
             gameId,
@@ -243,11 +290,11 @@ const GameRoom: React.FC = () => {
       }
 
       toast.success("Joined match successfully.");
+      // Refetch instead of reloading the page: the private game-state
+      // response replaces the public join screen with the match room.
       setPublicGameInfo(null);
-      // Small delay before reload to ensure DB consistency
-      setTimeout(() => {
-          window.location.reload();
-      }, 500);
+      setIsLoading(true);
+      await fetchGameState();
     } catch (err: any) {
       toast.error(err.message);
       setIsLoading(false);
@@ -279,6 +326,7 @@ const GameRoom: React.FC = () => {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
           <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+            <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
             <h1 className="text-3xl font-orbitron font-black text-cyan-400">MISSION DETAILS</h1>
             <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
             
@@ -323,6 +371,7 @@ const GameRoom: React.FC = () => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
+          <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
           <div className="text-center">
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}

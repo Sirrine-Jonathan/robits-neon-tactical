@@ -1,12 +1,21 @@
 import 'dotenv/config';
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
-import { like, or, eq, inArray } from "drizzle-orm";
+import { like, or, eq, inArray, and, isNull, sql as sqlTag } from "drizzle-orm";
 import * as schema from "../db/schema"; 
+
+// Manual/one-off cleanup for E2E test artifacts. Run with:
+//   npx tsx scripts/cleanup-test-users.ts --dry-run   (counts only)
+//   npx tsx scripts/cleanup-test-users.ts             (deletes)
+// Point NETLIFY_DATABASE_URL at the database you mean to clean; there
+// is no undo. Prevention lives in the tests themselves (teardown via
+// test-delete-user, mocked submit-defect in integration.spec.ts);
+// this script is the broom for rows that already accumulated.
+const DRY_RUN = process.argv.includes('--dry-run');
 
 const run = async () => {
     try {
-        console.log("Starting cleanup of test users...");
+        console.log(`Starting cleanup of test users...${DRY_RUN ? ' (dry run)' : ''}`);
         if (!process.env.NETLIFY_DATABASE_URL) {
             throw new Error("NETLIFY_DATABASE_URL is missing");
         }
@@ -35,13 +44,28 @@ const run = async () => {
             )
         );
 
-        if (usersToDelete.length === 0) {
-            console.log("No test users found to delete.");
+        // NOTE: do not early-return when there are no test users.
+        // Anonymous "E2E Test" defect reports (submitted logged-out by
+        // integration.spec.ts against production) have no user row, so
+        // they still need cleaning below even when this list is empty.
+        console.log(`Found ${usersToDelete.length} test users to delete.`);
+        const userIds = usersToDelete.map(u => u.userId);
+
+        if (DRY_RUN) {
+            const anonReports = await db.select({ count: sqlTag<number>`count(*)::int` })
+                .from(schema.defectReports)
+                .where(and(
+                    isNull(schema.defectReports.userId),
+                    or(
+                        eq(schema.defectReports.description, 'E2E Test'),
+                        eq(schema.defectReports.description, 'E2E Test Bug Report Description')
+                    )
+                ));
+            console.log(`Dry run: would delete ${usersToDelete.length} test users and ${anonReports[0]?.count ?? 0} anonymous E2E defect reports.`);
             return;
         }
 
-        console.log(`Found ${usersToDelete.length} test users to delete.`);
-        const userIds = usersToDelete.map(u => u.userId);
+        if (userIds.length > 0) {
 
         // Process in chunks if necessary, but for "excess users" (likely < 1000) one go is probably fine.
         // However, Neon serverless might timeout on massive deletes. Let's try batching if the list is huge, 
@@ -84,23 +108,28 @@ const run = async () => {
         await db.delete(schema.defectReports).where(inArray(schema.defectReports.userId, userIds));
         await db.delete(schema.feedback).where(inArray(schema.feedback.userId, userIds));
 
-        // 5.5 Delete Anonymous Test Reports & Feedback
-        console.log("Cleaning anonymous test reports...");
-        await db.delete(schema.defectReports).where(
-            or(
-                like(schema.defectReports.description, '%E2E%'),
-                like(schema.defectReports.description, '%Test%')
+        } // end if (userIds.length > 0)
+
+        // 5.5 Delete anonymous E2E defect reports. Scoped strictly to
+        // ownerless rows with the exact descriptions the tests submit;
+        // the old '%Test%' pattern could delete real user reports that
+        // merely mention testing.
+        console.log("Cleaning anonymous E2E defect reports...");
+        const deletedAnon = await db.delete(schema.defectReports).where(
+            and(
+                isNull(schema.defectReports.userId),
+                or(
+                    eq(schema.defectReports.description, 'E2E Test'),
+                    eq(schema.defectReports.description, 'E2E Test Bug Report Description')
+                )
             )
-        );
-        await db.delete(schema.feedback).where(
-            or(
-                like(schema.feedback.comment, '%E2E%'),
-                like(schema.feedback.comment, '%Test%')
-            )
-        );
+        ).returning({ id: schema.defectReports.id });
+        console.log(`Deleted ${deletedAnon.length} anonymous E2E defect reports.`);
 
         // 6. Delete the users
-        await db.delete(schema.users).where(inArray(schema.users.userId, userIds));
+        if (userIds.length > 0) {
+            await db.delete(schema.users).where(inArray(schema.users.userId, userIds));
+        }
         console.log(`Successfully deleted ${usersToDelete.length} test users and their artifacts.`);
 
     } catch (e) {
