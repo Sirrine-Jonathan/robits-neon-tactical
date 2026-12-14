@@ -21,7 +21,7 @@ interface ArcadeMenuModalProps {
 const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { isAuthenticated, user, token } = useAuth();
-  const [botCount, setBotCount] = useState(3);
+  const [botCount, setBotCount] = useState<number>(3);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

@@ -23,9 +23,9 @@ export const HAZARD_OPTIONS = [
 ];
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
-    const [gridSize, setGridSize] = useState(12);
-    const [coinsToWin, setCoinsToWin] = useState(10);
-    const [maxPlayers, setMaxPlayers] = useState(4);
+    const [gridSize, setGridSize] = useState<number>(12);
+    const [coinsToWin, setCoinsToWin] = useState<number>(10);
+    const [maxPlayers, setMaxPlayers] = useState<number>(4);
     const [enabledHazards, setEnabledHazards] = useState<string[]>(HAZARD_OPTIONS.map(h => h.id));
     const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
     const [showHazards, setShowHazards] = useState(false);
