@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ARCADE_DEFAULTS } from '../game/defaults';
 import { useNavigate } from 'react-router-dom';
 import { Cpu, Play, Zap, Info, X, RefreshCw } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
@@ -21,7 +22,7 @@ interface ArcadeMenuModalProps {
 const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { isAuthenticated, user, token } = useAuth();
-  const [botCount, setBotCount] = useState(3);
+  const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

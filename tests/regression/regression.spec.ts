@@ -253,3 +253,17 @@ test.describe("username change", () => {
     await expect(page.getByRole("button", { name: "Change Username" })).toBeDisabled();
   });
 });
+
+test.describe("draft autosave + no preview", () => {
+  test("queued moves survive reload and no preview is offered", async ({ page }) => {
+    const state = makeState({ gameStatus: "active" });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/preview/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "MOVE", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible({ timeout: 15000 });
+  });
+});

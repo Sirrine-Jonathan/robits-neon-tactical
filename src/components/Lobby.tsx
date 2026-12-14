@@ -6,6 +6,7 @@ import { Play, Plus, RefreshCw, Users } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
+import { GAME_DEFAULTS } from "../game/defaults";
 import CreateGameModal from "./CreateGameModal";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
@@ -64,11 +65,11 @@ const Lobby: React.FC = () => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
-      const gridSize = settings?.gridSize || queryParams.get("gridSize");
-      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin");
-      const maxPlayers = settings?.maxPlayers;
-      const enabledHazards = settings?.enabledHazards;
-      const turnSequencing = settings?.turnSequencing;
+      const gridSize = settings?.gridSize || queryParams.get("gridSize") || GAME_DEFAULTS.gridSize;
+      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin") || GAME_DEFAULTS.coinsToWin;
+      const maxPlayers = settings?.maxPlayers || GAME_DEFAULTS.maxPlayers;
+      const enabledHazards = settings?.enabledHazards || [...GAME_DEFAULTS.enabledHazards];
+      const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();

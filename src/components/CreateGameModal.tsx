@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from './common/Modal';
+import { GAME_DEFAULTS } from '../game/defaults';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CreateGameModalProps {
@@ -23,11 +24,11 @@ export const HAZARD_OPTIONS = [
 ];
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
-    const [gridSize, setGridSize] = useState(12);
-    const [coinsToWin, setCoinsToWin] = useState(10);
-    const [maxPlayers, setMaxPlayers] = useState(4);
-    const [enabledHazards, setEnabledHazards] = useState<string[]>(HAZARD_OPTIONS.map(h => h.id));
-    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
+    const [gridSize, setGridSize] = useState(GAME_DEFAULTS.gridSize);
+    const [coinsToWin, setCoinsToWin] = useState(GAME_DEFAULTS.coinsToWin);
+    const [maxPlayers, setMaxPlayers] = useState(GAME_DEFAULTS.maxPlayers);
+    const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
+    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">(GAME_DEFAULTS.turnSequencing);
     const [showHazards, setShowHazards] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
