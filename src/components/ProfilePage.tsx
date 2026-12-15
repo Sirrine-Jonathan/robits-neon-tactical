@@ -61,7 +61,7 @@ const ProfilePage: React.FC = () => {
     const fetchProfileData = async () => {
       try {
         const fetchStatsUrl = routeUsername 
-            ? `${API_BASE_URL}/get-profile-stats?username=${routeUsername}`
+            ? `${API_BASE_URL}/get-profile-stats?username=${encodeURIComponent(routeUsername)}`
             : `${API_BASE_URL}/get-profile-stats`;
 
         const promises = [
