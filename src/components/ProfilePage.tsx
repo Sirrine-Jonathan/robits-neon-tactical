@@ -431,8 +431,14 @@ const ProfilePage: React.FC = () => {
                             {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
-                        <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
-                          COMPLETED
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
+                            COMPLETED
+                          </div>
+                          <a href={`/game/${(game as any).publicId || game.gameId}`}
+                            className="text-[10px] font-black text-cyan-400 hover:text-cyan-300 uppercase tracking-wider">
+                            Watch playback
+                          </a>
                         </div>
                       </div>
                       
@@ -448,7 +454,7 @@ const ProfilePage: React.FC = () => {
                               }`}>
                                 {p.rank}
                               </span>
-                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                              <span className={`font-bold ${String(p.userId) === String(user?.userId ?? '') ? 'text-cyan-400' : 'text-slate-400'}`}>
                                 {p.username}
                               </span>
                             </div>

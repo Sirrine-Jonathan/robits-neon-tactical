@@ -185,6 +185,7 @@ export const handler: Handler = async (event) => {
             if (!isSingleplayer) {
                 historyData.push({
                     gameId: game.gameId,
+                    publicId: (game as any).publicId || null,
                     name: game.name,
                     dateFinished: game.updatedAt,
                     players: rankedPlayers
@@ -226,7 +227,6 @@ export const handler: Handler = async (event) => {
       statusCode: 500,
       body: JSON.stringify({
         message: "Internal Server Error fetching profile stats.",
-        error: error.message,
       }),
       headers: { "Content-Type": "application/json" },
     };

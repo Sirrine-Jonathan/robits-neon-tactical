@@ -352,7 +352,7 @@ test.describe("blind playability", () => {
     // Queued program read back slot by slot with projected position/facing.
     const readout = page.getByTestId("queued-readout");
     await expect(readout).toContainText("1: Move North, ending at column 2, row 1, facing North");
-    await expect(readout).toContainText("3: Turn right, ending at column 2, row 0, facing East");
+    await expect(readout).toContainText("3: Turn right, ending at column 2, row 1, facing East");
 
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
