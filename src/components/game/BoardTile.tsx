@@ -18,6 +18,8 @@ interface BoardTileProps {
   turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
   coinEffects: { id: string; pos: Position }[];
+  hasMine?: boolean;
+  hasBullet?: boolean;
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
   tabIndex?: number;
@@ -37,6 +39,8 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   turnSequencing,
   robotVisualDegrees,
   coinEffects,
+  hasMine,
+  hasBullet,
   activeTile,
   onTileClick,
   tabIndex = -1,
@@ -125,6 +129,21 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
+      {((isPlayer && playerRobot.shieldActive) || enemyRobot?.shieldActive) && (
+        <div
+          data-testid="shield-ring"
+          aria-hidden="true"
+          className="absolute inset-[4%] z-20 rounded-full border-2 border-cyan-300/90 shadow-[0_0_10px_rgba(103,232,249,0.8)] pointer-events-none animate-pulse"
+        />
+      )}
+      {hasMine && (
+        <div data-testid="mine" aria-hidden="true"
+          className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] animate-pulse" />
+      )}
+      {hasBullet && (
+        <div data-testid="bullet-tile" aria-hidden="true"
+          className="absolute top-1/2 left-1/2 z-20 h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.95)]" />
+      )}
       {coinEffects.map(
         (effect) =>
           isSamePos(effect.pos, pos) && (

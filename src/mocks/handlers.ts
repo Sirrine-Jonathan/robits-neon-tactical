@@ -106,7 +106,8 @@ const robot = (id: string, name: string, role: string, x: number, userId?: strin
 const battleState = (state: MockApiState) => ({
   gridSize: 12,
   coinsToWin: 10,
-  turnSequencing: "SEQUENTIAL",
+  turnSequencing: "INTERLEAVED",
+  specialMoves: ["SHOOT", "SHIELD"],
   turn: "PLAYER",
   phase: "PROGRAMMING",
   isThinking: false,

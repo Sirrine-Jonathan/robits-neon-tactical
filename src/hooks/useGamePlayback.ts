@@ -100,6 +100,11 @@ export const useGamePlayback = (options: PlaybackOptions) => {
             : prev.playerRobot,
           enemies: updatedEnemies,
           coins: snapshot.coins,
+          bullets: snapshot.bullets ?? prev.bullets ?? [],
+          mines: snapshot.mines ?? prev.mines ?? [],
+          activeEffect: snapshot.effect
+            ? { ...snapshot.effect, snapshotIndex: i }
+            : null,
         };
       });
 
@@ -118,7 +123,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     setCurrentCommandIndex(-1);
     setCompletedPlayerIds([]);
 
-    options.onReplayComplete(finalState);
+    options.onReplayComplete({ ...finalState, activeEffect: null });
   };
 
   return {

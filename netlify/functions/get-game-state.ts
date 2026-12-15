@@ -9,6 +9,7 @@ import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -128,6 +129,7 @@ export const handler: Handler = async (event) => {
           gameStatus: game.status,
           currentTurn: game.currentTurn,
           maxPlayers: settings.maxPlayers || 4,
+          specialMoves: normalizeSpecialMoves(settings.specialMoves),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
           players: players.map((p: any) => {
@@ -238,7 +240,10 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
-                turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+                turnSequencing: "INTERLEAVED",
+                specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+                bullets: gameSettings.bullets || [],
+                mines: gameSettings.mines || [],
                 isTest: gameSettings.isTest
             };
     

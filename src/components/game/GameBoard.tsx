@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN } from "../../game/utils";
 import { BoardTile } from "./BoardTile";
@@ -84,8 +84,13 @@ const GameBoard: React.FC<GameBoardProps> = ({
       parts.push(
         `robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`
       );
+    const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
+    if (robotHere?.shieldActive) parts.push("shield up");
+    if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
     if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
     if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
+    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
+    if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
       parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
     if (parts.length === 1) parts.push("empty");
@@ -128,11 +133,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
-                className="grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
+                className="relative grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}
               >
+                <SpecialEffectOverlay battle={battle} gridSize={gridSize} />
                 {Array.from({ length: gridSize }).map((_, y) => (
                   <div key={y} role="row" className="contents">
                     {Array.from({ length: gridSize }).map((__, x) => {
@@ -160,6 +166,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                           turnSequencing={battle.turnSequencing}
                           robotVisualDegrees={robotVisualDegrees}
                           coinEffects={coinEffects}
+                          hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
+                          hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                           activeTile={activeTile}
                           onTileClick={onTileClick}
                           tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
@@ -190,10 +198,31 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <button
                   onClick={() => utils.resetTransform()}
-                  aria-label="Reset"
+                  aria-label="Show whole board"
+                  title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <Maximize size={16} />
+                </button>
+                <button
+                  onClick={() => {
+                    // Center my robit, keeping the current zoom
+                    // (the Maximize button above shows the whole board).
+                    const pos = battle.playerRobot.position;
+                    const tile = document.querySelector<HTMLElement>(
+                      `[data-testid="tile-${pos.x}-${pos.y}"]`
+                    );
+                    const currentScale =
+                      (utils as any).instance?.transformState?.scale ??
+                      (utils as any).state?.scale;
+                    if (tile) utils.zoomToElement(tile, currentScale, 300);
+                    else utils.centerView(currentScale, 300);
+                  }}
+                  aria-label="Center on my player"
+                  title="Center on my player"
+                  className="p-2 hover:bg-slate-700 rounded text-cyan-400"
+                >
+                  <LocateFixed size={16} />
                 </button>
                 <button
                   onClick={() => {
@@ -252,3 +281,92 @@ const GameBoard: React.FC<GameBoardProps> = ({
 };
 
 export default GameBoard;
+
+/**
+ * Playback animation for specials. The bullet is one element that
+ * travels continuously from the shooter's tile to the far edge over
+ * the snapshot's display time (Web Animations transform), not a
+ * tile-by-tile jump. Blast pulses its 3x3 ring; shield is drawn as
+ * a ring on the robot tile itself (BoardTile).
+ */
+function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridSize: number }) {
+  const effect: any = battle.activeEffect;
+  const bulletRef = React.useRef<HTMLDivElement>(null);
+  const tilePct = 100 / gridSize;
+  React.useEffect(() => {
+    if (!effect || (effect.kind !== "SHOOT" && effect.kind !== "BULLET") || !bulletRef.current) return;
+    const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
+    const dx = (end.x - effect.from.x) * 100;
+    const dy = (end.y - effect.from.y) * 100;
+    const anim = bulletRef.current.animate(
+      [
+        { transform: "translate(-50%, -50%) translate(0%, 0%)", opacity: 1 },
+        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 0 },
+      ],
+      { duration: 750, easing: "linear", fill: "forwards" }
+    );
+    return () => anim.cancel();
+  }, [effect?.snapshotIndex, effect?.kind]);
+  if (!effect) return null;
+  if (effect.kind === "SHOOT" || effect.kind === "BULLET") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          ref={bulletRef}
+          data-testid="bullet"
+          className="absolute rounded-full bg-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.95)]"
+          style={{
+            width: `${tilePct * 0.45}%`,
+            height: `${tilePct * 0.45}%`,
+            left: `${(effect.from.x + 0.5) * tilePct}%`,
+            top: `${(effect.from.y + 0.5) * tilePct}%`,
+            transform: "translate(-50%, -50%)",
+          }}
+        />
+      </div>
+    );
+  }
+  if (effect.kind === "LASER") {
+    const end = effect.tiles[effect.tiles.length - 1] || effect.from;
+    const horizontal = end.y === effect.from.y;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          data-testid="laser-beam"
+          className="absolute bg-fuchsia-400 shadow-[0_0_14px_rgba(232,121,249,0.95)] animate-pulse"
+          style={horizontal ? {
+            height: `${tilePct * 0.22}%`,
+            top: `${(effect.from.y + 0.5) * tilePct}%`,
+            left: `${(Math.min(effect.from.x, end.x) + 0.5) * tilePct}%`,
+            width: `${Math.abs(end.x - effect.from.x) * tilePct}%`,
+            transform: "translateY(-50%)",
+          } : {
+            width: `${tilePct * 0.22}%`,
+            left: `${(effect.from.x + 0.5) * tilePct}%`,
+            top: `${(Math.min(effect.from.y, end.y) + 0.5) * tilePct}%`,
+            height: `${Math.abs(end.y - effect.from.y) * tilePct}%`,
+            transform: "translateX(-50%)",
+          }}
+        />
+      </div>
+    );
+  }
+  if (effect.kind === "BLAST") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          data-testid="blast-ring"
+          className="absolute rounded-full border-4 border-orange-400/90 bg-orange-500/20 animate-ping"
+          style={{
+            width: `${tilePct * 3}%`,
+            height: `${tilePct * 3}%`,
+            left: `${(effect.from.x - 1) * tilePct}%`,
+            top: `${(effect.from.y - 1) * tilePct}%`,
+          }}
+        />
+      </div>
+    );
+  }
+  return null;
+}

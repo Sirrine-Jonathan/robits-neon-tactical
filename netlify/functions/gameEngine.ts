@@ -12,6 +12,7 @@ import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
 import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -59,6 +60,8 @@ export async function executeMultiplayerTurn(
       updatedRobots: [],
       updatedCoins: currentCoins,
       updatedHazards: hazards,
+      updatedBullets: gameSettings.bullets || [],
+      updatedMines: gameSettings.mines || [],
       executionLog: [],
       executionOrder,
       gameStatus: 'active',
@@ -75,7 +78,10 @@ export async function executeMultiplayerTurn(
   const battleState: BattleState = {
     gridSize,
     coinsToWin,
-    turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+    turnSequencing: "INTERLEAVED",
+    specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+    bullets: gameSettings.bullets || [],
+    mines: gameSettings.mines || [],
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,
@@ -93,7 +99,7 @@ export async function executeMultiplayerTurn(
     battleState,
     allMoves,
     isTest,
-    gameSettings.turnSequencing || "SEQUENTIAL"
+    "INTERLEAVED"
   );
 
   const allUpdatedRobots = [finalState.playerRobot, ...finalState.enemies];
@@ -120,6 +126,8 @@ export async function executeMultiplayerTurn(
           maxHp: r.maxHp,
           color: r.color,
           skipCommandFlag: r.skipCommandFlag,
+          shieldActive: r.shieldActive ?? false,
+          drainedSlots: r.drainedSlots ?? 0,
           role: (r as any).role || p?.team,
         };
       }),
@@ -151,6 +159,8 @@ export async function executeMultiplayerTurn(
     }),
     updatedCoins: finalState.coins,
     updatedHazards: finalState.hazards,
+    updatedBullets: finalState.bullets || [],
+    updatedMines: finalState.mines || [],
     executionLog,
     executionOrder,
     gameStatus,
@@ -194,10 +204,13 @@ export async function processTurnExecution(
     const settings = JSON.parse(latestGame.settings);
     const isTest = settings.isTest || false;
 
-    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+    const { updatedRobots, updatedCoins, updatedHazards, updatedBullets, updatedMines, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
 
     settings.coins = updatedCoins;
     settings.hazards = updatedHazards;
+    settings.bullets = updatedBullets;
+    settings.mines = updatedMines;
+    settings.turnSequencing = "INTERLEAVED";
 
     const executionLogJson = JSON.stringify(executionLog);
 
