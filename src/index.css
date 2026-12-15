@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@theme {
+    /* text-xs was too small for body/UI text; render it at text-sm size.
+       Truly tiny badges use explicit text-[10px] and stay tiny. */
+    --text-xs: 0.875rem;
+    --text-xs--line-height: 1.25rem;
+}
+
 @layer utilities {
     .text-slate-400,
     .text-slate-500,

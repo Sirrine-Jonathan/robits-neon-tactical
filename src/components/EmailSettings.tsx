@@ -5,7 +5,8 @@ import {
   getEmailStatus,
   sendEmailVerificationCode,
   verifyEmailWithCode,
-  changeEmailAddress,
+  requestEmailChange,
+  confirmEmailChange,
 } from "../services/authService";
 import {
   isValidEmail,
@@ -30,6 +31,8 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
   const [codeSent, setCodeSent] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [changeCode, setChangeCode] = useState("");
+  const [changePendingFor, setChangePendingFor] = useState<string | null>(null);
   const [updatesEnabled, setUpdatesEnabled] = useState<boolean>(readLocalEmailUpdates());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +94,10 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
       await verifyEmailWithCode(email, code.trim());
       setCode("");
       setCodeSent(false);
+      // Show verified immediately; session refetch can lag behind.
+      setVerified(true);
       await refreshStatus();
+      setVerified(true);
       return "Email verified. Thanks!";
     });
   };
@@ -105,10 +111,26 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
       if (target.toLowerCase() === email.toLowerCase()) {
         throw new Error("That is already your email address.");
       }
-      await changeEmailAddress({ currentEmail: email, newEmail: target, password });
-      setNewEmail("");
+      await requestEmailChange({ newEmail: target, password });
       setPassword("");
-      return `Check ${target} to confirm. Your address changes only after you verify the new one.`;
+      setChangePendingFor(target);
+      return `Code sent to ${target}. Enter it below to finish the change.`;
+    });
+  };
+
+  const onConfirmChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    run("confirm-change", async () => {
+      const result = await confirmEmailChange(changeCode.trim());
+      setChangeCode("");
+      setChangePendingFor(null);
+      setNewEmail("");
+      if (result?.email) setEmail(result.email);
+      setVerified(true);
+      await refreshStatus();
+      if (result?.email) setEmail(result.email);
+      setVerified(true);
+      return "Email address changed and verified.";
     });
   };
 
@@ -210,7 +232,7 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
             className={inputClass}
           />
           <p id="new-email-hint" className="mt-1 text-xs text-slate-400">
-            We email the new address to confirm; your address changes only after that.
+            We email a code to the new address; your address changes only after you enter it.
           </p>
         </div>
         <div>
@@ -232,6 +254,32 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
           {busy === "change" ? "Changing..." : "Change email"}
         </button>
       </form>
+
+      {changePendingFor && (
+        <form onSubmit={onConfirmChange} className="space-y-2 border-t border-slate-800 pt-3">
+          <div>
+            <label htmlFor="change-email-code" className={labelClass}>
+              Code sent to {changePendingFor}
+            </label>
+            <input
+              id="change-email-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={changeCode}
+              onChange={(e) => setChangeCode(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!!busy || changeCode.trim().length === 0}
+            className={buttonClass}
+          >
+            {busy === "confirm-change" ? "Confirming..." : "Confirm new email"}
+          </button>
+        </form>
+      )}
 
       <div className="flex items-center justify-between gap-4 border-t border-slate-800 pt-3">
         <div>

@@ -63,6 +63,32 @@ describe("Arcade initialization settings", () => {
     expect(params.get("enabledHazards")?.split(",")).toContain("COIN_SPAWNER");
   });
 
+  it("pitches account creation when logged out with no arcade game", async () => {
+    render(
+      <MemoryRouter>
+        <MainMenuUI isAuthenticated={false} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("heading", { name: /create a free account/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
+    expect(navigateMock).toHaveBeenCalledWith("/register");
+  });
+
+  it("keeps continue prominent over the pitch with an active arcade game", async () => {
+    localStorage.setItem("guest_arcade_state", JSON.stringify({
+      turnCount: 3,
+      enemies: [{ name: "Bot", coins: 1 }],
+    }));
+    render(
+      <MemoryRouter>
+        <MainMenuUI isAuthenticated={false} />
+      </MemoryRouter>
+    );
+    const continueButton = await screen.findByRole("button", { name: /continue your arcade game/i });
+    const pitchHeading = screen.getByRole("heading", { name: /create a free account/i });
+    expect(continueButton.compareDocumentPosition(pitchHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("detects an existing database arcade campaign", async () => {
     authMock.user = { userId: "user-1" };
     authMock.token = "test-token";

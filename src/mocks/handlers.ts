@@ -400,6 +400,15 @@ export function createHandlers(state: MockApiState) {
       });
     }),
 
+    http.post(`${FN}/change-email`, async ({ request }) => {
+      track("change-email");
+      const body: any = await request.json().catch(() => ({}));
+      if (body?.action === "confirm") {
+        return HttpResponse.json({ ok: true, email: "new@example.com", emailVerified: true });
+      }
+      return HttpResponse.json({ ok: true, message: "Code sent." });
+    }),
+
     // Anything else fails loudly instead of silently reaching a real
     // backend; add a handler above when the app grows a new function.
     http.all(`${FN}/*`, ({ request }) => {
