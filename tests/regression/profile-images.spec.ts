@@ -136,6 +136,8 @@ test.describe("preset patterns before migration", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Saved on this device" })
     ).toBeVisible({ timeout: 15000 });
+    // Preset pick is not a file upload: no stuck progress bar.
+    await expect(page.getByText(/Uploading/)).toHaveCount(0);
     // Nothing was stored server-side.
     expect(state.patternPreset).toBeNull();
     const stored = await page.evaluate(() =>

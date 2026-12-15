@@ -128,6 +128,15 @@ const ProfilePage: React.FC = () => {
         }
       } catch (err) {
         console.error(err);
+        // Stats failing must not blank the callsign or lose the
+        // device-local preset pick.
+        if (isOwnProfile) {
+          setProfileUsername((prev) => prev ?? targetUsername ?? null);
+          const localPreset = getLocalPresetPattern(targetUsername);
+          if (localPreset) {
+            setProfileImages((prev) => ({ ...prev, patternPreset: localPreset }));
+          }
+        }
       } finally {
         setIsLoading(false);
       }

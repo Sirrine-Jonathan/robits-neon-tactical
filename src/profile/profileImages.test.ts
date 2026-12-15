@@ -111,6 +111,8 @@ describe("resolveRobotBackground fallback chain", () => {
     expect(robotBackgroundStyle({ patternPreset: "grid" })?.backgroundImage)
       .toContain("data:image/svg+xml");
     expect(robotBackgroundStyle({ avatarUrl: "https://x/a" })?.backgroundSize).toBe("cover");
+    // Whole preset tile scales to the robot, no center-crop to one dot.
+    expect(robotBackgroundStyle({ patternPreset: "circuit-dots" })?.backgroundSize).toBe("100% 100%");
   });
 });
 

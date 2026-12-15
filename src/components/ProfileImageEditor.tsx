@@ -40,9 +40,13 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       xhr.open("POST", `${API_BASE_URL}/upload-profile-image`);
       xhr.setRequestHeader("Content-Type", "application/json");
       if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
-      };
+      // Progress bar is for file uploads only; preset picks are tiny
+      // JSON and must not leave an "Uploading… 100%" bar behind.
+      if (typeof payload.dataBase64 === "string") {
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
+        };
+      }
       xhr.onload = () => {
         let data: any = {};
         try { data = JSON.parse(xhr.responseText || "{}"); } catch { /* keep {} */ }
@@ -120,6 +124,8 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       onChange({ ...next, patternPreset: next.patternPreset ?? presetId });
     } catch {
       // Offline or pre-migration: local choice stands.
+    } finally {
+      setProgress(null);
     }
   };
 
