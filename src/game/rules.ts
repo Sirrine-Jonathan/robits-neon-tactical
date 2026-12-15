@@ -10,7 +10,9 @@ import {
   Hazard,
   Direction,
   TurnSequencingMode,
+  SpecialEffect,
 } from "../types";
+import { normalizeSpecialMoves, isSpecialMove } from "./specials";
 
 export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
@@ -555,6 +557,7 @@ export interface ExecutionSnapshot {
   commandIndex?: number;
   robots: RobotState[];
   coins: Position[];
+  effect?: SpecialEffect;
 }
 
 /**
@@ -578,13 +581,22 @@ export function executeTurn(
   
   const currentGridSize = battle.gridSize || GRID_SIZE;
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
+  const specialMoves = normalizeSpecialMoves(battle.specialMoves);
+  // This turn's programming restriction (blast drain) is consumed by
+  // the programs already locked; shields never carry across turns.
+  for (const robot of allRobots) {
+    robot.drainedSlots = 0;
+    robot.shieldActive = false;
+    robot.pendingMoveDrain = 0;
+  }
 
   const pushSnapshot = (
     reason: string,
     activeId?: string,
     type?: string,
     cmdIdx?: number,
-    phase?: ExecutionPhase
+    phase?: ExecutionPhase,
+    effect?: SpecialEffect
   ) => {
     snapshots.push({
       reason,
@@ -592,8 +604,9 @@ export function executeTurn(
       activePlayerId: activeId,
       commandType: type,
       commandIndex: cmdIdx,
-      robots: allRobots.map((r) => ({ ...r })),
+      robots: allRobots.map((r) => ({ ...r, position: { ...r.position } })),
       coins: [...currentCoins],
+      ...(effect ? { effect } : {}),
     });
   };
 
@@ -677,7 +690,101 @@ export function executeTurn(
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
       collectOccupiedCoin(robot, commandIndex);
+    } else if (isSpecialMove(cmd.type)) {
+      executeSpecial(robot, cmd.type, commandIndex);
     }
+  };
+
+  // Specials resolve in the same command order as everything else:
+  // sequential mode runs each robot's whole program in lock order,
+  // interleaved mode runs one slot per robot round-robin. A shield
+  // therefore protects against specials that resolve after it in
+  // that order, for the rest of the turn, and blocks exactly one hit.
+  const executeSpecial = (robot: RobotState, type: string, commandIndex: number) => {
+    if (!specialMoves.includes(type as never)) {
+      pushSnapshot(`${type} is not enabled in this game`, robot.id, type, commandIndex);
+      return;
+    }
+    if (type === CommandType.SHIELD) {
+      robot.shieldActive = true;
+      pushSnapshot(`${robot.name} raised Shield`, robot.id, type, commandIndex, undefined, {
+        kind: "SHIELD", robotId: robot.id, from: { ...robot.position },
+        tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
+      });
+      return;
+    }
+    if (type === CommandType.SHOOT) {
+      const delta = DIRECTIONS[robot.facing];
+      const tiles: Position[] = [];
+      let x = robot.position.x + delta.dx;
+      let y = robot.position.y + delta.dy;
+      // The bullet travels the full row/column to the far edge,
+      // passing over walls, hazards, and coins, hitting every
+      // other robit in the line.
+      while (x >= 0 && x < currentGridSize && y >= 0 && y < currentGridSize) {
+        tiles.push({ x, y });
+        x += delta.dx;
+        y += delta.dy;
+      }
+      const hitIds: string[] = [];
+      const blockedIds: string[] = [];
+      const notes: string[] = [];
+      for (const target of allRobots) {
+        if (target.id === robot.id) continue;
+        if (!tiles.some((t) => isSamePos(t, target.position))) continue;
+        if (target.shieldActive) {
+          target.shieldActive = false;
+          blockedIds.push(target.id);
+          notes.push(`${target.name}'s shield blocked it`);
+        } else {
+          target.coins = Math.max(0, target.coins - 1);
+          hitIds.push(target.id);
+          notes.push(`${target.name} lost 1 coin`);
+        }
+      }
+      pushSnapshot(
+        `${robot.name} shot ${DIRECTIONS[robot.facing].name.toLowerCase()}${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}`,
+        robot.id, type, commandIndex, undefined,
+        { kind: "SHOOT", robotId: robot.id, from: { ...robot.position }, direction: robot.facing, tiles, hitIds, blockedIds }
+      );
+      return;
+    }
+    // BLAST: all 8 surrounding tiles.
+    const tiles: Position[] = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const tx = robot.position.x + dx;
+        const ty = robot.position.y + dy;
+        if (tx >= 0 && tx < currentGridSize && ty >= 0 && ty < currentGridSize) {
+          tiles.push({ x: tx, y: ty });
+        }
+      }
+    }
+    const hitIds: string[] = [];
+    const blockedIds: string[] = [];
+    const notes: string[] = [];
+    for (const target of allRobots) {
+      if (target.id === robot.id) continue;
+      if (!tiles.some((t) => isSamePos(t, target.position))) continue;
+      if (target.shieldActive) {
+        target.shieldActive = false;
+        blockedIds.push(target.id);
+        notes.push(`${target.name}'s shield blocked it`);
+      } else {
+        target.pendingMoveDrain = Math.min(
+          PLAYER_MAX_COMMANDS - 1,
+          (target.pendingMoveDrain ?? 0) + 1
+        );
+        hitIds.push(target.id);
+        notes.push(`${target.name} loses a slot next turn`);
+      }
+    }
+    pushSnapshot(
+      `${robot.name} blasted${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}`,
+      robot.id, type, commandIndex, undefined,
+      { kind: "BLAST", robotId: robot.id, from: { ...robot.position }, tiles, hitIds, blockedIds }
+    );
   };
 
   // 2. Execute Robot Commands
@@ -727,8 +834,17 @@ export function executeTurn(
     );
   }
 
+  // Shields expire with the turn; blast drain becomes next turn's
+  // reduced programming limit.
+  for (const robot of allRobots) {
+    robot.shieldActive = false;
+    robot.drainedSlots = robot.pendingMoveDrain ?? 0;
+    robot.pendingMoveDrain = 0;
+  }
+
   const finalState: BattleState = {
     ...battle,
+    specialMoves,
     playerRobot: pRobot,
     enemies: enemies,
     coins: currentCoins,

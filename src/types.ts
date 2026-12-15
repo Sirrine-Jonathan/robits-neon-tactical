@@ -21,6 +21,26 @@ export enum CommandType {
   TURN_LEFT = "TURN_LEFT",
   TURN_RIGHT = "TURN_RIGHT",
   STAY = "STAY",
+  SHOOT = "SHOOT",
+  SHIELD = "SHIELD",
+  BLAST = "BLAST",
+}
+
+/** Special moves; the host picks exactly two of the three per game. */
+export type SpecialMove = CommandType.SHOOT | CommandType.SHIELD | CommandType.BLAST;
+
+export type BotPersonality = "hunter" | "defender" | "balanced";
+
+/** Visual/narration payload attached to a special-move snapshot. */
+export interface SpecialEffect {
+  kind: "SHOOT" | "SHIELD" | "BLAST";
+  robotId: string;
+  from: Position;
+  direction?: Direction;
+  /** Tiles the effect covers (bullet path / blast ring / own tile). */
+  tiles: Position[];
+  hitIds: string[];
+  blockedIds: string[];
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -58,6 +78,13 @@ export interface RobotState extends RobotIdentity {
   coins: number;
   color: string;
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
+  /** Shield up for the rest of this turn; blocks one hit, then drops. */
+  shieldActive?: boolean;
+  /** Blast hits taken this turn; become drainedSlots next turn. */
+  pendingMoveDrain?: number;
+  /** Programmable slots lost this turn (from last turn's blast). */
+  drainedSlots?: number;
+  botPersonality?: BotPersonality;
 }
 
 export type HazardType =
@@ -100,5 +127,9 @@ export interface BattleState {
   hazards: Hazard[];
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
+  /** The two special moves enabled for this game. */
+  specialMoves?: SpecialMove[];
+  /** Transient playback effect (bullet/blast/shield) for animation. */
+  activeEffect?: SpecialEffect | null;
   isTest?: boolean;
 }

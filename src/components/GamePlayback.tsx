@@ -13,7 +13,7 @@ export default function GamePlayback({ history, gridSize = 12 }: { history: Turn
   const narration = useMemo(() => {
     if (!snap) return "No playback recorded for this turn.";
     const robots = (snap.robots || []).map((r: any) =>
-      `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, ${r.coins} coins`).join("; ");
+      `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, ${r.coins} coins${r.shieldActive ? ", shield up" : ""}${r.drainedSlots ? `, blast-drained ${r.drainedSlots}` : ""}`).join("; ");
     return `Turn ${turn?.turnNumber ?? safeTurnIdx + 1}, step ${snapIdx + 1} of ${snapshots.length}: ${String(snap.reason || "").replaceAll("_", " ")}. ${robots}. Coins on board: ${(snap.coins || []).length}.`;
   }, [snap, turn, snapIdx, snapshots.length]);
 
@@ -21,7 +21,7 @@ export default function GamePlayback({ history, gridSize = 12 }: { history: Turn
 
   const cellFor = (x: number, y: number) => {
     const robot = (snap?.robots || []).find((r: any) => r.position.x === x && r.position.y === y);
-    if (robot) return { label: `${robot.name}, facing ${["North", "East", "South", "West"][robot.facing]}`, text: robot.name?.[0] || "R" };
+    if (robot) return { label: `${robot.name}, facing ${["North", "East", "South", "West"][robot.facing]}${robot.shieldActive ? ", shield up" : ""}`, text: robot.name?.[0] || "R" };
     if ((snap?.coins || []).some((c: any) => c.x === x && c.y === y)) return { label: "Coin", text: "●" };
     return { label: "Empty", text: "" };
   };

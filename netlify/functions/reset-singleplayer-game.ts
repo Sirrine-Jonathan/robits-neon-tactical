@@ -11,6 +11,7 @@ import { GRID_SIZE } from "../../constants";
 import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -64,8 +65,9 @@ export const handler: Handler = async (event) => {
         gridSize: GRID_SIZE, 
         walls, 
         coins, 
-        hazards, 
-        isTest 
+        hazards,
+        isTest,
+        specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves)
     };
     
     const name = generateGameName();

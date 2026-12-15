@@ -84,6 +84,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
       parts.push(
         `robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`
       );
+    const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
+    if (robotHere?.shieldActive) parts.push("shield up");
+    if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
     if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
     if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
@@ -128,11 +131,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
-                className="grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
+                className="relative grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}
               >
+                <SpecialEffectOverlay battle={battle} gridSize={gridSize} />
                 {Array.from({ length: gridSize }).map((_, y) => (
                   <div key={y} role="row" className="contents">
                     {Array.from({ length: gridSize }).map((__, x) => {
@@ -252,3 +256,67 @@ const GameBoard: React.FC<GameBoardProps> = ({
 };
 
 export default GameBoard;
+
+/**
+ * Playback animation for specials. The bullet is one element that
+ * travels continuously from the shooter's tile to the far edge over
+ * the snapshot's display time (Web Animations transform), not a
+ * tile-by-tile jump. Blast pulses its 3x3 ring; shield is drawn as
+ * a ring on the robot tile itself (BoardTile).
+ */
+function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridSize: number }) {
+  const effect: any = battle.activeEffect;
+  const bulletRef = React.useRef<HTMLDivElement>(null);
+  const tilePct = 100 / gridSize;
+  React.useEffect(() => {
+    if (!effect || effect.kind !== "SHOOT" || !bulletRef.current) return;
+    const end = effect.tiles[effect.tiles.length - 1] || effect.from;
+    const dx = (end.x - effect.from.x) * 100;
+    const dy = (end.y - effect.from.y) * 100;
+    const anim = bulletRef.current.animate(
+      [
+        { transform: "translate(-50%, -50%) translate(0%, 0%)", opacity: 1 },
+        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 0 },
+      ],
+      { duration: 750, easing: "linear", fill: "forwards" }
+    );
+    return () => anim.cancel();
+  }, [effect?.snapshotIndex, effect?.kind]);
+  if (!effect) return null;
+  if (effect.kind === "SHOOT") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          ref={bulletRef}
+          data-testid="bullet"
+          className="absolute rounded-full bg-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.95)]"
+          style={{
+            width: `${tilePct * 0.45}%`,
+            height: `${tilePct * 0.45}%`,
+            left: `${(effect.from.x + 0.5) * tilePct}%`,
+            top: `${(effect.from.y + 0.5) * tilePct}%`,
+            transform: "translate(-50%, -50%)",
+          }}
+        />
+      </div>
+    );
+  }
+  if (effect.kind === "BLAST") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          data-testid="blast-ring"
+          className="absolute rounded-full border-4 border-orange-400/90 bg-orange-500/20 animate-ping"
+          style={{
+            width: `${tilePct * 3}%`,
+            height: `${tilePct * 3}%`,
+            left: `${(effect.from.x - 1) * tilePct}%`,
+            top: `${(effect.from.y - 1) * tilePct}%`,
+          }}
+        />
+      </div>
+    );
+  }
+  return null;
+}

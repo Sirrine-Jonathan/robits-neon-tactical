@@ -9,6 +9,9 @@ import {
   RotateCw,
   Circle,
   Coins,
+  Crosshair,
+  Shield,
+  Bomb,
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
@@ -76,6 +79,30 @@ const AboutPage: React.FC = () => {
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <Circle size={20} className="text-slate-400" />
                   <span className="text-[10px] font-bold">STAY</span>
+                </div>
+              </div>
+              <p className="text-slate-400 text-sm md:text-base">
+                Plus two special moves chosen by the host at setup, from
+                three: <span className="font-bold text-white">Shoot</span> fires
+                straight ahead across the whole board and every robit hit
+                loses 1 coin. <span className="font-bold text-white">Shield</span>{" "}
+                protects you for the rest of the turn and blocks one hit.{" "}
+                <span className="font-bold text-white">Blast</span> shocks all
+                8 tiles around you; robits hit lose one programmable slot
+                next turn.
+              </p>
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Crosshair size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">SHOOT</span>
+                </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Shield size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">SHIELD</span>
+                </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Bomb size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">BLAST</span>
                 </div>
               </div>
             </div>

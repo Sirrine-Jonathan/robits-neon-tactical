@@ -5,6 +5,9 @@ import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
 import { HAZARD_OPTIONS } from "./CreateGameModal";
+import { SpecialMove } from "../types";
+import { normalizeSpecialMoves } from "../game/specials";
+import { SpecialMovePicker } from "./SpecialMovePicker";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -28,6 +31,7 @@ export const MainMenuUI: React.FC<{
   const [turnSequencing, setTurnSequencing] = React.useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
   const [showHazards, setShowHazards] = React.useState(false);
+  const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
 
@@ -271,6 +275,10 @@ export const MainMenuUI: React.FC<{
                 </select>
             </label>
 
+            <div className="w-full text-left">
+                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+            </div>
+
             <div className="w-full">
                 <button
                     type="button"
@@ -315,6 +323,7 @@ export const MainMenuUI: React.FC<{
                   coinsToWin: String(coinsToWin),
                   turnSequencing,
                   enabledHazards: enabledHazards.join(","),
+                  specialMoves: specialMoves.join(","),
                 });
                 if (arcadeStatus?.exists) params.set("forceNew", "true");
                 navigate(`/arcade?${params.toString()}`);

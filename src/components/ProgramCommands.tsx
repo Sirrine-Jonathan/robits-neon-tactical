@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
+import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
 
 const DIRECTION_NAMES = ["North", "East", "South", "West"];
 
@@ -18,6 +19,9 @@ export function ProgramCommands({
   isPending,
 }) {
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const specialMoves = normalizeSpecialMoves(battle.specialMoves);
+  const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+  const drained = PLAYER_MAX_COMMANDS - maxCommands;
   const displayQueue = lockedMoves || commandQueue;
   const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
 
@@ -48,10 +52,13 @@ export function ProgramCommands({
               }
               const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
                 : cmd.type === CommandType.TURN_LEFT ? "Turn left"
-                : cmd.type === CommandType.TURN_RIGHT ? "Turn right" : "Stay";
+                : cmd.type === CommandType.TURN_RIGHT ? "Turn right"
+                : cmd.type === CommandType.SHOOT ? `Shoot ${DIRECTION_NAMES[facing]}`
+                : cmd.type === CommandType.SHIELD ? "Shield"
+                : cmd.type === CommandType.BLAST ? "Blast" : "Stay";
               return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
             });
-            return `Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+            return `${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
           })()}
         </div>
       {/* Mobile summary bar: queued count, expand toggle, Lock. */}
@@ -68,7 +75,7 @@ export function ProgramCommands({
           Program
         </button>
         <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" aria-hidden="true">
-          {displayQueue.length}/{PLAYER_MAX_COMMANDS} queued · Turn {battle.turnCount}
+          {displayQueue.length}/{maxCommands} queued{drained ? ` (blast drain -${drained})` : ""} · Turn {battle.turnCount}
           {isLocked ? " · Locked" : ""}
         </span>
         <button
@@ -107,6 +114,11 @@ export function ProgramCommands({
           )}
         </div>
 
+        {drained > 0 && (
+          <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-amber-400" role="status">
+            Blast drain: {drained} fewer programmable slot{drained > 1 ? "s" : ""} this turn ({maxCommands} of {PLAYER_MAX_COMMANDS})
+          </div>
+        )}
         {isMultiplayer && (
           <div
             className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-slate-400"
@@ -156,7 +168,13 @@ export function ProgramCommands({
                       ? `Turn left to face ${DIRECTION_NAMES[(facingAtCmd + 3) % 4]}`
                       : cmd.type === CommandType.TURN_RIGHT
                         ? `Turn right to face ${DIRECTION_NAMES[(facingAtCmd + 1) % 4]}`
-                        : "Stay";
+                        : cmd.type === CommandType.SHOOT
+                          ? `Shoot ${DIRECTION_NAMES[facingAtCmd]}`
+                          : cmd.type === CommandType.SHIELD
+                            ? "Shield"
+                            : cmd.type === CommandType.BLAST
+                              ? "Blast"
+                              : "Stay";
                 return (
                 <button
                   key={cmd.id}
@@ -174,11 +192,14 @@ export function ProgramCommands({
                   {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={20} />}
                   {cmd.type === CommandType.TURN_RIGHT && <RotateCw size={20} />}
                   {cmd.type === CommandType.STAY && <Circle size={20} />}
+                  {cmd.type === CommandType.SHOOT && <Crosshair size={20} />}
+                  {cmd.type === CommandType.SHIELD && <Shield size={20} />}
+                  {cmd.type === CommandType.BLAST && <Bomb size={20} />}
                 </button>
                 );
               })}
               {Array.from({
-                length: PLAYER_MAX_COMMANDS - displayQueue.length,
+                length: Math.max(0, maxCommands - displayQueue.length),
               }).map((_, i) => (
                 <div
                   key={i}
@@ -193,11 +214,11 @@ export function ProgramCommands({
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-2 relative lg:flex-row">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 flex-grow">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 flex-grow">
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.TURN_LEFT)}
@@ -209,7 +230,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
@@ -221,7 +242,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.TURN_RIGHT)}
@@ -233,15 +254,32 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.length >= PLAYER_MAX_COMMANDS ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 onClick={() => addToQueue(CommandType.STAY)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
-                <Circle size={18} /> 
+                <Circle size={18} />
                 STAY
               </button>
+              {specialMoves.map((special) => {
+                const opt = SPECIAL_MOVE_OPTIONS.find((o) => o.id === special)!;
+                const Icon = special === CommandType.SHOOT ? Crosshair : special === CommandType.SHIELD ? Shield : Bomb;
+                return (
+                  <button
+                    key={special}
+                    disabled={isLocked || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
+                    onClick={() => addToQueue(special)}
+                    aria-label={`${opt.label}: ${opt.desc}`}
+                    title={opt.desc}
+                    className="bg-fuchsia-950/60 hover:bg-fuchsia-900/60 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-fuchsia-200 border border-fuchsia-800/50 flex flex-col items-center gap-1 transition-all active:bg-fuchsia-900/40"
+                  >
+                    <Icon size={18} />
+                    {opt.label.toUpperCase()}
+                  </button>
+                );
+              })}
             </div>
             <button
               onClick={executeTurn}

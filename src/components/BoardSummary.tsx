@@ -19,14 +19,18 @@ export default function BoardSummary({ battle }: { battle: any }) {
       <div className="mt-2 space-y-2 text-sm text-slate-300">
         <p>
           {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
-          First to {battle.coinsToWin} coins wins.
+          First to {battle.coinsToWin} coins wins. Special moves this game:{" "}
+          {(battle.specialMoves?.length ? battle.specialMoves : ["SHOOT", "SHIELD"])
+            .map((m: string) => m.charAt(0) + m.slice(1).toLowerCase()).join(" and ")}.
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>
         <ul className="space-y-1">
           {robots.map((r: any) => (
             <li key={r.id}>
               {r.id === battle.playerRobot.id ? "Your robit" : r.name}: {at(r.position)},
-              facing {DIRS[r.facing]}, {r.coins} coins.
+              facing {DIRS[r.facing]}, {r.coins} coins
+              {r.shieldActive ? ", shield up" : ""}
+              {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}.
             </li>
           ))}
         </ul>

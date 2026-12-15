@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import Modal from './common/Modal';
 import { GAME_DEFAULTS } from '../game/defaults';
+import { SpecialMove } from '../types';
+import { normalizeSpecialMoves } from '../game/specials';
+import { SpecialMovePicker } from './SpecialMovePicker';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[] }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -31,10 +34,11 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">(GAME_DEFAULTS.turnSequencing);
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(false);
+    const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing, turnDeadlineHours });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing, turnDeadlineHours, specialMoves });
         onClose();
     };
 
@@ -162,6 +166,8 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         Operators who have not locked in by the deadline auto-STAY for that turn. A reminder goes out before expiry.
                     </span>
                 </label>
+
+                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
 
                 {/* Hazard Toggles */}
                 <div className="space-y-4">

@@ -12,6 +12,7 @@ import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
 import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -76,6 +77,7 @@ export async function executeMultiplayerTurn(
     gridSize,
     coinsToWin,
     turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+    specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,
@@ -120,6 +122,8 @@ export async function executeMultiplayerTurn(
           maxHp: r.maxHp,
           color: r.color,
           skipCommandFlag: r.skipCommandFlag,
+          shieldActive: r.shieldActive ?? false,
+          drainedSlots: r.drainedSlots ?? 0,
           role: (r as any).role || p?.team,
         };
       }),

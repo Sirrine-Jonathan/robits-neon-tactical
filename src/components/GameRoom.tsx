@@ -14,6 +14,7 @@ import NotificationDropdown from './NotificationDropdown';
 import ProfileLink from './ProfileLink';
 import CopyShareLinkButton from './CopyShareLinkButton';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
+import { normalizeSpecialMoves, specialMoveLabel } from '../game/specials';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -91,7 +92,7 @@ const GameRoom: React.FC = () => {
         setPublicGameInfo({
           name: data.gameName, status: data.gameStatus,
           players: data.players || [], history: data.history || [],
-          gridSize: data.gridSize, numericGameId: data.gameId,
+          gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves,
           currentTurn: data.currentTurn,
         });
         setPublicId(data.publicId || null);
@@ -396,6 +397,7 @@ const GameRoom: React.FC = () => {
             
             <div className="space-y-2 text-left bg-slate-950 p-4 rounded border border-slate-800/50">
                 <div className="text-xs text-slate-500 uppercase font-bold">Status: <span className="text-slate-300">{publicGameInfo.status}</span></div>
+                <div className="text-xs text-slate-500 uppercase font-bold">Special moves: <span className="text-slate-300">{normalizeSpecialMoves(publicGameInfo.specialMoves).map(specialMoveLabel).join(" + ")}</span></div>
                 <div className="text-xs text-slate-500 uppercase font-bold">Operators:</div>
                 <div className="flex flex-wrap gap-2">
                     {publicGameInfo.players.map((p: any, i: number) => (
@@ -454,6 +456,9 @@ const GameRoom: React.FC = () => {
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
             <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : "The board opens once the host initializes the battle."}</p>
+            <p className="text-slate-400 text-sm mt-2">
+              Special moves: {normalizeSpecialMoves(gameState?.specialMoves).map(specialMoveLabel).join(" + ")}
+            </p>
             <div className="mt-2"><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
           </div>
 

@@ -9,6 +9,7 @@ describe("game creation defaults (pinned)", () => {
     expect(GAME_DEFAULTS.maxPlayers).toBe(4);
     expect(GAME_DEFAULTS.turnSequencing).toBe("SEQUENTIAL");
     expect(GAME_DEFAULTS.turnDeadlineHours).toBe(24);
+    expect([...GAME_DEFAULTS.specialMoves]).toEqual(["SHOOT", "SHIELD"]);
   });
   it("default hazards match the dialog options exactly", () => {
     expect([...GAME_DEFAULTS.enabledHazards].sort()).toEqual(

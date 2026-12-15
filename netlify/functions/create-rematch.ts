@@ -8,6 +8,7 @@ import { generatePublicId } from "./utils/publicId";
 import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /**
  * Rematch: creates a waiting lobby with the same settings as a
@@ -47,6 +48,7 @@ export const handler: Handler = async (event) => {
       enabledHazards: old.enabledHazards,
       turnSequencing: old.turnSequencing,
       turnDeadlineHours: old.turnDeadlineHours,
+      specialMoves: normalizeSpecialMoves(old.specialMoves),
       rematchOf: gameId,
       rematchOptIns: [userId],
     };

@@ -107,6 +107,7 @@ const battleState = (state: MockApiState) => ({
   gridSize: 12,
   coinsToWin: 10,
   turnSequencing: "SEQUENTIAL",
+  specialMoves: ["SHOOT", "SHIELD"],
   turn: "PLAYER",
   phase: "PROGRAMMING",
   isThinking: false,

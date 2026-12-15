@@ -13,6 +13,8 @@ export const GAME_DEFAULTS = {
   coinsToWin: 10,
   maxPlayers: 4,
   turnSequencing: "SEQUENTIAL",
+  /** Host picks exactly two of Shoot/Shield/Blast per game. */
+  specialMoves: ["SHOOT", "SHIELD"],
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [

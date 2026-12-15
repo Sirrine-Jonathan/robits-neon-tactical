@@ -43,6 +43,7 @@ import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
+import { normalizeSpecialMoves, commandLimitFor, specialMoveLabel } from "../game/specials";
 import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
@@ -370,10 +371,14 @@ const BattleArena: React.FC<{
       const raw = localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        const validTypes = new Set(Object.values(CommandType));
+        const specials = normalizeSpecialMoves(battle.specialMoves);
+        const validTypes = new Set<string>([
+          CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+          CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
+        ]);
         if (Array.isArray(parsed) && parsed.length > 0 &&
             parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
-          setCommandQueue(parsed.slice(0, PLAYER_MAX_COMMANDS));
+          setCommandQueue(parsed.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
         }
       }
     } catch { /* corrupt draft: start fresh */ }
@@ -387,14 +392,14 @@ const BattleArena: React.FC<{
   }, [draftKey, commandQueue]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   const addToQueue = (type: CommandType) => {
-    if (commandQueue.length < PLAYER_MAX_COMMANDS) {
+    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) {
       setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
     }
   };
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
-    const completedMoves = fillCommandQueue(commandQueue);
+    const completedMoves = fillCommandQueue(commandQueue, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS));
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
       try {
@@ -485,8 +490,9 @@ const BattleArena: React.FC<{
           const final = snaps.length ? snaps[snaps.length - 1] : null;
           if (!final || battle.turnCount <= 1) return "";
           const robots = (final.robots || []).map((r: any) =>
-            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins`).join("; ");
-          return `Turn ${battle.turnCount - 1} results: ${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
+          const specials = snaps.filter((s: any) => s.effect).map((s: any) => s.reason).join(". ");
+          return `Turn ${battle.turnCount - 1} results: ${specials ? specials + ". " : ""}${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
         })()}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
@@ -665,6 +671,8 @@ const BattleArena: React.FC<{
             <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
             <dt className="font-bold text-slate-400">Coins to win</dt>
             <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+            <dt className="font-bold text-slate-400">Special moves</dt>
+            <dd>{normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" + ")}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
             <dd className="capitalize">{(battle.turnSequencing || "SEQUENTIAL").toLowerCase()}</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>

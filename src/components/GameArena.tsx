@@ -12,7 +12,10 @@ import {
 } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
-import { Team, Direction, BattleState } from '../types';
+import { Team, Direction, BattleState, BotPersonality } from '../types';
+import { normalizeSpecialMoves } from '../game/specials';
+
+const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
 
 class ErrorBoundary extends React.Component<
@@ -81,6 +84,7 @@ const GameArena: React.FC = () => {
         maxHp: 100,
         color: config.color,
         skipCommandFlag: false,
+        botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
     }));
 
     const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
@@ -90,6 +94,7 @@ const GameArena: React.FC = () => {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
         turnSequencing: queryParams.get("turnSequencing") === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -145,7 +150,9 @@ const GameArena: React.FC = () => {
       const saved = localStorage.getItem(storageKey);
       if (saved && !forceNew) {
         try {
-          setLocalBattle(JSON.parse(saved));
+          const parsed = JSON.parse(saved);
+          parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
+          setLocalBattle(parsed);
           return;
         } catch {
           localStorage.removeItem(storageKey);
@@ -160,6 +167,7 @@ const GameArena: React.FC = () => {
           if (response.ok) {
             const data = await response.json();
             if (data.gameState) {
+              data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
               if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));

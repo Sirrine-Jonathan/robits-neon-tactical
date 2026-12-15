@@ -125,6 +125,13 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
+      {((isPlayer && playerRobot.shieldActive) || enemyRobot?.shieldActive) && (
+        <div
+          data-testid="shield-ring"
+          aria-hidden="true"
+          className="absolute inset-[4%] z-20 rounded-full border-2 border-cyan-300/90 shadow-[0_0_10px_rgba(103,232,249,0.8)] pointer-events-none animate-pulse"
+        />
+      )}
       {coinEffects.map(
         (effect) =>
           isSamePos(effect.pos, pos) && (
