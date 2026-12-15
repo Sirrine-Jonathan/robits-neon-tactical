@@ -4,6 +4,7 @@ import { eq, and, ilike, desc, inArray, ne } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 
 /**
  * Friends (one-directional bookmarks) + recent opponents.
@@ -27,7 +28,8 @@ export const handler: Handler = async (event) => {
       await db.insert(schema.friendships)
         .values({ userId, friendId: friend.userId })
         .onConflictDoNothing();
-      return json(200, { friend: { userId: friend.userId, username: friend.username, ...(await profileImageUrls(friend)) } });
+      const cols = await fetchProfileImageColumns(db, [friend.userId]);
+      return json(200, { friend: { userId: friend.userId, username: friend.username, ...(await profileImageUrls(cols.byUser.get(friend.userId))) } });
     }
     if (event.httpMethod === "DELETE") {
       const { friendId } = JSON.parse(event.body || "{}");
@@ -53,6 +55,7 @@ export const handler: Handler = async (event) => {
       .orderBy(desc(schema.gamePlayers.joinedAt)).limit(20);
     const gameIds = [...new Set(myGames.map((g) => g.gameId))];
     let recentOpponents: any[] = [];
+    let opponentUsers: any[] = [];
     if (gameIds.length) {
       const others = await db.select().from(schema.gamePlayers).where(and(
         inArray(schema.gamePlayers.gameId, gameIds),
@@ -63,18 +66,22 @@ export const handler: Handler = async (event) => {
       for (const row of others) {
         if (row.userId && !seen.has(row.userId)) { seen.add(row.userId); opponentIds.push(row.userId); }
       }
-      const opponentUsers = opponentIds.length
+      opponentUsers = opponentIds.length
         ? await db.select().from(schema.users).where(inArray(schema.users.userId, opponentIds.slice(0, 10)))
         : [];
-      recentOpponents = await Promise.all(opponentUsers.map(async (u) => ({
-        userId: u.userId, username: u.username, ...(await profileImageUrls(u)),
-      })));
+      recentOpponents = opponentUsers;
     }
+    const imageCols = await fetchProfileImageColumns(db, [
+      ...friendUsers.map((u) => u.userId),
+      ...opponentUsers.map((u) => u.userId),
+    ]);
+    const withImages = async (u: any) => ({
+      userId: u.userId, username: u.username,
+      ...(await profileImageUrls(imageCols.byUser.get(u.userId))),
+    });
     return json(200, {
-      friends: await Promise.all(friendUsers.map(async (u) => ({
-        userId: u.userId, username: u.username, ...(await profileImageUrls(u)),
-      }))),
-      recentOpponents,
+      friends: await Promise.all(friendUsers.map(withImages)),
+      recentOpponents: await Promise.all(opponentUsers.map(withImages)),
     });
   } catch (error: any) {
     console.error("Friends error:", error);

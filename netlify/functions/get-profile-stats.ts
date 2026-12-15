@@ -4,6 +4,7 @@ import { eq, inArray, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -53,9 +54,6 @@ export const handler: Handler = async (event) => {
           username: true,
           createdAt: true,
           usernameChangedAt: true,
-          avatarKey: true,
-          patternKey: true,
-          patternPreset: true,
         },
       });
 
@@ -75,9 +73,6 @@ export const handler: Handler = async (event) => {
           username: true,
           createdAt: true,
           usernameChangedAt: true,
-          avatarKey: true,
-          patternKey: true,
-          patternPreset: true,
         },
       });
       
@@ -90,7 +85,8 @@ export const handler: Handler = async (event) => {
       }
     }
 
-    const imageUrls = await profileImageUrls(targetUserProfile);
+    const imageCols = await fetchProfileImageColumns(db, [targetUserId]);
+    const imageUrls = await profileImageUrls(imageCols.byUser.get(targetUserId));
 
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
@@ -106,6 +102,7 @@ export const handler: Handler = async (event) => {
           joinedAt: targetUserProfile.createdAt,
           username: targetUserProfile.username,
           ...imageUrls,
+          profileImageColumnsAvailable: imageCols.available,
           nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
             ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
             : null,
@@ -214,6 +211,7 @@ export const handler: Handler = async (event) => {
         joinedAt: targetUserProfile.createdAt,
         username: targetUserProfile.username,
         ...imageUrls,
+          profileImageColumnsAvailable: imageCols.available,
         nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
           ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
           : null,

@@ -7,6 +7,11 @@ import { requireAuth, json } from "./utils/requireAuth";
 import { getS3Config, putRobitsImage, profileImageUrls } from "./utils/s3";
 import { validateImageUpload, MAX_IMAGE_BYTES } from "../../src/profile/imageValidation";
 import { isPresetPatternId } from "../../src/profile/patterns";
+import {
+  fetchProfileImageColumns,
+  updateProfileImageColumns,
+  type ProfileImageColumns,
+} from "./utils/profileImagesDb";
 
 /**
  * POST profile image changes for the signed-in user:
@@ -41,8 +46,11 @@ export const handler: Handler = async (event) => {
       .where(eq(schema.users.userId, userId)).limit(1))[0];
     if (!me) return json(404, { message: "User not found." });
 
-    const now = new Date();
-    let updates: Partial<typeof schema.users.$inferInsert> = { updatedAt: now };
+    const currentCols = await fetchProfileImageColumns(db, [userId]);
+    const current: ProfileImageColumns = currentCols.byUser.get(userId) ?? {
+      avatarKey: null, patternKey: null, patternPreset: null,
+    };
+    let updates: Partial<ProfileImageColumns> = {};
 
     if (body.clear === true) {
       updates = kind === "avatar"
@@ -71,6 +79,11 @@ export const handler: Handler = async (event) => {
       });
       if (!validation.ok) return json(400, { message: validation.message });
 
+      if (!currentCols.available) {
+        return json(503, {
+          message: "Image uploads are not enabled yet. Preset patterns still work and are saved on this device.",
+        });
+      }
       const config = getS3Config();
       if (!config) {
         return json(503, {
@@ -84,11 +97,12 @@ export const handler: Handler = async (event) => {
         : { ...updates, patternKey: key, patternPreset: null };
     }
 
-    await db.update(schema.users).set(updates)
-      .where(eq(schema.users.userId, userId));
-
-    const urls = await profileImageUrls({ ...me, ...updates });
-    return json(200, { kind, ...urls });
+    const stored = await updateProfileImageColumns(db, userId, updates);
+    const merged = { ...current, ...updates };
+    const urls = await profileImageUrls(merged);
+    // Pre-migration, preset/clear choices succeed as device-local:
+    // the client keeps them in localStorage and re-syncs later.
+    return json(200, { kind, ...urls, stored: stored ? "database" : "device" });
   } catch (error: any) {
     console.error("Upload profile image error:", error);
     return json(500, { message: "Internal Server Error saving profile image." });

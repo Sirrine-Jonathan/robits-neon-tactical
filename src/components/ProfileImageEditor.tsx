@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { API_BASE_URL } from "../game/utils";
 import { prepareImageUpload } from "../profile/cropImage";
 import { PRESET_PATTERNS, presetPatternSvgUrl } from "../profile/patterns";
+import { setLocalPresetPattern } from "../profile/presetStorage";
 
 export interface ProfileImages {
   avatarUrl: string | null;
@@ -87,6 +88,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       return;
     }
     setPreviews((p) => ({ ...p, [kind]: prepared.previewUrl }));
+    if (kind === "pattern") setLocalPresetPattern(username, null);
     const dataBase64 = await blobToBase64(prepared.blob);
     await run(
       kind,
@@ -96,6 +98,30 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   };
 
   const selectedPreset = images.patternUrl ? "uploaded" : images.patternPreset ?? "none";
+
+  // Presets work immediately with no migration/S3: save on this
+  // device first, apply at once, then sync to the database
+  // best-effort (the server reports stored: "device" pre-migration
+  // and the profile page re-syncs on later visits).
+  const choosePreset = async (presetId: string | null, label: string) => {
+    setError(null);
+    setLocalPresetPattern(username, presetId);
+    onChange({ ...images, patternUrl: null, patternPreset: presetId });
+    setStatus(
+      presetId
+        ? `${label} pattern selected for your robot. Saved on this device.`
+        : "No pattern selected. Your robot will use your profile image."
+    );
+    try {
+      const next = await post(
+        presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
+        "pattern"
+      );
+      onChange({ ...next, patternPreset: next.patternPreset ?? presetId });
+    } catch {
+      // Offline or pre-migration: local choice stands.
+    }
+  };
 
   const fileField = (kind: Kind, label: string, hint: string, ref: React.RefObject<HTMLInputElement | null>) => (
     <div>
@@ -171,7 +197,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
           Or choose a preset robot pattern
         </legend>
         <p className="mt-1 text-xs text-slate-400">
-          With no pattern chosen, your robot uses your profile image, then your initial.
+          Preset patterns are saved on this device right away and sync to your account when available. With no pattern chosen, your robot uses your profile image, then your initial.
         </p>
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-2 cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400">
@@ -181,7 +207,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
               value="none"
               checked={selectedPreset === "none"}
               disabled={busyKind !== null}
-              onChange={() => run("pattern", () => post({ kind: "pattern", clear: true }, "pattern"), "No pattern selected. Your robot will use your profile image.")}
+              onChange={() => choosePreset(null, "None")}
               className="sr-only"
             />
             <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded border border-dashed border-slate-600 flex items-center justify-center text-slate-400 font-black">
@@ -200,10 +226,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
                 value={preset.id}
                 checked={selectedPreset === preset.id}
                 disabled={busyKind !== null}
-                onChange={() =>
-                  run("pattern", () => post({ kind: "pattern", presetId: preset.id }, "pattern"),
-                    `${preset.label} pattern selected for your robot.`)
-                }
+                onChange={() => choosePreset(preset.id, preset.label)}
                 className="sr-only"
               />
               <span

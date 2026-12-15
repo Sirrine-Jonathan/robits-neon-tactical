@@ -24,13 +24,14 @@ export const users = pgTable(
     usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     email: varchar("email", { length: 255 }).notNull(),
 
-    // Profile images in the private S3 bucket, stored as object keys
-    // under robits/<userId>/ (never URLs; display uses presigned GETs).
-    // patternPreset is a bundled preset id (src/profile/patterns.ts);
-    // at most one of patternKey / patternPreset is the active choice.
-    avatarKey: text("avatar_key"),
-    patternKey: text("pattern_key"),
-    patternPreset: varchar("pattern_preset", { length: 64 }),
+    // NOTE: profile-image columns (avatar_key, pattern_key,
+    // pattern_preset, migration drizzle/0001_profile-images.sql) are
+    // deliberately NOT declared here yet. Declaring them would make
+    // every select() from users fail on databases where the migration
+    // has not run. They are read/written via raw SQL with a
+    // missing-column fallback in
+    // netlify/functions/utils/profileImagesDb.ts. Once the migration
+    // is applied everywhere, fold them back into this table.
 
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),

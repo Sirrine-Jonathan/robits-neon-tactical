@@ -8,6 +8,7 @@ import { getDbClient } from "./utils/db";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -180,12 +181,10 @@ export const handler: Handler = async (event) => {
     // Profile images for robot backgrounds (pattern, else avatar,
     // else initials on the client). One lookup for all human players.
     const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
-    const humanUsers = humanIds.length
-        ? await db.select().from(schema.users).where(inArray(schema.users.userId, humanIds))
-        : [];
+    const imageCols = await fetchProfileImageColumns(db, humanIds);
     const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
-    await Promise.all(humanUsers.map(async (u) => {
-        imageUrlsByUser.set(u.userId, await profileImageUrls(u));
+    await Promise.all(humanIds.map(async (id) => {
+        imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
     }));
 
     // Convert robot states from JSON string to object

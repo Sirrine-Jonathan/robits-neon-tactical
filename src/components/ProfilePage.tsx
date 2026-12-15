@@ -17,6 +17,7 @@ import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
+import { getLocalPresetPattern } from "../profile/presetStorage";
 
 interface PlayerRanking {
   username: string;
@@ -104,11 +105,27 @@ const ProfilePage: React.FC = () => {
         setJoinedAt(statsData.joinedAt);
         setProfileUsername(statsData.username || targetUsername);
         setNextUsernameChangeAt(statsData.nextUsernameChangeAt || null);
+        const localPreset = isOwnProfile
+          ? getLocalPresetPattern(statsData.username || targetUsername)
+          : null;
         setProfileImages({
           avatarUrl: statsData.avatarUrl ?? null,
           patternUrl: statsData.patternUrl ?? null,
-          patternPreset: statsData.patternPreset ?? null,
+          // Device-local preset applies until the DB column exists;
+          // once it does, a server value wins and a local-only pick
+          // is synced up below.
+          patternPreset: statsData.patternPreset ?? localPreset,
         });
+        if (
+          isOwnProfile && localPreset && !statsData.patternPreset &&
+          !statsData.patternUrl && statsData.profileImageColumnsAvailable
+        ) {
+          fetch(`${API_BASE_URL}/upload-profile-image`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ kind: "pattern", presetId: localPreset }),
+          }).catch(() => { /* re-syncs on a later visit */ });
+        }
       } catch (err) {
         console.error(err);
       } finally {

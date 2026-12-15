@@ -113,3 +113,23 @@ describe("resolveRobotBackground fallback chain", () => {
     expect(robotBackgroundStyle({ avatarUrl: "https://x/a" })?.backgroundSize).toBe("cover");
   });
 });
+
+import {
+  getLocalPresetPattern,
+  setLocalPresetPattern,
+} from "./presetStorage";
+
+describe("device-local preset storage", () => {
+  it("round-trips per username and rejects unknown ids", () => {
+    localStorage.clear();
+    expect(getLocalPresetPattern("Enirrisky")).toBeNull();
+    setLocalPresetPattern("Enirrisky", "hazard-stripes");
+    expect(getLocalPresetPattern("enirrisky")).toBe("hazard-stripes");
+    expect(getLocalPresetPattern("SomeoneElse")).toBeNull();
+    setLocalPresetPattern("Enirrisky", "not-a-preset");
+    expect(getLocalPresetPattern("Enirrisky")).toBeNull();
+    setLocalPresetPattern("Enirrisky", "grid");
+    setLocalPresetPattern("Enirrisky", null);
+    expect(getLocalPresetPattern("Enirrisky")).toBeNull();
+  });
+});

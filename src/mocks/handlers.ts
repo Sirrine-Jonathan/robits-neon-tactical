@@ -48,6 +48,8 @@ export interface MockApiState {
   uploadProfileImageError: string | null;
   /** Preset pattern on the mocked player's robot, or null. */
   playerPatternPreset: string | null;
+  /** False simulates pre-migration DB (no profile-image columns). */
+  profileImageDbAvailable: boolean;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -76,6 +78,7 @@ export const createMockState = (
   patternPreset: null,
   uploadProfileImageError: null,
   playerPatternPreset: null,
+  profileImageDbAvailable: true,
   calls: [],
   ...overrides,
 });
@@ -277,9 +280,10 @@ export function createHandlers(state: MockApiState) {
         nextUsernameChangeAt: state.nextUsernameChangeAt,
         stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
         gameHistory: [],
-        avatarUrl: state.avatarUrl,
-        patternUrl: state.patternUrl,
-        patternPreset: state.patternPreset,
+        avatarUrl: state.profileImageDbAvailable ? state.avatarUrl : null,
+        patternUrl: state.profileImageDbAvailable ? state.patternUrl : null,
+        patternPreset: state.profileImageDbAvailable ? state.patternPreset : null,
+        profileImageColumnsAvailable: state.profileImageDbAvailable,
       });
     }),
 
@@ -295,6 +299,19 @@ export function createHandlers(state: MockApiState) {
       // 1x1 transparent PNG stand-in for the presigned S3 URL.
       const mockUrl =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+      if (!state.profileImageDbAvailable && !(body?.kind === "pattern" && (body?.presetId || body?.clear))) {
+        return HttpResponse.json(
+          { message: "Image uploads are not enabled yet. Preset patterns still work and are saved on this device." },
+          { status: 503 }
+        );
+      }
+      if (!state.profileImageDbAvailable) {
+        // Pre-migration: preset/clear succeed as device-local only.
+        return HttpResponse.json({
+          kind: body?.kind, avatarUrl: null, patternUrl: null,
+          patternPreset: body?.presetId ?? null, stored: "device",
+        });
+      }
       if (body?.clear) {
         if (body.kind === "avatar") state.avatarUrl = null;
         else { state.patternUrl = null; state.patternPreset = null; }
@@ -312,6 +329,7 @@ export function createHandlers(state: MockApiState) {
         avatarUrl: state.avatarUrl,
         patternUrl: state.patternUrl,
         patternPreset: state.patternPreset,
+        stored: "database",
       });
     }),
 

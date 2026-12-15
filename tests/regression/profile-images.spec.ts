@@ -120,3 +120,37 @@ test.describe("profile images and robot patterns", () => {
     expect(style).toContain("data:image/svg+xml");
   });
 });
+
+test.describe("preset patterns before migration", () => {
+  test("preset saves on device with no DB columns, persists reload, skins robot", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "active",
+      profileImageDbAvailable: false,
+    });
+    await mockApi(page, state);
+    await page.goto("/profile");
+    const hazard = page.getByRole("radio", { name: "Hazard stripes" });
+    await expect(hazard).toBeAttached({ timeout: 15000 });
+    await page.getByText("Hazard stripes", { exact: true }).click();
+    await expect(hazard).toBeChecked();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Saved on this device" })
+    ).toBeVisible({ timeout: 15000 });
+    // Nothing was stored server-side.
+    expect(state.patternPreset).toBeNull();
+    const stored = await page.evaluate(() =>
+      localStorage.getItem("robits_pattern_preset:mockrobot")
+    );
+    expect(stored).toBe("hazard-stripes");
+
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "Hazard stripes" }))
+      .toBeChecked({ timeout: 15000 });
+
+    await page.goto("/game/42");
+    const robot = page.getByTestId("robot-p1");
+    await expect(robot).toBeVisible({ timeout: 15000 });
+    const style = await robot.locator("div").first().getAttribute("style");
+    expect(style).toContain("data:image/svg+xml");
+  });
+});
