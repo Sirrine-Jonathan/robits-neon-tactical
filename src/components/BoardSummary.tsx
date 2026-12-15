@@ -1,0 +1,51 @@
+import React from "react";
+
+const DIRS = ["North", "East", "South", "West"];
+const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
+
+/**
+ * Full board state as structured text, so a screen-reader player can
+ * perceive everything sighted players see: robots, facing, coins,
+ * hazards, walls, scores. Visible to everyone (useful on small
+ * screens too), not hidden from sighted users.
+ */
+export default function BoardSummary({ battle }: { battle: any }) {
+  const robots = [battle.playerRobot, ...(battle.enemies ?? [])].filter(Boolean);
+  return (
+    <details className="bg-slate-900 border border-slate-800 rounded-lg p-3">
+      <summary className="cursor-pointer text-xs font-black text-cyan-400 uppercase tracking-widest">
+        Board summary (text)
+      </summary>
+      <div className="mt-2 space-y-2 text-sm text-slate-300">
+        <p>
+          {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
+          First to {battle.coinsToWin} coins wins.
+        </p>
+        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>
+        <ul className="space-y-1">
+          {robots.map((r: any) => (
+            <li key={r.id}>
+              {r.id === battle.playerRobot.id ? "Your robit" : r.name}: {at(r.position)},
+              facing {DIRS[r.facing]}, {r.coins} coins.
+            </li>
+          ))}
+        </ul>
+        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Coins</h3>
+        <p>{(battle.coins ?? []).length
+          ? (battle.coins ?? []).map((c: any) => at(c)).join("; ") + "."
+          : "No coins on the board."}</p>
+        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
+        <p>{(battle.hazards ?? []).length
+          ? (battle.hazards ?? []).map((h: any) =>
+              `${String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
+          : "No hazards."}</p>
+        {battle.walls?.length > 0 && (
+          <>
+            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Walls</h3>
+            <p>{battle.walls.map((w: any) => at(w)).join("; ")}.</p>
+          </>
+        )}
+      </div>
+    </details>
+  );
+}

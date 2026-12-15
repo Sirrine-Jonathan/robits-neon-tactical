@@ -254,3 +254,28 @@ export const isTokenExpired = (token: string | null): boolean => {
 
 // Re-export this for other services to use authenticated fetch
 export const authenticatedFetch = fetchWithJson;
+/**
+ * Password reset via Neon Auth (Better Auth). The reset email is
+ * sent by Neon Auth server-side; it requires email/password auth
+ * with password reset enabled in the Neon console and this app's
+ * /reset-password URL allow-listed as a redirect. Responses are
+ * deliberately generic so the UI cannot leak whether an account
+ * exists.
+ */
+export const requestPasswordReset = async (email: string) => {
+  try {
+    await client.requestPasswordReset({
+      email,
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+  } catch {
+    // Swallow: same outward result whether or not the email exists.
+  }
+};
+
+export const resetPasswordWithToken = async (token: string, newPassword: string) => {
+  const { error } = await client.resetPassword({ newPassword, token });
+  if (error) {
+    throw new Error("This reset link is invalid or has expired. Request a new one.");
+  }
+};

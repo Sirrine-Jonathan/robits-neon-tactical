@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { turnDeadlineAt } from "./utils/turnDeadline";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -55,7 +56,7 @@ export const handler: Handler = async (event) => {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
     await db.update(schema.games)
-      .set({ status: 'cancelled' })
+      .set({ status: 'cancelled', updatedAt: new Date() })
       .where(and(
         eq(schema.games.status, 'waiting'),
         lt(schema.games.createdAt, threeDaysAgo)
@@ -150,10 +151,9 @@ export const handler: Handler = async (event) => {
         inArray(schema.gameMoves.turnNumber, currentTurns)
       )) : [];
 
-    // Turns time out 24h after the last turn executed (see
-    // submit-moves / check-turn-timeouts), so active games have a
-    // real submission deadline: lastTurnAt + 24h.
-    const TURN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+    // Per-game turn deadline (settings.turnDeadlineHours, default
+    // 24h; see utils/turnDeadline). moveRows is filtered per
+    // (gameId, currentTurn) below, so historical rows never count.
     const enrichedGames = gamesWithPlayers.map(game => {
       const lockedPlayerIds = new Set(
         moveRows
@@ -183,7 +183,7 @@ export const handler: Handler = async (event) => {
         players,
         lockedCount: players.filter(p => p.hasLockedMoves).length,
         turnDeadlineAt: game.status === 'active' && game.lastTurnAt
-          ? new Date(new Date(game.lastTurnAt).getTime() + TURN_TIMEOUT_MS).toISOString()
+          ? turnDeadlineAt(game).toISOString()
           : null,
       };
     });

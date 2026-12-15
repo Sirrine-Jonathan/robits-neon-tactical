@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import Modal from './common/Modal';
+import { GAME_DEFAULTS } from '../game/defaults';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -23,16 +24,17 @@ export const HAZARD_OPTIONS = [
 ];
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
-    const [gridSize, setGridSize] = useState<number>(12);
-    const [coinsToWin, setCoinsToWin] = useState<number>(10);
-    const [maxPlayers, setMaxPlayers] = useState<number>(4);
-    const [enabledHazards, setEnabledHazards] = useState<string[]>(HAZARD_OPTIONS.map(h => h.id));
-    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
+    const [gridSize, setGridSize] = useState(GAME_DEFAULTS.gridSize);
+    const [coinsToWin, setCoinsToWin] = useState(GAME_DEFAULTS.coinsToWin);
+    const [maxPlayers, setMaxPlayers] = useState(GAME_DEFAULTS.maxPlayers);
+    const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
+    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">(GAME_DEFAULTS.turnSequencing);
+    const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing, turnDeadlineHours });
         onClose();
     };
 
@@ -137,6 +139,27 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     </select>
                     <span className="block text-[9px] text-slate-500">
                         Magnet sweeps occur after each full robot sequence in full-turn mode, or after each robot command in one-command-at-a-time mode.
+                    </span>
+                </label>
+
+                <label className="block space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Turn Deadline</span>
+                    <select
+                        aria-label="Turn deadline"
+                        value={turnDeadlineHours}
+                        onChange={(e) => setTurnDeadlineHours(parseInt(e.target.value))}
+                        className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
+                    >
+                        <option value={1}>1 hour</option>
+                        <option value={6}>6 hours</option>
+                        <option value={12}>12 hours</option>
+                        <option value={24}>24 hours</option>
+                        <option value={48}>48 hours</option>
+                        <option value={72}>3 days</option>
+                        <option value={168}>7 days</option>
+                    </select>
+                    <span className="block text-[9px] text-slate-500">
+                        Operators who have not locked in by the deadline auto-STAY for that turn. A reminder goes out before expiry.
                     </span>
                 </label>
 

@@ -186,10 +186,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         )}
         <div
-          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1"
-          style={{ color: getColorHex(battle.playerRobot.color) }}
+          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100"
         >
-          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
+          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(battle.playerRobot.color) }}>
             {getRobotSymbol(battle.playerRobot.name)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
@@ -225,10 +224,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             </div>
           )}
           <div
-            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1`}
-            style={{ color: getColorHex(enemy.color) }}
+            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100`}
           >
-            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
+            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(enemy.color) }}>
               {getRobotSymbol(enemy.name)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">

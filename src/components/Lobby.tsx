@@ -6,7 +6,9 @@ import { Play, Plus, RefreshCw, Users } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
+import { GAME_DEFAULTS } from "../game/defaults";
 import CreateGameModal from "./CreateGameModal";
+import FriendsPanel from "./FriendsPanel";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
 
@@ -60,15 +62,16 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED" }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
-      const gridSize = settings?.gridSize || queryParams.get("gridSize");
-      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin");
-      const maxPlayers = settings?.maxPlayers;
-      const enabledHazards = settings?.enabledHazards;
-      const turnSequencing = settings?.turnSequencing;
+      const gridSize = settings?.gridSize || queryParams.get("gridSize") || GAME_DEFAULTS.gridSize;
+      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin") || GAME_DEFAULTS.coinsToWin;
+      const maxPlayers = settings?.maxPlayers || GAME_DEFAULTS.maxPlayers;
+      const enabledHazards = settings?.enabledHazards || [...GAME_DEFAULTS.enabledHazards];
+      const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
+      const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -77,6 +80,7 @@ const Lobby: React.FC = () => {
       if (maxPlayers) params.append("maxPlayers", maxPlayers.toString());
       if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
       if (turnSequencing) params.append("turnSequencing", turnSequencing);
+      if (turnDeadlineHours) params.append("turnDeadlineHours", turnDeadlineHours.toString());
       
       if (params.toString()) {
           url += `?${params.toString()}`;
@@ -111,6 +115,7 @@ const Lobby: React.FC = () => {
       }
 
       const data = await response.json();
+      setIsLoading(false);
       toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);
@@ -173,6 +178,7 @@ const Lobby: React.FC = () => {
             onClick={() => fetchGames()}
             className="p-2 bg-slate-800 rounded hover:bg-slate-700 text-cyan-400 transition-colors"
             title="Refresh List"
+            aria-label="Refresh game list"
           >
             <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
           </button>
@@ -191,7 +197,8 @@ const Lobby: React.FC = () => {
             onClick={() => setIsCreateModalOpen(true)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setIsCreateModalOpen(true)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}
+            aria-label="Initialize Match"
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
@@ -200,6 +207,8 @@ const Lobby: React.FC = () => {
               Initialize Match
             </span>
           </div>
+
+          <div className="md:col-start-1"><FriendsPanel /></div>
 
           {/* Game List Column */}
           <div className="md:col-span-2 space-y-8">
