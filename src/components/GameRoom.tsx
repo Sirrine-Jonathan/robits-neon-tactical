@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
 import NotificationDropdown from './NotificationDropdown';
+import ProfileLink from './ProfileLink';
+import CopyShareLinkButton from './CopyShareLinkButton';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 
 const GameRoom: React.FC = () => {
@@ -25,7 +27,6 @@ const GameRoom: React.FC = () => {
   const [hasLockedMoves, setHasLockedMoves] = useState(false);
   const [lockedMoves, setLockedMoves] = useState<any[] | null>(null);
   const [playerLockStatus, setPlayerLockStatus] = useState<any[]>([]);
-  const [enteredArenaEarly, setEnteredArenaEarly] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
@@ -231,7 +232,14 @@ const GameRoom: React.FC = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
       setRematch((prev: any) => prev ? { ...prev, optIns: data.optIns } : prev);
-      toast.success("You are in for the rematch.");
+      if (data.started) {
+        toast.success("Everyone is in. Battle started!");
+        prevStatusRef.current = 'active';
+        setGameStatus('active');
+        fetchGameState();
+      } else {
+        toast.success("You are in for the rematch. Waiting for the other operators.");
+      }
     } catch (e: any) { toast.error(e.message); }
   };
 
@@ -251,7 +259,6 @@ const GameRoom: React.FC = () => {
           throw new Error(errData.message || "Failed to start game");
       }
       toast.success("Battle started!");
-      setEnteredArenaEarly(true);
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
@@ -434,7 +441,7 @@ const GameRoom: React.FC = () => {
       );
   }
 
-  if (gameStatus === 'waiting' && !enteredArenaEarly) {
+  if (gameStatus === 'waiting') {
     const isHost = gameState?.playerRobot.role === 'PLAYER_1';
     const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
 
@@ -446,16 +453,8 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
-            <button
-              onClick={async () => {
-                const url = `${window.location.origin}/game/${publicId || gameId}`;
-                try { await navigator.clipboard.writeText(url); toast.success("Share link copied."); }
-                catch { toast.info(url); }
-              }}
-              className="mt-2 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 px-3 py-2 rounded border border-slate-600 font-bold uppercase tracking-wider"
-            >
-              Copy share link
-            </button>
+            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : "The board opens once the host initializes the battle."}</p>
+            <div className="mt-2"><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
           </div>
 
           <div className="space-y-4">
@@ -463,7 +462,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <span className="font-bold">{p.name}</span>
+                <ProfileLink username={p.name} className="font-bold" />
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -485,7 +484,7 @@ const GameRoom: React.FC = () => {
             ))}
           </div>
 
-          {rematch && user && !rematch.optIns?.includes(user.userId) && (
+          {rematch && !rematch.optIns?.includes(gameState?.playerRobot?.userId || user?.userId) && (
             <button onClick={handleRematchOptIn} className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
               Opt in to rematch
             </button>
@@ -529,20 +528,6 @@ const GameRoom: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-3">
-            <button
-              onClick={() => {
-                setEnteredArenaEarly(true);
-                pushToDataLayer({
-                  event: 'tactical_interface_entered',
-                  gameId,
-                  role: gameState?.playerRobot.role
-                });
-              }}
-              className="w-full bg-slate-800 hover:bg-slate-700 text-cyan-400 font-bold py-3 rounded border border-slate-700 transition-all uppercase tracking-widest text-xs"
-            >
-              Enter Tactical Interface
-            </button>
-
             {isHost ? (
               <>
                 <button
@@ -569,7 +554,7 @@ const GameRoom: React.FC = () => {
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
-                Waiting for host to initialize...
+                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : "Waiting for host to initialize..."}
               </div>
             )}
           </div>
@@ -663,6 +648,7 @@ const GameRoom: React.FC = () => {
         lockedMoves={lockedMoves}
         playerLockStatus={playerLockStatus}
         gameName={gameName}
+        shareId={publicId || gameId}
     />
   );
 };

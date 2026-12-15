@@ -35,6 +35,10 @@ export interface MockApiState {
   recentOpponents: any[];
   /** Rematch info returned by get-game-state, or null. */
   rematch: any;
+  /** Error message submit-moves returns, or null for success. */
+  submitMovesError: string | null;
+  /** Make the mocked player the host (PLAYER_1). */
+  playerIsHost: boolean;
   spectator: any;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
@@ -56,6 +60,8 @@ export const createMockState = (
   friends: [],
   recentOpponents: [],
   rematch: null,
+  submitMovesError: null,
+  playerIsHost: false,
   spectator: null,
   calls: [],
   ...overrides,
@@ -87,9 +93,9 @@ const battleState = (state: MockApiState) => ({
   coins: [],
   hazards: [],
   turnCount: 1,
-  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1, "mock-user"),
+  playerRobot: robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user"),
   enemies: state.enemyNames.map((name, i) =>
-    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
+    robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
   ),
 });
 
@@ -209,6 +215,15 @@ export function createHandlers(state: MockApiState) {
 
     http.post(`${FN}/submit-moves`, () => {
       track("submit-moves");
+      if (state.submitMovesError) {
+        return HttpResponse.json({ message: state.submitMovesError }, { status: 409 });
+      }
+      if (state.gameStatus !== "active") {
+        return HttpResponse.json(
+          { message: "The battle has not started yet. Programs can be locked once it starts." },
+          { status: 409 }
+        );
+      }
       return HttpResponse.json({ success: true, turnExecuted: false });
     }),
 
@@ -278,10 +293,17 @@ export function createHandlers(state: MockApiState) {
 
     http.post(`${FN}/rematch-opt-in`, () => {
       track("rematch-opt-in");
+      let started = state.gameStatus === "active";
       if (state.rematch) {
-        state.rematch = { ...state.rematch, optIns: [...(state.rematch.optIns || []), "mock-user"] };
+        const optIns = [...new Set([...(state.rematch.optIns || []), "mock-user"])];
+        state.rematch = { ...state.rematch, optIns };
+        const everyone = state.rematch.playerUserIds || [];
+        if (!started && everyone.length >= 2 && everyone.every((id: string) => optIns.includes(id))) {
+          state.gameStatus = "active";
+          started = true;
+        }
       }
-      return HttpResponse.json({ optedIn: true, optIns: state.rematch?.optIns || [] });
+      return HttpResponse.json({ optedIn: true, started, optIns: state.rematch?.optIns || [] });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

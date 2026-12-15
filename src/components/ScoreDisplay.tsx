@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
+import ProfileLink from "./ProfileLink";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -17,6 +18,7 @@ interface ScoreDisplayProps {
   programmedMoves?: Record<string, Command[]>;
   currentCommandIndex?: number;
   completedPlayerIds?: string[];
+  linkProfiles?: boolean;
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
@@ -26,6 +28,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   programmedMoves,
   currentCommandIndex = -1,
   completedPlayerIds = [],
+  linkProfiles = false,
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
@@ -192,7 +195,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             {getRobotSymbol(battle.playerRobot.name)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
-            {battle.playerRobot.name}
+            {linkProfiles ? <ProfileLink username={battle.playerRobot.name} /> : battle.playerRobot.name}
           </span>
         </div>
         <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
@@ -230,7 +233,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
               {getRobotSymbol(enemy.name)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
-              {enemy.name}
+              {linkProfiles ? <ProfileLink username={enemy.name} /> : enemy.name}
             </span>
           </div>
           <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">

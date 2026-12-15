@@ -193,7 +193,7 @@ test.describe("active signals detail", () => {
 });
 
 test.describe("lock program and grid stability", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   test("submit button says LOCK PROGRAM and grid size is constant into playback", async ({ page }) => {
     const state = makeState();
@@ -212,9 +212,39 @@ test.describe("lock program and grid stability", () => {
     expect(headerBox!.height).toBeLessThan(48);
     // Secondary playback controls hide behind the header menu button.
     await expect(page.getByRole("button", { name: "Skip playback" })).toBeHidden();
-    await page.getByRole("button", { name: "Playback controls" }).click();
+    const menuButton = page.getByRole("button", { name: "Playback controls" });
+    await menuButton.tap();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByLabel("Auto-skip playback")).toBeVisible();
-    await page.getByRole("button", { name: "Playback controls" }).click();
+    // Menu must paint above the board, not behind it (regression:
+    // board container painted over the dropdown, hamburger looked dead).
+    const menuIsTopmost = await page.evaluate(() => {
+      const menu = document.getElementById("arena-secondary-controls");
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      const el = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!el && menu.contains(el);
+    });
+    expect(menuIsTopmost).toBe(true);
+    const autoSkip = page.getByLabel("Auto-skip playback");
+    const wasChecked = await autoSkip.isChecked();
+    await page.getByText("Auto-Skip", { exact: true }).tap();
+    await expect(autoSkip).toBeChecked({ checked: !wasChecked });
+    await page.keyboard.press("Escape");
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByLabel("Auto-skip playback")).toBeHidden();
+    await expect(menuButton).toBeFocused();
+    await menuButton.tap();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    await page.touchscreen.tap(20, 400);
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    // Turn auto-skip back off so playback is observable after locking.
+    if (await autoSkip.isChecked()) {
+      await menuButton.tap();
+      await page.getByText("Auto-Skip", { exact: true }).tap();
+      await expect(autoSkip).not.toBeChecked();
+      await page.keyboard.press("Escape");
+    }
 
     // Programming panel starts collapsed to a summary bar on mobile;
     // expanding overlays the board without resizing the grid.
@@ -304,7 +334,31 @@ test.describe("friends + rematch", () => {
     expect(state.calls).toContain("friends-add");
   });
 
-  test("rematch lobby shows opt-in status and opt-in works", async ({ page }) => {
+  test("pre-opt-in rematch shows waiting page only, no board or programming", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "waiting",
+      enemyNames: ["HostBot", "GuestBot"],
+      rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user", "guest-user"] },
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("OPTED IN", { exact: true })).toBeVisible();
+    await expect(page.getByText("NOT IN YET", { exact: true })).toHaveCount(2);
+    // No board, no programming, no way into the arena before opt-in.
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Enter Tactical Interface/i })).toHaveCount(0);
+    await expect(page.getByText(/Programming phase/)).toHaveCount(0);
+    // Opting in while a third operator is still out stays in the lobby.
+    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await expect(page.getByText("OPTED IN", { exact: true })).toHaveCount(2, { timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    expect(state.calls).toContain("rematch-opt-in");
+    expect(state.calls).not.toContain("submit-moves");
+  });
+
+  test("rematch auto-starts when the last operator opts in", async ({ page }) => {
     const state = makeState({
       gameStatus: "waiting",
       rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user"] },
@@ -312,11 +366,44 @@ test.describe("friends + rematch", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
     await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("OPTED IN")).toBeVisible();
-    await expect(page.getByText("NOT IN YET")).toBeVisible();
     await page.getByRole("button", { name: "Opt in to rematch" }).click();
-    await expect(page.getByText("OPTED IN")).toHaveCount(2, { timeout: 15000 });
+    // Board opens without the host pressing start.
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toHaveCount(0);
     expect(state.calls).toContain("rematch-opt-in");
+    expect(state.calls).not.toContain("start-game");
+  });
+
+  test("host can start a waiting game from the match room", async ({ page }) => {
+    const state = makeState({ gameStatus: "waiting", playerIsHost: true });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    await page.getByRole("button", { name: "INITIALIZE BATTLE" }).click();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("start-game");
+  });
+
+  test("failed lock keeps the queued program and explains why", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "active",
+      submitMovesError: "Opt in to the rematch before locking a program.",
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "MOVE", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
+    await expect(page.getByRole("alert")).toContainText("Opt in to the rematch", { timeout: 15000 });
+    // Queue preserved, still programming.
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
+    // Clearing the failure lets the same queue lock.
+    state.submitMovesError = null;
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
+    await expect(page.getByText("Program locked in.")).toBeVisible({ timeout: 15000 });
   });
 });
 
@@ -380,7 +467,7 @@ test.describe("blind playability", () => {
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/PROGRAM LOCKED|LOCKING/).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/PROGRAM LOCKED|LOCKING/).filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("submit-moves");
   });
 });
@@ -409,5 +496,35 @@ test.describe("forgot password", () => {
     await page.getByLabel("Confirm new password").fill("different1");
     await page.getByRole("button", { name: "Reset password" }).click();
     await expect(page.getByRole("alert")).toContainText("Passwords do not match");
+  });
+});
+
+test.describe("profile links and copy link", () => {
+  test("friends and recent opponents link to profiles; add friend stays separate", async ({ page }) => {
+    const state = makeState({
+      friends: [{ userId: "u1", username: "Enirrisky" }],
+      recentOpponents: [{ userId: "u2", username: "Douglas Botworks" }],
+    } as any);
+    await mockApi(page, state);
+    await page.goto("/lobby");
+    const friend = page.getByRole("link", { name: "View Enirrisky's profile" });
+    await expect(friend).toBeVisible({ timeout: 15000 });
+    await expect(friend).toHaveAttribute("href", "/profile/Enirrisky");
+    const recent = page.getByRole("link", { name: "View Douglas Botworks's profile" });
+    await expect(recent).toHaveAttribute("href", "/profile/Douglas%20Botworks");
+    await expect(page.getByRole("button", { name: "Add Douglas Botworks as friend" })).toBeVisible();
+  });
+
+  test("active game page shows Copy Link and player profile links", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const state = makeState({ gameStatus: "active" });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    const copy = page.getByRole("button", { name: "Copy Link" });
+    await expect(copy).toBeVisible({ timeout: 15000 });
+    await copy.click();
+    await expect(page.getByRole("status").filter({ hasText: "Link copied" }).first()).toBeAttached();
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toMatch(/\/game\/.+/);
   });
 });

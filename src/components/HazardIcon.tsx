@@ -11,37 +11,44 @@ import {
   Shuffle,
   Magnet,
 } from "lucide-react";
-import { Hazard, Direction, Position } from "../../types";
+import { Hazard, Direction, Position } from "../types";
 
 interface HazardIconProps {
-  type: Hazard["type"];
+  type?: Hazard["type"];
+  hazard?: Hazard;
   dir?: Direction;
-  extra?: any;
+  /** @deprecated Pass the full hazard via `hazard` instead. Kept for existing callers/tests. */
+  extra?: Partial<Hazard>;
   turnCount?: number;
   hasCoin?: boolean;
   isOccupied?: boolean;
   pos?: Position;
+  size?: string | number;
 }
 
-export const HazardIcon: React.FC<HazardIconProps> = ({
+const HazardIcon: React.FC<HazardIconProps> = ({
   type,
+  hazard,
   dir,
   extra,
   turnCount,
   hasCoin,
   isOccupied,
   pos,
+  size = "60%",
 }) => {
-  const size = "60%";
+  const effectiveType = hazard?.type ?? type;
+  const effectiveDir = hazard?.dir ?? dir;
+  const details = hazard ?? extra;
   const stableRandom = pos ? ((pos.x * 7 + pos.y * 13) % 40) / 10 : 0; // Stable 0-4s delay based on coordinates
 
-  switch (type) {
+  switch (effectiveType) {
     case "CONVEYOR":
       return (
         <div
           className="w-full h-full overflow-hidden flex items-center justify-center text-emerald-400"
           style={{
-            transform: `rotate(${dir! * 90}deg)`,
+            transform: `rotate(${effectiveDir! * 90}deg)`,
           }}
         >
           <div
@@ -61,15 +68,15 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
         </div>
       );
     case "COIN_SPAWNER":
-      const interval = extra?.interval;
-      const nextSpawnTurn = extra?.nextSpawnTurn;
-      const waitingForClear = extra?.waitingForClear;
+      const interval = details?.interval;
+      const nextSpawnTurn = details?.nextSpawnTurn;
+      const waitingForClear = details?.waitingForClear;
 
       const scheduledTurn =
         nextSpawnTurn !== undefined && turnCount !== undefined
           ? nextSpawnTurn
           : interval && turnCount !== undefined
-              ? turnCount + 1 + (extra?.spawnOffset || 0)
+              ? turnCount + 1 + (details?.spawnOffset || 0)
               : undefined;
       const turnsUntilSpawn =
         scheduledTurn !== undefined && turnCount !== undefined
@@ -116,7 +123,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
       );
     case "ROTATOR":
     case "ROTATOR_CW":
-      if (type === "ROTATOR" && extra?.clockwise === false)
+      if (effectiveType === "ROTATOR" && details?.clockwise === false)
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       return <RefreshCw size={size} className="text-fuchsia-500" />;
     case "ROTATOR_CCW":
@@ -144,7 +151,7 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
         <MoveRight
           size={size}
           className="text-rose-500"
-          style={{ transform: `rotate(${dir! * 90 - 90}deg)` }}
+          style={{ transform: `rotate(${effectiveDir! * 90 - 90}deg)` }}
         />
       );
     case "WARP":
@@ -161,3 +168,5 @@ export const HazardIcon: React.FC<HazardIconProps> = ({
       return null;
   }
 };
+
+export default HazardIcon;

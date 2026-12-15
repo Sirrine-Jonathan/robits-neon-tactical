@@ -2,7 +2,7 @@ import React from "react";
 import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
-import { HazardIcon } from "./HazardIcon";
+import HazardIcon from "../HazardIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
 
 interface BoardTileProps {
@@ -76,8 +76,8 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             >
               <HazardIcon
                 type={h.type}
+                hazard={h}
                 dir={h.dir}
-                extra={{ ...h }}
                 turnCount={turnCount}
                 hasCoin={isCoin}
                 isOccupied={isPlayer || !!enemyRobot}
