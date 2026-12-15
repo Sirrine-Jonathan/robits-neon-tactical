@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN } from "../../game/utils";
 import { BoardTile } from "./BoardTile";
@@ -198,10 +198,31 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <button
                   onClick={() => utils.resetTransform()}
-                  aria-label="Reset"
+                  aria-label="Show whole board"
+                  title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <Maximize size={16} />
+                </button>
+                <button
+                  onClick={() => {
+                    // Center my robit, keeping the current zoom
+                    // (the Maximize button above shows the whole board).
+                    const pos = battle.playerRobot.position;
+                    const tile = document.querySelector<HTMLElement>(
+                      `[data-testid="tile-${pos.x}-${pos.y}"]`
+                    );
+                    const currentScale =
+                      (utils as any).instance?.transformState?.scale ??
+                      (utils as any).state?.scale;
+                    if (tile) utils.zoomToElement(tile, currentScale, 300);
+                    else utils.centerView(currentScale, 300);
+                  }}
+                  aria-label="Center on my player"
+                  title="Center on my player"
+                  className="p-2 hover:bg-slate-700 rounded text-cyan-400"
+                >
+                  <LocateFixed size={16} />
                 </button>
                 <button
                   onClick={() => {
