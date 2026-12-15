@@ -184,9 +184,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   };
 
   return (
-    <div className="flex flex-wrap justify-center gap-0.5 md:gap-1 flex-shrink-0">
+    <div className="flex w-full items-end justify-between gap-0.5 md:gap-1 flex-shrink-0">
       <div
-        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
+        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
           battle.playerRobot.id === activePlayerId ? "animate-pulse" : ""
         }`}
         style={{
@@ -212,7 +212,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100"
         >
           {robotMark(battle.playerRobot)}
-          <span className="truncate inline-block max-w-[40px] md:max-w-none">
+          <span className="truncate inline-block max-w-full align-bottom">
             {linkProfiles ? <ProfileLink username={battle.playerRobot.name} /> : battle.playerRobot.name}
           </span>
         </div>
@@ -224,7 +224,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {battle.enemies.map((enemy) => (
         <div
           key={enemy.id}
-          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
+          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
             enemy.id === activePlayerId ? "animate-pulse" : ""
           }`}
           style={{
@@ -248,7 +248,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100`}
           >
             {robotMark(enemy)}
-            <span className="truncate inline-block max-w-[40px] md:max-w-none">
+            <span className="truncate inline-block max-w-full align-bottom">
               {linkProfiles ? <ProfileLink username={enemy.name} /> : enemy.name}
             </span>
           </div>
