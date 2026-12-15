@@ -25,6 +25,7 @@ interface GameBoardProps {
   isMultiplayer?: boolean;
   gameName?: string | null;
   onReset?: () => void;
+  botSpeech?: { robotId: string; name: string; text: string } | null;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -47,6 +48,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   isMultiplayer,
   gameName,
   onReset,
+  botSpeech,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Roving tabindex: one tab stop for the whole board, arrow keys
@@ -159,6 +161,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                           isPlayer={isPlayer}
                           playerRobot={battle.playerRobot}
                           enemyRobot={enemyRobot}
+                          speechText={botSpeech && enemyRobot && botSpeech.robotId===enemyRobot.id ? botSpeech.text : undefined}
                           isWall={isWall}
                           isCoin={isCoin}
                           hazardsOnTile={hazardsOnTile}
