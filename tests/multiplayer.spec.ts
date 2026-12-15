@@ -143,8 +143,7 @@ test.describe("Multiplayer Game Flow", () => {
             await cleanupUser(guestPage, "Guest");
         });
     } finally {
-        await hostContext.close();
-        await guestContext.close();
+        await Promise.allSettled([hostContext.close(), guestContext.close()]);
     }
   });
 
@@ -165,15 +164,13 @@ test.describe("Multiplayer Game Flow", () => {
 
     try {
         // Register Both
-        for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]]) {
+        for (const [page, user] of [[hostPage, hostUsername], [guestPage, guestUsername]] as const) {
             await page.goto("/register");
             await page.getByLabel("Username").fill(user as string);
             await page.getByLabel("Email Address").fill(generateTestEmail(user as string));
             await page.getByLabel("Password").fill(password);
             await page.getByRole("button", { name: "Sign Up" }).click();
             await expect(page).toHaveURL(/.*lobby/, { timeout: 20000 });
-            // Significant delay to allow auth state to stabilize and avoid WAF/Rate limits
-            await page.waitForTimeout(5000);
         }
 
         let gameId = "";
@@ -269,8 +266,7 @@ test.describe("Multiplayer Game Flow", () => {
             }
         });
     } finally {
-        await hostContext.close();
-        await guestContext.close();
+        await Promise.allSettled([hostContext.close(), guestContext.close()]);
     }
   });
 });

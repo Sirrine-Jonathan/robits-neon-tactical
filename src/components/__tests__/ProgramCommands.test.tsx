@@ -19,6 +19,8 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
+      lockedMoves: null,
+      playerLockStatus: [],
     };
     render(<ProgramCommands {...props} />);
     expect(screen.queryByText(/preview/i)).toBeNull();
@@ -40,6 +42,8 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
+      lockedMoves: null,
+      playerLockStatus: [],
     };
     const { rerender } = render(<ProgramCommands {...props} />);
 
