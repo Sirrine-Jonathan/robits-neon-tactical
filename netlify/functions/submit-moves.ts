@@ -71,8 +71,12 @@ export const handler: Handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ message: "Game does not exist." }) };
     }
 
-    if (game.status !== 'active' && !(game.status === 'waiting' && turnNumber === 1)) {
-      return { statusCode: 400, body: JSON.stringify({ message: `Game is not active.` }) };
+    if (game.status !== 'active') {
+      const settings = JSON.parse(game.settings || "{}");
+      const message = settings.rematchOf && !(settings.rematchOptIns || []).includes(userId)
+        ? "Opt in to the rematch before locking a program. The board opens once the rematch starts."
+        : "The battle has not started yet. Programs can be locked once it starts.";
+      return { statusCode: 409, body: JSON.stringify({ message }) };
     }
 
     if (game.currentTurn !== turnNumber) {

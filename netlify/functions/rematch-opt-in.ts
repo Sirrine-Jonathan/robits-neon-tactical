@@ -4,7 +4,14 @@ import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 
-/** Opt in to a rematch lobby you were invited to. */
+/**
+ * Opt in to a rematch lobby you were invited to. When every human
+ * player from the original game has opted in, the rematch starts
+ * automatically (idempotent: the waiting -> active transition is a
+ * single conditional UPDATE, so concurrent final opt-ins start it
+ * exactly once). The host can still start earlier with >= 2 opted
+ * in via start-game, which removes anyone not in.
+ */
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { message: "Method Not Allowed" });
   const userId = await requireAuth(event);
@@ -15,7 +22,8 @@ export const handler: Handler = async (event) => {
     const game = (await db.select().from(schema.games)
       .where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (!game) return json(404, { message: "Game not found." });
-    if (game.status !== "waiting") return json(400, { message: "This rematch already started." });
+    if (game.status === "active") return json(200, { optedIn: true, started: true, optIns: JSON.parse(game.settings || "{}").rematchOptIns || [] });
+    if (game.status !== "waiting") return json(400, { message: "This rematch is no longer waiting." });
     const settings = JSON.parse(game.settings || "{}");
     if (!settings.rematchOf) return json(400, { message: "Not a rematch lobby." });
     const player = (await db.select().from(schema.gamePlayers).where(and(
@@ -36,8 +44,33 @@ export const handler: Handler = async (event) => {
       )::text WHERE game_id = ${gameId}`);
     const updated = (await db.select().from(schema.games)
       .where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    const optIns = JSON.parse(updated.settings || "{}").rematchOptIns || [];
-    return json(200, { optedIn: true, optIns });
+    const optIns: string[] = JSON.parse(updated.settings || "{}").rematchOptIns || [];
+
+    // Auto-start when everyone is in.
+    const players = await db.select().from(schema.gamePlayers)
+      .where(eq(schema.gamePlayers.gameId, gameId));
+    const humans = players.filter((pl) => pl.userId);
+    let started = updated.status === "active";
+    if (!started && humans.length >= 2 && humans.every((pl) => optIns.includes(pl.userId!))) {
+      const transitioned = await db.update(schema.games)
+        .set({ status: "active", lastTurnAt: new Date() })
+        .where(and(eq(schema.games.gameId, gameId), eq(schema.games.status, "waiting")))
+        .returning({ gameId: schema.games.gameId });
+      if (transitioned.length > 0) {
+        started = true;
+        await db.insert(schema.notifications).values(humans.map((pl) => ({
+          userId: pl.userId!,
+          type: "game_start",
+          title: "Mission Initialized",
+          message: `Game #${gameId} has started! Deploy your logic.`,
+          payload: JSON.stringify({ gameId }),
+        })));
+      } else {
+        // Another opt-in won the race and already started it.
+        started = true;
+      }
+    }
+    return json(200, { optedIn: true, started, optIns });
   } catch (error: any) {
     console.error("Rematch opt-in error:", error);
     return json(500, { message: "Internal Server Error" });

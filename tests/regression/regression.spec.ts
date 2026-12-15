@@ -304,7 +304,31 @@ test.describe("friends + rematch", () => {
     expect(state.calls).toContain("friends-add");
   });
 
-  test("rematch lobby shows opt-in status and opt-in works", async ({ page }) => {
+  test("pre-opt-in rematch shows waiting page only, no board or programming", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "waiting",
+      enemyNames: ["HostBot", "GuestBot"],
+      rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user", "guest-user"] },
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("OPTED IN")).toBeVisible();
+    await expect(page.getByText("NOT IN YET")).toHaveCount(2);
+    // No board, no programming, no way into the arena before opt-in.
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Enter Tactical Interface/i })).toHaveCount(0);
+    await expect(page.getByText(/Programming phase/)).toHaveCount(0);
+    // Opting in while a third operator is still out stays in the lobby.
+    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await expect(page.getByText("OPTED IN")).toHaveCount(2, { timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    expect(state.calls).toContain("rematch-opt-in");
+    expect(state.calls).not.toContain("submit-moves");
+  });
+
+  test("rematch auto-starts when the last operator opts in", async ({ page }) => {
     const state = makeState({
       gameStatus: "waiting",
       rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user"] },
@@ -312,11 +336,44 @@ test.describe("friends + rematch", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
     await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("OPTED IN")).toBeVisible();
-    await expect(page.getByText("NOT IN YET")).toBeVisible();
     await page.getByRole("button", { name: "Opt in to rematch" }).click();
-    await expect(page.getByText("OPTED IN")).toHaveCount(2, { timeout: 15000 });
+    // Board opens without the host pressing start.
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toHaveCount(0);
     expect(state.calls).toContain("rematch-opt-in");
+    expect(state.calls).not.toContain("start-game");
+  });
+
+  test("host can start a waiting game from the match room", async ({ page }) => {
+    const state = makeState({ gameStatus: "waiting", playerIsHost: true });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    await page.getByRole("button", { name: "INITIALIZE BATTLE" }).click();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("start-game");
+  });
+
+  test("failed lock keeps the queued program and explains why", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "active",
+      submitMovesError: "Opt in to the rematch before locking a program.",
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "MOVE", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
+    await expect(page.getByRole("alert")).toContainText("Opt in to the rematch", { timeout: 15000 });
+    // Queue preserved, still programming.
+    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
+    // Clearing the failure lets the same queue lock.
+    state.submitMovesError = null;
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
+    await expect(page.getByText("Program locked in.")).toBeVisible({ timeout: 15000 });
   });
 });
 
