@@ -18,6 +18,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import EmailSettings from "./EmailSettings";
 
 interface PlayerRanking {
   username: string;
@@ -344,6 +345,11 @@ const ProfilePage: React.FC = () => {
               />
             </div>
           )}
+            {isOwnProfile && (
+              <div className="md:col-span-1">
+                <EmailSettings token={token} fallbackEmail={user?.email} />
+              </div>
+            )}
 
           {/* Stats & Details */}
           <div className={`${isOwnProfile ? "md:col-span-3" : "md:col-span-2"} space-y-6`}>

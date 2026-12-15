@@ -279,3 +279,73 @@ export const resetPasswordWithToken = async (token: string, newPassword: string)
     throw new Error("This reset link is invalid or has expired. Request a new one.");
   }
 };
+
+// --- Email address: status, optional verification, change ---
+// Neon Auth (managed Better Auth) owns the address and its verified
+// flag; verification method is OTP. Verification is optional in
+// Robits: unverified accounts keep full access. Some adapter
+// methods are untyped in the beta SDK, hence the casts.
+
+export interface EmailStatus {
+  email: string | null;
+  /** null = could not be determined from the session. */
+  emailVerified: boolean | null;
+}
+
+export const getEmailStatus = async (): Promise<EmailStatus> => {
+  try {
+    const { data } = await (client as any).getSession();
+    const user = data?.user;
+    if (user?.email) {
+      return { email: user.email, emailVerified: user.emailVerified === true };
+    }
+  } catch {
+    // Fall through to JWT display metadata.
+  }
+  const info = getUserInfo();
+  return { email: info?.email ?? null, emailVerified: null };
+};
+
+/** Send (or resend) the 6-digit verification code. */
+export const sendEmailVerificationCode = async (email: string) => {
+  const { error } = await (client as any).emailOtp.sendVerificationOtp({
+    email,
+    type: "email-verification",
+  });
+  if (error) throw new Error(error.message || "Could not send the verification code.");
+};
+
+export const verifyEmailWithCode = async (email: string, otp: string) => {
+  const { error } = await (client as any).emailOtp.verifyEmail({ email, otp });
+  if (error) throw new Error(error.message || "That code did not work. Check it and try again.");
+};
+
+/**
+ * Start an email change. Re-authenticates with the current password
+ * first. Better Auth then emails the new address; the address only
+ * changes once that verification completes, so callers must not
+ * treat a successful request as a completed change.
+ */
+export const changeEmailAddress = async (opts: {
+  currentEmail: string;
+  newEmail: string;
+  password: string;
+}) => {
+  const signIn = await client.signIn.email({
+    email: opts.currentEmail,
+    password: opts.password,
+  });
+  if (signIn.error) {
+    throw new Error("Current password did not match. Email was not changed.");
+  }
+  const { error } = await (client as any).changeEmail({
+    newEmail: opts.newEmail,
+    callbackURL: `${window.location.origin}/profile`,
+  });
+  if (error) {
+    throw new Error(
+      error.message ||
+        "Email change is not available right now. Your address was not changed."
+    );
+  }
+};

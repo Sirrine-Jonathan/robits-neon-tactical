@@ -50,6 +50,9 @@ export interface MockApiState {
   playerPatternPreset: string | null;
   /** False simulates pre-migration DB (no profile-image columns). */
   profileImageDbAvailable: boolean;
+  emailUpdatesEnabled: boolean;
+  /** "device" simulates the pre-migration fallback. */
+  emailSettingsStored: "server" | "device";
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -79,6 +82,8 @@ export const createMockState = (
   uploadProfileImageError: null,
   playerPatternPreset: null,
   profileImageDbAvailable: true,
+  emailUpdatesEnabled: false,
+  emailSettingsStored: "server",
   calls: [],
   ...overrides,
 });
@@ -373,6 +378,26 @@ export function createHandlers(state: MockApiState) {
         }
       }
       return HttpResponse.json({ optedIn: true, started, optIns: state.rematch?.optIns || [] });
+    }),
+
+    http.get(`${FN}/email-settings`, () => {
+      track("email-settings");
+      return HttpResponse.json({
+        emailUpdatesEnabled: state.emailSettingsStored === "server" ? state.emailUpdatesEnabled : false,
+        stored: state.emailSettingsStored,
+      });
+    }),
+
+    http.post(`${FN}/email-settings`, async ({ request }) => {
+      track("email-settings-save");
+      const body: any = await request.json().catch(() => ({}));
+      if (state.emailSettingsStored === "server") {
+        state.emailUpdatesEnabled = body?.emailUpdatesEnabled === true;
+      }
+      return HttpResponse.json({
+        emailUpdatesEnabled: body?.emailUpdatesEnabled === true,
+        stored: state.emailSettingsStored,
+      });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

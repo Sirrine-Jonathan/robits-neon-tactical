@@ -37,10 +37,26 @@ export const handler: Handler = async (event) => {
     const existingUser = await db.select().from(schema.users).where(eq(schema.users.userId, userId)).limit(1);
 
     if (existingUser.length > 0) {
-      // User exists, return profile
+      // Keep the mirrored email in step with Neon Auth after a
+      // completed email change. A unique-email conflict means the
+      // new address belongs to another row; keep the old mirror
+      // rather than failing sign-in.
+      let profile = existingUser[0];
+      if (email && profile.email !== email) {
+        try {
+          const updated = await db.update(schema.users)
+            .set({ email, updatedAt: new Date() })
+            .where(eq(schema.users.userId, userId))
+            .returning();
+          if (updated[0]) profile = updated[0];
+        } catch (e: any) {
+          if (e.code !== "23505") throw e;
+          console.error("Email mirror update skipped (address in use).");
+        }
+      }
       return {
         statusCode: 200,
-        body: JSON.stringify({ user: existingUser[0] }),
+        body: JSON.stringify({ user: profile }),
       };
     }
 
