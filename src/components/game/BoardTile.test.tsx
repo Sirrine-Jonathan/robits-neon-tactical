@@ -12,6 +12,9 @@ describe("BoardTile", () => {
     position: { x: 0, y: 0 },
     facing: Direction.NORTH,
     coins: 0,
+    currentHp: 100,
+    maxHp: 100,
+    skipCommandFlag: false,
     color: "blue",
   };
 

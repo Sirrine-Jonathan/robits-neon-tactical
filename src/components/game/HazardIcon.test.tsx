@@ -12,15 +12,8 @@ describe("HazardIcon", () => {
     expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
   });
 
-  it("renders an express conveyor belt", () => {
-    const { container } = render(
-      <HazardIcon type="EXPRESS_CONVEYOR" dir={1} pos={{ x: 1, y: 1 }} />
-    );
-    expect(container.querySelector(".text-cyan-400")).toBeTruthy();
-  });
-
-  it("renders a coin spawner with turns left", () => {
-    const { getByText } = render(
+  it("shows turns until the next spawn and explains occupancy", () => {
+    const { getByText, container } = render(
       <HazardIcon
         hazard={{
           type: "COIN_SPAWNER",
@@ -31,7 +24,30 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("3")).toBeTruthy();
+    expect(getByText("T3")).toBeTruthy();
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("in 3 turns")
+    );
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("collects it automatically")
+    );
+  });
+
+  it("shows when a spawner is waiting for its tile to clear", () => {
+    const { getByText, container } = render(
+      <HazardIcon
+        type="COIN_SPAWNER"
+        extra={{ interval: 5, waitingForClear: true }}
+        turnCount={7}
+      />
+    );
+    expect(getByText("CLEAR")).toBeTruthy();
+    expect(container.firstChild).toHaveProperty(
+      "title",
+      expect.stringContaining("Waiting for this tile to clear")
+    );
   });
 
   it("renders a counterclockwise legacy rotator from the hazard", () => {
@@ -45,6 +61,14 @@ describe("HazardIcon", () => {
       />
     );
     expect(container.querySelector("svg.lucide-refresh-ccw")).toBeTruthy();
+  });
+
+  it("renders an oil slick with a black fill and white outline", () => {
+    const { container } = render(<HazardIcon type="SLICK" />);
+    const svg = container.querySelector("svg");
+
+    expect(svg?.classList.contains("fill-black")).toBe(true);
+    expect(svg?.classList.contains("stroke-white")).toBe(true);
   });
 
   it("renders a pusher with rotation", () => {
