@@ -189,7 +189,7 @@ const ProfilePage: React.FC = () => {
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
       <Nav />
 
-      <div className="max-w-4xl w-full space-y-8">
+      <div className="max-w-6xl w-full space-y-8">
         <div className="border-b border-slate-800 pb-4 flex justify-between items-end">
           <div>
             <h1 className="text-4xl font-orbitron font-black text-fuchsia-500 uppercase tracking-tighter">
@@ -206,7 +206,7 @@ const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
             <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
@@ -274,12 +274,10 @@ const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
-          </div>
-
             {isOwnProfile && (
               <form
                 onSubmit={handleChangeUsername}
-                className="md:col-span-1 bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
+                className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
                 aria-label="Change username"
               >
                 <h2 className="text-sm font-black text-slate-300 uppercase tracking-widest">
@@ -334,8 +332,10 @@ const ProfilePage: React.FC = () => {
               </form>
             )}
 
+          </div>
+
           {isOwnProfile && (
-            <div className="md:col-span-1">
+            <div className="md:col-span-2">
               <ProfileImageEditor
                 token={token}
                 username={profileUsername || targetUsername || "Operator"}
@@ -346,7 +346,7 @@ const ProfilePage: React.FC = () => {
           )}
 
           {/* Stats & Details */}
-          <div className="md:col-span-2 space-y-6">
+          <div className={`${isOwnProfile ? "md:col-span-3" : "md:col-span-2"} space-y-6`}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
                 <Target className="text-fuchsia-500" size={20} />

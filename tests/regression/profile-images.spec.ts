@@ -37,36 +37,36 @@ test.describe("profile images and robot patterns", () => {
     await expect(
       page.getByRole("img", { name: /profile image/i }).first()
     ).toBeVisible({ timeout: 15000 });
-    await expect(page.getByLabel("Profile image", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Profile image", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Upload your own robot pattern")).toBeVisible();
     await expectNoSeriousAxeViolations(page, "profile with image editor");
   });
 
-  test("uploading a profile image crops, previews, and saves", async ({ page }) => {
+  test("uploading a robot pattern crops, previews, and saves", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/profile");
-    const input = page.getByLabel("Profile image", { exact: true });
+    const input = page.getByLabel("Upload your own robot pattern");
     await expect(input).toBeVisible({ timeout: 15000 });
     await input.setInputFiles({
       name: "me.png",
       mimeType: "image/png",
       buffer: PNG_2X2,
     });
-    await expect(page.getByRole("status").filter({ hasText: "Profile image updated." }))
+    await expect(page.getByRole("status").filter({ hasText: "Robot pattern updated." }))
       .toBeVisible({ timeout: 15000 });
     await expect(
-      page.getByRole("img", { name: "Preview of your new profile image" })
+      page.getByRole("img", { name: "Preview of your new robot pattern" })
     ).toBeVisible();
     expect(state.calls).toContain("upload-profile-image");
-    expect(state.avatarUrl).toBeTruthy();
+    expect(state.patternUrl).toBeTruthy();
   });
 
   test("non-image files are rejected before upload", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/profile");
-    const input = page.getByLabel("Profile image", { exact: true });
+    const input = page.getByLabel("Upload your own robot pattern");
     await expect(input).toBeVisible({ timeout: 15000 });
     await input.setInputFiles({
       name: "evil.png",
@@ -85,8 +85,9 @@ test.describe("profile images and robot patterns", () => {
     await page.goto("/profile");
     const hazard = page.getByRole("radio", { name: "Hazard stripes" });
     await expect(hazard).toBeAttached({ timeout: 15000 });
-    // All 20 presets plus "None" are offered.
-    await expect(page.getByRole("radio")).toHaveCount(21);
+    // All 20 presets plus "Solid" are offered.
+    await expect(page.locator('input[name="pattern-preset"]')).toHaveCount(21);
+    await expect(page.getByRole("radio", { name: "Solid" })).toBeAttached();
     await page.getByText("Hazard stripes", { exact: true }).click();
     await expect(hazard).toBeChecked();
     await expect(

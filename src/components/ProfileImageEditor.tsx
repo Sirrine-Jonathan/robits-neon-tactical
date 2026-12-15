@@ -40,7 +40,6 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const [progress, setProgress] = useState<number | null>(null);
   const [busyKind, setBusyKind] = useState<Kind | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<Kind, string>>>({});
-  const avatarInput = useRef<HTMLInputElement>(null);
   const patternInput = useRef<HTMLInputElement>(null);
 
   const post = (payload: Record<string, unknown>, kind: Kind): Promise<ProfileImages> =>
@@ -166,7 +165,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     setStatus(
       presetId
         ? `${label} pattern selected for your robot. Saved on this device.`
-        : "No pattern selected. Your robot will use your profile image."
+        : "Solid pattern selected for your robot."
     );
     try {
       const next = await post(
@@ -231,22 +230,12 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-5"
     >
       <h2 id="profile-images-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest">
-        Profile Image &amp; Robot Pattern
+        Robot Pattern
       </h2>
 
       {robotPreview}
 
-      {fileField("avatar", "Profile image", "PNG, JPEG, or WebP. Cropped square and resized before upload; 2 MB max after cropping.", avatarInput)}
-      {images.avatarUrl && (
-        <button
-          type="button"
-          disabled={busyKind !== null}
-          onClick={() => run("avatar", () => post({ kind: "avatar", clear: true }, "avatar"), "Profile image removed.")}
-          className="text-xs font-bold text-rose-400 hover:text-rose-300 uppercase tracking-wider disabled:opacity-50"
-        >
-          Remove profile image
-        </button>
-      )}
+      {/* Profile image upload hidden until that feature is locked in. */}
 
       <fieldset>
         <legend className="text-xs font-bold text-slate-300 uppercase tracking-wider">
@@ -301,9 +290,9 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
           Or choose a preset robot pattern
         </legend>
         <p className="mt-1 text-xs text-slate-400">
-          Preset patterns are saved on this device right away and sync to your account when available. With no pattern chosen, your robot uses your profile image, then your initial.
+          Preset patterns are saved on this device right away and sync to your account when available. Solid uses your robot color with your initial.
         </p>
-        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-2 cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400">
             <input
               type="radio"
@@ -311,11 +300,11 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
               value="none"
               checked={selectedPreset === "none"}
               disabled={busyKind !== null}
-              onChange={() => choosePreset(null, "None")}
+              onChange={() => choosePreset(null, "Solid")}
               className="sr-only"
             />
-            <RobotPiece source={{ avatarUrl: previews.avatar ?? images.avatarUrl, robotShape: images.robotShape }} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-sm font-black text-slate-950" className="h-10 w-10" />
-            <span className="text-xs font-bold text-slate-200">None</span>
+            <RobotPiece source={{ robotShape: images.robotShape }} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-sm font-black text-slate-950" className="h-10 w-10" />
+            <span className="text-xs font-bold text-slate-200">Solid</span>
           </label>
           {PRESET_PATTERNS.map((preset) => (
             <label

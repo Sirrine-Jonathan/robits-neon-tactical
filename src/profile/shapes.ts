@@ -13,7 +13,7 @@ export const SHIP_SHAPES: ShipShape[] = [
   {
     id: "arrow",
     label: "Arrow",
-    clipPath: "polygon(50% 0%, 100% 100%, 50% 84%, 0% 100%)",
+    clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)",
     borderRadius: "40% 40% 8% 8%",
   },
   {
@@ -25,7 +25,7 @@ export const SHIP_SHAPES: ShipShape[] = [
   {
     id: "bulwark",
     label: "Bulwark",
-    clipPath: "polygon(50% 0%, 92% 18%, 100% 72%, 50% 100%, 0% 72%, 8% 18%)",
+    clipPath: "polygon(50% 0%, 92% 18%, 100% 100%, 50% 84%, 0% 100%, 8% 18%)",
     borderRadius: "46% 46% 18% 18%",
   },
 ];

@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
+import PlayerSearch from "./PlayerSearch";
 
 type Person = { userId: string; username: string; avatarUrl?: string | null };
 
@@ -12,7 +13,6 @@ export default function FriendsPanel() {
   const { token } = useAuth();
   const [friends, setFriends] = useState<Person[]>([]);
   const [recent, setRecent] = useState<Person[]>([]);
-  const [callsign, setCallsign] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -29,23 +29,6 @@ export default function FriendsPanel() {
   };
   useEffect(() => { load(); }, [token]);
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      const res = await fetch(`${API_BASE_URL}/friends`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ username: callsign.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Could not add friend.");
-      toast.success(`${data.friend.username} added to friends.`);
-      setCallsign("");
-      load();
-    } catch (err: any) { setError(err.message); }
-  };
-
   const remove = async (friendId: string) => {
     await fetch(`${API_BASE_URL}/friends`, {
       method: "DELETE",
@@ -56,28 +39,27 @@ export default function FriendsPanel() {
   };
 
   const addById = async (username: string) => {
-    setCallsign(username);
+    setError(null);
     const res = await fetch(`${API_BASE_URL}/friends`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ username }),
     }).catch(() => null);
-    if (res?.ok) { toast.success(`${username} added to friends.`); load(); }
+    if (res?.ok) { toast.success(`${username} added to friends.`); load(); } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }
   };
 
   return (
     <section aria-labelledby="friends-heading" className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
       <h2 id="friends-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest">Friends</h2>
-      <form onSubmit={add} className="flex gap-2">
-        <label htmlFor="friend-callsign" className="sr-only">Friend callsign</label>
-        <input
-          id="friend-callsign" value={callsign} onChange={(e) => setCallsign(e.target.value)}
-          placeholder="Add by callsign" autoComplete="off"
-          aria-invalid={!!error} aria-describedby={error ? "friend-error" : undefined}
-          className="flex-1 bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200"
-        />
-        <button type="submit" className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-4 rounded text-xs uppercase tracking-wider">Add</button>
-      </form>
+      <PlayerSearch
+        placeholder="Search operators to add..."
+        renderActions={(u) => friends.some((f) => f.username === u.username) ? (
+          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Friend</span>
+        ) : (
+          <button onClick={() => addById(u.username)} aria-label={`Add ${u.username} as friend`}
+            className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-3 py-1.5 rounded text-xs uppercase tracking-wider">Add</button>
+        )}
+      />
       {error && <p id="friend-error" role="alert" className="text-rose-400 text-xs font-bold">{error}</p>}
       {friends.length === 0 ? (
         <p className="text-slate-500 text-xs">No friends yet. Add operators to invite them in one tap from a match room.</p>
