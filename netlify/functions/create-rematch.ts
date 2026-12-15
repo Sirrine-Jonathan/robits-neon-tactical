@@ -1,10 +1,10 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { generateGameName } from "./utils/nameGenerator";
-import { generatePublicId } from "./utils/publicId";
+import { generatePublicId, resolveGame, ensurePublicId } from "./utils/publicId";
 import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
@@ -23,9 +23,12 @@ export const handler: Handler = async (event) => {
   if (!userId) return json(401, { message: "Unauthorized." });
   const db = getDbClient();
   try {
-    const { gameId } = JSON.parse(event.body || "{}");
-    const original = (await db.select().from(schema.games)
-      .where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    const body = JSON.parse(event.body || "{}");
+    // Accept numeric id or unguessable publicId (share-link routes).
+    // parseInt(publicId) is NaN, which previously made REMATCH from a
+    // share link silently fail to find the game.
+    const original = body.gameId == null ? null : await resolveGame(db, String(body.gameId));
+    const gameId = original?.gameId;
     if (!original) return json(404, { message: "Game not found." });
     if (original.isSingleplayer) return json(400, { message: "Arcade games cannot rematch." });
     if (original.status !== "completed") return json(400, { message: "Rematch is available once the game is completed." });
@@ -35,6 +38,31 @@ export const handler: Handler = async (event) => {
     const humans = originalPlayers.filter((p) => p.userId);
     if (!humans.some((p) => p.userId === userId)) {
       return json(403, { message: "Only players from the original game can start a rematch." });
+    }
+
+    // Idempotent: a rematch lobby already open for this game is
+    // returned instead of creating duplicates on double-click, and
+    // clicking REMATCH again (or as the other player) opts you in.
+    const candidates = await db.select().from(schema.games)
+      .where(or(eq(schema.games.status, "waiting"), eq(schema.games.status, "active")));
+    const existing = candidates.find((g: any) => {
+      try { return JSON.parse(g.settings || "{}").rematchOf === gameId; } catch { return false; }
+    });
+    if (existing) {
+      const settings = JSON.parse(existing.settings || "{}");
+      const optIns: string[] = settings.rematchOptIns || [];
+      if (existing.status === "waiting" && !optIns.includes(userId)) {
+        settings.rematchOptIns = [...optIns, userId];
+        await db.update(schema.games)
+          .set({ settings: JSON.stringify(settings), updatedAt: new Date() })
+          .where(eq(schema.games.gameId, existing.gameId));
+      }
+      return json(200, {
+        gameId: existing.gameId,
+        publicId: await ensurePublicId(db, existing),
+        rematchOf: gameId,
+        existing: true,
+      });
     }
 
     const old = JSON.parse(original.settings || "{}");
@@ -52,10 +80,12 @@ export const handler: Handler = async (event) => {
     };
 
     let newGameId: number | null = null;
+    let newPublicId: string | null = null;
     for (let attempt = 0; attempt < 20 && !newGameId; attempt++) {
       try {
+        newPublicId = generatePublicId();
         const inserted = await db.insert(schema.games).values({
-          status: "waiting", publicId: generatePublicId(), currentTurn: 1,
+          status: "waiting", publicId: newPublicId, currentTurn: 1,
           settings: JSON.stringify(settings),
           name: generateGameName() + (attempt > 5 ? ` ${attempt}` : ""),
         }).returning({ gameId: schema.games.gameId });
@@ -95,7 +125,7 @@ export const handler: Handler = async (event) => {
     }));
     if (notifications.length) await db.insert(schema.notifications).values(notifications);
 
-    return json(201, { gameId: newGameId, rematchOf: gameId });
+    return json(201, { gameId: newGameId, publicId: newPublicId, rematchOf: gameId });
   } catch (error: any) {
     console.error("Create rematch error:", error);
     return json(500, { message: "Internal Server Error" });

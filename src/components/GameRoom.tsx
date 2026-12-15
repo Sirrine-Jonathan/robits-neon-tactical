@@ -36,6 +36,9 @@ const GameRoom: React.FC = () => {
   const [publicId, setPublicId] = useState<string | null>(null);
   const [quickInvite, setQuickInvite] = useState<any[]>([]);
   const [showTerminateModal, setShowTerminateModal] = useState(false);
+  const [numericGameId, setNumericGameId] = useState<number | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   // Previous poll's opponent names / status, to toast arrivals and
   // the waiting -> active transition exactly once.
@@ -45,6 +48,8 @@ const GameRoom: React.FC = () => {
 
   const fetchGameState = async () => {
     if (!gameId || !token) return;
+    const seq = ++fetchSeqRef.current;
+    const isStale = () => seq !== fetchSeqRef.current;
     try {
       const response = await fetch(`${API_BASE_URL}/get-game-state/${gameId}`, {
         headers: {
@@ -85,6 +90,7 @@ const GameRoom: React.FC = () => {
       }
 
       const data = await response.json();
+      if (isStale()) return; // a newer poll already landed
 
       if (data.spectator) {
         // Share-link limited view for non-players.
@@ -101,6 +107,7 @@ const GameRoom: React.FC = () => {
         return;
       }
       if (data.publicId) setPublicId(data.publicId);
+      if (typeof data.gameId === 'number') setNumericGameId(data.gameId);
 
       // Toast new arrivals and the game starting (host included: the
       // start handler also toasts, but this covers every other player).
@@ -241,6 +248,26 @@ const GameRoom: React.FC = () => {
         toast.success("You are in for the rematch. Waiting for the other operators.");
       }
     } catch (e: any) { toast.error(e.message); }
+  };
+
+  const handleCreateRematch = async () => {
+    if (rematchBusy) return;
+    setRematchBusy(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/create-rematch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        // Route id may be an unguessable publicId; never parseInt it.
+        body: JSON.stringify({ gameId: numericGameId ?? gameId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Rematch failed");
+      toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+      navigate(`/game/${data.publicId || data.gameId}`);
+    } catch (e: any) {
+      toast.error(e.message || "Rematch failed");
+      setRematchBusy(false);
+    }
   };
 
   const handleStartGame = async () => {
@@ -623,6 +650,42 @@ const GameRoom: React.FC = () => {
       );
   }
 
+  if (gameStatus === 'completed' && gameState) {
+    const standings = [gameState.playerRobot, ...(gameState.enemies || [])]
+      .slice().sort((a: any, b: any) => (b.coins || 0) - (a.coins || 0));
+    const winner = standings[0];
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
+          <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
+          <div className="text-center space-y-2">
+            <h1 className="text-3xl font-orbitron font-black text-fuchsia-400">MATCH COMPLETED</h1>
+            {gameName && <div className="font-bold uppercase tracking-widest text-slate-300">{gameName}</div>}
+            {winner && <p role="status" className="text-slate-400">{winner.name} wins</p>}
+            <div><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
+          </div>
+          <ol className="space-y-1" aria-label="Final standings">
+            {standings.map((r: any, i: number) => (
+              <li key={r.id || i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
+                <span className="font-bold text-slate-200">{i + 1}. <ProfileLink username={r.name} /></span>
+                <span className="text-cyan-300 font-bold">{r.coins ?? 0} coins</span>
+              </li>
+            ))}
+          </ol>
+          <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} />
+          <button onClick={handleCreateRematch} disabled={rematchBusy}
+            className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
+            {rematchBusy ? "Opening rematch..." : "Rematch"}
+          </button>
+          <p className="text-slate-500 text-xs text-center">Same settings. Everyone from this match is invited and must opt in; it starts automatically when everyone is in.</p>
+          <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 uppercase text-sm font-bold tracking-widest">
+            Back to Lobby
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!gameState) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
@@ -649,6 +712,7 @@ const GameRoom: React.FC = () => {
         playerLockStatus={playerLockStatus}
         gameName={gameName}
         shareId={publicId || gameId}
+        numericGameId={numericGameId}
     />
   );
 };

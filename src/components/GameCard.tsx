@@ -25,6 +25,8 @@ export interface GameCardData {
   players?: GameCardPlayer[];
   lockedCount?: number;
   turnDeadlineAt?: string | null;
+  isRematch?: boolean;
+  rematchOptInCount?: number;
 }
 
 interface GameCardProps {
@@ -169,6 +171,11 @@ const GameCard: React.FC<GameCardProps> = ({
           >
             {game.status}
           </span>
+          {game.isRematch && (
+            <span className="px-1.5 py-0.5 rounded text-[10px] bg-fuchsia-900/30 text-fuchsia-300 border border-fuchsia-500/30">
+              Rematch{game.status === "waiting" ? ` — ${game.rematchOptInCount ?? 0} opted in` : ""}
+            </span>
+          )}
 
           {/* Time */}
           {(game.lastTurnAt || game.createdAt) && (

@@ -39,6 +39,9 @@ export interface MockApiState {
   submitMovesError: string | null;
   /** Make the mocked player the host (PLAYER_1). */
   playerIsHost: boolean;
+  playerCoins: number;
+  enemyCoins: number;
+  turnCount: number;
   spectator: any;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
@@ -62,12 +65,15 @@ export const createMockState = (
   rematch: null,
   submitMovesError: null,
   playerIsHost: false,
+  playerCoins: 0,
+  enemyCoins: 0,
+  turnCount: 1,
   spectator: null,
   calls: [],
   ...overrides,
 });
 
-const robot = (id: string, name: string, role: string, x: number, userId?: string) => ({
+const robot = (id: string, name: string, role: string, x: number, userId?: string, coins = 0) => ({
   id,
   userId: userId || `user-${id}`,
   name,
@@ -75,7 +81,7 @@ const robot = (id: string, name: string, role: string, x: number, userId?: strin
   team: role === "PLAYER_1" ? "PLAYER" : "ENEMY",
   position: { x, y: x },
   facing: 0,
-  coins: 0,
+  coins,
   currentHp: 100,
   maxHp: 100,
   color: role === "PLAYER_1" ? "cyan" : "red",
@@ -92,10 +98,10 @@ const battleState = (state: MockApiState) => ({
   walls: [],
   coins: [],
   hazards: [],
-  turnCount: 1,
-  playerRobot: robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user"),
+  turnCount: state.turnCount,
+  playerRobot: robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user", state.playerCoins),
   enemies: state.enemyNames.map((name, i) =>
-    robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
+    robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined, state.enemyCoins)
   ),
 });
 
@@ -191,6 +197,8 @@ export function createHandlers(state: MockApiState) {
       if (state.spectator) return HttpResponse.json(state.spectator);
       return HttpResponse.json({
         gameStatus: state.gameStatus,
+        gameId: 42,
+        publicId: "AbC123xYz9Qq",
         gameName: "Regression Match",
         gameState: battleState(state),
         executionLog: [],
@@ -286,9 +294,29 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ removed: true });
     }),
 
-    http.post(`${FN}/create-rematch`, () => {
+    http.post(`${FN}/create-rematch`, async ({ request }) => {
       track("create-rematch");
-      return HttpResponse.json({ gameId: 99, rematchOf: 42 }, { status: 201 });
+      const body: any = await request.json().catch(() => ({}));
+      // Mirror server: publicId strings resolve, NaN/null does not.
+      if (body?.gameId == null || Number.isNaN(body.gameId)) {
+        return HttpResponse.json({ message: "Game not found." }, { status: 404 });
+      }
+      if (state.rematch && state.gameStatus === "waiting") {
+        return HttpResponse.json({ gameId: 99, publicId: "RematchPubId1", rematchOf: 42, existing: true });
+      }
+      state.gameStatus = "waiting";
+      state.playerIsHost = true;
+      state.playerCoins = 0;
+      state.enemyCoins = 0;
+      state.turnCount = 1;
+      state.rematch = { of: 42, optIns: ["mock-user"], playerUserIds: ["mock-user", "host-user"] };
+      state.notifications = [...state.notifications, {
+        id: 900, type: "rematch_invite", title: "Rematch?",
+        message: "MockRobot wants a rematch. Opt in to play.",
+        payload: JSON.stringify({ gameId: 99, rematchOf: 42 }),
+        createdAt: new Date().toISOString(),
+      }];
+      return HttpResponse.json({ gameId: 99, publicId: "RematchPubId1", rematchOf: 42 }, { status: 201 });
     }),
 
     http.post(`${FN}/rematch-opt-in`, () => {

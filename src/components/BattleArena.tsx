@@ -87,6 +87,7 @@ const BattleArena: React.FC<{
   playerLockStatus?: any[];
   gameName?: string | null;
   shareId?: string | null;
+  numericGameId?: number | null;
   onReset?: () => void;
   onTerminate?: () => void;
 }> = ({
@@ -104,6 +105,7 @@ const BattleArena: React.FC<{
   playerLockStatus,
   gameName,
   shareId,
+  numericGameId,
   onReset,
   onTerminate,
 }) => {
@@ -338,6 +340,7 @@ const BattleArena: React.FC<{
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
   const [lockError, setLockError] = useState<string | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
   // and when the turn advances (stale key simply never restores).
@@ -382,7 +385,7 @@ const BattleArena: React.FC<{
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: completedMoves }),
+          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json().catch(() => ({}));
@@ -487,8 +490,10 @@ const BattleArena: React.FC<{
                     ? "Replay Active"
                     : battle.phase === "WAITING"
                       ? "Waiting for other operators"
-                      : battle.phase === "PROGRAMMING"
-                        ? "Programming phase"
+                      : gameStatus === "completed"
+                        ? "Match completed"
+                        : battle.phase === "PROGRAMMING"
+                          ? "Programming phase"
                         : "Playback"}
               </span>
             </div>
@@ -577,21 +582,25 @@ const BattleArena: React.FC<{
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
           <button
+            disabled={rematchBusy}
             onClick={async () => {
+              if (rematchBusy) return;
+              setRematchBusy(true);
               try {
                 const res = await fetch(`${API_BASE_URL}/create-rematch`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                  body: JSON.stringify({ gameId: parseInt(gameId) }),
+                  body: JSON.stringify({ gameId: numericGameId ?? gameId }),
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.message || "Rematch failed");
-                navigate(`/game/${data.gameId}`);
-              } catch (e: any) { alert(e.message); }
+                toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+                navigate(`/game/${data.publicId || data.gameId}`);
+              } catch (e: any) { toast.error(e.message || "Rematch failed"); setRematchBusy(false); }
             }}
-            className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
+            className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
           >
-            Rematch
+            {rematchBusy ? "Opening rematch..." : "Rematch"}
           </button>
           <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
         </div>
@@ -601,7 +610,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />}
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
