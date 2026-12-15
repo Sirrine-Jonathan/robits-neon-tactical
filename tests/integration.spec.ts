@@ -15,6 +15,21 @@ test.describe("Production Integration Proofs", () => {
   }
 
   test("Feature: Defect Reporting Flow", async ({ page }) => {
+    // Intercept the submission: this spec runs against production by
+    // default, and actually submitting created an anonymous
+    // "E2E Test" defect report in the prod DB on every run, with no
+    // way to clean it up (anonymous rows have no owner to delete by).
+    // Mocking the endpoint still proves the full UI flow and payload.
+    let submittedBody: any = null;
+    await page.route("**/.netlify/functions/submit-defect", async (route) => {
+      submittedBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Defect report submitted successfully." }),
+      });
+    });
+
     await page.goto("/");
     await waitForReady(page);
     await page.getByRole("button", { name: /BUG/i }).click();
@@ -23,6 +38,7 @@ test.describe("Production Integration Proofs", () => {
     await page.getByRole("button", { name: /SUBMIT REPORT/i }).click();
     // Using a very loose text search for the success message
     await expect(page.getByText(/Report submitted successfully/i)).toBeVisible({ timeout: 20000 });
+    expect(submittedBody?.description).toBe("E2E Test");
   });
 
   test("Feature: User Profile Protection", async ({ page }) => {
@@ -44,7 +60,7 @@ test.describe("Production Integration Proofs", () => {
 
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     for (let i = 0; i < 7; i++) await moveButton.click();
-    await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
     
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
     const posAfterMove = await posLocator.getAttribute("data-position");
@@ -66,7 +82,7 @@ test.describe("Production Integration Proofs", () => {
     const posLocator = page.locator('[data-testid^="pos-robot-guest-player"]').first();
     const moveButton = page.getByRole("button", { name: "MOVE", exact: true });
     for (let i = 0; i < 7; i++) await moveButton.click();
-    await page.getByRole("button", { name: "EXECUTE", exact: true }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
     await expect(page.getByText(/TURN: 2/i)).toBeVisible({ timeout: 60000 });
     const posAfterMove = await posLocator.getAttribute("data-position");
 
@@ -92,7 +108,8 @@ test.describe("Production Integration Proofs", () => {
   test("Feature: Hazard Manual Content", async ({ page }) => {
       await page.goto("/about");
       await waitForReady(page);
-      await expect(page.getByText(/Standard Conveyor/i)).toBeVisible({ timeout: 15000 });
-      await expect(page.getByText(/moves a robot 1 tile/i)).toBeVisible();
+      await expect(page.getByText(/Execution opening: Checks its schedule/i)).toBeVisible({ timeout: 15000 });
+      await expect(page.getByText(/magnets sweep after each robot's full command sequence/i)).toBeVisible();
+      await expect(page.getByText(/pushers → rotators → scramblers resolve globally in that order/i)).toBeVisible();
   });
 });

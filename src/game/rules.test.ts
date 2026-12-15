@@ -30,9 +30,12 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 0, y: 2 });
         });
 
-        it('should execute express conveyor (2 tiles)', () => {
+        it('should combine movement for same-direction standard conveyors', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
-            const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
+            const hazards: Hazard[] = [
+                { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
+                { type: 'CONVEYOR', pos: { x: 0, y: 2 }, dir: Direction.SOUTH }
+            ];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
@@ -41,25 +44,10 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 0, y: 3 });
         });
 
-        it('should combine velocity for same-direction conveyors (Express -> Standard = 3 tiles)', () => {
-            const robot = createBaseRobot({ x: 0, y: 0 });
-            const hazards: Hazard[] = [
-                { type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
-                { type: 'CONVEYOR', pos: { x: 0, y: 3 }, dir: Direction.SOUTH }
-            ];
-            
-            processRobotMove(robot, { x: 0, y: 1 }, {
-                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
-            }, mockSnapshot);
-
-            // Move to (0,1) -> Express pushes 2 tiles to (0,3) -> Standard at (0,3) pushes 1 tile to (0,4)
-            expect(robot.position).toEqual({ x: 0, y: 4 });
-        });
-
         it('should apply friction for opposite-direction conveyors', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [
-                { type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
+                { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
                 { type: 'CONVEYOR', pos: { x: 0, y: 2 }, dir: Direction.NORTH }
             ];
             
@@ -67,14 +55,13 @@ describe('Hazard Logic Unit Tests', () => {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            // Move to (0,1) -> Express (2) - Standard Friction (1) = 1 tile push to (0,2)
-            expect(robot.position).toEqual({ x: 0, y: 2 });
+            expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
         it('should stop after 1 tile on perpendicular conveyor interaction', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [
-                { type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
+                { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
                 { type: 'CONVEYOR', pos: { x: 0, y: 2 }, dir: Direction.EAST }
             ];
             
@@ -154,15 +141,14 @@ describe('Hazard Logic Unit Tests', () => {
 
         it('should stop conveyor movement when hitting a wall', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
-            const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
+            const hazards: Hazard[] = [{ type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
             const walls: Position[] = [{ x: 0, y: 2 }];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
                 walls, hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            // Move to (0,1) -> Express conveyor wants to move 2 tiles to (0,3), but (0,2) is a wall.
-            // So it should stay at (0,1).
+            // The conveyor cannot move the robot into the wall.
             expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
@@ -170,13 +156,13 @@ describe('Hazard Logic Unit Tests', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const robot2 = createBaseRobot({ x: 0, y: 2 });
             robot2.id = 'robot2';
-            const hazards: Hazard[] = [{ type: 'EXPRESS_CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
+            const hazards: Hazard[] = [{ type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
             
             processRobotMove(robot, { x: 0, y: 1 }, {
                 walls: [], hazards, allRobots: [robot, robot2], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            // Move to (0,1) -> Express conveyor wants to move 2 tiles to (0,3), but (0,2) is occupied.
+            // The conveyor cannot move the robot into the other robot.
             expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 

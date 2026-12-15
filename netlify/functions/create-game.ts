@@ -1,9 +1,16 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { generateBoardElements } from "../../src/game/boardGenerator";
-import { GRID_SIZE } from "../../constants";
-import { RobotState, Team, Direction } from "../../src/types";
+import { eq } from "drizzle-orm";
+import {
+    generateBoardElements,
+    getArenaStartPositions,
+    getFacingTowardCenter,
+} from "../../src/game/boardGenerator";
+import { GAME_DEFAULTS } from "../../src/game/defaults";
+import { ALLOWED_TURN_DEADLINE_HOURS } from "./utils/turnDeadline";
+import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
+import { generatePublicId } from "./utils/publicId";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 
@@ -36,7 +43,7 @@ export const handler: Handler = async (event) => {
     userId = decoded.userId;
     // Neon token might not have username, or it might be in 'name'. 
     // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
-    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
+    username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", { error: error.message });
     return {
@@ -48,29 +55,51 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    // Username may have changed since the JWT was issued; the users
+    // table is authoritative for robotState.name.
+    try {
+        const me = (await db.select().from(schema.users)
+            .where(eq(schema.users.userId, userId)).limit(1))[0];
+        if (me?.username) username = me.username;
+    } catch { /* fall back to JWT claim */ }
 
     const isTest = event.queryStringParameters?.test === "true";
+    let gridSize: number = GAME_DEFAULTS.gridSize;
+    const parsedGrid = parseInt(event.queryStringParameters?.gridSize || "");
+    if (Number.isFinite(parsedGrid) && parsedGrid >= 4 && parsedGrid <= 24) gridSize = parsedGrid;
+
+    const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
     // 2. Generate Board
-    const { walls, coins, hazards } = generateBoardElements(isTest);
+    const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
     
     // Check for coinsToWin in body or query params
-    let coinsToWin = 10;
+    let coinsToWin: number = GAME_DEFAULTS.coinsToWin;
     try {
         const body = JSON.parse(event.body || "{}");
-        if (body.coinsToWin) coinsToWin = parseInt(body.coinsToWin);
+        const parsed = parseInt(body.coinsToWin);
+        if (Number.isFinite(parsed) && parsed > 0) coinsToWin = parsed;
     } catch(e) {}
-    if (event.queryStringParameters?.coinsToWin) {
-        coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
-    }
+    const parsedCoins = parseInt(event.queryStringParameters?.coinsToWin || "");
+    if (Number.isFinite(parsedCoins) && parsedCoins > 0) coinsToWin = parsedCoins;
+
+    let maxPlayers: number = GAME_DEFAULTS.maxPlayers;
+    const parsedMax = parseInt(event.queryStringParameters?.maxPlayers || "");
+    if (Number.isFinite(parsedMax) && parsedMax >= 2 && parsedMax <= 10) maxPlayers = parsedMax;
 
     const boardSettings = {
-        gridSize: GRID_SIZE,
+        gridSize,
         walls,
         coins,
         hazards,
         isTest,
-        coinsToWin
+        coinsToWin,
+        maxPlayers,
+        enabledHazards,
+        turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        turnDeadlineHours: ALLOWED_TURN_DEADLINE_HOURS.includes(parseInt(event.queryStringParameters?.turnDeadlineHours || ""))
+            ? parseInt(event.queryStringParameters!.turnDeadlineHours!)
+            : GAME_DEFAULTS.turnDeadlineHours
     };
 
     // 3. Create Game Record
@@ -80,7 +109,7 @@ export const handler: Handler = async (event) => {
         try {
             const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
             const newGame = await db.insert(schema.games).values({
-                status: 'waiting',
+                status: 'waiting', publicId: generatePublicId(),
                 currentTurn: 1,
                 settings: JSON.stringify(boardSettings),
                 name: name
@@ -101,12 +130,15 @@ export const handler: Handler = async (event) => {
     }
 
     // 4. Add Creator as Player 1
+    const playerStart = getArenaStartPositions(gridSize, maxPlayers)[0];
     const initialRobotState: RobotState = {
         id: "TEMP_ID", // Will be replaced by serial ID on fetch
+        userId,
+        role: "PLAYER_1",
         team: Team.PLAYER, 
         name: username, // Use username from token
-        position: { x: 0, y: 0 }, // Player 1 start
-        facing: Direction.SOUTH,
+        position: playerStart,
+        facing: getFacingTowardCenter(playerStart, gridSize),
         maxHp: 100,
         currentHp: 100,
         coins: 0,
@@ -136,7 +168,6 @@ export const handler: Handler = async (event) => {
       statusCode: 500,
       body: JSON.stringify({
         message: "Internal Server Error creating game.",
-        error: error.message,
       }),
       headers: { "Content-Type": "application/json" },
     };

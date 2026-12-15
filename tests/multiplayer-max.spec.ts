@@ -109,7 +109,7 @@ test.describe("Max Multiplayer Game Flow", () => {
                 await moveButton.click();
             }
             
-            const executeButton = page.getByRole("button", { name: "EXECUTE", exact: true });
+            const executeButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
             await expect(executeButton).toBeEnabled();
             await executeButton.click({ force: true });
         }));

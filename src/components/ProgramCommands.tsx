@@ -1,8 +1,12 @@
-import { ArrowUp, Circle, RotateCcw, RotateCw } from "lucide-react";
+import { useState } from "react";
+import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 
+const DIRECTION_NAMES = ["North", "East", "South", "West"];
+
 export function ProgramCommands({
+  playerLockStatus,
   commandQueue,
   setCommandQueue,
   addToQueue,
@@ -13,29 +17,84 @@ export function ProgramCommands({
   isMultiplayer,
   isPending,
 }) {
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const displayQueue = lockedMoves || commandQueue;
   const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
 
-  // On mobile, we hide the planning panel during execution to give more room for the board animations
-  // We also hide it when isPending is true to start the animation immediately
-  const isExecuting = battle.phase === "EXECUTION" || battle.phase === "ENVIRONMENT" || isPending;
-
+  // Mobile: only the slim summary bar is in flow, at a constant
+  // height in every phase, so the board never resizes between
+  // programming and playback (the #73 grid-stability invariant).
+  // The full controls expand as an overlay sheet above the bar,
+  // covering the board temporarily instead of reflowing it.
+  // Desktop (lg) always shows the full panel in flow, as before.
+  const lockLabel = isPending ? "LOCKING..." : isLocked ? "LOCKED" : "LOCK PROGRAM";
+  const lockDisabled =
+    isLocked || commandQueue.length === 0 || battle.phase !== "PROGRAMMING" || isGameOver;
   return (
-    <div 
-      className={`w-full max-w-7xl transition-all duration-500 ease-in-out flex-shrink-0
-        ${isExecuting 
-          ? "max-h-0 opacity-0 mt-0 pointer-events-none overflow-hidden md:max-h-none md:opacity-100 md:mt-2 md:pointer-events-auto md:overflow-visible" 
-          : "max-h-[500px] opacity-100 mt-2 overflow-hidden md:max-h-none md:overflow-visible"
-        }
-      `}
-    >
-      <div className="bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
+    <div className="relative w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2">
+      <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
+          {(() => {
+            if (!displayQueue.length) return "No commands queued yet.";
+            let { x, y } = battle.playerRobot.position ?? { x: 0, y: 0 };
+            let facing = battle.playerRobot.facing ?? 0;
+            const steps = displayQueue.map((cmd: any, i: number) => {
+              if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
+              else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
+              else if (cmd.type === CommandType.MOVE_FORWARD) {
+                const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
+                const max = (battle.gridSize || 12) - 1;
+                x = Math.min(max, Math.max(0, x + d[0]));
+                y = Math.min(max, Math.max(0, y + d[1]));
+              }
+              const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
+                : cmd.type === CommandType.TURN_LEFT ? "Turn left"
+                : cmd.type === CommandType.TURN_RIGHT ? "Turn right" : "Stay";
+              return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
+            });
+            return `Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+          })()}
+        </div>
+      {/* Mobile summary bar: queued count, expand toggle, Lock. */}
+      <div className="flex lg:hidden items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5">
+        <button
+          type="button"
+          onClick={() => setSheetExpanded((v) => !v)}
+          aria-expanded={sheetExpanded}
+          aria-controls="program-commands-sheet"
+          aria-label={sheetExpanded ? "Collapse programming panel" : "Expand programming panel"}
+          className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
+        >
+          {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+          Program
+        </button>
+        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" aria-hidden="true">
+          {displayQueue.length}/{PLAYER_MAX_COMMANDS} queued · Turn {battle.turnCount}
+          {isLocked ? " · Locked" : ""}
+        </span>
+        <button
+          onClick={executeTurn}
+          disabled={lockDisabled}
+          className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
+        >
+          {lockLabel}
+        </button>
+      </div>
+
+      <div
+        id="program-commands-sheet"
+        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:block lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:relative`}
+      >
         <div className="flex justify-between items-center mb-2 px-1">
           <div className="text-[10px] font-black text-cyan-400 uppercase tracking-[0.2em] flex items-center gap-2">
-            {isLocked && (
-              <span className="text-fuchsia-500 animate-pulse">{isPending ? "INITIALIZING..." : "COMMANDS LOCKED //"}</span>
+            {isLocked ? (
+              <span className="text-fuchsia-500 animate-pulse">
+                {isPending
+                  ? "LOCKING PROGRAM..."
+                  : `PROGRAM LOCKED — WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}
+              </span>
+            ) : (
+              <>Tactical Planning: Turn {battle.turnCount}</>
             )}
-            Tactical Planning: Turn {battle.turnCount}
           </div>
           {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
             <button
@@ -48,25 +107,76 @@ export function ProgramCommands({
           )}
         </div>
 
+        {isMultiplayer && (
+          <div
+            className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-slate-400"
+            aria-live="polite"
+            data-testid="lock-status"
+          >
+            {[battle.playerRobot, ...battle.enemies].map((robot: any) => {
+              const locked =
+                robot.id === battle.playerRobot.id
+                  ? isLocked
+                  : (playerLockStatus || []).some(
+                      (s: any) => String(s.playerId) === String(robot.id)
+                    );
+              return (
+                <span key={robot.id} className="mr-3">
+                  {robot.name}:{" "}
+                  <span className={locked ? "text-emerald-400" : "text-slate-500"}>
+                    {locked ? "Locked in" : "Programming"}
+                  </span>
+                </span>
+              );
+            })}
+            <span className="text-slate-500">
+              Facing {DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}
+            </span>
+          </div>
+        )}
+
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
           {/* Current Queue */}
           <div className="lg:col-span-2 relative">
             <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px] ${isLocked ? "opacity-80" : ""}`}>
-              {displayQueue.map((cmd) => (
+              {displayQueue.map((cmd, cmdIdx) => {
+                // Facing when this command runs, given earlier turns in
+                // the queue, so MOVE arrows point where the robit will
+                // actually travel instead of always up.
+                let facingAtCmd = battle.playerRobot.facing;
+                for (const prior of displayQueue.slice(0, cmdIdx)) {
+                  if (prior.type === CommandType.TURN_LEFT) facingAtCmd = (facingAtCmd + 3) % 4;
+                  if (prior.type === CommandType.TURN_RIGHT) facingAtCmd = (facingAtCmd + 1) % 4;
+                }
+                const cmdLabel =
+                  cmd.type === CommandType.MOVE_FORWARD
+                    ? `Move ${DIRECTION_NAMES[facingAtCmd]}`
+                    : cmd.type === CommandType.TURN_LEFT
+                      ? `Turn left to face ${DIRECTION_NAMES[(facingAtCmd + 3) % 4]}`
+                      : cmd.type === CommandType.TURN_RIGHT
+                        ? `Turn right to face ${DIRECTION_NAMES[(facingAtCmd + 1) % 4]}`
+                        : "Stay";
+                return (
                 <button
                   key={cmd.id}
+                  aria-label={`${cmdLabel}${isLocked ? " (locked)" : ", click to remove"}`}
+                  title={cmdLabel}
                   disabled={isLocked}
                   onClick={() =>
                     !isLocked && setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
                   }
                   className={`flex-1 min-h-full flex-shrink-0 border rounded-md flex items-center justify-center text-white transition-all transform ${isLocked ? "bg-slate-900 border-slate-800 cursor-default" : "bg-slate-800 hover:bg-rose-900/50 border-slate-700 hover:border-rose-500 active:scale-90"}`}
                 >
-                  {cmd.type === CommandType.MOVE_FORWARD && <ArrowUp size={20} />}
+                  {cmd.type === CommandType.MOVE_FORWARD && (
+                    <ArrowUp size={20} style={{ transform: `rotate(${facingAtCmd * 90}deg)` }} />
+                  )}
                   {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={20} />}
                   {cmd.type === CommandType.TURN_RIGHT && <RotateCw size={20} />}
                   {cmd.type === CommandType.STAY && <Circle size={20} />}
                 </button>
-              ))}
+                );
+              })}
               {Array.from({
                 length: PLAYER_MAX_COMMANDS - displayQueue.length,
               }).map((_, i) => (
@@ -135,15 +245,10 @@ export function ProgramCommands({
             </div>
             <button
               onClick={executeTurn}
-              disabled={
-                isLocked ||
-                commandQueue.length < PLAYER_MAX_COMMANDS ||
-                battle.phase !== "PROGRAMMING" ||
-                isGameOver
-              }
-              className="w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
+              disabled={lockDisabled}
+              className="hidden lg:block w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
             >
-              {isPending ? "PROCESSING..." : (isLocked ? "LOCKED" : "EXECUTE")}
+              {lockLabel}
             </button>
           </div>
         </div>

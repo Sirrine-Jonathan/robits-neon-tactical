@@ -39,19 +39,17 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
     const { notificationId } = JSON.parse(event.body || "{}");
 
-    if (!notificationId) {
-        return {
-            statusCode: 400,
-            body: JSON.stringify({ message: "Notification ID is required." }),
-            headers: { "Content-Type": "application/json" },
-        };
+    if (notificationId) {
+        await db.delete(schema.notifications)
+            .where(and(
+                eq(schema.notifications.id, notificationId),
+                eq(schema.notifications.userId, userId)
+            ));
+    } else {
+        // If no ID provided, dismiss all notifications for the user
+        await db.delete(schema.notifications)
+            .where(eq(schema.notifications.userId, userId));
     }
-
-    await db.delete(schema.notifications)
-        .where(and(
-            eq(schema.notifications.id, notificationId),
-            eq(schema.notifications.userId, userId)
-        ));
 
     return {
       statusCode: 200,

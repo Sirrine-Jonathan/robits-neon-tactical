@@ -19,6 +19,9 @@ export const users = pgTable(
     // Neon Auth User ID (UUID string)
     userId: text("user_id").primaryKey(),
     username: varchar("username", { length: 255 }).notNull(),
+    // Last username change; null = never changed (first change is free).
+    // Cooldown enforced server-side in change-username.ts (10 days).
+    usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     email: varchar("email", { length: 255 }).notNull(),
 
     // Subscription/Premium status
@@ -44,6 +47,11 @@ export const users = pgTable(
  */
 export const games = pgTable("games", {
   gameId: serial("game_id").primaryKey(),
+  // Unguessable public identifier used in shareable URLs
+  // (/game/<publicId>). Numeric PK stays internal; legacy
+  // /game/<number> links still resolve. Null on pre-existing rows
+  // until lazily backfilled on first read.
+  publicId: varchar("public_id", { length: 16 }).unique(),
   // Thematic identifier name (e.g., "Heavenly Freakazoids")
   name: varchar("name", { length: 255 }).unique(),
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
@@ -123,7 +131,6 @@ export const notifications = pgTable("notifications", {
   message: text("message"),
   // JSON string for related data (e.g., { gameId: 123 })
   payload: text("payload"),
-  isRead: boolean("is_read").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -151,3 +158,19 @@ export const feedback = pgTable("feedback", {
   surveyId: varchar("survey_id", { length: 50 }).notNull(), // e.g., "post_first_game"
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+/**
+ * Friendships are one-directional bookmarks (add by callsign, no
+ * acceptance step) used for one-tap invites.
+ */
+export const friendships = pgTable(
+  "friendships",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+    friendId: text("friend_id").references(() => users.userId, { onDelete: "cascade" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    uniqueFriendship: unique("unique_friendship").on(table.userId, table.friendId),
+  })
+);

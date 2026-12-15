@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Bell, Check, Trash2, ExternalLink, X } from "lucide-react";
+import { Bell, Trash2, ExternalLink, X } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
 
 interface Notification {
   id: number;
@@ -11,7 +13,6 @@ interface Notification {
   title: string;
   message: string;
   payload: string | null;
-  isRead: boolean;
   createdAt: string;
 }
 
@@ -20,8 +21,11 @@ const NotificationDropdown: React.FC = () => {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [joiningGameId, setJoiningGameId] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  // IDs seen on the previous poll; null until the first load so we
+  // don't toast the whole backlog on page load.
+  const seenIdsRef = useRef<Set<number> | null>(null);
 
   const fetchNotifications = async () => {
     if (!token) return;
@@ -31,11 +35,18 @@ const NotificationDropdown: React.FC = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        setNotifications(data.notifications || []);
-        setUnreadCount(
-          (data.notifications || []).filter((n: Notification) => !n.isRead)
-            .length
-        );
+        const incoming: Notification[] = data.notifications || [];
+        // Toast anything that arrived since the last poll so invites
+        // and game starts are noticed even with the dropdown closed.
+        if (seenIdsRef.current) {
+          for (const n of incoming) {
+            if (!seenIdsRef.current.has(n.id)) {
+              toast.info(n.title, { description: n.message || undefined });
+            }
+          }
+        }
+        seenIdsRef.current = new Set(incoming.map((n) => n.id));
+        setNotifications(incoming);
       }
     } catch (err) {
       console.error("Failed to fetch notifications", err);
@@ -43,10 +54,14 @@ const NotificationDropdown: React.FC = () => {
   };
 
   useEffect(() => {
+    seenIdsRef.current = null;
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10000); // Poll every 10s
-    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  // Invites/notifications appear without a refresh; pauses in
+  // background tabs and refetches on focus (see usePolling).
+  usePolling(fetchNotifications, POLL_INTERVALS.notifications, !!token);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -61,19 +76,26 @@ const NotificationDropdown: React.FC = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const markAsRead = async (ids: number[] = []) => {
+  const dismissAll = async () => {
+    // Optimistically update UI
+    const previousNotifications = [...notifications];
+    setNotifications([]);
+
     try {
-      await fetch(`${API_BASE_URL}/mark-notifications-read`, {
+      const res = await fetch(`${API_BASE_URL}/dismiss-notification`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ notificationIds: ids }),
+        body: JSON.stringify({}), // Empty body to dismiss all
       });
-      fetchNotifications();
+
+      if (!res.ok) throw new Error("Failed to dismiss all");
     } catch (err) {
-      console.error("Failed to mark notifications", err);
+      console.error("Failed to dismiss all notifications", err);
+      // Revert optimistic update
+      setNotifications(previousNotifications);
     }
   };
 
@@ -83,10 +105,6 @@ const NotificationDropdown: React.FC = () => {
     // Optimistically update UI
     const previousNotifications = [...notifications];
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-    setUnreadCount((prev) => {
-      const isUnread = previousNotifications.find((n) => n.id === id && !n.isRead);
-      return isUnread ? Math.max(0, prev - 1) : prev;
-    });
 
     try {
       const res = await fetch(`${API_BASE_URL}/dismiss-notification`, {
@@ -99,22 +117,57 @@ const NotificationDropdown: React.FC = () => {
       });
       
       if (!res.ok) throw new Error("Failed to dismiss");
-      
-      // No need to fetchNotifications if successful, we are already up to date
     } catch (err) {
       console.error("Failed to dismiss notification", err);
       // Revert optimistic update
       setNotifications(previousNotifications);
-      setUnreadCount(
-          previousNotifications.filter((n) => !n.isRead).length
-      );
+    }
+  };
+
+  // Accept an invite in place: join the game, confirm, and land in
+  // the match room already joined (no refresh, no second JOIN click).
+  const acceptInvite = async (e: React.MouseEvent, n: Notification) => {
+    e.stopPropagation();
+    let gameId: number | null = null;
+    try {
+      gameId = n.payload ? JSON.parse(n.payload).gameId : null;
+    } catch {
+      gameId = null;
+    }
+    if (!gameId || joiningGameId !== null) return;
+
+    setJoiningGameId(gameId);
+    try {
+      const res = await fetch(`${API_BASE_URL}/join-game`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ gameId }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to join game");
+      }
+      toast.success("Invite accepted. You joined the match.");
+      const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
+      dismissNotification(syntheticEvent, n.id);
+      setIsOpen(false);
+      navigate(`/game/${gameId}`);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to join game");
+      // Refresh so a stale invite (game full/started) is corrected.
+      fetchNotifications();
+    } finally {
+      setJoiningGameId(null);
     }
   };
 
   const handleNotificationClick = (n: Notification) => {
-    if (!n.isRead) {
-      markAsRead([n.id]);
-    }
+    // Dismiss the notification upon interacting with it
+    const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
+    dismissNotification(syntheticEvent, n.id);
 
     if (n.payload) {
       try {
@@ -139,11 +192,15 @@ const NotificationDropdown: React.FC = () => {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={notifications.length > 0 ? `Notifications, ${notifications.length} unread` : "Notifications"}
+        aria-expanded={isOpen}
         className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
       >
         <Bell size={18} />
-        {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border border-slate-900 animate-pulse" />
+        {notifications.length > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center bg-rose-500 text-white text-[10px] font-black rounded-full border border-slate-900 animate-pulse">
+            {notifications.length > 9 ? "9+" : notifications.length}
+          </span>
         )}
       </button>
 
@@ -156,33 +213,34 @@ const NotificationDropdown: React.FC = () => {
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               Notifications
             </span>
-            {unreadCount > 0 && (
+            {notifications.length > 0 && (
               <button
-                onClick={() => markAsRead()}
-                className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-bold uppercase"
+                onClick={() => dismissAll()}
+                className="text-[10px] text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold uppercase transition-colors"
               >
-                <Check size={12} /> Mark all read
+                <Trash2 size={12} /> Dismiss All
               </button>
             )}
           </div>
 
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-slate-600 text-xs italic font-rajdhani">
+              <div className="p-8 text-center text-slate-400 text-xs italic font-rajdhani">
                 No new signals.
               </div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${n.title}. ${n.message || ""}`}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleNotificationClick(n); } }}
                   onClick={() => handleNotificationClick(n)}
-                  className={`p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative ${
-                    n.isRead
-                      ? "bg-slate-900 opacity-60"
-                      : "bg-slate-800/30 hover:bg-slate-800/60"
-                  }`}
+                  className="p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative bg-slate-800/30 hover:bg-slate-800/60"
                 >
                   <button
+                    aria-label={`Dismiss notification: ${n.title}`}
                     onClick={(e) => dismissNotification(e, n.id)}
                     className="absolute top-2 right-2 p-1 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all z-10"
                   >
@@ -190,12 +248,10 @@ const NotificationDropdown: React.FC = () => {
                   </button>
 
                   <div className="flex justify-between items-start mb-1 pr-4">
-                    <span
-                      className={`text-xs font-bold ${n.isRead ? "text-slate-400" : "text-cyan-400"} uppercase tracking-tight`}
-                    >
+                    <span className="text-xs font-bold text-cyan-400 uppercase tracking-tight">
                       {n.title}
                     </span>
-                    <span className="text-[10px] text-slate-600 font-mono">
+                    <span className="text-[10px] text-slate-400 font-mono">
                       {new Date(n.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -206,9 +262,17 @@ const NotificationDropdown: React.FC = () => {
                     {n.message}
                   </p>
                   {n.type === "invite" && (
-                    <div className="mt-2">
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        onClick={(e) => acceptInvite(e, n)}
+                        disabled={joiningGameId !== null}
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-[10px] font-black uppercase rounded border border-cyan-400 transition-colors"
+                      >
+                        <ExternalLink size={10} />
+                        {joiningGameId !== null ? "Joining..." : "Accept & Join"}
+                      </button>
                       <span className="inline-flex items-center gap-1 px-2 py-1 bg-cyan-900/30 text-cyan-400 text-[10px] font-bold uppercase rounded border border-cyan-500/30 group-hover:bg-cyan-900/50 transition-colors">
-                        <ExternalLink size={10} /> Join Mission
+                        View Mission
                       </span>
                     </div>
                   )}

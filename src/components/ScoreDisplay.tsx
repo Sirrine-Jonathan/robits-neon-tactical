@@ -8,7 +8,7 @@ import {
   Circle,
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
-import { getColorHex } from "../game/utils";
+import { COINS_TO_WIN, getColorHex } from "../game/utils";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -27,6 +27,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   currentCommandIndex = -1,
   completedPlayerIds = [],
 }) => {
+  const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
@@ -73,12 +74,16 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   };
 
   const renderMoves = (robotId: string) => {
-    if (battle.phase !== "EXECUTION" || !programmedMoves) return null;
-    
+    // Always reserve the moves-row height, even outside playback:
+    // rendering it only during EXECUTION grew the score bar and
+    // shrank the board grid below it between play states.
+    const reserved = <div className="mt-1.5 pb-1 w-full h-6 md:h-5" aria-hidden="true" />;
+    if (battle.phase !== "EXECUTION" || !programmedMoves) return reserved;
+
     const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
     const moves = (progMovesObj as Record<string, Command[]>)[robotId];
-    
-    if (!moves || !Array.isArray(moves) || moves.length === 0) return null;
+
+    if (!moves || !Array.isArray(moves) || moves.length === 0) return reserved;
 
     const isActiveRobot = robotId === activePlayerId;
     const isCompleted = completedPlayerIds.includes(robotId);
@@ -181,10 +186,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         )}
         <div
-          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1"
-          style={{ color: getColorHex(battle.playerRobot.color) }}
+          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100"
         >
-          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
+          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(battle.playerRobot.color) }}>
             {getRobotSymbol(battle.playerRobot.name)}
           </span>
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
@@ -192,7 +196,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </span>
         </div>
         <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}
+          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}/{coinsToWin}
         </div>
         {renderMoves(battle.playerRobot.id)}
       </div>
@@ -220,10 +224,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             </div>
           )}
           <div
-            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1`}
-            style={{ color: getColorHex(enemy.color) }}
+            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100`}
           >
-            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1">
+            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(enemy.color) }}>
               {getRobotSymbol(enemy.name)}
             </span>
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
@@ -231,7 +234,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             </span>
           </div>
           <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}
+            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}/{coinsToWin}
           </div>
           {renderMoves(enemy.id)}
         </div>

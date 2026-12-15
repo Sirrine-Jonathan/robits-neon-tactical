@@ -4,18 +4,50 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import BattleArena from './BattleArena';
-import { generateBoardElements } from '../game/boardGenerator';
+import {
+  generateBoardElements,
+  getBotStartPositions,
+  getFacingTowardCenter,
+  getArenaStartPositions,
+} from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState } from '../types';
 import { pushToDataLayer } from '../utils/gtm';
 
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: any }
+> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true, error };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="text-red-500 bg-white p-4">
+          CRASH: {this.state.error?.message} {JSON.stringify(this.state.error?.stack)}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
+
+  const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);
@@ -25,18 +57,24 @@ const GameArena: React.FC = () => {
   const createNewState = (botCount: number = 3): BattleState => {
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
-    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize);
+    const enabledHazardsParam = queryParams.get("enabledHazards");
+    const enabledHazards = enabledHazardsParam === null
+        ? undefined
+        : enabledHazardsParam.split(",").filter(Boolean);
+    const { walls, coins, hazards } = generateBoardElements(isTest, currentGridSize, enabledHazards);
+    const botStarts = getBotStartPositions(currentGridSize);
+    const playerStart = getArenaStartPositions(currentGridSize)[0];
     
-    const botConfigs = BOT_CONFIGS.map(config => ({
+    const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
-        facing: config.name === "GAMMA" ? Direction.EAST : (config.name === "ZETA" ? Direction.WEST : (config.name.match(/SIGMA|ALPHA|ETA/) ? Direction.SOUTH : Direction.NORTH))
+        facing: getFacingTowardCenter(botStarts[i], currentGridSize)
     }));
 
     const enemies = botConfigs.slice(0, botCount).map((config, i) => ({
         id: `bot-${i}`,
         team: Team.ENEMY,
         name: config.name,
-        position: config.pos,
+        position: botStarts[i],
         facing: config.facing,
         coins: 0,
         currentHp: 100,
@@ -45,22 +83,27 @@ const GameArena: React.FC = () => {
         skipCommandFlag: false,
     }));
 
+    const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
+    const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+
     return {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
+        turnSequencing: queryParams.get("turnSequencing") === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
+        isTest,
         walls,
         coins,
         hazards,
         turnCount: 1,
         playerRobot: {
-            id: "guest-player",
+            id: playerId,
             team: Team.PLAYER,
-            name: "GUEST_OP",
-            position: { x: 0, y: 0 },
-            facing: Direction.SOUTH,
+            name: playerName,
+            position: playerStart,
+            facing: getFacingTowardCenter(playerStart, currentGridSize),
             coins: 0,
             currentHp: 100,
             maxHp: 100,
@@ -71,151 +114,125 @@ const GameArena: React.FC = () => {
     };
   };
 
+  const initNewGame = () => {
+    const botCount = parseInt(queryParams.get("botCount") || "3");
+    const newState = createNewState(botCount);
+    setLocalBattle(newState);
+    localStorage.setItem(storageKey, JSON.stringify(newState));
+    if (queryParams.get("forceNew") === "true") {
+      const params = new URLSearchParams(location.search);
+      params.delete("forceNew");
+      navigate(
+        { pathname: location.pathname, search: params.toString() ? `?${params}` : "" },
+        { replace: true }
+      );
+    }
+    pushToDataLayer({
+      event: "game_started",
+      game_mode: "arcade",
+      gameId: isAuthenticated && user?.userId ? `arcade-${user.userId}` : "guest-session"
+    });
+  };
+
   // --- 2. Auth/Init Effect ---
   useEffect(() => {
     if (scenario) return;
 
-    if (isAuthenticated) {
-            const initializeArcade = async () => {
-                try {
-                    const isTest = queryParams.get("test") === "true";
-                    const botCount = queryParams.get("botCount") || "3";
-                    const coinsToWinParam = queryParams.get("coinsToWin");
-                    const gridSizeParam = queryParams.get("gridSize");
-                    const forceNew = queryParams.get("forceNew") === "true";
-                    
-                    let url = `${API_BASE_URL}/get-singleplayer-game?botCount=${botCount}`;
-                    if (forceNew) url += '&forceNew=true';
-                    if (isTest) url += '&test=true';
-                    if (coinsToWinParam) url += `&coinsToWin=${coinsToWinParam}`;
-                    if (gridSizeParam) url += `&gridSize=${gridSizeParam}`;
+    const forceNew = queryParams.get("forceNew") === "true";
+    let cancelled = false;
 
-                    const response = await fetch(url, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (!response.ok) throw new Error("Failed to initialize arcade session");
-                    const data = await response.json();
-                    pushToDataLayer({
-                      event: 'game_started',
-                      game_mode: 'arcade',
-                      gameId: data.gameId
-                    });
-                    navigate(`/game/${data.gameId}${isTest ? '?test=true' : ''}`);
-                } catch (err: any) {
-                    setError(err.message);
-                }
-            };        initializeArcade();
-    } else {
-        const saved = localStorage.getItem('guest_arcade_state');
-        const forceNew = queryParams.get("forceNew") === "true";
-        if (saved && !forceNew) {
-            try {
-                setLocalBattle(JSON.parse(saved));
-            } catch (e) {
-                initNewGuestGame();
-            }
-        } else {
-            initNewGuestGame();
-        }
-    }
-  }, [isAuthenticated, token, navigate, !!scenario]);
-
-  const initNewGuestGame = () => {
-    const botCount = parseInt(queryParams.get("botCount") || "3");
-    const newState = createNewState(botCount);
-    setLocalBattle(newState);
-    localStorage.setItem('guest_arcade_state', JSON.stringify(newState));
-    pushToDataLayer({
-      event: 'game_started',
-      game_mode: 'arcade',
-      gameId: 'guest-session'
-    });
-  };
-
-  const handleQuit = () => navigate('/');
-
-  const handleTerminate = async () => {
-    if (isAuthenticated) {
+    const initialize = async () => {
+      const saved = localStorage.getItem(storageKey);
+      if (saved && !forceNew) {
         try {
-            await fetch(`${API_BASE_URL}/delete-singleplayer-game`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-        } catch (err) {
-            console.error("Failed to delete singleplayer game:", err);
+          setLocalBattle(JSON.parse(saved));
+          return;
+        } catch {
+          localStorage.removeItem(storageKey);
         }
-    } else {
-        localStorage.removeItem('guest_arcade_state');
-    }
-    navigate('/');
-  };
+      }
 
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: any}> {
-  constructor(props: any) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-  static getDerivedStateFromError(error: any) {
-    return { hasError: true, error };
-  }
-  render() {
-    if (this.state.hasError) {
-      return <div className="text-red-500 bg-white p-4">CRASH: {this.state.error?.message} {JSON.stringify(this.state.error?.stack)}</div>;
-    }
-    return this.props.children;
-  }
-}
+      if (!forceNew && isAuthenticated && token) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/get-game-state/arcade`, {
+            headers: { Authorization: "Bearer " + token },
+          });
+          if (response.ok) {
+            const data = await response.json();
+            if (data.gameState) {
+              if (!cancelled) {
+                setLocalBattle(data.gameState);
+                localStorage.setItem(storageKey, JSON.stringify(data.gameState));
+              }
+              return;
+            }
+            throw new Error("Unable to load your saved Arcade campaign.");
+          } else if (response.status !== 404) {
+            throw new Error("Unable to load your saved Arcade campaign.");
+          }
+        } catch (loadError: any) {
+          if (!cancelled) setError(loadError.message || "Unable to load your saved Arcade campaign.");
+          return;
+        }
+      }
+
+      if (!cancelled) {
+        initNewGame();
+      }
+    };
+
+    initialize();
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey, !!scenario, isAuthenticated, token, location.search]);
+
+  const handleQuit = () => navigate("/");
+
+  const handleTerminate = () => {
+    localStorage.removeItem(storageKey);
+    navigate("/");
+  };
 
   // --- 3. Render Priority ---
   // If we have a scenario, render it IMMEDIATELY and skip all other logic
   if (scenario) {
-      const base = createNewState();
-      const injected: BattleState = {
-          ...base,
-          ...scenario,
-          playerRobot: { ...base.playerRobot, ...(scenario.playerRobot || {}) },
-          enemies: scenario.enemies || []
-      };
-      
-      return (
-        <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
-          <ErrorBoundary>
+    const base = createNewState();
+    const injected: BattleState = {
+      ...base,
+      ...scenario,
+      playerRobot: { ...base.playerRobot, ...(scenario.playerRobot || {}) },
+      enemies: scenario.enemies || []
+    };
+
+    return (
+      <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
+        <ErrorBoundary>
           <BattleArena 
             onQuit={handleQuit} 
             onTerminate={handleTerminate}
             battle={localBattle || injected}
             setBattle={(val) => {
-                const next = typeof val === 'function' ? val(localBattle || injected) : val;
-                if (next) setLocalBattle(next);
+              const next = typeof val === "function" ? val(localBattle || injected) : val;
+              if (next) setLocalBattle(next);
             }}
             isMultiplayer={false}
             onReset={() => {}}
           />
-          </ErrorBoundary>
-        </div>
-      );
-  }
-
-  if (isAuthenticated) {
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-rajdhani">
-          <div className="text-center animate-pulse">
-              <h2 className="text-2xl font-orbitron font-black tracking-widest uppercase">Initializing Persistent Session</h2>
-              <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.2em]">Linking Tactical Data...</p>
-          </div>
-        </div>
-      );
+        </ErrorBoundary>
+      </div>
+    );
   }
 
   if (error) {
-      return (
-          <div className="min-h-screen flex items-center justify-center bg-[#020617] text-white p-4">
-              <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
-                  <p>Error: {error}</p>
-                  <button onClick={() => navigate('/')} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
-              </div>
-          </div>
-      );
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-white p-4">
+        <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
+          <p>Error: {error}</p>
+          <button onClick={() => navigate("/")} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
+        </div>
+      </div>
+    );
   }
 
   if (!localBattle) return null;
@@ -227,14 +244,14 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
         onTerminate={handleTerminate}
         battle={localBattle}
         setBattle={(val) => {
-            const next = typeof val === 'function' ? val(localBattle) : val;
-            if (next) {
-                setLocalBattle(next);
-                localStorage.setItem('guest_arcade_state', JSON.stringify(next));
-            }
+          const next = typeof val === "function" ? val(localBattle) : val;
+          if (next) {
+            setLocalBattle(next);
+            localStorage.setItem(storageKey, JSON.stringify(next));
+          }
         }}
         isMultiplayer={false}
-        onReset={initNewGuestGame}
+        onReset={initNewGame}
       />
     </div>
   );

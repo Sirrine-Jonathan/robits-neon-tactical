@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { turnDeadlineAt } from "./utils/turnDeadline";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -55,7 +56,7 @@ export const handler: Handler = async (event) => {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
     await db.update(schema.games)
-      .set({ status: 'cancelled' })
+      .set({ status: 'cancelled', updatedAt: new Date() })
       .where(and(
         eq(schema.games.status, 'waiting'),
         lt(schema.games.createdAt, threeDaysAgo)
@@ -98,6 +99,7 @@ export const handler: Handler = async (event) => {
         currentTurn: schema.games.currentTurn,
         createdAt: schema.games.createdAt,
         lastTurnAt: schema.games.lastTurnAt,
+        settings: schema.games.settings,
         playersCount: count(schema.gamePlayers.id),
         hostName: schema.users.username,
       })
@@ -115,8 +117,76 @@ export const handler: Handler = async (event) => {
         schema.games.currentTurn, 
         schema.games.createdAt, 
         schema.games.lastTurnAt,
+        schema.games.settings,
         schema.users.username
       );
+
+    // 2.5 Enrich each game with its players (coins + locked-in status
+    // for the current turn) so lobby cards can show who's in, the
+    // score, and who we're still waiting on. Two extra queries total,
+    // regardless of game count.
+    const gameIds = gamesWithPlayers.map(g => g.gameId);
+    const playerRows = gameIds.length ? await db
+      .select({
+        gameId: schema.gamePlayers.gameId,
+        playerId: schema.gamePlayers.id,
+        userId: schema.gamePlayers.userId,
+        username: schema.users.username,
+        robotState: schema.gamePlayers.robotState,
+      })
+      .from(schema.gamePlayers)
+      .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
+      .where(inArray(schema.gamePlayers.gameId, gameIds)) : [];
+
+    const currentTurns = [...new Set(gamesWithPlayers.map(g => g.currentTurn))];
+    const moveRows = gameIds.length ? await db
+      .select({
+        gameId: schema.gameMoves.gameId,
+        playerId: schema.gameMoves.playerId,
+        turnNumber: schema.gameMoves.turnNumber,
+      })
+      .from(schema.gameMoves)
+      .where(and(
+        inArray(schema.gameMoves.gameId, gameIds),
+        inArray(schema.gameMoves.turnNumber, currentTurns)
+      )) : [];
+
+    // Per-game turn deadline (settings.turnDeadlineHours, default
+    // 24h; see utils/turnDeadline). moveRows is filtered per
+    // (gameId, currentTurn) below, so historical rows never count.
+    const enrichedGames = gamesWithPlayers.map(game => {
+      const lockedPlayerIds = new Set(
+        moveRows
+          .filter(m => m.gameId === game.gameId && m.turnNumber === game.currentTurn)
+          .map(m => m.playerId)
+      );
+      const players = playerRows
+        .filter(p => p.gameId === game.gameId)
+        .map(p => {
+          let coins = 0;
+          let robotName: string | undefined;
+          try {
+            const robot = JSON.parse(p.robotState || "{}");
+            if (typeof robot.coins === "number") coins = robot.coins;
+            robotName = robot.name;
+          } catch(e) {}
+          return {
+            username: p.username || robotName || "Unknown Operator",
+            coins,
+            hasLockedMoves: lockedPlayerIds.has(p.playerId),
+            isYou: p.userId === userId,
+          };
+        })
+        .sort((a, b) => b.coins - a.coins);
+      return {
+        ...game,
+        players,
+        lockedCount: players.filter(p => p.hasLockedMoves).length,
+        turnDeadlineAt: game.status === 'active' && game.lastTurnAt
+          ? turnDeadlineAt(game).toISOString()
+          : null,
+      };
+    });
 
     // 3. Get games where current user is a participant
     const userGames = await db
@@ -126,13 +196,19 @@ export const handler: Handler = async (event) => {
     
     const userGameIds = new Set(userGames.map(g => g.gameId));
 
-    const availableGames = gamesWithPlayers.filter(game => 
-        game.status === 'waiting' && 
-        game.playersCount < MAX_PLAYERS && 
-        !userGameIds.has(game.gameId)
-    );
+    const availableGames = enrichedGames.filter(game => {
+        let maxPlayers = MAX_PLAYERS;
+        try {
+            const settings = JSON.parse(game.settings || "{}");
+            if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+        } catch(e) {}
+        
+        return game.status === 'waiting' && 
+               game.playersCount < maxPlayers && 
+               !userGameIds.has(game.gameId);
+    });
 
-    const myGames = gamesWithPlayers.filter(game => userGameIds.has(game.gameId));
+    const myGames = enrichedGames.filter(game => userGameIds.has(game.gameId));
 
     return {
       statusCode: 200,

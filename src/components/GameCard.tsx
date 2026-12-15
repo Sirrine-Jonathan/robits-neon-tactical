@@ -1,7 +1,15 @@
 import React from "react";
-import { Play, Clock, User, Users, Lock } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
+
+export interface GameCardPlayer {
+  username: string;
+  coins: number;
+  hasLockedMoves: boolean;
+  isYou?: boolean;
+}
 
 export interface GameCardData {
   gameId: number;
@@ -12,6 +20,10 @@ export interface GameCardData {
   createdAt: string;
   lastTurnAt?: string;
   hostName?: string;
+  settings?: string;
+  players?: GameCardPlayer[];
+  lockedCount?: number;
+  turnDeadlineAt?: string | null;
 }
 
 interface GameCardProps {
@@ -32,6 +44,14 @@ const GameCard: React.FC<GameCardProps> = ({
   const isWaiting = game.status === "waiting";
   const isActive = game.status === "active";
 
+  let maxPlayers = MAX_PLAYERS;
+  try {
+      if (game.settings) {
+          const parsed = JSON.parse(game.settings);
+          if (parsed.maxPlayers) maxPlayers = parsed.maxPlayers;
+      }
+  } catch(e) {}
+
   // Format relative time (e.g. "2h ago")
   const getTimeString = (dateStr?: string) => {
     if (!dateStr) return "";
@@ -43,6 +63,50 @@ const GameCard: React.FC<GameCardProps> = ({
     return `${Math.floor(hours / 24)}d ago`;
   };
 
+  const players = game.players ?? [];
+  const lockedCount =
+    game.lockedCount ?? players.filter((p) => p.hasLockedMoves).length;
+  const submittedPct =
+    players.length > 0 ? Math.round((lockedCount / players.length) * 100) : 0;
+  const youLocked = players.find((p) => p.isYou)?.hasLockedMoves;
+
+  // Time left to lock in a program before the turn times out
+  // (server deadline: 24h after the last turn executed).
+  const getTimeLeftString = () => {
+    if (!game.turnDeadlineAt) return null;
+    const msLeft = new Date(game.turnDeadlineAt).getTime() - Date.now();
+    if (msLeft <= 0) return "Turn overdue";
+    const totalMins = Math.floor(msLeft / 60000);
+    const hours = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    return hours > 0 ? `${hours}h ${mins}m left to lock in` : `${mins}m left to lock in`;
+  };
+  const timeLeft = isActive ? getTimeLeftString() : null;
+
+  // Donut showing the share of players who have locked in.
+  const donutR = 15.9155; // circumference ~= 100, so dash = percent
+  const submittedDonut = (
+    <div
+      className="relative w-11 h-11 shrink-0"
+      role="img"
+      aria-label={`${lockedCount} of ${players.length} players locked in (${submittedPct}%)`}
+      data-testid="locked-in-donut"
+    >
+      <svg viewBox="0 0 36 36" className="w-11 h-11 -rotate-90">
+        <circle cx="18" cy="18" r={donutR} fill="none" strokeWidth="4" className="stroke-slate-800" />
+        <circle
+          cx="18" cy="18" r={donutR} fill="none" strokeWidth="4"
+          strokeDasharray={`${submittedPct} ${100 - submittedPct}`}
+          strokeLinecap="round"
+          className={submittedPct === 100 ? "stroke-emerald-400" : "stroke-fuchsia-500"}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-slate-200">
+        {submittedPct}%
+      </span>
+    </div>
+  );
+
   return (
     <div
       className={`bg-slate-900 border rounded-lg p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-all shadow-lg ${
@@ -53,23 +117,29 @@ const GameCard: React.FC<GameCardProps> = ({
     >
       <div className="flex-grow space-y-2">
         {/* Header: Name + Host */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className={`font-bold text-lg uppercase tracking-tight ${
-              isJoined ? "text-fuchsia-100" : "text-cyan-100"
-            }`}
-          >
-            {game.name || `Match #${game.gameId}`}
-          </div>
-          {game.hostName && (
-            <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
-              <User size={10} />
-              <span className="font-bold truncate max-w-[100px]">
-                {game.hostName}
-              </span>
+        <Link
+          to={`/game/${(game as any).publicId || game.gameId}`}
+          className="flex-grow space-y-2 group"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              className={`font-bold text-lg uppercase tracking-tight group-hover:underline ${
+                isJoined ? "text-fuchsia-100" : "text-cyan-100"
+              }`}
+            >
+              {game.name || `Match #${game.gameId}`}
             </div>
-          )}
-        </div>
+            {game.hostName && (
+              <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
+                <User size={10} />
+                <span className="font-bold truncate max-w-[100px]">
+                  {game.hostName}
+                </span>
+              </div>
+            )}
+          </div>
+        </Link>
 
         {/* Details Row */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-bold uppercase tracking-wider">
@@ -85,7 +155,9 @@ const GameCard: React.FC<GameCardProps> = ({
           {/* Player Count */}
           <div className="flex items-center gap-1">
             <Users size={10} />
-            <span>{game.playersCount}/{MAX_PLAYERS} Ops</span>
+            <span className={game.playersCount >= maxPlayers ? "text-rose-400" : ""}>
+                {game.playersCount}/{maxPlayers} Ops
+            </span>
           </div>
 
           {/* Status */}
@@ -107,6 +179,62 @@ const GameCard: React.FC<GameCardProps> = ({
             </div>
           )}
         </div>
+
+        {/* Players: coins + who has locked in this turn */}
+        {players.length > 0 && (
+          <div className="flex items-center gap-3 pt-1">
+            {isActive && submittedDonut}
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {players.map((player, playerIndex) => (
+                <li
+                  key={`${player.username}-${playerIndex}`}
+                  className={`flex items-center gap-1.5 ${
+                    player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"
+                  }`}
+                >
+                  <span className="truncate max-w-[110px]">
+                    {player.username}
+                    {player.isYou ? " (you)" : ""}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
+                    <Coins size={10} /> {player.coins}
+                  </span>
+                  {isActive &&
+                    (player.hasLockedMoves ? (
+                      <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]">
+                        <Lock size={10} /> Locked in
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-0.5 text-slate-500 font-bold uppercase text-[10px]">
+                        <Hourglass size={10} /> Programming
+                      </span>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Submission status: deadline + whether we're waiting on you */}
+        {isActive && (timeLeft || youLocked !== undefined) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold uppercase tracking-wider">
+            {timeLeft && (
+              <span className="flex items-center gap-1 text-slate-400">
+                <Clock size={10} /> {timeLeft}
+              </span>
+            )}
+            {youLocked !== undefined &&
+              (youLocked ? (
+                <span className="text-emerald-400">
+                  Your program is locked in
+                </span>
+              ) : (
+                <span className="text-fuchsia-300">
+                  Waiting on your program
+                </span>
+              ))}
+          </div>
+        )}
       </div>
 
       {/* Action Button */}

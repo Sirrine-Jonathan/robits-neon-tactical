@@ -51,6 +51,7 @@ export const handler: Handler = async (event) => {
           userId: true,
           username: true,
           createdAt: true,
+          usernameChangedAt: true,
         },
       });
 
@@ -69,6 +70,7 @@ export const handler: Handler = async (event) => {
           userId: true,
           username: true,
           createdAt: true,
+          usernameChangedAt: true,
         },
       });
       
@@ -94,6 +96,9 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({
           joinedAt: targetUserProfile.createdAt,
           username: targetUserProfile.username,
+          nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
+            ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
+            : null,
           stats: {
             totalGames: 0,
             gamesWon: 0,
@@ -180,6 +185,7 @@ export const handler: Handler = async (event) => {
             if (!isSingleplayer) {
                 historyData.push({
                     gameId: game.gameId,
+                    publicId: (game as any).publicId || null,
                     name: game.name,
                     dateFinished: game.updatedAt,
                     players: rankedPlayers
@@ -197,6 +203,9 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({
         joinedAt: targetUserProfile.createdAt,
         username: targetUserProfile.username,
+        nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
+          ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
+          : null,
         stats: {
           totalGames: multiplayerGames.length, // Only multiplayer count in main stats?
           gamesWon,
@@ -218,7 +227,6 @@ export const handler: Handler = async (event) => {
       statusCode: 500,
       body: JSON.stringify({
         message: "Internal Server Error fetching profile stats.",
-        error: error.message,
       }),
       headers: { "Content-Type": "application/json" },
     };

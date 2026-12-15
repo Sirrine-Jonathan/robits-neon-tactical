@@ -37,7 +37,7 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const boardGenerator_1 = require("../../src/game/boardGenerator");
 const constants_1 = require("../../constants");
-const types_1 = require("../../types");
+const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
@@ -80,14 +80,38 @@ const handler = async (event) => {
     try {
         const db = (0, db_1.getDbClient)();
         const isTest = event.queryStringParameters?.test === "true";
+        let gridSize = constants_1.GRID_SIZE;
+        if (event.queryStringParameters?.gridSize) {
+            gridSize = parseInt(event.queryStringParameters.gridSize);
+        }
+        const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || undefined;
         // 2. Generate Board
-        const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest);
+        const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest, gridSize, enabledHazards);
+        // Check for coinsToWin in body or query params
+        let coinsToWin = 10;
+        try {
+            const body = JSON.parse(event.body || "{}");
+            if (body.coinsToWin)
+                coinsToWin = parseInt(body.coinsToWin);
+        }
+        catch (e) { }
+        if (event.queryStringParameters?.coinsToWin) {
+            coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
+        }
+        let maxPlayers = 10;
+        if (event.queryStringParameters?.maxPlayers) {
+            maxPlayers = parseInt(event.queryStringParameters.maxPlayers);
+        }
         const boardSettings = {
-            gridSize: constants_1.GRID_SIZE,
+            gridSize,
             walls,
             coins,
             hazards,
-            isTest
+            isTest,
+            coinsToWin,
+            maxPlayers,
+            enabledHazards,
+            turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL"
         };
         // 3. Create Game Record
         let gameId;
@@ -117,12 +141,13 @@ const handler = async (event) => {
             }
         }
         // 4. Add Creator as Player 1
+        const playerStart = (0, boardGenerator_1.getArenaStartPositions)(gridSize, maxPlayers)[0];
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: types_1.Team.PLAYER,
             name: username, // Use username from token
-            position: { x: 0, y: 0 }, // Player 1 start
-            facing: types_1.Direction.SOUTH,
+            position: playerStart,
+            facing: (0, boardGenerator_1.getFacingTowardCenter)(playerStart, gridSize),
             maxHp: 100,
             currentHp: 100,
             coins: 0,

@@ -11,7 +11,7 @@ test.describe("Mechanics V2 Verification", () => {
     });
   };
 
-  test("should verify magnet execution timing (End of Move)", async ({ page }) => {
+  test("should verify magnet execution timing after a robot sequence", async ({ page }) => {
     await setupScenario(page, "magnet-sequence");
 
     // Verify Start Position
@@ -24,7 +24,7 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
 
-    const executeBtn = page.getByRole("button", { name: "EXECUTE" });
+    const executeBtn = page.getByRole("button", { name: "LOCK PROGRAM" });
     await expect(executeBtn).toBeEnabled();
     await executeBtn.click();
 
@@ -51,7 +51,7 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
 
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
     
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
         timeout: 60000,
@@ -62,9 +62,13 @@ test.describe("Mechanics V2 Verification", () => {
         page.locator('[data-testid="pos-robot-guest-player"]')
     ).toHaveAttribute("data-position", "[0,1]");
 
-    // Check Spawner state first ("wait" text)
-    // This confirms collection happened and spawner is paused
-    await expect(page.locator('.text-red-500', { hasText: 'wait' })).toBeVisible();
+    // The spawner pauses until the robot leaves its tile.
+    await expect(
+      page.locator('[aria-label^="Waiting for this tile to clear"]')
+    ).toHaveAttribute(
+      "aria-label",
+      "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
+    );
 
     // Move OFF (South to 0,2)
     await page.getByRole("button", { name: "MOVE" }).click(); 
@@ -72,11 +76,15 @@ test.describe("Mechanics V2 Verification", () => {
         await page.getByRole("button", { name: "STAY" }).click();
     }
     
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 3")).toBeVisible();
 
-    // Spawner vacated. Should display "1".
-    await expect(page.locator('.text-yellow-500', { hasText: '1' })).toBeVisible();
+    await expect(
+      page.locator('[aria-label*="Next coin is scheduled at execution opening for turn 4"]')
+    ).toHaveAttribute(
+      "aria-label",
+      /Next coin is scheduled at execution opening for turn 4 \(next execution\)\. A robot occupying this tile when the coin is due collects it automatically\./
+    );
   });
 });

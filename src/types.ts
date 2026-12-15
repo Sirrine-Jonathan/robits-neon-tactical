@@ -23,6 +23,8 @@ export enum CommandType {
   STAY = "STAY",
 }
 
+export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
+
 export interface Command {
   id: string;
   type: CommandType;
@@ -33,24 +35,27 @@ export interface Position {
   y: number;
 }
 
-export interface RobotState {
-  id: string;
-  team: Team;
+export interface RobotIdentity {
+  id: string; // Serial ID string for snapshot mapping
+  dbId?: number; // The numeric serial ID from game_players table
+  userId?: string; // Neon Auth User ID (UUID string)
   name: string;
+  team: Team;
+  role?: string; // e.g., 'PLAYER_1' (host), 'PLAYER_2', 'BOT'
+}
+
+export interface RobotState extends RobotIdentity {
   position: Position;
   facing: Direction;
   maxHp: number;
   currentHp: number;
   coins: number;
   color: string;
-  userId?: number; // Optional: Link to user in multiplayer
-  role?: string; // e.g., 'PLAYER_1' to identify host
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
 }
 
 export type HazardType =
   | "CONVEYOR"
-  | "EXPRESS_CONVEYOR"
   | "ROTATOR"
   | "ROTATOR_CW"
   | "ROTATOR_CCW"
@@ -71,7 +76,6 @@ export interface Hazard {
   targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
   clockwise?: boolean; // For ROTATOR
-  isExpress?: boolean; // For CONVEYOR (legacy/alt)
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic
@@ -81,7 +85,7 @@ export interface BattleState {
   gridSize: number;
   coinsToWin: number;
   turn: Team;
-  phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT";
+  phase: "PROGRAMMING" | "EXECUTION" | "ENVIRONMENT" | "WAITING";
   isThinking: boolean;
   playerRobot: RobotState;
   enemies: RobotState[];
@@ -89,5 +93,6 @@ export interface BattleState {
   coins: Position[];
   hazards: Hazard[];
   turnCount: number;
+  turnSequencing?: TurnSequencingMode;
   isTest?: boolean;
 }

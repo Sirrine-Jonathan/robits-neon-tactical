@@ -30,7 +30,7 @@ describe('LoginForm', () => {
     );
 
     expect(screen.getByLabelText(/Email Address/i)).toBeTruthy();
-    expect(screen.getByLabelText(/Password/i)).toBeTruthy();
+    expect(screen.getByLabelText('Password', { exact: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Log In/i })).toBeTruthy();
   });
 
@@ -41,7 +41,7 @@ describe('LoginForm', () => {
       </MemoryRouter>
     );
 
-    const passwordInput = screen.getByLabelText(/Password/i) as HTMLInputElement;
+    const passwordInput = screen.getByLabelText('Password', { exact: true }) as HTMLInputElement;
     expect(passwordInput.type).toBe('password');
 
     // Click the eye icon button (the last button inside the password relative div)
@@ -63,7 +63,7 @@ describe('LoginForm', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'test@test.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'password123' } });
     
     fireEvent.click(screen.getByRole('button', { name: /Log In/i }));
 
@@ -84,7 +84,7 @@ describe('LoginForm', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'test@test.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'wrongpass' } });
+    fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'wrongpass' } });
     
     fireEvent.click(screen.getByRole('button', { name: /Log In/i }));
 

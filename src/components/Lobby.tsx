@@ -6,6 +6,11 @@ import { Play, Plus, RefreshCw, Users } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
+import { GAME_DEFAULTS } from "../game/defaults";
+import CreateGameModal from "./CreateGameModal";
+import FriendsPanel from "./FriendsPanel";
+import { toast } from "sonner";
+import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
@@ -14,10 +19,16 @@ const Lobby: React.FC = () => {
   const [myGames, setMyGames] = useState<GameCardData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [joiningGameId, setJoiningGameId] = useState<number | null>(null);
 
-  const fetchGames = async () => {
-    setIsLoading(true);
-    setError(null);
+  // `silent` polls refresh the list in the background without flashing
+  // the loading spinner or wiping the list behind an error banner.
+  const fetchGames = async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const response = await fetch(`${API_BASE_URL}/list-games`, {
         headers: {
@@ -36,30 +47,47 @@ const Lobby: React.FC = () => {
       setAvailableGames(data.availableGames || []);
       setMyGames(data.myGames || []);
     } catch (err: any) {
-      setError(err.message);
+      if (!silent) setError(err.message);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     fetchGames();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleCreateGame = async () => {
+  // New joinable games (and changes to your own) appear without a
+  // manual refresh; pauses in background tabs, refetches on focus.
+  usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
+
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
-      const gridSize = queryParams.get("gridSize");
-      const coinsToWin = queryParams.get("coinsToWin");
+      const gridSize = settings?.gridSize || queryParams.get("gridSize") || GAME_DEFAULTS.gridSize;
+      const coinsToWin = settings?.coinsToWin || queryParams.get("coinsToWin") || GAME_DEFAULTS.coinsToWin;
+      const maxPlayers = settings?.maxPlayers || GAME_DEFAULTS.maxPlayers;
+      const enabledHazards = settings?.enabledHazards || [...GAME_DEFAULTS.enabledHazards];
+      const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
+      const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       
       let url = `${API_BASE_URL}/create-game`;
-      if (gridSize || coinsToWin) {
-          url += '?';
-          if (gridSize) url += `gridSize=${gridSize}`;
-          if (gridSize && coinsToWin) url += '&';
-          if (coinsToWin) url += `coinsToWin=${coinsToWin}`;
+      const params = new URLSearchParams();
+      if (gridSize) params.append("gridSize", gridSize.toString());
+      if (coinsToWin) params.append("coinsToWin", coinsToWin.toString());
+      if (maxPlayers) params.append("maxPlayers", maxPlayers.toString());
+      if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
+      if (turnSequencing) params.append("turnSequencing", turnSequencing);
+      if (turnDeadlineHours) params.append("turnDeadlineHours", turnDeadlineHours.toString());
+      
+      if (params.toString()) {
+          url += `?${params.toString()}`;
       }
+      
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 15000); // 15s timeout
 
       const response = await fetch(url, {
         method: "POST",
@@ -68,7 +96,9 @@ const Lobby: React.FC = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ userId: user?.userId }),
+        signal: controller.signal
       });
+      clearTimeout(id);
 
       if (response.status === 401) {
         logout();
@@ -77,11 +107,16 @@ const Lobby: React.FC = () => {
       }
 
       if (!response.ok) {
-        const errData = await response.json();
+        const errText = await response.text();
+        console.error("Create game failed. Status:", response.status, "Body:", errText);
+        let errData;
+        try { errData = JSON.parse(errText); } catch(e) { errData = { message: errText }; }
         throw new Error(errData.message || "Failed to create game");
       }
 
       const data = await response.json();
+      setIsLoading(false);
+      toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);
     } catch (err: any) {
@@ -91,7 +126,8 @@ const Lobby: React.FC = () => {
   };
 
   const handleJoinGame = async (gameId: number) => {
-    setIsLoading(true);
+    if (joiningGameId !== null) return;
+    setJoiningGameId(gameId);
     try {
       const response = await fetch(`${API_BASE_URL}/join-game`, {
         method: "POST",
@@ -113,10 +149,15 @@ const Lobby: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
+      toast.success("Joined match successfully.");
       navigate(`/game/${gameId}`);
     } catch (err: any) {
       setError(err.message);
-      setIsLoading(false);
+      toast.error(err.message || "Failed to join game");
+      setJoiningGameId(null);
+      // The game may have filled up or started; refresh the list so
+      // the stale card doesn't invite another doomed click.
+      fetchGames(true);
     }
   };
 
@@ -134,9 +175,10 @@ const Lobby: React.FC = () => {
             </p>
           </div>
           <button
-            onClick={fetchGames}
+            onClick={() => fetchGames()}
             className="p-2 bg-slate-800 rounded hover:bg-slate-700 text-cyan-400 transition-colors"
             title="Refresh List"
+            aria-label="Refresh game list"
           >
             <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
           </button>
@@ -152,10 +194,11 @@ const Lobby: React.FC = () => {
           {/* Create Game Card */}
           <div
             className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-slate-800/50 transition-colors cursor-pointer group"
-            onClick={handleCreateGame}
+            onClick={() => setIsCreateModalOpen(true)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && handleCreateGame()}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}
+            aria-label="Initialize Match"
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
@@ -164,6 +207,8 @@ const Lobby: React.FC = () => {
               Initialize Match
             </span>
           </div>
+
+          <div className="md:col-start-1"><FriendsPanel /></div>
 
           {/* Game List Column */}
           <div className="md:col-span-2 space-y-8">
@@ -203,6 +248,7 @@ const Lobby: React.FC = () => {
                       key={game.gameId}
                       game={game}
                       isJoined={false}
+                      actionLabel={joiningGameId === game.gameId ? "JOINING..." : undefined}
                       onAction={() => handleJoinGame(game.gameId)}
                     />
                   ))}
@@ -212,6 +258,13 @@ const Lobby: React.FC = () => {
           </div>
         </div>
       </div>
+      
+      <CreateGameModal 
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreate={handleCreateGame}
+        isLoading={isLoading}
+      />
     </div>
   );
 };

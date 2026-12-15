@@ -1,11 +1,12 @@
 import React from "react";
-import { Cpu, Users, Zap, Shield, Target, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Users, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
+import { HAZARD_OPTIONS } from "./CreateGameModal";
 
-import { API_BASE_URL, getColorHex } from "../game/utils";
+import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
 interface ArcadeStatus {
     exists: boolean;
@@ -22,47 +23,51 @@ export const MainMenuUI: React.FC<{
   const navigate = useNavigate();
   const { user, token } = useAuth();
   const [botCount, setBotCount] = React.useState(3);
+  const [gridSize, setGridSize] = React.useState(GRID_SIZE);
+  const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
+  const [turnSequencing, setTurnSequencing] = React.useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
+  const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
+  const [showHazards, setShowHazards] = React.useState(false);
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
 
   const fetchArcadeStatus = async () => {
-    if (!isAuthenticated) {
-        const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
-            try {
-                const state = JSON.parse(saved);
-                setArcadeStatus({
-                    exists: true,
-                    turn: state.turnCount,
-                    botCount: state.enemies.length,
-                    botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
-                });
-            } catch (e) {
-                setArcadeStatus({ exists: false });
-            }
-        } else {
-            setArcadeStatus({ exists: false });
-        }
+    const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      try {
+        const state = JSON.parse(saved);
+        setArcadeStatus({
+          exists: true,
+          turn: state.turnCount,
+          botCount: state.enemies.length,
+          botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
+        });
         return;
+      } catch (e) {
+        localStorage.removeItem(storageKey);
+      }
     }
 
-    try {
-        const res = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+    if (isAuthenticated && user?.userId && token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
+          headers: { Authorization: "Bearer " + token },
         });
-        if (res.ok) {
-            const data = await res.json();
-            setArcadeStatus(data);
+        if (response.ok) {
+          setArcadeStatus(await response.json());
+          return;
         }
-    } catch (e) {
-        console.error("Failed to fetch arcade status", e);
+      } catch (e) {
+        // Keep the local campaign available if the legacy lookup fails.
+      }
     }
+    setArcadeStatus({ exists: false });
   };
 
   React.useEffect(() => {
     fetchArcadeStatus();
-  }, [isAuthenticated, token]);
-
+  }, [isAuthenticated, user?.userId, token]);
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
       <div className="scanline" />
@@ -77,55 +82,16 @@ export const MainMenuUI: React.FC<{
         </p>
       </div>
 
-      {/* Game Description Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-12">
-        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
-          <div className="flex items-center gap-3 text-cyan-400">
-            <Target size={24} />
-            <h2 className="font-orbitron font-bold uppercase tracking-wider">
-              The Premise
-            </h2>
-          </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            In the neon-drenched arenas of the future, Operators command
-            advanced <span className="text-cyan-300 font-bold">ROBITS</span>.
-            Success requires more than just firepower—you must{" "}
-            <span className="text-fuchsia-400 font-bold">program</span> your
-            machine's entire sequence of moves before seeing what your opponents
-            have planned.
-          </p>
-        </div>
-
-        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-xl space-y-4">
-          <div className="flex items-center gap-3 text-fuchsia-400">
-            <Zap size={24} />
-            <h2 className="font-orbitron font-bold uppercase tracking-wider">
-              Core Gameplay
-            </h2>
-          </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            Queue up 7 commands—Move, Turn, or Stay. Watch as the field
-            transforms! Navigate treacherous
-            <span className="text-slate-200 font-bold"> Hazards</span> like
-            Conveyors, Warps, and Scramblers. Be the first to collect 10 credits
-            to claim victory.
-          </p>
-        </div>
-      </div>
-
-      {/* Feature Cards */}
+      {/* Selling points */}
       <div className="w-full space-y-4 mb-12">
-        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] text-center">
-          System Features
-        </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
             <Cpu className="text-cyan-500/50" size={20} />
             <span className="text-xs font-bold text-slate-300 uppercase">
               Arcade Mode
             </span>
-            <p className="text-[10px] text-slate-500">
-              Test your programs against high-level AI bots.
+            <p className="text-xs text-slate-500">
+              Program moves. Outsmart tactical AI.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
@@ -133,8 +99,8 @@ export const MainMenuUI: React.FC<{
             <span className="text-xs font-bold text-slate-300 uppercase">
               Multiplayer
             </span>
-            <p className="text-[10px] text-slate-500">
-              Battle up to 10 human operators in real-time matches.
+            <p className="text-xs text-slate-500">
+              Challenge other operators in multiplayer battles.
             </p>
           </div>
           <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
@@ -142,8 +108,8 @@ export const MainMenuUI: React.FC<{
             <span className="text-xs font-bold text-slate-300 uppercase">
               Async Turns
             </span>
-            <p className="text-[10px] text-slate-500">
-              Lock in your moves when you're ready. 24h turn window.
+            <p className="text-xs text-slate-500">
+              Plan at your pace with 24-hour turns.
             </p>
           </div>
         </div>
@@ -181,9 +147,9 @@ export const MainMenuUI: React.FC<{
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest transition-colors"
+                    className="w-full border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-white hover:text-rose-300 py-3 rounded font-orbitron text-xs font-bold tracking-widest transition-colors"
                 >
-                    Start New Campaign (Overwrites Progress)
+                    START NEW CAMPAIGN · OVERWRITES PROGRESS
                 </button>
              </div>
           </div>
@@ -223,9 +189,100 @@ export const MainMenuUI: React.FC<{
                 <p className="text-[9px] text-slate-600 uppercase font-bold tracking-widest mt-1">Select number of AI opponents</p>
             </div>
 
+            <div className="w-full space-y-4">
+                <label className="block space-y-2">
+                    <span className="flex justify-between text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">
+                        <span className="flex items-center gap-2"><Grid size={14} /> Arena Scale</span>
+                        <span className="font-mono">{gridSize}x{gridSize}</span>
+                    </span>
+                    <input
+                        aria-label="Arcade board size"
+                        type="range"
+                        min="4"
+                        max="20"
+                        step="2"
+                        value={gridSize}
+                        onChange={(e) => setGridSize(parseInt(e.target.value))}
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                    />
+                </label>
+                <label className="block space-y-2">
+                    <span className="flex justify-between text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">
+                        <span className="flex items-center gap-2"><Target size={14} /> Objective Target</span>
+                        <span className="font-mono">{coinsToWin} Coins</span>
+                    </span>
+                    <input
+                        aria-label="Coins required to win"
+                        type="range"
+                        min="1"
+                        max="50"
+                        value={coinsToWin}
+                        onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                    />
+                </label>
+            </div>
+
+            <label className="block w-full space-y-2">
+                <span className="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">Turn Sequencing</span>
+                <select
+                    aria-label="Turn sequencing"
+                    value={turnSequencing}
+                    onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
+                    className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
+                >
+                    <option value="SEQUENTIAL">Full turns in order</option>
+                    <option value="INTERLEAVED">One command at a time</option>
+                </select>
+            </label>
+
+            <div className="w-full">
+                <button
+                    type="button"
+                    aria-expanded={showHazards}
+                    onClick={() => setShowHazards(!showHazards)}
+                    className="w-full flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-cyan-400 transition-colors"
+                >
+                    <span className="flex items-center gap-2"><ShieldAlert size={14} /> Hazard Protocols</span>
+                    <span className="text-cyan-500">{enabledHazards.length} Active</span>
+                </button>
+                {showHazards && (
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                        {HAZARD_OPTIONS.map(({ id, label }) => (
+                            <label key={id} className="flex items-center gap-2 text-[10px] text-slate-400">
+                                <input
+                                    type="checkbox"
+                                    checked={enabledHazards.includes(id)}
+                                    disabled={id === "COIN_SPAWNER"}
+                                    title={id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
+                                    onChange={() => {
+                                        if (id === "COIN_SPAWNER") return;
+                                        setEnabledHazards(current =>
+                                            current.includes(id)
+                                                ? current.filter(hazard => hazard !== id)
+                                                : [...current, id]
+                                        );
+                                    }}
+                                    className="accent-cyan-500"
+                                />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             <button
               onClick={async () => {
-                navigate(`/arcade?botCount=${botCount}${arcadeStatus?.exists ? '&forceNew=true' : ''}`);
+                const params = new URLSearchParams({
+                  botCount: String(botCount),
+                  gridSize: String(gridSize),
+                  coinsToWin: String(coinsToWin),
+                  turnSequencing,
+                  enabledHazards: enabledHazards.join(","),
+                });
+                if (arcadeStatus?.exists) params.set("forceNew", "true");
+                navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
             >
@@ -234,7 +291,7 @@ export const MainMenuUI: React.FC<{
             {isStartingNew && (
                 <button
                     onClick={() => setIsStartingNew(false)}
-                    className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                    className="text-sm text-white underline underline-offset-4 hover:text-cyan-300 uppercase font-bold tracking-widest transition-colors"
                 >
                     Back to current session
                 </button>

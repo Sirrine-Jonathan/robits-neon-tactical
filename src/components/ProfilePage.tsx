@@ -38,7 +38,7 @@ interface Stats {
 }
 
 const ProfilePage: React.FC = () => {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, setUser } = useAuth();
   const navigate = useNavigate();
   const { username: routeUsername } = useParams<{ username: string }>();
   
@@ -51,6 +51,11 @@ const ProfilePage: React.FC = () => {
   const [joinedAt, setJoinedAt] = useState<string | null>(null);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [newUsername, setNewUsername] = useState("");
+  const [nextUsernameChangeAt, setNextUsernameChangeAt] = useState<string | null>(null);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
+  const [isChangingUsername, setIsChangingUsername] = useState(false);
 
   useEffect(() => {
     const fetchProfileData = async () => {
@@ -94,6 +99,7 @@ const ProfilePage: React.FC = () => {
         setStats(statsData.stats);
         setJoinedAt(statsData.joinedAt);
         setProfileUsername(statsData.username || targetUsername);
+        setNextUsernameChangeAt(statsData.nextUsernameChangeAt || null);
       } catch (err) {
         console.error(err);
       } finally {
@@ -105,6 +111,37 @@ const ProfilePage: React.FC = () => {
       fetchProfileData();
     }
   }, [token, logout, navigate, routeUsername, isOwnProfile, targetUsername]);
+
+  const onCooldown =
+    !!nextUsernameChangeAt && new Date(nextUsernameChangeAt).getTime() > Date.now();
+
+  const handleChangeUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUsernameError(null);
+    setUsernameSuccess(null);
+    setIsChangingUsername(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/change-username`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ username: newUsername.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.nextChangeAt) setNextUsernameChangeAt(data.nextChangeAt);
+        throw new Error(data.message || "Failed to change username.");
+      }
+      setProfileUsername(data.username);
+      setNextUsernameChangeAt(data.nextChangeAt || null);
+      setNewUsername("");
+      if (user) setUser({ ...user, username: data.username });
+      setUsernameSuccess(`Your callsign is now ${data.username}.`);
+    } catch (err: any) {
+      setUsernameError(err.message || "Failed to change username.");
+    } finally {
+      setIsChangingUsername(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
@@ -187,6 +224,64 @@ const ProfilePage: React.FC = () => {
               )}
             </div>
           </div>
+
+            {isOwnProfile && (
+              <form
+                onSubmit={handleChangeUsername}
+                className="md:col-span-1 bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
+                aria-label="Change username"
+              >
+                <h2 className="text-sm font-black text-slate-300 uppercase tracking-widest">
+                  Change Callsign
+                </h2>
+                <div>
+                  <label htmlFor="new-username" className="block text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    New username
+                  </label>
+                  <input
+                    id="new-username"
+                    type="text"
+                    autoComplete="username"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    disabled={onCooldown || isChangingUsername}
+                    aria-describedby={usernameError ? "username-error" : "username-hint"}
+                    aria-invalid={!!usernameError}
+                    className="mt-1 block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 disabled:opacity-50"
+                    placeholder={profileUsername || ""}
+                  />
+                  <p id="username-hint" className="mt-1 text-xs text-slate-400">
+                    3-24 characters: letters, numbers, underscores, hyphens, and single spaces between words. You can change your username once every 10 days.
+                  </p>
+                </div>
+                {onCooldown && (
+                  <p className="text-xs text-amber-300">
+                    Next change available{" "}
+                    {new Date(nextUsernameChangeAt!).toLocaleDateString(undefined, {
+                      year: "numeric", month: "long", day: "numeric",
+                    })}
+                    .
+                  </p>
+                )}
+                {usernameError && (
+                  <p id="username-error" role="alert" className="text-sm text-red-400">
+                    {usernameError}
+                  </p>
+                )}
+                {usernameSuccess && (
+                  <p role="status" aria-live="polite" className="text-sm text-emerald-400">
+                    {usernameSuccess}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={onCooldown || isChangingUsername || newUsername.trim().length === 0}
+                  className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-orbitron font-bold py-2 rounded uppercase tracking-widest text-xs"
+                >
+                  {isChangingUsername ? "Changing..." : "Change Username"}
+                </button>
+              </form>
+            )}
 
           {/* Stats & Details */}
           <div className="md:col-span-2 space-y-6">
@@ -336,8 +431,14 @@ const ProfilePage: React.FC = () => {
                             {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
-                        <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
-                          COMPLETED
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
+                            COMPLETED
+                          </div>
+                          <a href={`/game/${(game as any).publicId || game.gameId}`}
+                            className="text-[10px] font-black text-cyan-400 hover:text-cyan-300 uppercase tracking-wider">
+                            Watch playback
+                          </a>
                         </div>
                       </div>
                       
@@ -353,7 +454,7 @@ const ProfilePage: React.FC = () => {
                               }`}>
                                 {p.rank}
                               </span>
-                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                              <span className={`font-bold ${String(p.userId) === String(user?.userId ?? '') ? 'text-cyan-400' : 'text-slate-400'}`}>
                                 {p.username}
                               </span>
                             </div>

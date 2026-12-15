@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import GameCard from '../GameCard';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 describe('GameCard', () => {
   const mockGame = {
@@ -15,10 +16,10 @@ describe('GameCard', () => {
   };
 
   it('renders game details correctly', () => {
-    render(<GameCard game={mockGame} onAction={vi.fn()} />);
+    render(<MemoryRouter><GameCard game={mockGame} onAction={vi.fn()} /></MemoryRouter>);
 
     expect(screen.getByText('Test Match')).toBeTruthy();
-    expect(screen.getByText('HostUser')).toBeTruthy();
+    expect(screen.getAllByText('HostUser').length).toBeGreaterThan(0);
     expect(screen.getByText('2/10 Ops')).toBeTruthy();
     expect(screen.getByText('waiting')).toBeTruthy();
     expect(screen.getByText('JOIN')).toBeTruthy();
@@ -30,21 +31,48 @@ describe('GameCard', () => {
       status: 'active',
       currentTurn: 5
     };
-    render(<GameCard game={activeGame} onAction={vi.fn()} />);
+    render(<MemoryRouter><GameCard game={activeGame} onAction={vi.fn()} /></MemoryRouter>);
 
     expect(screen.getByText('Turn 5')).toBeTruthy();
     expect(screen.getByText('active')).toBeTruthy();
   });
 
   it('renders correctly when joined', () => {
-    render(<GameCard game={mockGame} isJoined={true} onAction={vi.fn()} />);
+    render(<MemoryRouter><GameCard game={mockGame} isJoined={true} onAction={vi.fn()} /></MemoryRouter>);
 
     expect(screen.getByText('RE-ENTER')).toBeTruthy();
   });
 
+  it('shows turn, players, coins, locked-in status and submitted percentage for active games', () => {
+    const enriched = {
+      ...mockGame,
+      status: 'active',
+      currentTurn: 3,
+      playersCount: 2,
+      players: [
+        { username: 'HostUser', coins: 4, hasLockedMoves: true },
+        { username: 'MockRobot', coins: 2, hasLockedMoves: false, isYou: true },
+      ],
+      lockedCount: 1,
+      turnDeadlineAt: new Date(Date.now() + 5 * 3600_000 + 30 * 60_000).toISOString(),
+    };
+    render(<MemoryRouter><GameCard game={enriched} isJoined={true} onAction={vi.fn()} /></MemoryRouter>);
+
+    expect(screen.getByText('Turn 3')).toBeTruthy();
+    expect(screen.getAllByText('HostUser').length).toBeGreaterThan(0);
+    expect(screen.getByText('4')).toBeTruthy();
+    expect(screen.getByText(/MockRobot \(you\)/)).toBeTruthy();
+    expect(screen.getByText('Locked in')).toBeTruthy();
+    expect(screen.getByText('Programming')).toBeTruthy();
+    expect(screen.getByTestId('locked-in-donut')).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(screen.getByText(/5h \d+m left to lock in/)).toBeTruthy();
+    expect(screen.getByText('Waiting on your program')).toBeTruthy();
+  });
+
   it('triggers onAction when button is clicked', () => {
     const onAction = vi.fn();
-    render(<GameCard game={mockGame} onAction={onAction} />);
+    render(<MemoryRouter><GameCard game={mockGame} onAction={onAction} /></MemoryRouter>);
 
     fireEvent.click(screen.getByText('JOIN'));
     expect(onAction).toHaveBeenCalledTimes(1);

@@ -38,18 +38,20 @@ export const handler: Handler = async (event) => {
     }
 
     const players = await db.select({
+        id: schema.gamePlayers.id,
         username: schema.users.username,
         team: schema.gamePlayers.team,
-        color: schema.gamePlayers.robotState
+        robotState: schema.gamePlayers.robotState
     })
     .from(schema.gamePlayers)
     .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
     .where(eq(schema.gamePlayers.gameId, gameId));
 
     const playerList = players.map(p => {
-        const state = JSON.parse(p.color || "{}"); // robotState is a string
+        const state = JSON.parse(p.robotState || "{}"); // robotState is a string
+        const fallbackName = p.team.startsWith("BOT") ? p.team : `Robot ${p.id}`;
         return {
-            username: p.username || (p.team.startsWith("BOT") ? p.team : "Unknown"),
+            username: p.username || state.name || fallbackName,
             color: state.color || "gray"
         };
     });

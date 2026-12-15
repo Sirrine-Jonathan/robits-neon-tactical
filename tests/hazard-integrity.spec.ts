@@ -19,7 +19,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     await page.getByRole("button", { name: "MOVE" }).click();
     for (let i = 0; i < 6; i++)
       await page.getByRole("button", { name: "STAY" }).click();
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
@@ -35,7 +35,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     await page.getByRole("button", { name: "MOVE" }).click();
     for (let i = 0; i < 6; i++)
       await page.getByRole("button", { name: "STAY" }).click();
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
@@ -51,7 +51,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     await page.getByRole("button", { name: "MOVE" }).click();
     for (let i = 0; i < 6; i++)
       await page.getByRole("button", { name: "STAY" }).click();
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
@@ -77,7 +77,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     for (let i = 0; i < 4; i++)
       await page.getByRole("button", { name: "STAY" }).click();
 
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
@@ -94,7 +94,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
 
     for (let i = 0; i < 7; i++)
       await page.getByRole("button", { name: "STAY" }).click();
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
@@ -104,21 +104,21 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     ).toHaveAttribute("data-position", "[5,6]");
   });
 
-  test("should execute conveyor velocity combining correctly", async ({
+  test("should combine movement across standard conveyor chains", async ({
     page,
   }) => {
-    await setupScenario(page, "conveyor-velocity");
+    await setupScenario(page, "conveyor-chain-combine");
 
     await page.getByRole("button", { name: "MOVE" }).click();
     for (let i = 0; i < 6; i++)
       await page.getByRole("button", { name: "STAY" }).click();
-    await page.getByRole("button", { name: "EXECUTE" }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
 
     await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
       timeout: 60000,
     });
     await expect(
       page.locator('[data-testid="pos-robot-guest-player"]')
-    ).toHaveAttribute("data-position", "[4,0]");
+    ).toHaveAttribute("data-position", "[3,0]");
   });
 });

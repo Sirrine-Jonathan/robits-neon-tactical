@@ -27,6 +27,8 @@ interface GameBoardProps {
   onReset?: () => void;
 }
 
+export const DEFAULT_BOARD_SCALE = 0.9;
+
 const GameBoard: React.FC<GameBoardProps> = ({
   battle,
   robotVisualDegrees,
@@ -46,18 +48,68 @@ const GameBoard: React.FC<GameBoardProps> = ({
   gameName,
   onReset,
 }) => {
+  const gridSize = battle.gridSize || GRID_SIZE;
+  // Roving tabindex: one tab stop for the whole board, arrow keys
+  // move between tiles, Enter/Space selects (same as clicking).
+  const [focusedTile, setFocusedTile] = React.useState<Position>(
+    battle.playerRobot.position
+  );
+  const handleGridKeyDown = (e: React.KeyboardEvent) => {
+    const moves: Record<string, Position> = {
+      ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
+      ArrowDown: { x: focusedTile.x, y: Math.min(gridSize - 1, focusedTile.y + 1) },
+      ArrowLeft: { x: Math.max(0, focusedTile.x - 1), y: focusedTile.y },
+      ArrowRight: { x: Math.min(gridSize - 1, focusedTile.x + 1), y: focusedTile.y },
+    };
+    if (moves[e.key]) {
+      e.preventDefault();
+      const next = moves[e.key];
+      setFocusedTile(next);
+      document
+        .querySelector<HTMLElement>(`[data-testid="tile-${next.x}-${next.y}"]`)
+        ?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onTileClick(focusedTile);
+    }
+  };
+  const describeTile = (pos: Position) => {
+    const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
+    if (isSamePos(battle.playerRobot.position, pos))
+      parts.push(
+        `your robit ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`
+      );
+    const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
+    if (enemy)
+      parts.push(
+        `robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`
+      );
+    if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
+    if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
+    for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
+      parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+    if (parts.length === 1) parts.push("empty");
+    return parts.join(", ");
+  };
+
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= currentCoinsToWin
   );
   const isGameOver = !!winningRobot;
 
+  React.useEffect(() => {
+    if (battle) {
+        console.log(`[BOARD DEBUG] Status: ${battle.gameStatus}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
+    }
+  }, [battle, currentCoinsToWin]);
+
   return (
-    <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
+    <div className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
-        initialScale={1}
+        initialScale={typeof window !== "undefined" && window.innerWidth < 1024 ? 1 : DEFAULT_BOARD_SCALE}
         minScale={0.5}
         maxScale={4}
         wheel={{ step: 0.1 }}
@@ -70,21 +122,21 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 <button
                   onClick={() => utils.zoomIn()}
                   aria-label="Zoom in"
-                  className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                  className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomIn size={16} />
                 </button>
                 <button
                   onClick={() => utils.zoomOut()}
                   aria-label="Zoom out"
-                  className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                  className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomOut size={16} />
                 </button>
                 <button
                   onClick={() => utils.resetTransform()}
                   aria-label="Reset"
-                  className="p-1.5 hover:bg-slate-700 rounded text-cyan-400"
+                  className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <Maximize size={16} />
                 </button>
@@ -96,7 +148,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       location: "mobile_modal",
                     });
                   }}
-                  aria-label="Intel"
+                  aria-label="Hazard Intel"
+                  title="Hazard Intel"
                   className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                 >
                   <Info size={16} />
@@ -108,7 +161,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                     else setShowQuitConfirm(true);
                   }}
                   aria-label="Quit"
-                  className="p-1.5 hover:bg-red-900/50 rounded text-red-400"
+                  className="p-2 hover:bg-red-900/50 rounded text-red-400"
                 >
                   <LogOut size={16} />
                 </button>
@@ -122,43 +175,52 @@ const GameBoard: React.FC<GameBoardProps> = ({
               contentStyle={{ width: "100%", height: "100%" }}
             >
               <div
-                className="grid gap-0.5 max-w-[700px] max-h-full aspect-square"
+                data-testid="game-grid"
+                role="grid"
+                aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
+                onKeyDown={handleGridKeyDown}
+                className="grid gap-0.5 w-full max-w-[700px] max-h-full aspect-square"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}
               >
-                {Array.from({ length: (battle.gridSize || GRID_SIZE) * (battle.gridSize || GRID_SIZE) }).map((_, i) => {
-                  const currentSize = battle.gridSize || GRID_SIZE;
-                  const x = i % currentSize;
-                  const y = Math.floor(i / currentSize);
-                  const pos = { x, y };
-                  const isPlayer = isSamePos(battle.playerRobot.position, pos);
-                  const enemyRobot = battle.enemies.find((e) =>
-                    isSamePos(e.position, pos)
-                  );
-                  const isWall = battle.walls.some((w) => isSamePos(w, pos));
-                  const isCoin = battle.coins.some((c) => isSamePos(c, pos));
-                  const hazardsOnTile = battle.hazards.filter((h) =>
-                    isSamePos(h.pos, pos)
-                  );
-                  return (
-                    <BoardTile
-                      key={i}
-                      pos={pos}
-                      isPlayer={isPlayer}
-                      playerRobot={battle.playerRobot}
-                      enemyRobot={enemyRobot}
-                      isWall={isWall}
-                      isCoin={isCoin}
-                      hazardsOnTile={hazardsOnTile}
-                      turnCount={battle.turnCount}
-                      robotVisualDegrees={robotVisualDegrees}
-                      coinEffects={coinEffects}
-                      activeTile={activeTile}
-                      onTileClick={onTileClick}
-                    />
-                  );
-                })}
+                {Array.from({ length: gridSize }).map((_, y) => (
+                  <div key={y} role="row" className="contents">
+                    {Array.from({ length: gridSize }).map((__, x) => {
+                      const pos = { x, y };
+                      const isPlayer = isSamePos(battle.playerRobot.position, pos);
+                      const enemyRobot = battle.enemies.find((e) =>
+                        isSamePos(e.position, pos)
+                      );
+                      const isWall = battle.walls.some((w) => isSamePos(w, pos));
+                      const isCoin = battle.coins.some((c) => isSamePos(c, pos));
+                      const hazardsOnTile = battle.hazards.filter((h) =>
+                        isSamePos(h.pos, pos)
+                      );
+                      return (
+                        <BoardTile
+                          key={`${x}-${y}`}
+                          pos={pos}
+                          isPlayer={isPlayer}
+                          playerRobot={battle.playerRobot}
+                          enemyRobot={enemyRobot}
+                          isWall={isWall}
+                          isCoin={isCoin}
+                          hazardsOnTile={hazardsOnTile}
+                          turnCount={battle.turnCount}
+                          turnSequencing={battle.turnSequencing}
+                          robotVisualDegrees={robotVisualDegrees}
+                          coinEffects={coinEffects}
+                          activeTile={activeTile}
+                          onTileClick={onTileClick}
+                          tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
+                          ariaLabel={describeTile(pos)}
+                          onFocus={() => setFocusedTile(pos)}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </TransformComponent>
           </>
@@ -175,8 +237,16 @@ const GameBoard: React.FC<GameBoardProps> = ({
             }}
             className="bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase neon-glow-cyan transform hover:scale-105 active:scale-95 text-base"
           >
-            {isMultiplayer ? "CONTINUE" : "REBOOT"}
+            {isMultiplayer ? "CONTINUE" : "PLAY AGAIN"}
           </button>
+          {!isMultiplayer && (
+            <button
+              onClick={onQuit}
+              className="mt-3 border border-white/60 bg-slate-900/80 hover:bg-slate-800 text-white font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase text-sm"
+            >
+              EXIT TO MENU
+            </button>
+          )}
         </div>
       )}
     </div>

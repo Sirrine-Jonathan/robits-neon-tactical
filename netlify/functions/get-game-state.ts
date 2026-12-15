@@ -5,6 +5,8 @@ import { BattleState, RobotState, Team } from "../../src/types";
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { isPastTurnDeadline } from "./utils/turnDeadline";
+import { resolveGame, ensurePublicId } from "./utils/publicId";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -16,7 +18,7 @@ export const handler: Handler = async (event) => {
   }
 
   // 1. Authentication
-  const authHeader = event.headers.authorization;
+  const authHeader = event.headers.authorization || event.headers.Authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
       statusCode: 401,
@@ -65,22 +67,16 @@ export const handler: Handler = async (event) => {
             };
         }
         gameId = activeGame.gameId;
-    } else {
-        gameId = parseInt(gameIdParam);
     }
 
-    if (isNaN(gameId)) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ message: "Invalid Game ID provided." }),
-        headers: { "Content-Type": "application/json" },
-      };
-    }
-
-    // 2. Fetch game details
-    let game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    // 2. Fetch game details (numeric legacy id or unguessable publicId)
+    let game = gameIdParam === 'arcade'
+        ? (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0]
+        : await resolveGame(db, gameIdParam);
+    if (game) gameId = game.gameId;
 
     if (!game) {
+      console.error(`[GET GAME STATE] Game ${gameId} not found.`);
       return {
         statusCode: 404,
         body: JSON.stringify({ message: "Game not found." }),
@@ -88,39 +84,65 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // 3. Check if user is a participant
-    const gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
-    const currentUserPlayer = gamePlayers.find(p => p.userId === userId);
+    // 3. Check if user is a participant (Direct query for efficiency)
+    const playerRecord = await db.select().from(schema.gamePlayers).where(
+        and(eq(schema.gamePlayers.gameId, gameId), eq(schema.gamePlayers.userId, userId))
+    ).limit(1);
+    const currentUserPlayer = playerRecord[0];
 
     if (!currentUserPlayer) {
+      // Share-link view for non-players (no spectate mode): waiting
+      // games show a join prompt; active games show only standings;
+      // completed games include full playback history. Current-turn
+      // locked moves are never exposed.
+      const publicId = await ensurePublicId(db, game);
+      const players = await db.select().from(schema.gamePlayers)
+        .where(eq(schema.gamePlayers.gameId, gameId));
+      const settings = JSON.parse(game.settings || "{}");
+      let history: any[] = [];
+      if (game.status === 'completed') {
+        const rows = await db.select().from(schema.turnResults)
+          .where(eq(schema.turnResults.gameId, gameId))
+          .orderBy(schema.turnResults.turnNumber);
+        history = rows.map((h: any) => ({
+          turnNumber: h.turnNumber,
+          executionLog: JSON.parse(h.executionLog),
+          movesData: h.movesData ? JSON.parse(h.movesData) : [],
+        }));
+      }
       return {
-        statusCode: 403,
-        body: JSON.stringify({ message: "Forbidden. You are not a player in this game." }),
+        statusCode: 200,
+        body: JSON.stringify({
+          spectator: true,
+          gameId: game.gameId,
+          publicId,
+          gameName: game.name,
+          gameStatus: game.status,
+          currentTurn: game.currentTurn,
+          maxPlayers: settings.maxPlayers || 4,
+          gridSize: settings.gridSize || 12,
+          coinsToWin: settings.coinsToWin || 10,
+          players: players.map((p: any) => {
+            const rs = JSON.parse(p.robotState);
+            return { username: rs.name, coins: rs.coins || 0, team: p.team };
+          }).sort((a: any, b: any) => b.coins - a.coins),
+          history,
+        }),
         headers: { "Content-Type": "application/json" },
       };
     }
 
+    console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
+
+    let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
-    const currentTurnMoves = await db.select().from(schema.gameMoves).where(
+    let currentTurnMoves = await db.select().from(schema.gameMoves).where(
         and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
-    );
-
-    const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
-    const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
-    
-    // Map lock status for all players to display in Scoreboard
-    const playerLockStatus = currentTurnMoves.map(m => ({
-        playerId: m.playerId.toString(),
-        lockedAt: m.lockedAt
-    }));
-
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const now = new Date();
-    const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
-
-    if ((currentTurnMoves.length === gamePlayers.length || isTimeout) && 
+        );
+        const isTimeout = isPastTurnDeadline(game);
+        if ((currentTurnMoves.length === gamePlayers.length || (isTimeout && currentTurnMoves.length > 0)) && 
         (game.status === 'active' || (game.status === 'waiting' && game.currentTurn === 1 && currentTurnMoves.length > 0))) {
         
         console.log(`[SYNC ${gameId}] Turn ${game.currentTurn} is ready for execution...`);
@@ -128,13 +150,31 @@ export const handler: Handler = async (event) => {
         if (executed) {
             console.log(`[SYNC ${gameId}] Turn executed successfully.`);
             // Re-fetch the game after execution to get the NEW currentTurn and executionLog
-            game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+            const refreshedGame = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+            if (refreshedGame) {
+                game = refreshedGame;
+                gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+                currentTurnMoves = await db.select().from(schema.gameMoves).where(
+                    and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, game.currentTurn))
+                );
+            }
         }
     }
     // ---------------------------------
 
+    const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
+    const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
+    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
+
+    // Map lock status for all players to display in Scoreboard
+    const playerLockStatus = currentTurnMoves.map(m => ({
+        playerId: m.playerId.toString(),
+        lockedAt: m.lockedAt
+    }));
+
     // 4. Construct BattleState
-    const gameSettings = JSON.parse(game.settings); // Assuming settings are JSON string
+    let gameSettings: any = {};
+    try { gameSettings = JSON.parse(game.settings || "{}"); } catch { gameSettings = {}; }
     
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
@@ -142,7 +182,9 @@ export const handler: Handler = async (event) => {
         return {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
-            userId: p.userId,
+            dbId: p.id,
+            userId: p.userId || undefined,
+            name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team
         };
     });
@@ -176,6 +218,7 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
+                turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
                 isTest: gameSettings.isTest
             };
     
@@ -213,6 +256,7 @@ export const handler: Handler = async (event) => {
                     message: "Game state fetched successfully.",
                     gameState: battleState,
                     gameId: game.gameId,
+                    publicId: await ensurePublicId(db, game),
                     gameName: game.name,
                     gameStatus: game.status,
                     isSingleplayer: game.isSingleplayer,
@@ -221,6 +265,12 @@ export const handler: Handler = async (event) => {
                     playerLockStatus: playerLockStatus,
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
+                    maxPlayers: gameSettings.maxPlayers || 10,
+                    rematch: gameSettings.rematchOf ? {
+                        of: gameSettings.rematchOf,
+                        optIns: gameSettings.rematchOptIns || [],
+                        playerUserIds: gamePlayers.map((p: any) => p.userId),
+                    } : null,
                     executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
                     history: history.map(h => ({
                         turnNumber: h.turnNumber,

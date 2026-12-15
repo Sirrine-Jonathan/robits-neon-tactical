@@ -1,28 +1,17 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SALT_ROUNDS = exports.RESET_TOKEN_EXPIRY_HOURS = exports.JWT_EXPIRES_IN = exports.JWT_SECRET_KEY = exports.AUTH_TOKEN_STORAGE_KEY = exports.isSamePos = exports.DIRECTIONS = exports.MOVE_ANIMATION_DELAY = exports.COINS_TO_WIN = exports.BOT_MAX_COMMANDS = exports.PLAYER_MAX_COMMANDS = exports.GRID_SIZE = exports.API_BASE_URL = void 0;
-// API Base URL for Netlify Functions
-// When using Netlify Dev, API calls should target /.netlify/functions/
-// This is handled by Netlify Dev proxying.
-exports.API_BASE_URL = '/.netlify/functions';
-// Game Constants
-exports.GRID_SIZE = 12;
-exports.PLAYER_MAX_COMMANDS = 7;
-exports.BOT_MAX_COMMANDS = 7;
-exports.COINS_TO_WIN = 10;
-exports.MOVE_ANIMATION_DELAY = 800;
-exports.DIRECTIONS = [
-    { name: 'NORTH', dx: 0, dy: -1 },
-    { name: 'EAST', dx: 1, dy: 0 },
-    { name: 'SOUTH', dx: 0, dy: 1 },
-    { name: 'WEST', dx: -1, dy: 0 },
-];
-const isSamePos = (p1, p2) => p1.x === p2.x && p1.y === p2.y;
-exports.isSamePos = isSamePos;
-// Authentication Constants
-exports.AUTH_TOKEN_STORAGE_KEY = 'authToken';
-exports.JWT_SECRET_KEY = process.env.JWT_SECRET || 'your-fallback-secret-for-dev';
-exports.JWT_EXPIRES_IN = '1h';
-exports.RESET_TOKEN_EXPIRY_HOURS = 1;
-exports.SALT_ROUNDS = 10;
-// Other constants can be added here as needed.
+__exportStar(require("./src/game/utils"), exports);

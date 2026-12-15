@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ARCADE_DEFAULTS } from '../game/defaults';
 import { useNavigate } from 'react-router-dom';
 import { Cpu, Play, Zap, Info, X, RefreshCw } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
@@ -20,48 +21,48 @@ interface ArcadeMenuModalProps {
 
 const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { isAuthenticated, token } = useAuth();
-  const [botCount, setBotCount] = useState(3);
+  const { isAuthenticated, user, token } = useAuth();
+  const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchStatus = async () => {
     setIsLoading(true);
-    if (!isAuthenticated) {
-        const saved = localStorage.getItem('guest_arcade_state');
-        if (saved) {
-            try {
-                const state = JSON.parse(saved);
-                setStatus({
-                    exists: true,
-                    turn: state.turnCount,
-                    botCount: state.enemies.length,
-                    botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
-                });
-            } catch (e) {
-                setStatus({ exists: false });
-            }
-        } else {
-            setStatus({ exists: false });
-        }
+    const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      try {
+        const state = JSON.parse(saved);
+        setStatus({
+          exists: true,
+          turn: state.turnCount,
+          botCount: state.enemies.length,
+          botStats: state.enemies.map((e: any) => ({ name: e.name, coins: e.coins }))
+        });
         setIsLoading(false);
         return;
+      } catch (e) {
+        localStorage.removeItem(storageKey);
+      }
     }
 
-    try {
-        const res = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+    if (isAuthenticated && user?.userId && token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get-singleplayer-game?checkOnly=true`, {
+          headers: { Authorization: "Bearer " + token },
         });
-        if (res.ok) {
-            const data = await res.json();
-            setStatus(data);
+        if (response.ok) {
+          setStatus(await response.json());
+          setIsLoading(false);
+          return;
         }
-    } catch (e) {
-        console.error("Failed to fetch arcade status", e);
-    } finally {
-        setIsLoading(false);
+      } catch (e) {
+        // Keep the local campaign available if the legacy lookup fails.
+      }
     }
+    setStatus({ exists: false });
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -69,7 +70,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
       fetchStatus();
       setIsStartingNew(false);
     }
-  }, [isOpen, isAuthenticated, token]);
+  }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
     navigate(`/arcade?botCount=${botCount}${status?.exists ? '&forceNew=true' : ''}`);
@@ -128,9 +129,9 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
-                    className="text-[10px] text-slate-600 hover:text-rose-500 uppercase font-bold tracking-widest text-center transition-colors"
+                    className="w-full border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-white hover:text-rose-300 py-3 rounded font-orbitron text-xs font-bold tracking-widest text-center transition-colors"
                 >
-                    Initialize New Campaign (Overwrites Progress)
+                    INITIALIZE NEW CAMPAIGN · OVERWRITES PROGRESS
                 </button>
             </div>
           </div>
@@ -172,7 +173,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 {isStartingNew && (
                     <button
                         onClick={() => setIsStartingNew(false)}
-                        className="text-[10px] text-slate-600 hover:text-cyan-400 uppercase font-bold tracking-widest transition-colors"
+                        className="text-sm text-white underline underline-offset-4 hover:text-cyan-300 uppercase font-bold tracking-widest transition-colors"
                     >
                         Back to current session
                     </button>

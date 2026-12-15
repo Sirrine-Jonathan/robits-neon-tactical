@@ -1,9 +1,10 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
-import { RobotState, Team, Direction } from "../../src/types"; 
+import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
+import { RobotState, Team } from "../../src/types";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 
 export const handler: Handler = async (event) => {
@@ -32,7 +33,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
-    username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
+    username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
   } catch (error) {
     return {
       statusCode: 401,
@@ -43,6 +44,13 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    // Username may have changed since the JWT was issued; the users
+    // table is authoritative for robotState.name.
+    try {
+        const me = (await db.select().from(schema.users)
+            .where(eq(schema.users.userId, userId)).limit(1))[0];
+        if (me?.username) username = me.username;
+    } catch { /* fall back to JWT claim */ }
     const { gameId } = JSON.parse(event.body || "{}");
 
     if (!gameId) {
@@ -68,6 +76,15 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
+    
+    let currentGridSize = GRID_SIZE;
+    let maxPlayers = MAX_PLAYERS;
+    try {
+        const settings = JSON.parse(game.settings || "{}");
+        if (settings.gridSize) currentGridSize = settings.gridSize;
+        if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+    } catch(e) {}
+
     if (game.status !== "waiting") {
       return {
         statusCode: 400,
@@ -82,7 +99,7 @@ export const handler: Handler = async (event) => {
       .select()
       .from(schema.gamePlayers)
       .where(eq(schema.gamePlayers.gameId, gameId));
-    if (playersInGame.length >= MAX_PLAYERS) {
+    if (playersInGame.length >= maxPlayers) {
       return {
         statusCode: 400,
         body: JSON.stringify({ message: "Game is full." }),
@@ -98,33 +115,17 @@ export const handler: Handler = async (event) => {
     }
 
     // 3. Add user as a player
-    // Define starting positions for up to 10 players
-    const startPositions = [
-        { x: 0, y: 0 },
-        { x: GRID_SIZE - 1, y: GRID_SIZE - 1 },
-        { x: GRID_SIZE - 1, y: 0 },
-        { x: 0, y: GRID_SIZE - 1 },
-        { x: Math.floor(GRID_SIZE / 2) - 1, y: 0 },
-        { x: Math.floor(GRID_SIZE / 2), y: GRID_SIZE - 1 },
-        { x: 0, y: Math.floor(GRID_SIZE / 2) - 1 },
-        { x: GRID_SIZE - 1, y: Math.floor(GRID_SIZE / 2) },
-        { x: 2, y: 0 },
-        { x: GRID_SIZE - 3, y: GRID_SIZE - 1 }
-    ];
+    const startPositions = getArenaStartPositions(currentGridSize, maxPlayers);
     const playerColors = PLAYER_COLORS.map(c => c.name);
-    const playerFacings = [
-        Direction.SOUTH, Direction.NORTH, Direction.SOUTH, Direction.NORTH,
-        Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST,
-        Direction.SOUTH, Direction.NORTH
-    ];
-
     const playerIndex = playersInGame.length;
     const initialRobotState: RobotState = {
       id: "TEMP_ID", // Will be replaced by serial ID on fetch
+      userId,
+      role: `PLAYER_${playerIndex + 1}`,
       team: Team.PLAYER,
       name: username, // Use username from token
       position: startPositions[playerIndex],
-      facing: playerFacings[playerIndex],
+      facing: getFacingTowardCenter(startPositions[playerIndex], currentGridSize),
       maxHp: 100,
       currentHp: 100,
       coins: 0,
@@ -140,6 +141,22 @@ export const handler: Handler = async (event) => {
     });
 
     console.log(`[JOIN GAME] User ${userId} (${username}) joined Match ${gameId}. Slot: ${playerIndex + 1}`);
+
+    // Joining a rematch lobby counts as opting in, so invited
+    // friends are not kicked at start for missing a second click.
+    try {
+      const settings = JSON.parse(game.settings || "{}");
+      if (settings.rematchOf) {
+        await db.execute(sql`
+          UPDATE games SET settings = jsonb_set(
+            settings::jsonb, '{rematchOptIns}',
+            (SELECT COALESCE(jsonb_agg(DISTINCT v), '[]'::jsonb)
+             FROM jsonb_array_elements_text(
+               COALESCE(settings::jsonb->'rematchOptIns', '[]'::jsonb) || to_jsonb(${userId}::text)
+             ) AS v)
+          )::text WHERE game_id = ${gameId}`);
+      }
+    } catch { /* opt-in button remains as fallback */ }
 
     // 4. Note: Game status is no longer automatically set to 'active'.
     // The host must start the game manually.

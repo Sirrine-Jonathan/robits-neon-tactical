@@ -37,11 +37,10 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
-const types_1 = require("../../types"); // Import RobotState etc. from root types.ts
-const constants_1 = require("../../constants"); // Import GRID_SIZE
 const db_1 = require("./utils/db");
-// Max players allowed in a game (increased to 4)
-const MAX_PLAYERS = 4;
+const boardGenerator_1 = require("../../src/game/boardGenerator");
+const types_1 = require("../../src/types");
+const constants_1 = require("../../constants"); // Import constants
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -97,6 +96,16 @@ const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
+        let currentGridSize = constants_1.GRID_SIZE;
+        let maxPlayers = constants_1.MAX_PLAYERS;
+        try {
+            const settings = JSON.parse(game.settings || "{}");
+            if (settings.gridSize)
+                currentGridSize = settings.gridSize;
+            if (settings.maxPlayers)
+                maxPlayers = settings.maxPlayers;
+        }
+        catch (e) { }
         if (game.status !== "waiting") {
             return {
                 statusCode: 400,
@@ -110,7 +119,7 @@ const handler = async (event) => {
             .select()
             .from(schema.gamePlayers)
             .where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
-        if (playersInGame.length >= MAX_PLAYERS) {
+        if (playersInGame.length >= maxPlayers) {
             return {
                 statusCode: 400,
                 body: JSON.stringify({ message: "Game is full." }),
@@ -125,22 +134,15 @@ const handler = async (event) => {
             };
         }
         // 3. Add user as a player
-        // Define starting positions for up to 4 players
-        const startPositions = [
-            { x: 0, y: 0 },
-            { x: constants_1.GRID_SIZE - 1, y: constants_1.GRID_SIZE - 1 },
-            { x: constants_1.GRID_SIZE - 1, y: 0 },
-            { x: 0, y: constants_1.GRID_SIZE - 1 }
-        ];
-        const playerColors = ["cyan", "fuchsia", "orange", "purple"];
-        const playerFacings = [types_1.Direction.SOUTH, types_1.Direction.NORTH, types_1.Direction.SOUTH, types_1.Direction.NORTH];
+        const startPositions = (0, boardGenerator_1.getArenaStartPositions)(currentGridSize, maxPlayers);
+        const playerColors = constants_1.PLAYER_COLORS.map(c => c.name);
         const playerIndex = playersInGame.length;
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
             team: types_1.Team.PLAYER,
             name: username, // Use username from token
             position: startPositions[playerIndex],
-            facing: playerFacings[playerIndex],
+            facing: (0, boardGenerator_1.getFacingTowardCenter)(startPositions[playerIndex], currentGridSize),
             maxHp: 100,
             currentHp: 100,
             coins: 0,

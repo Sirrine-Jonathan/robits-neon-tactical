@@ -39,7 +39,7 @@ const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const gameEngine_1 = require("./gameEngine");
 const geminiService_1 = require("../../services/geminiService");
-const types_1 = require("../../types");
+const types_1 = require("../../src/types");
 const db_1 = require("./utils/db");
 const PLAYER_MAX_COMMANDS = 7;
 const handler = async (event) => {
@@ -143,6 +143,7 @@ const handler = async (event) => {
                         coins: gameSettings.coins,
                         hazards: gameSettings.hazards,
                         turnCount: game.currentTurn,
+                        coinsToWin: gameSettings.coinsToWin || 10,
                         phase: 'PROGRAMMING',
                         turn: types_1.Team.PLAYER,
                         isThinking: false,
@@ -167,7 +168,7 @@ const handler = async (event) => {
             turnExecuted = await (0, gameEngine_1.processTurnExecution)(db, gameId, turnNumber, allPlayers, submittedMoves);
             if (turnExecuted) {
                 const notificationValues = allPlayers
-                    .filter(p => p.userId !== null)
+                    .filter(p => p.userId !== null && p.userId !== userId)
                     .map(p => ({
                     userId: p.userId,
                     type: "turn_execution",
