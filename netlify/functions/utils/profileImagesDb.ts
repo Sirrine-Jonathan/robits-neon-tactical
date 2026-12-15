@@ -87,3 +87,46 @@ export async function updateProfileImageColumns(
 }
 
 export { EMPTY as EMPTY_PROFILE_IMAGE_COLUMNS };
+
+/** Ship shape column (users.robot_shape, migration 0002_robot-shape.sql).
+ * Queried separately so its absence never breaks profile images. */
+export async function fetchRobotShapes(
+  db: any,
+  userIds: string[]
+): Promise<Map<string, string | null>> {
+  const byUser = new Map<string, string | null>();
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return byUser;
+  try {
+    const result: any = await db.execute(sql`
+      select user_id, robot_shape from users
+      where user_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+    `);
+    const rows: any[] = Array.isArray(result) ? result : result?.rows ?? [];
+    for (const row of rows) byUser.set(row.user_id, row.robot_shape ?? null);
+  } catch (error: any) {
+    const code = error?.code ?? error?.cause?.code;
+    const message = String(error?.message ?? error?.cause?.message ?? "");
+    if (code !== "42703" && !/robot_shape/.test(message)) throw error;
+  }
+  return byUser;
+}
+
+export async function updateRobotShape(
+  db: any,
+  userId: string,
+  shapeId: string | null
+): Promise<boolean> {
+  try {
+    await db.execute(sql`
+      update users set robot_shape = ${shapeId}, updated_at = now()
+      where user_id = ${userId}
+    `);
+    return true;
+  } catch (error: any) {
+    const code = error?.code ?? error?.cause?.code;
+    const message = String(error?.message ?? error?.cause?.message ?? "");
+    if (code === "42703" || /robot_shape/.test(message)) return false;
+    throw error;
+  }
+}

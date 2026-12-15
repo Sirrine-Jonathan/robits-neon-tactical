@@ -1,9 +1,9 @@
 export function BattleStatus({ battle, gameName }) {
   return (
     <div className="flex justify-between items-center px-2 lg:px-3 py-0.5 lg:py-0 flex-shrink-0 w-full">
-      <div className="flex gap-2 sm:gap-4 items-center min-w-0">
+      <div className="flex gap-2 sm:gap-4 items-center min-w-0 flex-wrap">
         {gameName && (
-            <div className="text-[9px] font-black text-slate-400 tracking-widest uppercase border-r border-slate-700 pr-4 truncate max-w-[72px] sm:max-w-[100px] md:max-w-xs">
+            <div className="text-[9px] sm:text-[10px] font-black text-slate-400 tracking-widest uppercase border-r border-slate-700 pr-2 sm:pr-4 whitespace-normal break-words leading-tight">
                 {gameName}
             </div>
         )}

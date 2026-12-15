@@ -156,3 +156,27 @@ describe("S3 key ownership", () => {
     expect(isRobitsImageKeyForUser("robits/user-a/evil.png", "user-a")).toBe(false);
   });
 });
+
+import { SHIP_SHAPES, getShipShape, isShipShapeId } from "./shapes";
+import { getLocalRobotShape, setLocalRobotShape } from "./presetStorage";
+
+describe("ship shapes", () => {
+  it("offers three distinct north-pointing shapes", () => {
+    expect(SHIP_SHAPES).toHaveLength(3);
+    expect(new Set(SHIP_SHAPES.map((s) => s.clipPath)).size).toBe(3);
+    for (const shape of SHIP_SHAPES) {
+      expect(shape.clipPath).toContain("50% 0%");
+      expect(isShipShapeId(shape.id)).toBe(true);
+    }
+    expect(getShipShape("bogus").id).toBe(SHIP_SHAPES[0].id);
+    expect(getShipShape(null).id).toBe(SHIP_SHAPES[0].id);
+  });
+  it("round-trips device-local shape per username", () => {
+    localStorage.clear();
+    setLocalRobotShape("Enirrisky", "dart");
+    expect(getLocalRobotShape("enirrisky")).toBe("dart");
+    expect(getLocalRobotShape("SomeoneElse")).toBeNull();
+    setLocalRobotShape("Enirrisky", "not-a-shape");
+    expect(getLocalRobotShape("Enirrisky")).toBeNull();
+  });
+});

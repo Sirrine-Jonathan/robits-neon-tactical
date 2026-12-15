@@ -7,9 +7,12 @@ import { requireAuth, json } from "./utils/requireAuth";
 import { getS3Config, putRobitsImage, profileImageUrls } from "./utils/s3";
 import { validateImageUpload, MAX_IMAGE_BYTES } from "../../src/profile/imageValidation";
 import { isPresetPatternId } from "../../src/profile/patterns";
+import { isShipShapeId } from "../../src/profile/shapes";
 import {
   fetchProfileImageColumns,
+  fetchRobotShapes,
   updateProfileImageColumns,
+  updateRobotShape,
   type ProfileImageColumns,
 } from "./utils/profileImagesDb";
 
@@ -36,8 +39,8 @@ export const handler: Handler = async (event) => {
     return json(400, { message: "Invalid request body." });
   }
   const kind = body.kind;
-  if (kind !== "avatar" && kind !== "pattern") {
-    return json(400, { message: "kind must be \"avatar\" or \"pattern\"." });
+  if (kind !== "avatar" && kind !== "pattern" && kind !== "shape") {
+    return json(400, { message: "kind must be \"avatar\", \"pattern\", or \"shape\"." });
   }
 
   try {
@@ -51,6 +54,15 @@ export const handler: Handler = async (event) => {
       avatarKey: null, patternKey: null, patternPreset: null,
     };
     let updates: Partial<ProfileImageColumns> = {};
+    let robotShape = (await fetchRobotShapes(db, [userId])).get(userId) ?? null;
+    let shapeStored = true;
+    if (kind === "shape") {
+      if (!isShipShapeId(body.shapeId)) return json(400, { message: "Unknown ship shape." });
+      robotShape = body.shapeId;
+      shapeStored = await updateRobotShape(db, userId, robotShape);
+      const urls = await profileImageUrls(current);
+      return json(200, { kind, ...urls, robotShape, stored: shapeStored ? "database" : "device" });
+    }
 
     if (body.clear === true) {
       updates = kind === "avatar"
@@ -102,7 +114,7 @@ export const handler: Handler = async (event) => {
     const urls = await profileImageUrls(merged);
     // Pre-migration, preset/clear choices succeed as device-local:
     // the client keeps them in localStorage and re-syncs later.
-    return json(200, { kind, ...urls, stored: stored ? "database" : "device" });
+    return json(200, { kind, ...urls, robotShape, stored: stored ? "database" : "device" });
   } catch (error: any) {
     console.error("Upload profile image error:", error);
     return json(500, { message: "Internal Server Error saving profile image." });

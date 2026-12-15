@@ -34,7 +34,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import { getLocalPresetPattern } from "../profile/presetStorage";
+import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
@@ -49,7 +49,6 @@ import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
-import CopyShareLinkButton from "./CopyShareLinkButton";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -112,6 +111,7 @@ const BattleArena: React.FC<{
   const navigate = useNavigate();
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
+  const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
   const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
@@ -158,11 +158,21 @@ const BattleArena: React.FC<{
   // Device-local preset pattern for your own robot when the server
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
-  const displayBattle: BattleState =
-    localPreset && battle.playerRobot &&
-    !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
-      ? { ...battle, playerRobot: { ...battle.playerRobot, patternPreset: localPreset } }
-      : battle;
+  const localShape = getLocalRobotShape(user?.username);
+  const displayBattle: BattleState = battle.playerRobot
+    ? {
+        ...battle,
+        playerRobot: {
+          ...battle.playerRobot,
+          ...(localPreset && !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
+            ? { patternPreset: localPreset }
+            : {}),
+          ...(!battle.playerRobot.robotShape && localShape
+            ? { robotShape: localShape }
+            : {}),
+        },
+      }
+    : battle;
   const [lastProgrammedMoves, setLastProgrammedMoves] = useState<
     Record<string, Command[]>
   >({});
@@ -501,9 +511,13 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
-            {isMultiplayer && shareId && (
-              <CopyShareLinkButton shareId={shareId} className="ml-auto shrink-0 px-2 py-1 text-[9px]" />
-            )}
+            <button
+              type="button"
+              onClick={() => setShowGameInfo(true)}
+              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+            >
+              Game Info
+            </button>
             <button
               ref={mobileControlsButtonRef}
               type="button"
@@ -521,19 +535,19 @@ const BattleArena: React.FC<{
               className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
             >
               <button
+                type="button"
+                onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
+                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+              >
+                Hazard Intel
+              </button>
+              <button
                 onClick={() => setIsSkipping(true)}
                 disabled={!isReplaying || isSkipping || isAlwaysSkip}
                 aria-label="Skip playback"
                 className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
               >
                 {isSkipping ? "Processing..." : "Skip"}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
-                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-              >
-                Hazard Intel
               </button>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -546,6 +560,13 @@ const BattleArena: React.FC<{
                 <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
                 <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
               </label>
+              <button
+                type="button"
+                onClick={() => { setShowMobileControls(false); if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }}
+                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-red-400"
+              >
+                Exit
+              </button>
             </div>
           </div>
 
@@ -624,6 +645,47 @@ const BattleArena: React.FC<{
       )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
+      <Modal
+        isOpen={showGameInfo}
+        onClose={() => setShowGameInfo(false)}
+        title="Game Info"
+        className="max-w-lg max-h-[85vh]"
+      >
+        <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <dt className="font-bold text-slate-400">Game</dt>
+            <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+            <dt className="font-bold text-slate-400">Status</dt>
+            <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
+            <dt className="font-bold text-slate-400">Turn</dt>
+            <dd>{battle.turnCount}</dd>
+            <dt className="font-bold text-slate-400">Phase</dt>
+            <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
+            <dt className="font-bold text-slate-400">Grid</dt>
+            <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
+            <dt className="font-bold text-slate-400">Coins to win</dt>
+            <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+            <dt className="font-bold text-slate-400">Turn order</dt>
+            <dd className="capitalize">{(battle.turnSequencing || "SEQUENTIAL").toLowerCase()}</dd>
+            <dt className="font-bold text-slate-400">Hazards</dt>
+            <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
+          </dl>
+          <div>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
+            <ul className="space-y-1">
+              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
+                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
+                return (
+                  <li key={robot.id} className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-100">{robot.name}</span>
+                    <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins{isMultiplayer ? (lock ? " · Locked in" : " · Programming") : ""}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </Modal>
       <Modal
         isOpen={showMobileIntel}
         onClose={() => setShowMobileIntel(false)}

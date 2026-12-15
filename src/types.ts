@@ -47,6 +47,7 @@ export interface RobotIdentity {
   avatarUrl?: string | null;
   patternUrl?: string | null;
   patternPreset?: string | null;
+  robotShape?: string | null;
 }
 
 export interface RobotState extends RobotIdentity {

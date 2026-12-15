@@ -8,7 +8,7 @@ import { getDbClient } from "./utils/db";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
-import { fetchProfileImageColumns } from "./utils/profileImagesDb";
+import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -192,6 +192,7 @@ export const handler: Handler = async (event) => {
     await Promise.all(humanIds.map(async (id) => {
         imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
     }));
+    const robotShapesByUser = await fetchRobotShapes(db, humanIds);
 
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
@@ -204,6 +205,7 @@ export const handler: Handler = async (event) => {
             name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team,
             ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
+            robotShape: p.userId ? robotShapesByUser.get(p.userId) ?? null : null,
         };
     });
 
