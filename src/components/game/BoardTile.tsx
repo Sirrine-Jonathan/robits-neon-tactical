@@ -147,8 +147,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           className="absolute top-1/2 left-1/2 z-20 h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.95)]" />
       )}
       {speechText && (
-        <div aria-hidden="true" data-testid="bot-speech-bubble"
-          className="absolute bottom-full left-1/2 z-[60] mb-1 w-40 -translate-x-1/2 pointer-events-none rounded-lg bg-white px-2 py-1 text-center text-[11px] font-bold leading-tight text-slate-900 shadow-lg motion-safe:animate-in motion-safe:fade-in">
+        <div aria-hidden="true" data-testid="bot-speech-bubble" className="absolute bottom-full left-1/2 z-[60] mb-1 w-40 -translate-x-1/2 pointer-events-none rounded-lg bg-white px-2 py-1 text-center text-[11px] font-bold leading-tight text-slate-900 shadow-lg motion-safe:animate-in motion-safe:fade-in">
           {speechText}
           <div className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-white" />
         </div>

@@ -20,6 +20,7 @@ import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
+import WebhookSettings from "./WebhookSettings";
 import { isBotSpeechEnabled, setBotSpeechEnabled, removeBotSpeechModel } from "../services/botSpeechModel";
 import FriendsPanel from "./FriendsPanel";
 import PushNotificationSettings from "./PushNotificationSettings";
@@ -514,6 +515,7 @@ const ProfilePage: React.FC = () => {
                   </label>
                 </div>
               </section>
+              <WebhookSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}
