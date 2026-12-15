@@ -61,7 +61,8 @@ describe('GameCard', () => {
     expect(screen.getByText('Turn 3')).toBeTruthy();
     expect(screen.getAllByText('HostUser').length).toBeGreaterThan(0);
     expect(screen.getByText('4')).toBeTruthy();
-    expect(screen.getByText(/MockRobot \(you\)/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: "View MockRobot's profile" })).toBeTruthy();
+    expect(screen.getByText(/\(you\)/)).toBeTruthy();
     expect(screen.getByText('Locked in')).toBeTruthy();
     expect(screen.getByText('Programming')).toBeTruthy();
     expect(screen.getByTestId('locked-in-donut')).toBeTruthy();

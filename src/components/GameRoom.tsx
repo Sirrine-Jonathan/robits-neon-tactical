@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
 import NotificationDropdown from './NotificationDropdown';
+import ProfileLink from './ProfileLink';
+import CopyShareLinkButton from './CopyShareLinkButton';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 
 const GameRoom: React.FC = () => {
@@ -446,16 +448,7 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
-            <button
-              onClick={async () => {
-                const url = `${window.location.origin}/game/${publicId || gameId}`;
-                try { await navigator.clipboard.writeText(url); toast.success("Share link copied."); }
-                catch { toast.info(url); }
-              }}
-              className="mt-2 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 px-3 py-2 rounded border border-slate-600 font-bold uppercase tracking-wider"
-            >
-              Copy share link
-            </button>
+            <div className="mt-2"><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
           </div>
 
           <div className="space-y-4">
@@ -463,7 +456,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <span className="font-bold">{p.name}</span>
+                <ProfileLink username={p.name} className="font-bold" />
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -663,6 +656,7 @@ const GameRoom: React.FC = () => {
         lockedMoves={lockedMoves}
         playerLockStatus={playerLockStatus}
         gameName={gameName}
+        shareId={publicId || gameId}
     />
   );
 };
