@@ -11,6 +11,8 @@ import { Info, X } from "lucide-react"; // Import Info and X icons
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
 import LoginForm from "./components/Auth/LoginForm";
+import ForgotPasswordForm from './components/Auth/ForgotPasswordForm';
+import ResetPasswordForm from './components/Auth/ResetPasswordForm';
 import ProtectedRoute from "./components/ProtectedRoute";
 import GameManager from "./components/GameManager";
 
@@ -42,16 +44,18 @@ const AppRoutesContent: React.FC = () => {
       >
         Skip to main content
       </a>
+      <main id="main-content" className="flex flex-col flex-grow">
       {isLoading ? (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
         </div>
       ) : (
-        <main id="main-content" className="flex flex-col flex-grow">
         <Routes>
           {/* Public Authentication Routes */}
           <Route path="/register" element={<RegisterForm />} />
           <Route path="/login" element={<LoginForm />} />
+          <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+          <Route path="/reset-password" element={<ResetPasswordForm />} />
 
           {/* Public Info Routes */}
           <Route path="/about" element={<AboutPage />} />
@@ -76,8 +80,8 @@ const AppRoutesContent: React.FC = () => {
             element={<GameManager isAuthenticated={isAuthenticated} />}
           />
         </Routes>
-        </main>
       )}
+      </main>
     </div>
   );
 };

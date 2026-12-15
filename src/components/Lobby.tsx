@@ -8,6 +8,7 @@ import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
 import { GAME_DEFAULTS } from "../game/defaults";
 import CreateGameModal from "./CreateGameModal";
+import FriendsPanel from "./FriendsPanel";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
 
@@ -114,6 +115,7 @@ const Lobby: React.FC = () => {
       }
 
       const data = await response.json();
+      setIsLoading(false);
       toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);
@@ -205,6 +207,8 @@ const Lobby: React.FC = () => {
               Initialize Match
             </span>
           </div>
+
+          <div className="md:col-start-1"><FriendsPanel /></div>
 
           {/* Game List Column */}
           <div className="md:col-span-2 space-y-8">

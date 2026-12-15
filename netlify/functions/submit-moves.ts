@@ -186,10 +186,13 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       body: JSON.stringify({
-        message: "Request processed successfully.",
+        message: isTimeout
+          ? "The turn deadline passed before your program locked in, so your robit auto-STAYed this turn."
+          : "Request processed successfully.",
         gameId,
         turnNumber,
         turnExecuted,
+        deadlinePassed: isTimeout,
       }),
       headers: { "Content-Type": "application/json" },
     };

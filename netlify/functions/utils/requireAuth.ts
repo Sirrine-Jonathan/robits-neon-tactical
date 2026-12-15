@@ -1,0 +1,19 @@
+import { verifyNeonToken } from "./auth";
+
+/** Returns userId or null; caller responds 401. */
+export async function requireAuth(event: any): Promise<string | null> {
+  const authHeader = event.headers.authorization || event.headers.Authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  try {
+    const decoded = await verifyNeonToken(authHeader.split(" ")[1]);
+    return decoded.userId;
+  } catch {
+    return null;
+  }
+}
+
+export const json = (statusCode: number, body: any) => ({
+  statusCode,
+  body: JSON.stringify(body),
+  headers: { "Content-Type": "application/json" },
+});

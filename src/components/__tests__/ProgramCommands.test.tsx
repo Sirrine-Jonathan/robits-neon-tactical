@@ -34,7 +34,8 @@ describe("ProgramCommands", () => {
       battle: {
         phase: "PROGRAMMING",
         turnCount: 1,
-        playerRobot: { id: "p1" },
+        playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+        enemies: [],
       },
       isGameOver: false,
       isMultiplayer: false,
