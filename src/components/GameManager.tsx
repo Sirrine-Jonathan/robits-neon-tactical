@@ -68,6 +68,37 @@ export const MainMenuUI: React.FC<{
   React.useEffect(() => {
     fetchArcadeStatus();
   }, [isAuthenticated, user?.userId, token]);
+  const accountPitch = (compact: boolean) => (
+    <section
+      aria-labelledby="account-pitch-heading"
+      className={`w-full ${compact ? "max-w-lg" : "max-w-3xl"} rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3`}
+    >
+      <h2 id="account-pitch-heading" className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">
+        Create a free account
+      </h2>
+      <p className="text-slate-200">
+        Arcade mode is free with no account. An account unlocks multiplayer
+        matches against other operators, friends and rematches, turn
+        deadlines with reminders, and your own robot pattern and ship shape
+        that follow you into every game.
+      </p>
+      <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
+        <button
+          onClick={() => navigate("/register")}
+          className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm transition-all hover:scale-105 active:scale-95"
+        >
+          CREATE ACCOUNT
+        </button>
+        <button
+          onClick={() => navigate("/login")}
+          className="border border-slate-600 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 font-orbitron font-bold py-3 px-8 rounded-sm transition-colors"
+        >
+          LOG IN
+        </button>
+      </div>
+    </section>
+  );
+
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
       <div className="scanline" />
@@ -81,6 +112,10 @@ export const MainMenuUI: React.FC<{
           Tactical Programming Combat
         </p>
       </div>
+
+      {!isAuthenticated && !arcadeStatus?.exists && (
+        <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
+      )}
 
       {/* Selling points */}
       <div className="w-full space-y-4 mb-12">
@@ -143,7 +178,7 @@ export const MainMenuUI: React.FC<{
                     onClick={() => navigate("/arcade")}
                     className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
                 >
-                    CONTINUE MISSION
+                    CONTINUE YOUR ARCADE GAME
                 </button>
                 <button
                     onClick={() => setIsStartingNew(true)}
@@ -298,6 +333,8 @@ export const MainMenuUI: React.FC<{
             )}
           </div>
         )}
+
+        {!isAuthenticated && arcadeStatus?.exists && accountPitch(true)}
 
         <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8 mt-4">
             <a

@@ -172,7 +172,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
         "pattern"
       );
-      onChange({ ...next, patternPreset: next.patternPreset ?? presetId });
+      onChange({ ...images, ...next, patternUrl: null, patternPreset: next.patternPreset ?? presetId, robotShape: next.robotShape ?? images.robotShape });
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -187,7 +187,16 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     setStatus(`${label} ship shape selected. Saved on this device.`);
     try {
       const next = await post({ kind: "shape", shapeId }, "pattern");
-      onChange({ ...next, robotShape: next.robotShape ?? shapeId });
+      // Shape save must never clear the pattern selection: the
+      // response may carry null pattern fields pre-migration.
+      onChange({
+        ...images,
+        ...next,
+        avatarUrl: next.avatarUrl ?? images.avatarUrl,
+        patternUrl: next.patternUrl ?? images.patternUrl,
+        patternPreset: next.patternPreset ?? images.patternPreset,
+        robotShape: next.robotShape ?? shapeId,
+      });
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {

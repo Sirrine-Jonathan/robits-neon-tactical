@@ -228,7 +228,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         disabled={isLoading}
                         className="flex-1 px-4 py-3 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-black uppercase tracking-widest text-[10px] transition-all shadow-[0_0_15px_rgba(8,145,178,0.3)] disabled:opacity-50"
                     >
-                        {isLoading ? 'Initializing...' : 'Confirm Launch'}
+                        {isLoading ? 'Creating match...' : 'Create Match'}
                     </button>
                 </div>
             </form>

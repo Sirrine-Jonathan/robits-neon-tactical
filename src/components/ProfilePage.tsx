@@ -193,11 +193,11 @@ const ProfilePage: React.FC = () => {
       <div className="max-w-6xl w-full space-y-8">
         <div className="border-b border-slate-800 pb-4 flex justify-between items-end">
           <div>
-            <h1 className="text-4xl font-orbitron font-black text-fuchsia-500 uppercase tracking-tighter">
-              Operator Profile
+            <h1 className="text-4xl font-orbitron font-black text-fuchsia-500 tracking-tighter break-words">
+              {profileUsername || targetUsername || "Operator Profile"}
             </h1>
             <p className="text-slate-400 uppercase tracking-widest text-sm">
-              Central Intelligence Database
+              Operator Profile
             </p>
           </div>
           <div className="bg-slate-900/80 px-4 py-2 rounded-t-lg border-t border-x border-slate-800">
@@ -210,7 +210,7 @@ const ProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
-            <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
+            <div className="aspect-square max-h-72 w-full bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
               {profileImages.avatarUrl ? (
                 <img
                   src={profileImages.avatarUrl}
@@ -352,7 +352,7 @@ const ProfilePage: React.FC = () => {
             )}
 
           {/* Stats & Details */}
-          <div className={`${isOwnProfile ? "md:col-span-3" : "md:col-span-2"} space-y-6`}>
+          <div className="md:col-span-2 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
                 <Target className="text-fuchsia-500" size={20} />

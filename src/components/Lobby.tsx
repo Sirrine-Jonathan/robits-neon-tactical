@@ -164,7 +164,7 @@ const Lobby: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
       <Nav />
-      <div className="max-w-4xl w-full space-y-8">
+      <div className="max-w-6xl w-full space-y-8">
         <div className="flex justify-between items-center border-b border-slate-800 pb-4">
           <div>
             <h1 className="text-4xl font-orbitron font-black text-cyan-400">
@@ -190,7 +190,8 @@ const Lobby: React.FC = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <div className="space-y-6">
           {/* Create Game Card */}
           <div
             className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-slate-800/50 transition-colors cursor-pointer group"
@@ -198,27 +199,28 @@ const Lobby: React.FC = () => {
             role="button"
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}
-            aria-label="Initialize Match"
+            aria-label="Create Match"
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
             </div>
             <span className="font-bold text-lg text-cyan-400 group-hover:text-cyan-300 uppercase tracking-tighter">
-              Initialize Match
+              Create Match
             </span>
           </div>
 
-          <div className="md:col-start-1"><FriendsPanel /></div>
+          <FriendsPanel />
+          </div>
 
           {/* Game List Column */}
-          <div className="md:col-span-2 space-y-8">
+          <div className="lg:col-span-2 space-y-8">
             {/* My Games Section */}
             {myGames.length > 0 && (
               <div className="space-y-4">
                 <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide flex items-center gap-2">
                   <Play size={20} fill="currentColor" /> Your Active Signals
                 </h2>
-                <div className="grid gap-3">
+                <div className="grid gap-3 xl:grid-cols-2">
                   {myGames.map((game) => (
                     <GameCard
                       key={game.gameId}
@@ -242,7 +244,7 @@ const Lobby: React.FC = () => {
                   No active signals detected. Start a new match.
                 </div>
               ) : (
-                <div className="grid gap-3">
+                <div className="grid gap-3 xl:grid-cols-2">
                   {availableGames.map((game) => (
                     <GameCard
                       key={game.gameId}
