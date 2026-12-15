@@ -50,6 +50,8 @@ import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
+import { buildRoundEvents, selectBotSpeaker, personalityForBot } from "../game/botSpeech";
+import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -197,6 +199,30 @@ const BattleArena: React.FC<{
   };
 
   const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
+  const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
+  const speechTokenRef = React.useRef(0);
+  const preRoundBattleRef = React.useRef<BattleState | null>(null);
+  const speakAfterRound = React.useCallback((finalState: BattleState) => {
+    const before = preRoundBattleRef.current;
+    preRoundBattleRef.current = null;
+    if (!before || isMultiplayer || !isBotSpeechEnabled() || finalState.enemies.length === 0) return;
+    const token = ++speechTokenRef.current;
+    const human = finalState.playerRobot;
+    const events = buildRoundEvents([before.playerRobot, ...before.enemies], [finalState.playerRobot, ...finalState.enemies], human.id);
+    const coinsToWin = finalState.coinsToWin || COINS_TO_WIN;
+    const pick = selectBotSpeaker(events, finalState.enemies, coinsToWin, finalState.turnCount);
+    if (!pick) return;
+    const standings = [finalState.playerRobot, ...finalState.enemies].map(r => ({ name: r.name, coins: r.coins, isHuman: r.id === human.id })).sort((a,b)=>b.coins-a.coins);
+    const ctx = { turn: finalState.turnCount, phase: finalState.phase, coinsToWin, humanUsername: user?.username || human.name,
+      speaker: { id: pick.bot.id, name: pick.bot.name, personality: personalityForBot(pick.index), coins: pick.bot.coins, rank: standings.findIndex(s=>s.name===pick.bot.name)+1 },
+      standings, events, headline: pick.headline };
+    // Fire and forget: generation never blocks programming the next turn.
+    generateBotLine(ctx).then(line => {
+      if (speechTokenRef.current !== token || !line) return;
+      setBotSpeech({ robotId: pick.bot.id, name: pick.bot.name, text: line });
+      setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, 6000);
+    }).catch(() => {});
+  }, [isMultiplayer, user?.username]);
   const triggerCoinAnimation = (pos: Position) => {
     const id = Math.random().toString(36);
     setCoinEffects((prev) => [...prev, { id, pos }]);
@@ -241,6 +267,7 @@ const BattleArena: React.FC<{
       } else {
         setBattle(finalState);
       }
+      speakAfterRound(finalState);
     },
   });
 
@@ -436,6 +463,8 @@ const BattleArena: React.FC<{
     }
 
     // Arcade Mode
+    preRoundBattleRef.current = battle;
+    setBotSpeech(null); speechTokenRef.current++;
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
@@ -576,7 +605,9 @@ const BattleArena: React.FC<{
             </div>
           </div>
 
+          <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
           <GameBoard
+            botSpeech={botSpeech}
             battle={displayBattle}
             robotVisualDegrees={robotVisualDegrees}
             coinEffects={coinEffects}

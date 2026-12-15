@@ -21,6 +21,7 @@ import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
+import { isBotSpeechEnabled, setBotSpeechEnabled, removeBotSpeechModel } from "../services/botSpeechModel";
 import FriendsPanel from "./FriendsPanel";
 import PushNotificationSettings from "./PushNotificationSettings";
 import Modal from "./common/Modal";
@@ -495,8 +496,27 @@ const ProfilePage: React.FC = () => {
                 </div>
               </section>
               <PushNotificationSettings token={token} />
-              <EmailSettings token={token} fallbackEmail={user?.email} />
+              <section aria-labelledby="bot-speech-heading" className="space-y-3">
+                <h2 id="bot-speech-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest">Bot Speech</h2>
+                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-200">Bot Speech Bubbles</p>
+                    <p className="text-xs text-slate-400">Opt-in. Downloads a small on-device model (transformers.js, WebGPU/WASM, roughly 100 MB) only after you turn this on. One bot comments after each arcade round. Cached on this device.</p>
+                    <button type="button" className="text-[11px] font-bold text-cyan-400 hover:underline"
+                      onClick={async () => { await removeBotSpeechModel(); setStats(prev => ({...prev!})); }}>
+                      Turn off and remove downloaded model
+                    </button>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" aria-label="Bot speech bubbles" className="sr-only peer"
+                      checked={isBotSpeechEnabled()}
+                      onChange={(e) => { setBotSpeechEnabled(e.target.checked); setStats(prev => ({...prev!})); }} />
+                    <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>
+                  </label>
+                </div>
+              </section>
               <WebhookSettings token={token} />
+              <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}
                 className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
