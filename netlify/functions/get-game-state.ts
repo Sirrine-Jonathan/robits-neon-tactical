@@ -10,6 +10,12 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 
+/** Parse a JSON column; one malformed row must not 500 the game. */
+function safeJsonParse(value: unknown): any {
+  if (typeof value !== "string" || !value) return null;
+  try { return JSON.parse(value); } catch { return null; }
+}
+
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
     return {
@@ -166,7 +172,7 @@ export const handler: Handler = async (event) => {
 
     const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
     const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
+    const lockedMoves = userMovesData ? safeJsonParse(userMovesData.moves) : null;
 
     // Map lock status for all players to display in Scoreboard
     const playerLockStatus = currentTurnMoves.map(m => ({
@@ -189,7 +195,7 @@ export const handler: Handler = async (event) => {
 
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
-        const robotState = JSON.parse(p.robotState);
+        const robotState = safeJsonParse(p.robotState) ?? {};
         return {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID

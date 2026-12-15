@@ -91,7 +91,7 @@ export const handler: Handler = async (event) => {
         });
       }
       const key = `robits/${userId}/${kind}-${randomUUID()}.${validation.extension}`;
-      await putRobitsImage(config, key, bytes, validation.contentType);
+      await putRobitsImage(config, userId, key, bytes, validation.contentType);
       updates = kind === "avatar"
         ? { ...updates, avatarKey: key }
         : { ...updates, patternKey: key, patternPreset: null };

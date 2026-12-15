@@ -49,6 +49,9 @@ export function validateImageUpload(input: {
   declaredType: unknown;
   size: number;
   bytes: Uint8Array;
+  /** Size cap; defaults to the 2 MB upload cap. The client passes
+   * its larger pre-crop source cap here. */
+  maxBytes?: number;
 }): ImageValidation {
   if (!isAllowedImageType(input.declaredType)) {
     return { ok: false, message: "Image must be a PNG, JPEG, or WebP file." };
@@ -56,8 +59,9 @@ export function validateImageUpload(input: {
   if (!Number.isFinite(input.size) || input.size <= 0) {
     return { ok: false, message: "Image file is empty." };
   }
-  if (input.size > MAX_IMAGE_BYTES) {
-    return { ok: false, message: "Image must be 2 MB or smaller." };
+  const maxBytes = input.maxBytes ?? MAX_IMAGE_BYTES;
+  if (input.size > maxBytes) {
+    return { ok: false, message: `Image must be ${Math.round(maxBytes / (1024 * 1024))} MB or smaller.` };
   }
   const sniffed = sniffImageType(input.bytes);
   if (!sniffed) {
