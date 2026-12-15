@@ -32,4 +32,63 @@ describe("ScoreDisplay", () => {
     expect(screen.getByText("3/7")).toBeTruthy();
     expect(screen.getByText("6/7")).toBeTruthy();
   });
+
+  it("stretches player cards across the full width in equal shares", () => {
+    render(
+      <ScoreDisplay
+        battle={{
+          playerRobot,
+          enemies: [{ ...playerRobot, id: "enemy", name: "Enemy", coins: 6 }],
+          coinsToWin: 7,
+          phase: "PROGRAMMING",
+        } as any}
+      />
+    );
+
+    const playerCard = screen.getByText("Player").parentElement?.parentElement;
+    const enemyCard = screen.getByText("Enemy").parentElement?.parentElement;
+    const container = playerCard?.parentElement;
+    expect(container?.parentElement?.className).toContain("w-full");
+
+    expect(container?.className).toContain("w-full");
+    expect(container?.className).toContain("items-end");
+    expect(container?.className).toContain("justify-between");
+    for (const card of [playerCard, enemyCard]) {
+      expect(card?.className).toContain("flex-1");
+      expect(card?.className).toContain("basis-0");
+      expect(card?.className).not.toContain("max-w-");
+    }
+  });
+
+  it("balances five players into rows of two and three", () => {
+    render(
+      <ScoreDisplay
+        battle={{
+          playerRobot,
+          enemies: [2, 3, 4, 5].map((n) => ({
+            ...playerRobot,
+            id: `enemy-${n}`,
+            name: `Enemy${n}`,
+            coins: n,
+          })),
+          coinsToWin: 7,
+          phase: "PROGRAMMING",
+        } as any}
+      />
+    );
+
+    const cardOf = (name: string) =>
+      screen.getByText(name).parentElement?.parentElement;
+    const topRow = cardOf("Player")?.parentElement;
+    const bottomRow = cardOf("Enemy4")?.parentElement;
+
+    expect(topRow).not.toBe(bottomRow);
+    expect(topRow?.children).toHaveLength(2);
+    expect(bottomRow?.children).toHaveLength(3);
+    for (const row of [topRow, bottomRow]) {
+      expect(row?.className).toContain("w-full");
+      expect(row?.className).toContain("items-end");
+      expect(row?.className).toContain("justify-between");
+    }
+  });
 });

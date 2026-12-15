@@ -10,6 +10,7 @@ import {
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
 import ProfileLink from "./ProfileLink";
+import { robotBackgroundStyle, resolveRobotBackground } from "../profile/patterns";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -42,6 +43,25 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     if (n === "DELTA") return "Δ";
     if (n === "ALPHA") return "α";
     return name.charAt(0).toUpperCase();
+  };
+
+  // Pattern/avatar swatch replaces the initial when the player has
+  // chosen one; decorative because the name is right next to it.
+  const robotMark = (robot: { name: string; color: string; avatarUrl?: string | null; patternUrl?: string | null; patternPreset?: string | null }) => {
+    if (resolveRobotBackground(robot).kind === "initials") {
+      return (
+        <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(robot.color) }}>
+          {getRobotSymbol(robot.name)}
+        </span>
+      );
+    }
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-3.5 w-3.5 md:h-4 md:w-4 rounded-sm border border-slate-600 align-[-2px] mr-0.5 md:mr-1"
+        style={robotBackgroundStyle(robot)}
+      />
+    );
   };
 
   const getActiveStyles = (robotId: string, color: string) => {
@@ -163,83 +183,66 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     );
   };
 
-  return (
-    <div className="flex flex-wrap justify-center gap-0.5 md:gap-1 flex-shrink-0">
-      <div
-        className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
-          battle.playerRobot.id === activePlayerId ? "animate-pulse" : ""
-        }`}
-        style={{
-          borderBottomColor: getColorHex(battle.playerRobot.color),
-          ...getActiveStyles(battle.playerRobot.id, battle.playerRobot.color),
-        }}
-      >
-        {getLockInfo(battle.playerRobot.id) && (
-          <div className="absolute top-0.5 right-0.5 text-emerald-500">
-            <Lock size={8} className="md:w-[10px] md:h-[10px]" />
-            <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
-              SIGNAL ENCRYPTED
-              <br />
-              <span className="text-slate-500 uppercase">Timestamp:</span>
-              <br />
-              {new Date(
-                getLockInfo(battle.playerRobot.id).lockedAt
-              ).toLocaleString()}
-            </div>
+  const robots = [battle.playerRobot, ...battle.enemies];
+
+  // Balanced rows, at most 4 per row, every row full width with equal
+  // shares: 5 players render 2 over 3 (50% then 33% each), never 4 + 1.
+  const rowCount = Math.max(1, Math.ceil(robots.length / 4));
+  const baseRowSize = Math.floor(robots.length / rowCount);
+  const largerRows = robots.length % rowCount;
+  const rows: (typeof robots)[] = [];
+  let cursor = 0;
+  for (let row = 0; row < rowCount; row++) {
+    // Smaller rows first so 5 splits 2 + 3, matching the requested layout.
+    const size = baseRowSize + (row >= rowCount - largerRows ? 1 : 0);
+    rows.push(robots.slice(cursor, cursor + size));
+    cursor += size;
+  }
+
+  const renderRobot = (robot: (typeof robots)[number]) => (
+    <div
+      key={robot.id}
+      className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+        robot.id === activePlayerId ? "animate-pulse" : ""
+      }`}
+      style={{
+        borderBottomColor: getColorHex(robot.color),
+        ...getActiveStyles(robot.id, robot.color),
+      }}
+    >
+      {getLockInfo(robot.id) && (
+        <div className="absolute top-0.5 right-0.5 text-emerald-500">
+          <Lock size={8} className="md:w-[10px] md:h-[10px]" />
+          <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
+            SIGNAL ENCRYPTED
+            <br />
+            <span className="text-slate-500 uppercase">Timestamp:</span>
+            <br />
+            {new Date(getLockInfo(robot.id).lockedAt).toLocaleString()}
           </div>
-        )}
-        <div
-          className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100"
-        >
-          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(battle.playerRobot.color) }}>
-            {getRobotSymbol(battle.playerRobot.name)}
-          </span>
-          <span className="truncate inline-block max-w-[40px] md:max-w-none">
-            {linkProfiles ? <ProfileLink username={battle.playerRobot.name} /> : battle.playerRobot.name}
-          </span>
         </div>
-        <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-          <Coins size={10} className="md:w-3 md:h-3" /> {battle.playerRobot.coins}/{coinsToWin}
-        </div>
-        {renderMoves(battle.playerRobot.id)}
+      )}
+      <div className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100">
+        {robotMark(robot)}
+        <span className="truncate inline-block max-w-full align-bottom">
+          {linkProfiles ? <ProfileLink username={robot.name} /> : robot.name}
+        </span>
       </div>
-      {battle.enemies.map((enemy) => (
+      <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
+        <Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}
+      </div>
+      {renderMoves(robot.id)}
+    </div>
+  );
+
+  return (
+    <div className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
+      {rows.map((row, rowIndex) => (
         <div
-          key={enemy.id}
-          className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 min-w-[60px] max-w-[120px] ${
-            enemy.id === activePlayerId ? "animate-pulse" : ""
-          }`}
-          style={{
-            borderBottomColor: getColorHex(enemy.color),
-            ...getActiveStyles(enemy.id, enemy.color),
-          }}
+          key={rowIndex}
+          className="flex w-full items-end justify-between gap-0.5 md:gap-1"
         >
-          {getLockInfo(enemy.id) && (
-            <div className="absolute top-0.5 right-0.5 text-emerald-500">
-              <Lock size={8} className="md:w-[10px] md:h-[10px]" />
-              <div className="absolute hidden group-hover:block z-[70] bottom-full right-0 mb-2 w-32 bg-slate-900 border border-emerald-500/50 p-2 rounded text-[8px] text-emerald-400 font-bold leading-tight shadow-2xl">
-                SIGNAL ENCRYPTED
-                <br />
-                <span className="text-slate-500 uppercase">Timestamp:</span>
-                <br />
-                {new Date(getLockInfo(enemy.id).lockedAt).toLocaleString()}
-              </div>
-            </div>
-          )}
-          <div
-            className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100`}
-          >
-            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(enemy.color) }}>
-              {getRobotSymbol(enemy.name)}
-            </span>
-            <span className="truncate inline-block max-w-[40px] md:max-w-none">
-              {linkProfiles ? <ProfileLink username={enemy.name} /> : enemy.name}
-            </span>
-          </div>
-          <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-            <Coins size={10} className="md:w-3 md:h-3" /> {enemy.coins}/{coinsToWin}
-          </div>
-          {renderMoves(enemy.id)}
+          {row.map(renderRobot)}
         </div>
       ))}
     </div>

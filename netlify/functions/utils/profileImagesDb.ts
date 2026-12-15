@@ -1,0 +1,87 @@
+import { sql } from "drizzle-orm";
+
+/**
+ * Profile-image columns (users.avatar_key / pattern_key /
+ * pattern_preset, migration drizzle/0001_profile-images.sql) are
+ * accessed with raw SQL instead of the Drizzle schema so the app
+ * works before the migration runs: declaring them in db/schema.ts
+ * would make every select() from users fail pre-migration.
+ *
+ * Reads fall back to empty values and writes report `false` when
+ * the columns are absent (Postgres 42703). Preset patterns then
+ * live in the client's localStorage until the migration lands and
+ * the client re-syncs. Any other database error still throws.
+ */
+export interface ProfileImageColumns {
+  avatarKey: string | null;
+  patternKey: string | null;
+  patternPreset: string | null;
+}
+
+const EMPTY: ProfileImageColumns = {
+  avatarKey: null,
+  patternKey: null,
+  patternPreset: null,
+};
+
+export function isMissingProfileImageColumnError(error: any): boolean {
+  const code = error?.code ?? error?.cause?.code;
+  if (code === "42703") return true;
+  const message = String(error?.message ?? error?.cause?.message ?? "");
+  return (
+    /avatar_key|pattern_key|pattern_preset/.test(message) &&
+    /does not exist|undefined column/i.test(message)
+  );
+}
+
+export async function fetchProfileImageColumns(
+  db: any,
+  userIds: string[]
+): Promise<{ byUser: Map<string, ProfileImageColumns>; available: boolean }> {
+  const byUser = new Map<string, ProfileImageColumns>();
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return { byUser, available: true };
+  try {
+    const rows: any[] = await db.execute(sql`
+      select user_id, avatar_key, pattern_key, pattern_preset
+      from users
+      where user_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+    `);
+    for (const row of rows ?? []) {
+      byUser.set(row.user_id, {
+        avatarKey: row.avatar_key ?? null,
+        patternKey: row.pattern_key ?? null,
+        patternPreset: row.pattern_preset ?? null,
+      });
+    }
+    return { byUser, available: true };
+  } catch (error) {
+    if (isMissingProfileImageColumnError(error)) {
+      return { byUser, available: false };
+    }
+    throw error;
+  }
+}
+
+/** Returns false (instead of throwing) when columns are absent. */
+export async function updateProfileImageColumns(
+  db: any,
+  userId: string,
+  updates: Partial<ProfileImageColumns>
+): Promise<boolean> {
+  const sets: any[] = [sql`updated_at = now()`];
+  if ("avatarKey" in updates) sets.push(sql`avatar_key = ${updates.avatarKey ?? null}`);
+  if ("patternKey" in updates) sets.push(sql`pattern_key = ${updates.patternKey ?? null}`);
+  if ("patternPreset" in updates) sets.push(sql`pattern_preset = ${updates.patternPreset ?? null}`);
+  try {
+    await db.execute(sql`
+      update users set ${sql.join(sets, sql`, `)} where user_id = ${userId}
+    `);
+    return true;
+  } catch (error) {
+    if (isMissingProfileImageColumnError(error)) return false;
+    throw error;
+  }
+}
+
+export { EMPTY as EMPTY_PROFILE_IMAGE_COLUMNS };

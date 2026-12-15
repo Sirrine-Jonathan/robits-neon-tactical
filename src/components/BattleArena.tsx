@@ -34,6 +34,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
+import { getLocalPresetPattern } from "../profile/presetStorage";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
@@ -154,6 +155,14 @@ const BattleArena: React.FC<{
   const [isPending, startTransitionHook] = React.useTransition();
 
   const [battle, setBattle] = useState<BattleState>(serverBattle);
+  // Device-local preset pattern for your own robot when the server
+  // has none yet (pre-migration / pre-sync).
+  const localPreset = getLocalPresetPattern(user?.username);
+  const displayBattle: BattleState =
+    localPreset && battle.playerRobot &&
+    !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
+      ? { ...battle, playerRobot: { ...battle.playerRobot, patternPreset: localPreset } }
+      : battle;
   const [lastProgrammedMoves, setLastProgrammedMoves] = useState<
     Record<string, Command[]>
   >({});
@@ -475,7 +484,7 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay linkProfiles={isMultiplayer} battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          <ScoreDisplay linkProfiles={isMultiplayer} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
           
           <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
@@ -541,7 +550,7 @@ const BattleArena: React.FC<{
           </div>
 
           <GameBoard
-            battle={battle}
+            battle={displayBattle}
             robotVisualDegrees={robotVisualDegrees}
             coinEffects={coinEffects}
             activeTile={activeTile}

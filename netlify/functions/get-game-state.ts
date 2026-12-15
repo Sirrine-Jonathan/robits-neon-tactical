@@ -1,12 +1,14 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and, like } from "drizzle-orm";
+import { eq, and, like, inArray } from "drizzle-orm";
 import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
+import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -176,6 +178,15 @@ export const handler: Handler = async (event) => {
     let gameSettings: any = {};
     try { gameSettings = JSON.parse(game.settings || "{}"); } catch { gameSettings = {}; }
     
+    // Profile images for robot backgrounds (pattern, else avatar,
+    // else initials on the client). One lookup for all human players.
+    const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
+    const imageCols = await fetchProfileImageColumns(db, humanIds);
+    const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
+    await Promise.all(humanIds.map(async (id) => {
+        imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
+    }));
+
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
         const robotState = JSON.parse(p.robotState);
@@ -185,7 +196,8 @@ export const handler: Handler = async (event) => {
             dbId: p.id,
             userId: p.userId || undefined,
             name: robotState.name ? robotState.name : `Robot ${p.id}`,
-            role: p.team
+            role: p.team,
+            ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
         };
     });
 

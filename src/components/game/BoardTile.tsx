@@ -4,6 +4,7 @@ import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
 import HazardIcon from "../HazardIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
+import { robotBackgroundStyle, resolveRobotBackground } from "../../profile/patterns";
 
 interface BoardTileProps {
   pos: Position;
@@ -107,12 +108,13 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             className="w-full h-full flex items-center justify-center"
             style={{
               backgroundColor: getColorHex(playerRobot.color),
+              ...robotBackgroundStyle(playerRobot),
               borderRadius: "40% 40% 8% 8%",
               clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
             }}
           >
             <span
-              className="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center"
+              className={`${resolveRobotBackground(playerRobot).kind === "initials" ? "" : "sr-only "}text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center`}
               style={{
                 transform: `rotate(-${
                   robotVisualDegrees[playerRobot.id] || playerRobot.facing * 90
@@ -144,12 +146,13 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             className={`w-full h-full flex items-center justify-center`}
             style={{
               backgroundColor: getColorHex(enemyRobot.color),
+              ...robotBackgroundStyle(enemyRobot),
               borderRadius: "40% 40% 8% 8%",
               clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
             }}
           >
             <span
-              className="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center"
+              className={`${resolveRobotBackground(enemyRobot).kind === "initials" ? "" : "sr-only "}text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center`}
               style={{
                 transform: `rotate(-${
                   robotVisualDegrees[enemyRobot.id] || enemyRobot.facing * 90
