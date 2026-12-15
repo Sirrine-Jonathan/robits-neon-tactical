@@ -1,14 +1,14 @@
 import React from "react";
 import {
-  Triangle,
-  Circle,
+  Waypoints,
+  MoveRight,
   RefreshCw,
   RefreshCcw,
-  MoveRight,
-  Waypoints,
-  Droplets,
-  Shuffle,
+  Triangle,
   Zap,
+  Droplets,
+  Circle,
+  Shuffle,
   Magnet,
 } from "lucide-react";
 import { Hazard, Direction, Position } from "../types";
@@ -17,6 +17,8 @@ interface HazardIconProps {
   type?: Hazard["type"];
   hazard?: Hazard;
   dir?: Direction;
+  /** @deprecated Pass the full hazard via `hazard` instead. Kept for existing callers/tests. */
+  extra?: Partial<Hazard>;
   turnCount?: number;
   hasCoin?: boolean;
   isOccupied?: boolean;
@@ -28,28 +30,23 @@ const HazardIcon: React.FC<HazardIconProps> = ({
   type,
   hazard,
   dir,
+  extra,
   turnCount,
   hasCoin,
   isOccupied,
   pos,
   size = "60%",
 }) => {
-  const stableRandom = pos ? ((pos.x * 7 + pos.y * 13) % 40) / 10 : 0; // Stable 0-4s delay based on coordinates
-
-  // Use hazard properties if available, otherwise fallback to props
-  const effectiveDir = hazard?.dir ?? dir;
   const effectiveType = hazard?.type ?? type;
+  const effectiveDir = hazard?.dir ?? dir;
+  const details = hazard ?? extra;
+  const stableRandom = pos ? ((pos.x * 7 + pos.y * 13) % 40) / 10 : 0; // Stable 0-4s delay based on coordinates
 
   switch (effectiveType) {
     case "CONVEYOR":
-    case "EXPRESS_CONVEYOR":
-      const isExpress = effectiveType === "EXPRESS_CONVEYOR";
-      const iconSize = isExpress ? 10 : 16;
       return (
         <div
-          className={`w-full h-full overflow-hidden flex items-center justify-center ${
-            isExpress ? "text-cyan-400" : "text-emerald-400"
-          }`}
+          className="w-full h-full overflow-hidden flex items-center justify-center text-emerald-400"
           style={{
             transform: `rotate(${effectiveDir! * 90}deg)`,
           }}
@@ -64,64 +61,73 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           >
             {[...Array(30)].map((_, i) => (
               <div key={i} className="flex gap-1 flex-shrink-0">
-                <Triangle size={iconSize} fill="currentColor" strokeWidth={1} />
-                {isExpress && (
-                  <Triangle
-                    size={iconSize}
-                    fill="currentColor"
-                    strokeWidth={1}
-                  />
-                )}
+                <Triangle size={16} fill="currentColor" strokeWidth={1} />
               </div>
             ))}
           </div>
         </div>
       );
-
     case "COIN_SPAWNER":
-      const interval = hazard?.interval;
-      const nextSpawnTurn = hazard?.nextSpawnTurn;
-      const waitingForClear = hazard?.waitingForClear;
+      const interval = details?.interval;
+      const nextSpawnTurn = details?.nextSpawnTurn;
+      const waitingForClear = details?.waitingForClear;
 
-      let turnsLeft;
-      if (waitingForClear) {
-        turnsLeft = interval;
-      } else if (nextSpawnTurn !== undefined && turnCount !== undefined) {
-        turnsLeft = Math.max(0, nextSpawnTurn - turnCount);
-      } else if (interval && turnCount !== undefined) {
-        const offset = hazard?.spawnOffset || 0;
-        turnsLeft = 1 + offset;
-      }
+      const scheduledTurn =
+        nextSpawnTurn !== undefined && turnCount !== undefined
+          ? nextSpawnTurn
+          : interval && turnCount !== undefined
+              ? turnCount + 1 + (details?.spawnOffset || 0)
+              : undefined;
+      const turnsUntilSpawn =
+        scheduledTurn !== undefined && turnCount !== undefined
+            ? Math.max(0, scheduledTurn - turnCount)
+            : undefined;
+      const countdown =
+        turnsUntilSpawn === undefined
+            ? undefined
+            : `${turnsUntilSpawn} ${turnsUntilSpawn === 1 ? "turn" : "turns"}`;
+      const label = waitingForClear
+        ? "CLEAR"
+        : turnsUntilSpawn !== undefined
+            ? `T${turnsUntilSpawn}`
+            : undefined;
+      const scheduleDescription = waitingForClear
+        ? "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
+        : turnsUntilSpawn !== undefined
+            ? `Next coin spawns in ${countdown} at execution opening. A robot occupying this tile when the coin is due collects it automatically.`
+          : "Coin spawner schedule unavailable.";
 
       return (
-        <div className="flex items-center justify-center relative w-full h-full">
+        <div
+          className="flex items-center justify-center relative w-full h-full"
+          title={scheduleDescription}
+          aria-label={scheduleDescription}
+        >
           <Circle
             size="75%"
             className={
               waitingForClear ? "text-red-500/50" : "text-yellow-600/50"
             }
           />
-          {!hasCoin && interval !== undefined && turnsLeft !== undefined && (
+          {!hasCoin && interval !== undefined && label !== undefined && (
             <span
+              aria-hidden="true"
               className={`absolute text-[10px] md:text-xs font-bold ${
                 waitingForClear ? "text-red-500" : "text-yellow-500"
               }`}
             >
-              {waitingForClear ? "wait" : turnsLeft}
+              {label}
             </span>
           )}
         </div>
       );
-
     case "ROTATOR":
     case "ROTATOR_CW":
-      if (effectiveType === "ROTATOR" && hazard?.clockwise === false)
+      if (effectiveType === "ROTATOR" && details?.clockwise === false)
         return <RefreshCcw size={size} className="text-fuchsia-500" />;
       return <RefreshCw size={size} className="text-fuchsia-500" />;
-
     case "ROTATOR_CCW":
       return <RefreshCcw size={size} className="text-fuchsia-500" />;
-
     case "INSTANT_ROTATOR_CW":
       return (
         <RefreshCw
@@ -131,7 +137,6 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           }`}
         />
       );
-
     case "INSTANT_ROTATOR_CCW":
       return (
         <RefreshCcw
@@ -141,7 +146,6 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           }`}
         />
       );
-
     case "PUSHER":
       return (
         <MoveRight
@@ -150,22 +154,16 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           style={{ transform: `rotate(${effectiveDir! * 90 - 90}deg)` }}
         />
       );
-
     case "WARP":
       return <Waypoints size={size} className="text-indigo-500" />;
-
     case "SLICK":
-      return <Droplets size={size} className="text-blue-400" />;
-
+      return <Droplets size={size} className="fill-black stroke-white" />;
     case "SCRAMBLER":
       return <Shuffle size={size} className="text-orange-400" />;
-
     case "SHOCK":
       return <Zap size={size} className="text-yellow-300" />;
-
     case "MAGNET":
       return <Magnet size={size} className="text-purple-400" />;
-
     default:
       return null;
   }

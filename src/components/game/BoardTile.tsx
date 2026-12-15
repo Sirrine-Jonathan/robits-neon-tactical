@@ -1,5 +1,5 @@
 import React from "react";
-import { Position, RobotState, Hazard } from "../../types";
+import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
 import HazardIcon from "../HazardIcon";
@@ -14,10 +14,14 @@ interface BoardTileProps {
   isCoin: boolean;
   hazardsOnTile: Hazard[];
   turnCount: number;
+  turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
   coinEffects: { id: string; pos: Position }[];
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
+  tabIndex?: number;
+  ariaLabel?: string;
+  onFocus?: () => void;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -29,15 +33,25 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   isCoin,
   hazardsOnTile,
   turnCount,
+  turnSequencing,
   robotVisualDegrees,
   coinEffects,
   activeTile,
   onTileClick,
+  tabIndex = -1,
+  ariaLabel,
+  onFocus,
 }) => {
   const { x, y } = pos;
 
   return (
     <div
+      data-testid={`tile-${x}-${y}`}
+      role="gridcell"
+      tabIndex={tabIndex}
+      aria-label={ariaLabel}
+      aria-selected={!!activeTile && isSamePos(activeTile, pos)}
+      onFocus={onFocus}
       onClick={() => onTileClick(pos)}
       className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
     >
@@ -171,7 +185,9 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             <div className={containerClass}>
               {isWall && "WALL: Blocks movement."}
               {hazardsOnTile
-                .map((h) => getTileDescription(pos, false, false, h))
+                .map((h) =>
+                  getTileDescription(pos, false, false, h, turnSequencing, turnCount)
+                )
                 .join(" | ")}
               {!isWall &&
                 hazardsOnTile.length === 0 &&

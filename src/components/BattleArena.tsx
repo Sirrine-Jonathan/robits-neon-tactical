@@ -1,4 +1,5 @@
 import React, { useState, startTransition } from "react";
+import BoardSummary from './BoardSummary';
 import { useNavigate } from "react-router-dom";
 import {
   Team,
@@ -19,16 +20,16 @@ import {
   MOVE_ANIMATION_DELAY,
   getColorHex,
   API_BASE_URL,
+  fillCommandQueue,
 } from "../game/utils";
 import { getEnemyMove } from "../../services/geminiService";
 import {
   User,
   Cpu,
   Zap,
-  Info,
   Logs,
-  X,
   LogOut,
+  Menu,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -46,6 +47,7 @@ import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
+import Modal from "./common/Modal";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -106,10 +108,14 @@ const BattleArena: React.FC<{
   const navigate = useNavigate();
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
+  const [showMobileControls, setShowMobileControls] = useState(false);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
-    return localStorage.getItem("always_skip_playback") === "true";
+    const stored = localStorage.getItem("always_skip_playback");
+    if (stored !== null) return stored === "true";
+    // Respect prefers-reduced-motion: skip playback animation by default.
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   });
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1);
   const [showAd, setShowAd] = useState(false);
@@ -251,7 +257,7 @@ const BattleArena: React.FC<{
         if (!isReplayingRef.current) {
           const stateToSync = { ...serverBattle };
           if (hasLockedMoves && stateToSync.phase === "PROGRAMMING") {
-            stateToSync.phase = "ENVIRONMENT" as any;
+            stateToSync.phase = "WAITING";
           }
           setBattle(stateToSync);
         }
@@ -301,6 +307,35 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  // Draft autosave: programmed-but-not-locked moves survive reload /
+  // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
+  // and when the turn advances (stale key simply never restores).
+  const draftKey = gameId ? `robits-draft-${gameId}-${battle.turnCount}` : null;
+  const draftRestoredFor = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!draftKey || draftRestoredFor.current === draftKey) return;
+    draftRestoredFor.current = draftKey;
+    if (lockedMoves && lockedMoves.length > 0) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const validTypes = new Set(Object.values(CommandType));
+        if (Array.isArray(parsed) && parsed.length > 0 &&
+            parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
+          setCommandQueue(parsed.slice(0, PLAYER_MAX_COMMANDS));
+        }
+      }
+    } catch { /* corrupt draft: start fresh */ }
+  }, [draftKey, lockedMoves]);
+  React.useEffect(() => {
+    if (!draftKey) return;
+    try {
+      if (commandQueue.length > 0) localStorage.setItem(draftKey, JSON.stringify(commandQueue));
+      else localStorage.removeItem(draftKey);
+    } catch { /* storage full/blocked: draft is best-effort */ }
+  }, [draftKey, commandQueue]);
+  const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   const addToQueue = (type: CommandType) => {
     if (commandQueue.length < PLAYER_MAX_COMMANDS) {
       setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
@@ -309,19 +344,21 @@ const BattleArena: React.FC<{
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
+    const completedMoves = fillCommandQueue(commandQueue);
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
       try {
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: commandQueue }),
+          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: completedMoves }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json();
+        if (data.deadlinePassed) alert(data.message || "Turn deadline passed; your robit auto-STAYed.");
         setCommandQueue([]);
         if (!data.turnExecuted) {
-          startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "ENVIRONMENT" as any })); });
+          startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "WAITING" })); });
         }
       } catch (err: any) {
         startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "PROGRAMMING" })); });
@@ -333,7 +370,7 @@ const BattleArena: React.FC<{
     // Arcade Mode
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
-    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: commandQueue };
+    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
     for (const enemy of battle.enemies) {
       const res = await getEnemyMove(battle, enemy.id);
       const moves = res.commands.map((type) => ({ id: Math.random().toString(36), type }));
@@ -342,7 +379,19 @@ const BattleArena: React.FC<{
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
-    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true");
+    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    setLocalExecutionHistory((previous) => [
+      ...previous,
+      {
+        turnNumber: battle.turnCount,
+        movesData: [battle.playerRobot, ...battle.enemies].map((robot) => ({
+          playerId: robot.id,
+          name: robot.name,
+          moves: progMoves[robot.id] || [],
+        })),
+        executionLog: snapshots,
+      },
+    ].slice(-10));
     setCommandQueue([]);
     await playTurnExecution(snapshots, finalState, setBattle);
     setServerBattle(finalState);
@@ -358,56 +407,82 @@ const BattleArena: React.FC<{
     return <div className="h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
   }
 
-  return (
-    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
-      <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+  const handleReset = () => {
+    setCommandQueue([]);
+    setBattle(serverBattle);
+    if (onReset) onReset();
+  };
 
-          {/* Mobile Replay Controls */}
-          {isReplaying && (
-            <div className="lg:hidden flex items-center justify-between bg-slate-900/80 p-2 rounded border border-slate-800 backdrop-blur-sm mx-2">
-              <div className="flex items-center gap-2">
-                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400 animate-pulse"} />
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  {isSkipping ? "Calculating..." : "Replay Active"}
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <div className="relative">
-                    <input
-                      type="checkbox"
-                      checked={isAlwaysSkip}
-                      onChange={(e) => {
-                        const val = e.target.checked;
-                        setIsAlwaysSkip(val);
-                        localStorage.setItem("always_skip_playback", String(val));
-                      }}
-                      className="sr-only"
-                    />
-                    <div className={`w-7 h-3.5 rounded-full transition-colors ${isAlwaysSkip ? "bg-cyan-500" : "bg-slate-700"}`} />
-                    <div className={`absolute top-0.5 left-0.5 w-2.5 h-2.5 bg-white rounded-full transition-transform ${isAlwaysSkip ? "translate-x-3" : ""}`} />
-                  </div>
-                  <span className="text-[9px] font-bold text-slate-500 uppercase">Auto-Skip</span>
-                </label>
-                {!isAlwaysSkip && (
-                  <button
-                    onClick={() => {
-                      setIsSkipping(true);
-                      pushToDataLayer({ event: "playback_skipped", turnNumber: battle?.turnCount });
-                    }}
-                    disabled={isSkipping}
-                    className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${
-                        isSkipping ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"
-                    }`}
-                  >
-                    Skip
-                  </button>
-                )}
-              </div>
+  return (
+    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+      <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
+        {(() => {
+          const last = history && history.length ? history[history.length - 1] : null;
+          const snaps = last?.executionLog || executionLog || [];
+          const final = snaps.length ? snaps[snaps.length - 1] : null;
+          if (!final || battle.turnCount <= 1) return "";
+          const robots = (final.robots || []).map((r: any) =>
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins`).join("; ");
+          return `Turn ${battle.turnCount - 1} results: ${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
+        })()}
+      </div>
+      <div className="sr-only" role="status" aria-live="polite">
+        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
+      </div>
+      <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
+        <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
+          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          
+          <div data-testid="arena-header" className="relative flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+              <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">
+                {isSkipping
+                  ? "Calculating..."
+                  : isReplaying
+                    ? "Replay Active"
+                    : battle.phase === "WAITING"
+                      ? "Waiting for other operators"
+                      : battle.phase === "PROGRAMMING"
+                        ? "Programming phase"
+                        : "Playback"}
+              </span>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setShowMobileControls((v) => !v)}
+              aria-expanded={showMobileControls}
+              aria-controls="arena-secondary-controls"
+              aria-label="Playback controls"
+              className="lg:hidden p-2 rounded text-cyan-400 hover:bg-slate-700"
+            >
+              <Menu size={16} aria-hidden="true" />
+            </button>
+            <div
+              id="arena-secondary-controls"
+              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+            >
+              <button
+                onClick={() => setIsSkipping(true)}
+                disabled={!isReplaying || isSkipping || isAlwaysSkip}
+                aria-label="Skip playback"
+                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
+              >
+                {isSkipping ? "Processing..." : "Skip"}
+              </button>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Auto-skip playback"
+                  className="sr-only peer"
+                  checked={isAlwaysSkip}
+                  onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
+                />
+                <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
+                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
+              </label>
+            </div>
+          </div>
 
           <GameBoard
             battle={battle}
@@ -426,75 +501,52 @@ const BattleArena: React.FC<{
             gameId={gameId}
             isMultiplayer={isMultiplayer}
             gameName={gameName}
-            onReset={onReset}
+            onReset={handleReset}
           />
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
-          {/* Desktop Replay Controls Sidebar Panel */}
-          {isReplaying && (
-            <div className="bg-slate-900 border border-cyan-500/30 rounded-lg p-3 space-y-3 shadow-[0_0_15px_rgba(6,182,212,0.1)] animate-in fade-in slide-in-from-top-2 duration-300">
-               <div className="flex items-center gap-2 mb-1">
-                  <Zap size={16} className="text-cyan-400" />
-                  <h3 className="text-xs font-black text-white uppercase tracking-tighter">Playback Control</h3>
-               </div>
-
-               {!isAlwaysSkip && (
-                  <button
-                    onClick={() => {
-                      setIsSkipping(true);
-                      pushToDataLayer({ event: "playback_skipped", turnNumber: battle?.turnCount });
-                    }}
-                    disabled={isSkipping}
-                    className={`w-full flex items-center justify-center gap-2 py-2 rounded font-orbitron font-black text-[10px] uppercase tracking-widest transition-all ${
-                      isSkipping
-                        ? "bg-slate-800 text-slate-600 border border-slate-700"
-                        : "bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.3)]"
-                    }`}
-                  >
-                    {isSkipping ? "Processing..." : "Fast Forward"}
-                  </button>
-               )}
-
-               <div className="bg-slate-950/50 p-2 rounded border border-slate-800/50">
-                <label className="flex items-center justify-between cursor-pointer group">
-                    <span className="text-[9px] font-black text-slate-400 group-hover:text-slate-200 uppercase tracking-widest transition-colors">
-                        Auto-Skip Future Turns
-                    </span>
-                    <div className="relative">
-                        <input
-                        type="checkbox"
-                        checked={isAlwaysSkip}
-                        onChange={(e) => {
-                            const val = e.target.checked;
-                            setIsAlwaysSkip(val);
-                            localStorage.setItem("always_skip_playback", String(val));
-                        }}
-                        className="sr-only"
-                        />
-                        <div className={`w-8 h-4 rounded-full transition-colors ${isAlwaysSkip ? "bg-cyan-500" : "bg-slate-700"}`} />
-                        <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full transition-transform ${isAlwaysSkip ? "translate-x-4" : ""}`} />
-                    </div>
-                </label>
-               </div>
-            </div>
-          )}
-
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={() => setShowQuitConfirm(true)} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <button onClick={() => { if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent /></Accordion>
+          <BoardSummary battle={battle} />
+          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history} /></Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      <ProgramCommands commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
+      {winningRobot && isMultiplayer && gameId && (
+        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+          <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
+            {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
+          </span>
+          <button
+            onClick={async () => {
+              try {
+                const res = await fetch(`${API_BASE_URL}/create-rematch`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ gameId: parseInt(gameId) }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || "Rematch failed");
+                navigate(`/game/${data.gameId}`);
+              } catch (e: any) { alert(e.message); }
+            }}
+            className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
+          >
+            Rematch
+          </button>
+          <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
+        </div>
+      )}
+      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
       {showQuitConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
             <h2 className="text-2xl font-orbitron font-black text-white uppercase">Exit Match?</h2>
             <div className="flex flex-col gap-3">
-              <button onClick={() => onQuit()} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold py-3 rounded uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.2)]">Save & Exit</button>
+              <button onClick={() => onQuit()} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold py-3 rounded uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.2)]">{isMultiplayer ? "Exit Match" : "Save & Exit"}</button>
               <button onClick={() => setShowQuitConfirm(false)} className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded">Resume Battle</button>
             </div>
           </div>
@@ -502,6 +554,16 @@ const BattleArena: React.FC<{
       )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
+      <Modal
+        isOpen={showMobileIntel}
+        onClose={() => setShowMobileIntel(false)}
+        title="Hazard Intel"
+        className="max-w-lg max-h-[85vh]"
+      >
+        <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
+          <HazardIntelContent turnSequencing={battle.turnSequencing} />
+        </div>
+      </Modal>
     </div>
   );
 };
