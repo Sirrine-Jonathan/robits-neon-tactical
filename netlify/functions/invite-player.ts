@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { sendPushToUsers } from "./utils/push";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -119,6 +120,13 @@ export const handler: Handler = async (event) => {
         title: "Mission Invite",
         message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
         payload: JSON.stringify({ gameId, inviterId: requesterId }),
+    });
+
+    await sendPushToUsers(db, [targetUserId], "invite", {
+      title: "Mission invite",
+      body: `${requesterName} invited you to join ${game.name || `Game #${gameId}`}.`,
+      url: `/game/${game.publicId || gameId}`,
+      tag: `invite-${gameId}`,
     });
 
     return {

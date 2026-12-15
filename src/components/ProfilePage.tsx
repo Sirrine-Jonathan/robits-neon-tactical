@@ -21,6 +21,7 @@ import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
 import FriendsPanel from "./FriendsPanel";
+import PushNotificationSettings from "./PushNotificationSettings";
 import Modal from "./common/Modal";
 
 interface PlayerRanking {
@@ -492,7 +493,7 @@ const ProfilePage: React.FC = () => {
                   </label>
                 </div>
               </section>
-              {/* Push notification settings are added here by the push PR. */}
+              <PushNotificationSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}

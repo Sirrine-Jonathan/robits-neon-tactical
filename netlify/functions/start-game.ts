@@ -3,6 +3,7 @@ import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { sendPushToUsers } from "./utils/push";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -105,6 +106,17 @@ export const handler: Handler = async (event) => {
     if (notificationValues.length > 0) {
         await db.insert(schema.notifications).values(notificationValues);
     }
+    await sendPushToUsers(
+        db,
+        startingPlayers.filter(p => p.userId && p.userId !== userId).map(p => p.userId),
+        "game_start",
+        {
+            title: "Mission initialized",
+            body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
+            url: `/game/${game.publicId || gameId}`,
+            tag: `game-start-${gameId}`,
+        }
+    );
 
     return {
       statusCode: 200,
