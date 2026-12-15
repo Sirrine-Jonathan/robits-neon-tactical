@@ -204,6 +204,29 @@ test.describe("lock program and grid stability", () => {
     await expect(grid).toBeVisible({ timeout: 15000 });
     const programmingBox = await grid.boundingBox();
     expect(programmingBox).not.toBeNull();
+    // Full-bleed mobile board: grid uses nearly the whole 390px width.
+    expect(programmingBox!.width).toBeGreaterThan(360);
+    // Slim single-row mobile header.
+    const headerBox = await page.getByTestId("arena-header").boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(headerBox!.height).toBeLessThan(48);
+    // Secondary playback controls hide behind the header menu button.
+    await expect(page.getByRole("button", { name: "Skip playback" })).toBeHidden();
+    await page.getByRole("button", { name: "Playback controls" }).click();
+    await expect(page.getByLabel("Auto-skip playback")).toBeVisible();
+    await page.getByRole("button", { name: "Playback controls" }).click();
+
+    // Programming panel starts collapsed to a summary bar on mobile;
+    // expanding overlays the board without resizing the grid.
+    const expand = page.getByRole("button", { name: "Expand programming panel" });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expand.click();
+    await expect(
+      page.getByRole("button", { name: "Collapse programming panel" })
+    ).toHaveAttribute("aria-expanded", "true");
+    const expandedBox = await grid.boundingBox();
+    expect(Math.abs(expandedBox!.width - programmingBox!.width)).toBeLessThan(1);
+    expect(Math.abs(expandedBox!.height - programmingBox!.height)).toBeLessThan(1);
 
     // No EXECUTE button anywhere; locking in is the wording.
     await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);

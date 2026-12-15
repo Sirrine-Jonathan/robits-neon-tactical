@@ -99,17 +99,17 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   React.useEffect(() => {
-    if (import.meta.env.DEV && battle) {
-        console.log(`[BOARD DEBUG] Status: ${battle.phase}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
+    if (battle) {
+        console.log(`[BOARD DEBUG] Status: ${battle.gameStatus}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
     }
   }, [battle, currentCoinsToWin]);
 
   return (
-    <div className="bg-slate-900 p-1 rounded-lg border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden">
+    <div className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
-        initialScale={DEFAULT_BOARD_SCALE}
+        initialScale={typeof window !== "undefined" && window.innerWidth < 1024 ? 1 : DEFAULT_BOARD_SCALE}
         minScale={0.5}
         maxScale={4}
         wheel={{ step: 0.1 }}
@@ -179,7 +179,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
-                className="grid gap-0.5 max-w-[700px] max-h-full aspect-square"
+                className="grid gap-0.5 w-full max-w-[700px] max-h-full aspect-square"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}

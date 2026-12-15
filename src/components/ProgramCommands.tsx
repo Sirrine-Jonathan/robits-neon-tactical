@@ -1,4 +1,5 @@
-import { ArrowUp, Circle, RotateCcw, RotateCw } from "lucide-react";
+import { useState } from "react";
+import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 
@@ -16,18 +17,73 @@ export function ProgramCommands({
   isMultiplayer,
   isPending,
 }) {
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const displayQueue = lockedMoves || commandQueue;
   const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
 
-  // The panel keeps its height in every phase (programming, waiting,
-  // playback). Collapsing it on mobile during execution used to let
-  // the flex-growing board expand, so the grid visibly changed size
-  // between programming and playback. Locked state is shown in place
-  // instead (COMMANDS LOCKED / LOCKED button).
+  // Mobile: only the slim summary bar is in flow, at a constant
+  // height in every phase, so the board never resizes between
+  // programming and playback (the #73 grid-stability invariant).
+  // The full controls expand as an overlay sheet above the bar,
+  // covering the board temporarily instead of reflowing it.
+  // Desktop (lg) always shows the full panel in flow, as before.
+  const lockLabel = isPending ? "LOCKING..." : isLocked ? "LOCKED" : "LOCK PROGRAM";
+  const lockDisabled =
+    isLocked || commandQueue.length === 0 || battle.phase !== "PROGRAMMING" || isGameOver;
   return (
-    <div className="w-full max-w-7xl flex-shrink-0 mt-2">
+    <div className="relative w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2">
+      <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
+          {(() => {
+            if (!displayQueue.length) return "No commands queued yet.";
+            let { x, y } = battle.playerRobot.position ?? { x: 0, y: 0 };
+            let facing = battle.playerRobot.facing ?? 0;
+            const steps = displayQueue.map((cmd: any, i: number) => {
+              if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
+              else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
+              else if (cmd.type === CommandType.MOVE_FORWARD) {
+                const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
+                const max = (battle.gridSize || 12) - 1;
+                x = Math.min(max, Math.max(0, x + d[0]));
+                y = Math.min(max, Math.max(0, y + d[1]));
+              }
+              const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
+                : cmd.type === CommandType.TURN_LEFT ? "Turn left"
+                : cmd.type === CommandType.TURN_RIGHT ? "Turn right" : "Stay";
+              return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
+            });
+            return `Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+          })()}
+        </div>
+      {/* Mobile summary bar: queued count, expand toggle, Lock. */}
+      <div className="flex lg:hidden items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5">
+        <button
+          type="button"
+          onClick={() => setSheetExpanded((v) => !v)}
+          aria-expanded={sheetExpanded}
+          aria-controls="program-commands-sheet"
+          aria-label={sheetExpanded ? "Collapse programming panel" : "Expand programming panel"}
+          className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
+        >
+          {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+          Program
+        </button>
+        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" aria-hidden="true">
+          {displayQueue.length}/{PLAYER_MAX_COMMANDS} queued · Turn {battle.turnCount}
+          {isLocked ? " · Locked" : ""}
+        </span>
+        <button
+          onClick={executeTurn}
+          disabled={lockDisabled}
+          className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
+        >
+          {lockLabel}
+        </button>
+      </div>
 
-      <div className="bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] relative">
+      <div
+        id="program-commands-sheet"
+        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:block lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:relative`}
+      >
         <div className="flex justify-between items-center mb-2 px-1">
           <div className="text-[10px] font-black text-cyan-400 uppercase tracking-[0.2em] flex items-center gap-2">
             {isLocked ? (
@@ -79,28 +135,6 @@ export function ProgramCommands({
           </div>
         )}
 
-        <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
-          {(() => {
-            if (!displayQueue.length) return "No commands queued yet.";
-            let { x, y } = battle.playerRobot.position ?? { x: 0, y: 0 };
-            let facing = battle.playerRobot.facing ?? 0;
-            const steps = displayQueue.map((cmd: any, i: number) => {
-              if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
-              else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
-              else if (cmd.type === CommandType.MOVE_FORWARD) {
-                const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
-                const max = (battle.gridSize || 12) - 1;
-                x = Math.min(max, Math.max(0, x + d[0]));
-                y = Math.min(max, Math.max(0, y + d[1]));
-              }
-              const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
-                : cmd.type === CommandType.TURN_LEFT ? "Turn left"
-                : cmd.type === CommandType.TURN_RIGHT ? "Turn right" : "Stay";
-              return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
-            });
-            return `Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
-          })()}
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
           {/* Current Queue */}
@@ -211,15 +245,10 @@ export function ProgramCommands({
             </div>
             <button
               onClick={executeTurn}
-              disabled={
-                isLocked ||
-                commandQueue.length === 0 ||
-                battle.phase !== "PROGRAMMING" ||
-                isGameOver
-              }
-              className="w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
+              disabled={lockDisabled}
+              className="hidden lg:block w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
             >
-              {isPending ? "LOCKING..." : (isLocked ? "LOCKED" : "LOCK PROGRAM")}
+              {lockLabel}
             </button>
           </div>
         </div>
