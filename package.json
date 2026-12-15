@@ -77,5 +77,8 @@
     "workerDirectory": [
       "public"
     ]
+  },
+  "overrides": {
+    "@better-auth/passkey": "1.4.6"
   }
 }
