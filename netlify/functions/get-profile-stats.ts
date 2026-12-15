@@ -227,7 +227,6 @@ export const handler: Handler = async (event) => {
       statusCode: 500,
       body: JSON.stringify({
         message: "Internal Server Error fetching profile stats.",
-        error: error.message,
       }),
       headers: { "Content-Type": "application/json" },
     };

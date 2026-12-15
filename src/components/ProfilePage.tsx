@@ -454,7 +454,7 @@ const ProfilePage: React.FC = () => {
                               }`}>
                                 {p.rank}
                               </span>
-                              <span className={`font-bold ${p.userId === parseInt(user?.userId || '0') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                              <span className={`font-bold ${String(p.userId) === String(user?.userId ?? '') ? 'text-cyan-400' : 'text-slate-400'}`}>
                                 {p.username}
                               </span>
                             </div>

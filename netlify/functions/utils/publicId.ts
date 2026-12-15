@@ -5,9 +5,20 @@ const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
 /** 12-char unguessable id (~70 bits) for shareable game URLs. */
 export function generatePublicId(): string {
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join("");
+  // Rejection sampling: 256 is not a multiple of the alphabet length,
+  // so plain modulo would bias toward the first characters.
+  const limit = 256 - (256 % ALPHABET.length);
+  let id = "";
+  while (id.length < 12) {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    for (const b of bytes) {
+      if (b >= limit) continue;
+      id += ALPHABET[b % ALPHABET.length];
+      if (id.length === 12) break;
+    }
+  }
+  return id;
 }
 
 /** Resolve a URL param that may be a numeric id (legacy) or publicId. */
@@ -30,7 +41,11 @@ export async function ensurePublicId(db: any, game: any): Promise<string> {
         .where(eq(schema.games.gameId, game.gameId));
       game.publicId = publicId;
       return publicId;
-    } catch { /* collision: retry */ }
+    } catch (error: any) {
+      // Only a unique-violation collision is worth retrying with a
+      // fresh id; anything else (connection, schema) must surface.
+      if (error?.code !== "23505" && error?.cause?.code !== "23505") throw error;
+    }
   }
   return String(game.gameId);
 }

@@ -10,7 +10,7 @@ const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
  * screens too), not hidden from sighted users.
  */
 export default function BoardSummary({ battle }: { battle: any }) {
-  const robots = [battle.playerRobot, ...battle.enemies];
+  const robots = [battle.playerRobot, ...(battle.enemies ?? [])].filter(Boolean);
   return (
     <details className="bg-slate-900 border border-slate-800 rounded-lg p-3">
       <summary className="cursor-pointer text-xs font-black text-cyan-400 uppercase tracking-widest">
@@ -31,12 +31,12 @@ export default function BoardSummary({ battle }: { battle: any }) {
           ))}
         </ul>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Coins</h3>
-        <p>{battle.coins.length
-          ? battle.coins.map((c: any) => at(c)).join("; ") + "."
+        <p>{(battle.coins ?? []).length
+          ? (battle.coins ?? []).map((c: any) => at(c)).join("; ") + "."
           : "No coins on the board."}</p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
-        <p>{battle.hazards.length
-          ? battle.hazards.map((h: any) =>
+        <p>{(battle.hazards ?? []).length
+          ? (battle.hazards ?? []).map((h: any) =>
               `${String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
           : "No hazards."}</p>
         {battle.walls?.length > 0 && (

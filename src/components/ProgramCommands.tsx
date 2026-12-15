@@ -82,14 +82,16 @@ export function ProgramCommands({
         <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
             if (!displayQueue.length) return "No commands queued yet.";
-            let { x, y } = battle.playerRobot.position;
-            let facing = battle.playerRobot.facing;
+            let { x, y } = battle.playerRobot.position ?? { x: 0, y: 0 };
+            let facing = battle.playerRobot.facing ?? 0;
             const steps = displayQueue.map((cmd: any, i: number) => {
               if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
               else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
               else if (cmd.type === CommandType.MOVE_FORWARD) {
                 const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
-                x += d[0]; y += d[1];
+                const max = (battle.gridSize || 12) - 1;
+                x = Math.min(max, Math.max(0, x + d[0]));
+                y = Math.min(max, Math.max(0, y + d[1]));
               }
               const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
                 : cmd.type === CommandType.TURN_LEFT ? "Turn left"
