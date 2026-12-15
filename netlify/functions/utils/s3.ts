@@ -95,11 +95,14 @@ export interface ProfileImageFields {
 }
 
 /** Public-facing image fields for a user row (never the raw keys). */
-export async function profileImageUrls(user: ProfileImageFields) {
+export async function profileImageUrls(user?: ProfileImageFields | null) {
+  // Callers pass byUser.get(id), which is undefined pre-migration
+  // (empty map) or for users with no image row yet.
+  const fields = user ?? {};
   const config = getS3Config();
   const [avatarUrl, patternUrl] = await Promise.all([
-    presignRobitsImage(user.avatarKey, config),
-    presignRobitsImage(user.patternKey, config),
+    presignRobitsImage(fields.avatarKey, config),
+    presignRobitsImage(fields.patternKey, config),
   ]);
-  return { avatarUrl, patternUrl, patternPreset: user.patternPreset ?? null };
+  return { avatarUrl, patternUrl, patternPreset: fields.patternPreset ?? null };
 }

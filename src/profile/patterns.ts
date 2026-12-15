@@ -113,7 +113,9 @@ export function robotBackgroundStyle(
   const bg = resolveRobotBackground(source);
   if (bg.kind === "preset") {
     const url = presetPatternSvgUrl(bg.presetId);
-    if (url) return { backgroundImage: `url("${url}")`, backgroundSize: "48px 48px", backgroundPosition: "center" };
+    // Scale the whole 48px tile to the element: a fixed 48px tile
+    // center-crops on small robots/avatars (one dot of Circuit dots).
+    if (url) return { backgroundImage: `url("${url}")`, backgroundSize: "100% 100%", backgroundPosition: "center" };
   }
   if (bg.kind === "pattern-image" || bg.kind === "avatar-image") {
     return { backgroundImage: `url("${bg.url}")`, backgroundSize: "cover", backgroundPosition: "center" };

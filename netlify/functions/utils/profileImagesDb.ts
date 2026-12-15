@@ -42,11 +42,13 @@ export async function fetchProfileImageColumns(
   const ids = [...new Set(userIds.filter(Boolean))];
   if (ids.length === 0) return { byUser, available: true };
   try {
-    const rows: any[] = await db.execute(sql`
+    const result: any = await db.execute(sql`
       select user_id, avatar_key, pattern_key, pattern_preset
       from users
       where user_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
     `);
+    // neon-http returns { rows: [...] }, not a bare array.
+    const rows: any[] = Array.isArray(result) ? result : result?.rows ?? [];
     for (const row of rows ?? []) {
       byUser.set(row.user_id, {
         avatarKey: row.avatar_key ?? null,
