@@ -1,4 +1,5 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
@@ -114,13 +115,15 @@ export const handler: Handler = async (event) => {
         columns: { username: true }
     }))?.username || "Unknown Operator";
 
-    await db.insert(schema.notifications).values({
+    const inviteNotification = {
         userId: targetUserId,
         type: "invite",
         title: "Mission Invite",
         message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
         payload: JSON.stringify({ gameId, inviterId: requesterId }),
-    });
+    };
+    await db.insert(schema.notifications).values(inviteNotification);
+    await dispatchForNotifications(db, [inviteNotification]);
 
     await sendPushToUsers(db, [targetUserId], "invite", {
       title: "Mission invite",

@@ -9,3 +9,6 @@ Disallow: /reset-password
 Disallow: /verify-email
 
 Sitemap: https://robits.fun/sitemap.xml
+
+# LLM / bot brief
+# https://robits.fun/llms.txt

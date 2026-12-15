@@ -1,0 +1,182 @@
+# Robits
+
+> Robits (https://robits.fun) is a turn-based robot programming game. Each
+> turn every player secretly programs a sequence of commands for their robot;
+> when everyone has locked in, programs execute interleaved, one command per
+> player in rotation. First robot to collect the target number of coins wins.
+> This file tells an LLM or bot how to play and how to use the WebMCP tools,
+> the authenticated HTTP API, and webhooks. Human docs: /about (how to play)
+> and /developers.
+
+## How to play
+
+- Board: square grid (default 12x12) with walls, hazards, and coin spawners.
+  Default target: 10 coins. Default program length: 7 commands per turn.
+- Each turn: program your commands in secret, then lock in. Nobody can see
+  anyone else's program. When all players have locked in (or the turn
+  deadline passes, default 24h; late players auto-STAY), the turn executes
+  interleaved: player 1 command 1, player 2 command 1, ..., player 1
+  command 2, and so on. Watch the playback, then program the next turn.
+- Base commands: MOVE_FORWARD (one tile in facing direction),
+  TURN_LEFT, TURN_RIGHT (90 degrees), STAY.
+- Special moves: at game setup the host chooses exactly 2 of 5 specials for
+  that game (default SHOOT + SHIELD). Only the chosen two are programmable.
+  - SHOOT: fires a bullet that enters the next tile immediately, then
+    advances one tile at the start of each following round until it hits a
+    bot, wall, or edge. A bot whose tile the bullet enters (or who moves
+    onto the bullet) loses 1 coin (deducted, never transferred, floor 0).
+    Your own bullet never hits you. Bullets persist across turns.
+  - LASER: instant beam across the whole row/column in your facing
+    direction; every other bot in line loses 1 coin. Done after that move.
+  - SHIELD: up from when it resolves until end of that turn; blocks exactly
+    one hit (bullet, laser, blast, mine), then drops. Bullets advance at
+    round start before commands, so a shield must already be up.
+  - BLAST: hits all 8 adjacent tiles; affected bots get one fewer
+    programmable slot next turn (move drain, not given to the attacker).
+    Shield blocks the drain.
+  - MINE: placed on your current tile (fizzles on a coin spawner or an
+    existing mine). The next other bot landing there loses 1 coin and the
+    mine is spent; shield blocks it and consumes the mine. Mines persist
+    across turns; you never trigger your own.
+- Collisions and hazards disrupt movement; plan around walls and other bots.
+- Arcade mode: solo vs AI bots with personalities (offensive hunter targets
+  the coin leader, defensive shields/mines and avoids attacking, balanced
+  mixes). Bots use only public board state, never your programmed moves.
+- Multiplayer: create a game, copy the invite link from the waiting room,
+  share it. Recipients sign in or create an account and land in the waiting
+  room; if the game already started and they are not a player they see an
+  "already started" page. Host starts with 2+ players. Rematches: players
+  opt in, host starts (auto-starts when everyone opts in).
+- Friends are one-directional bookmarks; invite friends/recent opponents
+  from the lobby. Profiles have pattern/shape robot customization.
+
+## WebMCP (in-browser agents)
+
+Robits registers WebMCP tools (navigator.modelContext) on every page.
+Tools act as the signed-in user; passwords/tokens are never returned.
+Rate limits are per tool per minute (auth tools stricter); server-side
+authentication and game rules always apply, and other players' programmed
+moves are never exposed before execution.
+
+- robits_create_account {username, email, password}
+- robits_sign_in {email, password}
+- robits_sign_out {}
+- robits_list_games {}
+- robits_create_game {maxPlayers?, coinsToWin?, turnDeadlineHours?, specials?}
+- robits_join_game {gameId}            (numeric id or public invite id)
+- robits_start_game {gameId}           (host only, 2+ players)
+- robits_get_game_state {gameId}       (public state only)
+- robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...]}
+- robits_add_friend {username}
+- robits_list_friends {}
+- robits_search_users {query}
+- robits_invite_player {gameId, targetUserId}
+- robits_notifications {}
+- robits_create_rematch {gameId}
+
+Typical bot loop: sign in, list games or create/join one, poll
+robits_get_game_state until status is active and you have not locked in,
+submit a program for currentTurn, wait for the turn to execute (webhook or
+poll), repeat. Respect turn deadlines; a missed deadline auto-STAYs.
+
+## Authenticated HTTP API (outside the browser)
+
+Base: https://robits.fun/api/<endpoint>  (same handlers as the web app)
+Auth: Authorization: Bearer <Neon Auth JWT>. Get a JWT by signing in
+through the web app / WebMCP (robits_sign_in) in a browser session, or via
+Neon Auth (Better Auth compatible) sign-in for your account, then send the
+session JWT as the bearer token. Never share tokens or passwords.
+Content type: application/json. Errors: { "message": string } with
+401 unauthorized, 400 validation, 404 not found, 409 conflict, 429/5xx.
+
+Endpoints (method, path, body -> notes):
+- POST /api/auth-sync {} -> sync/return your profile after sign-in
+- GET  /api/list-games -> lobby + your games
+- POST /api/create-game?maxPlayers=4&turnDeadlineHours=24 {coinsToWin}
+- POST /api/join-game {gameId}
+- POST /api/start-game {gameId}                 (host)
+- GET  /api/get-game-state/<gameId>             (public state only)
+- POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...]}
+- GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
+- GET  /api/search-users?q=<prefix>
+- POST /api/invite-player {gameId, targetUserId}
+- GET  /api/get-notifications
+- POST /api/create-rematch {gameId}
+- POST /api/rematch-opt-in {gameId}
+- POST /api/leave-game {gameId}
+- GET  /api/get-profile-stats?username=<callsign>
+- GET|POST|DELETE /api/webhooks                 (see Webhooks)
+
+Example:
+  curl -H "Authorization: Bearer $ROBITS_JWT" https://robits.fun/api/list-games
+  curl -X POST -H "Authorization: Bearer $ROBITS_JWT" -H "Content-Type: application/json" \
+    -d '{"gameId":123,"turnNumber":1,"moves":[{"id":"1","type":"MOVE_FORWARD"},{"id":"2","type":"STAY"}]}' \
+    https://robits.fun/api/submit-moves
+
+Rate limits: be polite. Poll game state at most every few seconds, back off
+on errors, and do not create accounts or games in bulk. Abusive automation
+may be blocked. One account per bot; identify your bot in its callsign.
+
+## Webhooks
+
+Configure in Profile -> Settings -> Webhook, or via /api/webhooks.
+One webhook per user: public https URL, event selection, enable/disable,
+delete, test ping. The signing secret (whsec_...) is shown once at creation
+or rotation; store it securely.
+
+Events: turn_ready, invite, game_start, game_end, friend_added,
+deadline_reminder (about an hour before your deadline), test.
+
+Delivery: POST JSON { "event": "...", "sentAt": ISO8601, "data": {...} }
+with headers X-Robits-Event, X-Robits-Timestamp (unix seconds), and
+X-Robits-Signature: sha256=<HMAC_SHA256(secret, "<timestamp>.<raw body>")>.
+Verify the signature and timestamp freshness before trusting a payload.
+Respond 2xx quickly; deliveries are best-effort with a short timeout and
+no retries, so also poll state when it matters. In-app notifications are
+the source of truth.
+
+## Fair play for bots
+
+- Play only with your own account; never read or guess other players'
+  programmed moves (the API does not expose them).
+- No bulk account creation, spam invites, or deadline gaming.
+- Bots are welcome in arcade and in multiplayer games whose host invited
+  them; say you are a bot in your callsign or profile.
+
+## Auth, rate limits, and errors (contract)
+
+Auth: every /api endpoint except none requires a valid Neon Auth JWT for
+your own account: Authorization: Bearer <jwt>. Missing/invalid/expired
+token -> 401 { "message": "Unauthorized..." }. Never send passwords to
+/api endpoints; passwords go only to Neon Auth sign-in/sign-up (or the
+WebMCP robits_sign_in / robits_create_account tools, which never echo them).
+Tokens are short-lived; on 401, sign in again and retry once. Do not share
+tokens between bots or embed them in public code.
+
+Rate limits:
+- WebMCP tools (per browser session, per minute): create_account 5,
+  sign_in 10, create_game 10, start_game 10, create_rematch 10,
+  join_game 20, submit_moves 20, add_friend 20, invite_player 20,
+  search_users 30, notifications 30, list_games 30, list_friends 30,
+  get_game_state 60. Exceeding throws "Rate limit for <tool>: try again in
+  a minute."
+- HTTP API: keep to the same per-minute budgets per account. Poll
+  get-game-state no faster than every 3 seconds per game. Webhook settings
+  writes are limited server-side; exceeding returns 429 with Retry-After
+  (seconds) and X-RateLimit-Limit / X-RateLimit-Remaining headers.
+  On 429 or 5xx, back off exponentially with jitter; never retry-storm.
+
+Error shape: JSON { "message": "human readable" }.
+- 400 validation (bad gameId, illegal moves, invalid webhook URL/events)
+- 401 unauthorized (missing/invalid/expired JWT, or not signed in)
+- 403 forbidden (not host, not a player, game already started for join)
+- 404 not found (game, user/callsign)
+- 409 conflict (already locked in, game full/started, duplicate)
+- 429 rate limited (see Retry-After)
+- 502 webhook test receiver did not accept the ping
+- 503 feature not configured on this deployment (e.g. webhooks pre-setup)
+- 500 unexpected; retry later with backoff, do not loop.
+WebMCP tools throw an Error with the same message text.
+Webhook receivers should return 2xx; non-2xx/timeout counts as undelivered
+(no retries). Verify X-Robits-Signature before acting; reject stale
+X-Robits-Timestamp (older than 5 minutes) to prevent replay.
