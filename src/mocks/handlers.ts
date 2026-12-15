@@ -40,6 +40,14 @@ export interface MockApiState {
   /** Make the mocked player the host (PLAYER_1). */
   playerIsHost: boolean;
   spectator: any;
+  /** Profile image fields returned by get-profile-stats / upload. */
+  avatarUrl: string | null;
+  patternUrl: string | null;
+  patternPreset: string | null;
+  /** Error message upload-profile-image returns, or null for success. */
+  uploadProfileImageError: string | null;
+  /** Preset pattern on the mocked player's robot, or null. */
+  playerPatternPreset: string | null;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -63,6 +71,11 @@ export const createMockState = (
   submitMovesError: null,
   playerIsHost: false,
   spectator: null,
+  avatarUrl: null,
+  patternUrl: null,
+  patternPreset: null,
+  uploadProfileImageError: null,
+  playerPatternPreset: null,
   calls: [],
   ...overrides,
 });
@@ -93,7 +106,10 @@ const battleState = (state: MockApiState) => ({
   coins: [],
   hazards: [],
   turnCount: 1,
-  playerRobot: robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user"),
+  playerRobot: {
+    ...robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user"),
+    patternPreset: state.playerPatternPreset,
+  },
   enemies: state.enemyNames.map((name, i) =>
     robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
   ),
@@ -261,6 +277,41 @@ export function createHandlers(state: MockApiState) {
         nextUsernameChangeAt: state.nextUsernameChangeAt,
         stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
         gameHistory: [],
+        avatarUrl: state.avatarUrl,
+        patternUrl: state.patternUrl,
+        patternPreset: state.patternPreset,
+      });
+    }),
+
+    http.post(`${FN}/upload-profile-image`, async ({ request }) => {
+      track("upload-profile-image");
+      const body: any = await request.json().catch(() => ({}));
+      if (state.uploadProfileImageError) {
+        return HttpResponse.json(
+          { message: state.uploadProfileImageError },
+          { status: 503 }
+        );
+      }
+      // 1x1 transparent PNG stand-in for the presigned S3 URL.
+      const mockUrl =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+      if (body?.clear) {
+        if (body.kind === "avatar") state.avatarUrl = null;
+        else { state.patternUrl = null; state.patternPreset = null; }
+      } else if (body?.kind === "pattern" && body?.presetId) {
+        state.patternPreset = body.presetId;
+        state.patternUrl = null;
+      } else if (body?.kind === "avatar") {
+        state.avatarUrl = mockUrl;
+      } else if (body?.kind === "pattern") {
+        state.patternUrl = mockUrl;
+        state.patternPreset = null;
+      }
+      return HttpResponse.json({
+        kind: body?.kind,
+        avatarUrl: state.avatarUrl,
+        patternUrl: state.patternUrl,
+        patternPreset: state.patternPreset,
       });
     }),
 

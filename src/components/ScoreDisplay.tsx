@@ -10,6 +10,7 @@ import {
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
 import ProfileLink from "./ProfileLink";
+import { robotBackgroundStyle, resolveRobotBackground } from "../profile/patterns";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -42,6 +43,25 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     if (n === "DELTA") return "Δ";
     if (n === "ALPHA") return "α";
     return name.charAt(0).toUpperCase();
+  };
+
+  // Pattern/avatar swatch replaces the initial when the player has
+  // chosen one; decorative because the name is right next to it.
+  const robotMark = (robot: { name: string; color: string; avatarUrl?: string | null; patternUrl?: string | null; patternPreset?: string | null }) => {
+    if (resolveRobotBackground(robot).kind === "initials") {
+      return (
+        <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(robot.color) }}>
+          {getRobotSymbol(robot.name)}
+        </span>
+      );
+    }
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-3.5 w-3.5 md:h-4 md:w-4 rounded-sm border border-slate-600 align-[-2px] mr-0.5 md:mr-1"
+        style={robotBackgroundStyle(robot)}
+      />
+    );
   };
 
   const getActiveStyles = (robotId: string, color: string) => {
@@ -191,9 +211,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         <div
           className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100"
         >
-          <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(battle.playerRobot.color) }}>
-            {getRobotSymbol(battle.playerRobot.name)}
-          </span>
+          {robotMark(battle.playerRobot)}
           <span className="truncate inline-block max-w-[40px] md:max-w-none">
             {linkProfiles ? <ProfileLink username={battle.playerRobot.name} /> : battle.playerRobot.name}
           </span>
@@ -229,9 +247,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           <div
             className={`text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100`}
           >
-            <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(enemy.color) }}>
-              {getRobotSymbol(enemy.name)}
-            </span>
+            {robotMark(enemy)}
             <span className="truncate inline-block max-w-[40px] md:max-w-none">
               {linkProfiles ? <ProfileLink username={enemy.name} /> : enemy.name}
             </span>

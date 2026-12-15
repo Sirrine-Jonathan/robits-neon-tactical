@@ -42,6 +42,11 @@ export interface RobotIdentity {
   name: string;
   team: Team;
   role?: string; // e.g., 'PLAYER_1' (host), 'PLAYER_2', 'BOT'
+  // Profile images for the robot background (pattern, else avatar,
+  // else initials). URLs are short-lived presigned S3 GETs.
+  avatarUrl?: string | null;
+  patternUrl?: string | null;
+  patternPreset?: string | null;
 }
 
 export interface RobotState extends RobotIdentity {

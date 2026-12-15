@@ -16,6 +16,7 @@ import {
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 
 interface PlayerRanking {
   username: string;
@@ -56,6 +57,9 @@ const ProfilePage: React.FC = () => {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [isChangingUsername, setIsChangingUsername] = useState(false);
+  const [profileImages, setProfileImages] = useState<ProfileImages>({
+    avatarUrl: null, patternUrl: null, patternPreset: null,
+  });
 
   useEffect(() => {
     const fetchProfileData = async () => {
@@ -100,6 +104,11 @@ const ProfilePage: React.FC = () => {
         setJoinedAt(statsData.joinedAt);
         setProfileUsername(statsData.username || targetUsername);
         setNextUsernameChangeAt(statsData.nextUsernameChangeAt || null);
+        setProfileImages({
+          avatarUrl: statsData.avatarUrl ?? null,
+          patternUrl: statsData.patternUrl ?? null,
+          patternPreset: statsData.patternPreset ?? null,
+        });
       } catch (err) {
         console.error(err);
       } finally {
@@ -168,10 +177,19 @@ const ProfilePage: React.FC = () => {
           {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
             <div className="aspect-square bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
-              <User
-                size={120}
-                className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-              />
+              {profileImages.avatarUrl ? (
+                <img
+                  src={profileImages.avatarUrl}
+                  alt={`${profileUsername || targetUsername || "Operator"}'s profile image`}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                <User
+                  size={120}
+                  className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
+                  aria-hidden="true"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />
               <div className="absolute bottom-4 left-4 right-4 text-center">
                 <span className="text-xs font-black text-cyan-400 tracking-[0.3em] uppercase underline decoration-cyan-500/50 underline-offset-4">
@@ -283,6 +301,17 @@ const ProfilePage: React.FC = () => {
               </form>
             )}
 
+          {isOwnProfile && (
+            <div className="md:col-span-1">
+              <ProfileImageEditor
+                token={token}
+                username={profileUsername || targetUsername || "Operator"}
+                images={profileImages}
+                onChange={setProfileImages}
+              />
+            </div>
+          )}
+
           {/* Stats & Details */}
           <div className="md:col-span-2 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -377,8 +406,9 @@ const ProfilePage: React.FC = () => {
                   <p className="text-[10px] text-slate-500 uppercase font-black">Fast-forward through mission execution sequences</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                  <input 
-                    type="checkbox" 
+                  <input
+                    type="checkbox"
+                    aria-label="Always skip playback"
                     className="sr-only peer"
                     checked={localStorage.getItem("always_skip_playback") === "true"}
                     onChange={(e) => {

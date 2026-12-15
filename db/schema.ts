@@ -24,6 +24,14 @@ export const users = pgTable(
     usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     email: varchar("email", { length: 255 }).notNull(),
 
+    // Profile images in the private S3 bucket, stored as object keys
+    // under robits/<userId>/ (never URLs; display uses presigned GETs).
+    // patternPreset is a bundled preset id (src/profile/patterns.ts);
+    // at most one of patternKey / patternPreset is the active choice.
+    avatarKey: text("avatar_key"),
+    patternKey: text("pattern_key"),
+    patternPreset: varchar("pattern_preset", { length: 64 }),
+
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
     premiumExpiresAt: timestamp("premium_expires_at", { withTimezone: true }),

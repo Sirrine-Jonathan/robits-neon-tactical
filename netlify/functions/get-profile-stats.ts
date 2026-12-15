@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { profileImageUrls } from "./utils/s3";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -52,6 +53,9 @@ export const handler: Handler = async (event) => {
           username: true,
           createdAt: true,
           usernameChangedAt: true,
+          avatarKey: true,
+          patternKey: true,
+          patternPreset: true,
         },
       });
 
@@ -71,6 +75,9 @@ export const handler: Handler = async (event) => {
           username: true,
           createdAt: true,
           usernameChangedAt: true,
+          avatarKey: true,
+          patternKey: true,
+          patternPreset: true,
         },
       });
       
@@ -82,6 +89,8 @@ export const handler: Handler = async (event) => {
           };
       }
     }
+
+    const imageUrls = await profileImageUrls(targetUserProfile);
 
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
@@ -96,6 +105,7 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({
           joinedAt: targetUserProfile.createdAt,
           username: targetUserProfile.username,
+          ...imageUrls,
           nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
             ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
             : null,
@@ -203,6 +213,7 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({
         joinedAt: targetUserProfile.createdAt,
         username: targetUserProfile.username,
+        ...imageUrls,
         nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
           ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
           : null,

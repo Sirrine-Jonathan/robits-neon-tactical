@@ -1,0 +1,122 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mockApi, makeState } from "./mock-api";
+
+/**
+ * Profile image + robot pattern flows against the MSW-mocked API.
+ * No S3, no database: upload-profile-image is mocked in
+ * src/mocks/handlers.ts and returns a stand-in image URL.
+ */
+
+// 2x2 red PNG.
+const PNG_2X2 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8DwHwhBMAhUuAUAv1sB9/2p1QAAAABJRU5ErkJggg==",
+  "base64"
+);
+const MOCK_AVATAR =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+
+async function expectNoSeriousAxeViolations(page: any, label: string) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === "critical" || v.impact === "serious"
+  );
+  const summary = serious
+    .map((v) => `${label}: [${v.impact}] ${v.id} - ${v.help} (${v.nodes.length} nodes)`)
+    .join("\n");
+  expect(serious, summary).toEqual([]);
+}
+
+test.describe("profile images and robot patterns", () => {
+  test("own profile shows avatar with alt text and passes axe", async ({ page }) => {
+    const state = makeState({ avatarUrl: MOCK_AVATAR });
+    await mockApi(page, state);
+    await page.goto("/profile");
+    await expect(
+      page.getByRole("img", { name: /profile image/i }).first()
+    ).toBeVisible({ timeout: 15000 });
+    await expect(page.getByLabel("Profile image", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Upload your own robot pattern")).toBeVisible();
+    await expectNoSeriousAxeViolations(page, "profile with image editor");
+  });
+
+  test("uploading a profile image crops, previews, and saves", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/profile");
+    const input = page.getByLabel("Profile image", { exact: true });
+    await expect(input).toBeVisible({ timeout: 15000 });
+    await input.setInputFiles({
+      name: "me.png",
+      mimeType: "image/png",
+      buffer: PNG_2X2,
+    });
+    await expect(page.getByRole("status").filter({ hasText: "Profile image updated." }))
+      .toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByRole("img", { name: "Preview of your new profile image" })
+    ).toBeVisible();
+    expect(state.calls).toContain("upload-profile-image");
+    expect(state.avatarUrl).toBeTruthy();
+  });
+
+  test("non-image files are rejected before upload", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/profile");
+    const input = page.getByLabel("Profile image", { exact: true });
+    await expect(input).toBeVisible({ timeout: 15000 });
+    await input.setInputFiles({
+      name: "evil.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("this is not a png"),
+    });
+    await expect(page.getByRole("alert")).toContainText(/not a PNG, JPEG, or WebP/i, {
+      timeout: 15000,
+    });
+    expect(state.calls).not.toContain("upload-profile-image");
+  });
+
+  test("preset pattern picker is a labelled radio group with live feedback", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/profile");
+    const hazard = page.getByRole("radio", { name: "Hazard stripes" });
+    await expect(hazard).toBeAttached({ timeout: 15000 });
+    // All 20 presets plus "None" are offered.
+    await expect(page.getByRole("radio")).toHaveCount(21);
+    await page.getByText("Hazard stripes", { exact: true }).click();
+    await expect(hazard).toBeChecked();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Hazard stripes pattern selected" })
+    ).toBeVisible({ timeout: 15000 });
+    expect(state.patternPreset).toBe("hazard-stripes");
+  });
+
+  test("friends list shows avatars next to callsigns", async ({ page }) => {
+    const state = makeState({
+      friends: [{ userId: "u1", username: "Enirrisky", avatarUrl: MOCK_AVATAR }],
+    });
+    await mockApi(page, state);
+    await page.goto("/lobby");
+    await expect(page.getByRole("link", { name: "View Enirrisky's profile" }))
+      .toBeVisible({ timeout: 15000 });
+    const friendsSection = page.locator("section", { hasText: "Friends" });
+    await expect(friendsSection.locator("img")).toHaveCount(1);
+  });
+
+  test("chosen pattern becomes the robot background on the board", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "active",
+      playerPatternPreset: "hazard-stripes",
+    });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    const robot = page.getByTestId("robot-p1");
+    await expect(robot).toBeVisible({ timeout: 15000 });
+    const style = await robot.locator("div").first().getAttribute("style");
+    expect(style).toContain("data:image/svg+xml");
+  });
+});
