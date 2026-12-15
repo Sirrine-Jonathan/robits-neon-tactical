@@ -28,6 +28,14 @@ export interface MockApiState {
   /** Enemy names in the mocked battle; mutate to simulate joins. */
   enemyNames: string[];
   joinShouldFail: boolean;
+  /** Error message the change-username mock returns, or null for success. */
+  changeUsernameError: string | null;
+  nextUsernameChangeAt: string | null;
+  friends: any[];
+  recentOpponents: any[];
+  /** Rematch info returned by get-game-state, or null. */
+  rematch: any;
+  spectator: any;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -43,12 +51,19 @@ export const createMockState = (
   gameStatus: "waiting",
   enemyNames: ["HostBot"],
   joinShouldFail: false,
+  changeUsernameError: null,
+  nextUsernameChangeAt: null,
+  friends: [],
+  recentOpponents: [],
+  rematch: null,
+  spectator: null,
   calls: [],
   ...overrides,
 });
 
-const robot = (id: string, name: string, role: string, x: number) => ({
+const robot = (id: string, name: string, role: string, x: number, userId?: string) => ({
   id,
+  userId: userId || `user-${id}`,
   name,
   role,
   team: role === "PLAYER_1" ? "PLAYER" : "ENEMY",
@@ -72,9 +87,9 @@ const battleState = (state: MockApiState) => ({
   coins: [],
   hazards: [],
   turnCount: 1,
-  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1),
+  playerRobot: robot("p1", "MockRobot", "PLAYER_2", 1, "mock-user"),
   enemies: state.enemyNames.map((name, i) =>
-    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i)
+    robot(`e${i}`, name, i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined)
   ),
 });
 
@@ -167,6 +182,7 @@ export function createHandlers(state: MockApiState) {
 
     http.get(`${FN}/get-game-state/:id`, () => {
       track("get-game-state");
+      if (state.spectator) return HttpResponse.json(state.spectator);
       return HttpResponse.json({
         gameStatus: state.gameStatus,
         gameName: "Regression Match",
@@ -178,6 +194,7 @@ export function createHandlers(state: MockApiState) {
         playerLockStatus: [],
         outstandingInvites: state.outstandingInvites,
         maxPlayers: 4,
+        rematch: state.rematch,
       });
     }),
 
@@ -195,6 +212,22 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ success: true, turnExecuted: false });
     }),
 
+    http.post(`${FN}/change-username`, async ({ request }) => {
+      track("change-username");
+      const body: any = await request.json().catch(() => ({}));
+      if (state.changeUsernameError) {
+        return HttpResponse.json(
+          { message: state.changeUsernameError, nextChangeAt: state.nextUsernameChangeAt },
+          { status: state.changeUsernameError.includes("again on") ? 429 : 409 }
+        );
+      }
+      return HttpResponse.json({
+        message: "Username updated.",
+        username: body?.username,
+        nextChangeAt: new Date(Date.now() + 10 * 24 * 3600_000).toISOString(),
+      });
+    }),
+
     http.get(`${FN}/get-singleplayer-game`, () => {
       track("get-singleplayer-game");
       return HttpResponse.json({ exists: false });
@@ -207,7 +240,48 @@ export function createHandlers(state: MockApiState) {
 
     http.get(`${FN}/get-profile-stats`, () => {
       track("get-profile-stats");
-      return HttpResponse.json({ gamesPlayed: 0, wins: 0, coinsCollected: 0 });
+      return HttpResponse.json({
+        username: "MockRobot",
+        joinedAt: new Date().toISOString(),
+        nextUsernameChangeAt: state.nextUsernameChangeAt,
+        stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
+        gameHistory: [],
+      });
+    }),
+
+    http.get(`${FN}/friends`, () => {
+      track("friends");
+      return HttpResponse.json({ friends: state.friends, recentOpponents: state.recentOpponents });
+    }),
+
+    http.post(`${FN}/friends`, async ({ request }) => {
+      track("friends-add");
+      const body: any = await request.json().catch(() => ({}));
+      const friend = { userId: `u-${body?.username}`, username: body?.username };
+      if (!state.friends.some((f) => f.username === friend.username)) {
+        state.friends = [...state.friends, friend];
+      }
+      return HttpResponse.json({ friend });
+    }),
+
+    http.delete(`${FN}/friends`, async ({ request }) => {
+      track("friends-remove");
+      const body: any = await request.json().catch(() => ({}));
+      state.friends = state.friends.filter((f) => f.userId !== body?.friendId);
+      return HttpResponse.json({ removed: true });
+    }),
+
+    http.post(`${FN}/create-rematch`, () => {
+      track("create-rematch");
+      return HttpResponse.json({ gameId: 99, rematchOf: 42 }, { status: 201 });
+    }),
+
+    http.post(`${FN}/rematch-opt-in`, () => {
+      track("rematch-opt-in");
+      if (state.rematch) {
+        state.rematch = { ...state.rematch, optIns: [...(state.rematch.optIns || []), "mock-user"] };
+      }
+      return HttpResponse.json({ optedIn: true, optIns: state.rematch?.optIns || [] });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

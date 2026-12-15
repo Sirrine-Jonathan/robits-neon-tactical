@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -24,6 +24,51 @@ const Modal: React.FC<ModalProps> = ({
   closeOnOutsideClick = true,
 }) => {
   const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Focus management: move focus into the dialog on open, trap Tab,
+  // close on Escape, and return focus to the opener on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    previouslyFocused.current = document.activeElement;
+    const dialog = dialogRef.current;
+    const focusables = () =>
+      dialog
+        ? Array.from(
+            dialog.querySelectorAll<HTMLElement>(
+              'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((el) => !el.hasAttribute('disabled'))
+        : [];
+    (focusables()[0] || dialog)?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+      } else if (e.key === 'Tab') {
+        const items = focusables();
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      (previouslyFocused.current as HTMLElement | null)?.focus?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   useEffect(() => {
     setMounted(true);
@@ -51,14 +96,18 @@ const Modal: React.FC<ModalProps> = ({
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`relative w-full bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-2xl animate-in zoom-in duration-200 ${className}`}
         role="dialog"
         aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        aria-labelledby={title && typeof title !== 'string' ? 'modal-title' : undefined}
       >
         {/* Header - only render if title or close button exists */}
         {(title || showCloseButton) && (
           <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950/50">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" id="modal-title">
               {title}
             </div>
             {showCloseButton && (

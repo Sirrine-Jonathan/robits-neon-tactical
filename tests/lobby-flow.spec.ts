@@ -15,6 +15,8 @@ test.describe("Lobby and Game Room Flow", () => {
     const guestUsername = generateTestUsername("guest_flow");
     const password = "Password123!";
 
+    try {
+
     await test.step("Register Host", async () => {
         await hostPage.goto("/register");
         await hostPage.getByLabel("Username").fill(hostUsername);
@@ -38,10 +40,9 @@ test.describe("Lobby and Game Room Flow", () => {
 
     await test.step("Host Creates Game", async () => {
         await hostPage.waitForLoadState('networkidle');
-        console.log('Host Page HTML before Initialize Match:', await hostPage.content());
         const initializeMatchButton = hostPage.getByRole("button", { name: /Initialize Match/i });
         await initializeMatchButton.waitFor({ state: 'visible', timeout: 30000 });
-        await initializeMatchButton.waitFor({ state: 'enabled', timeout: 30000 });
+        await expect(initializeMatchButton).toBeEnabled({ timeout: 30000 });
         console.log('Initialize Match button is visible and enabled.');
         await initializeMatchButton.click();
         await expect(hostPage).toHaveURL(/\/game\/\d+/, { timeout: 20000 });
@@ -94,7 +95,8 @@ test.describe("Lobby and Game Room Flow", () => {
 
     await deleteTestUser(hostPage, "host_flow");
     await deleteTestUser(guestPage, "guest_flow");
-    await hostContext.close();
-    await guestContext.close();
+    } finally {
+      await Promise.allSettled([hostContext.close(), guestContext.close()]);
+    }
   });
 });

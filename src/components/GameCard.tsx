@@ -118,7 +118,7 @@ const GameCard: React.FC<GameCardProps> = ({
       <div className="flex-grow space-y-2">
         {/* Header: Name + Host */}
         <Link
-          to={`/game/${game.gameId}`}
+          to={`/game/${(game as any).publicId || game.gameId}`}
           className="flex-grow space-y-2 group"
           onClick={e => e.stopPropagation()}
         >
@@ -185,9 +185,9 @@ const GameCard: React.FC<GameCardProps> = ({
           <div className="flex items-center gap-3 pt-1">
             {isActive && submittedDonut}
             <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {players.map((player) => (
+              {players.map((player, playerIndex) => (
                 <li
-                  key={player.username}
+                  key={`${player.username}-${playerIndex}`}
                   className={`flex items-center gap-1.5 ${
                     player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"
                   }`}
@@ -229,7 +229,7 @@ const GameCard: React.FC<GameCardProps> = ({
                   Your program is locked in
                 </span>
               ) : (
-                <span className="text-fuchsia-400 animate-pulse">
+                <span className="text-fuchsia-300">
                   Waiting on your program
                 </span>
               ))}

@@ -192,6 +192,8 @@ const NotificationDropdown: React.FC = () => {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={notifications.length > 0 ? `Notifications, ${notifications.length} unread` : "Notifications"}
+        aria-expanded={isOpen}
         className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"
       >
         <Bell size={18} />
@@ -223,17 +225,22 @@ const NotificationDropdown: React.FC = () => {
 
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-slate-600 text-xs italic font-rajdhani">
+              <div className="p-8 text-center text-slate-400 text-xs italic font-rajdhani">
                 No new signals.
               </div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${n.title}. ${n.message || ""}`}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleNotificationClick(n); } }}
                   onClick={() => handleNotificationClick(n)}
                   className="p-3 border-b border-slate-800 last:border-0 cursor-pointer transition-colors group relative bg-slate-800/30 hover:bg-slate-800/60"
                 >
                   <button
+                    aria-label={`Dismiss notification: ${n.title}`}
                     onClick={(e) => dismissNotification(e, n.id)}
                     className="absolute top-2 right-2 p-1 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-all z-10"
                   >
@@ -244,7 +251,7 @@ const NotificationDropdown: React.FC = () => {
                     <span className="text-xs font-bold text-cyan-400 uppercase tracking-tight">
                       {n.title}
                     </span>
-                    <span className="text-[10px] text-slate-600 font-mono">
+                    <span className="text-[10px] text-slate-400 font-mono">
                       {new Date(n.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
