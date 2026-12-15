@@ -19,6 +19,7 @@ import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
+import WebhookSettings from "./WebhookSettings";
 
 interface PlayerRanking {
   username: string;
@@ -348,6 +349,11 @@ const ProfilePage: React.FC = () => {
             {isOwnProfile && (
               <div className="md:col-span-1">
                 <EmailSettings token={token} fallbackEmail={user?.email} />
+              </div>
+            )}
+            {isOwnProfile && (
+              <div className="md:col-span-1">
+                <WebhookSettings token={token} />
               </div>
             )}
 

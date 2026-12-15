@@ -1,4 +1,5 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
@@ -183,6 +184,7 @@ export const handler: Handler = async (event) => {
 
              if (notificationValues.length > 0) {
                  await db.insert(schema.notifications).values(notificationValues);
+        await dispatchForNotifications(db, notificationValues);
              }
         }
     }
