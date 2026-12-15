@@ -251,7 +251,7 @@ const ProfilePage: React.FC = () => {
                     placeholder={profileUsername || ""}
                   />
                   <p id="username-hint" className="mt-1 text-xs text-slate-400">
-                    3-24 characters: letters, numbers, underscores, hyphens. You can change your username once every 10 days.
+                    3-24 characters: letters, numbers, underscores, hyphens, and single spaces between words. You can change your username once every 10 days.
                   </p>
                 </div>
                 {onCooldown && (
