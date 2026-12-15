@@ -20,6 +20,7 @@ import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
+import WebhookSettings from "./WebhookSettings";
 import FriendsPanel from "./FriendsPanel";
 import Modal from "./common/Modal";
 
@@ -494,6 +495,7 @@ const ProfilePage: React.FC = () => {
               </section>
               {/* Push notification settings are added here by the push PR. */}
               <EmailSettings token={token} fallbackEmail={user?.email} />
+              <WebhookSettings token={token} />
               <form
                 onSubmit={handleChangeUsername}
                 className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"

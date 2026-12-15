@@ -1,4 +1,5 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
@@ -95,7 +96,7 @@ export const handler: Handler = async (event) => {
       message: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
       payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId }),
     }));
-    if (notifications.length) await db.insert(schema.notifications).values(notifications);
+    if (notifications.length) { await db.insert(schema.notifications).values(notifications); await dispatchForNotifications(db, notifications); }
 
     return json(201, { gameId: newGameId, rematchOf: gameId });
   } catch (error: any) {

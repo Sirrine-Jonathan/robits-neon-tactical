@@ -22,6 +22,8 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 // --- Game Components ---
 import GameArena from "./components/GameArena";
 import AboutPage from "./components/AboutPage";
+import DevelopersPage from "./components/DevelopersPage";
+import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
@@ -59,6 +61,7 @@ const AppRoutesContent: React.FC = () => {
 
           {/* Public Info Routes */}
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/arcade" element={<GameArena />} />
 
           {/* Protected Game Routes */}
@@ -91,6 +94,8 @@ export default function RootApp() {
   const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [showPWAInfoModal, setShowPWAInfoModal] = useState(false); // New state for info modal
+
+  useEffect(() => { registerWebMCP(); }, []);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
