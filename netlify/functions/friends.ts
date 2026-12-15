@@ -5,6 +5,7 @@ import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns } from "./utils/profileImagesDb";
+import { dispatchWebhook } from "./utils/webhookDispatch";
 import { sendPushToUsers } from "./utils/push";
 
 /**
@@ -48,6 +49,7 @@ export const handler: Handler = async (event) => {
           tag: `friend-add-${userId}`,
         });
       }
+      await dispatchWebhook(db, friend.userId, "friend_added", { friendId: userId });
       const cols = await fetchProfileImageColumns(db, [friend.userId]);
       return json(200, { friend: { userId: friend.userId, username: friend.username, ...(await profileImageUrls(cols.byUser.get(friend.userId))) } });
     }

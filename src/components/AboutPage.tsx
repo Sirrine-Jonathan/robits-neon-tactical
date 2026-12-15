@@ -167,6 +167,13 @@ const AboutPage: React.FC = () => {
           <HazardIntelContent />
         </section>
 
+        <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-4">BOTS &amp; DEVELOPERS</h2>
+          <p className="text-slate-300">Building a bot or handing the game to an LLM? Read the{" "}
+            <Link className="text-cyan-400 underline" to="/developers">developer docs</Link> or{" "}
+            <a className="text-cyan-400 underline" href="/llms.txt">/llms.txt</a> for WebMCP tools, the authenticated API, and webhooks.</p>
+        </section>
+
         {/* Footer / Back Button */}
         <div className="flex justify-center pb-8">
           <Link

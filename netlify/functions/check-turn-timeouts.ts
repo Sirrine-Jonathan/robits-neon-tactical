@@ -1,4 +1,5 @@
 import { schedule } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
@@ -63,13 +64,15 @@ export const handler = schedule("@hourly", async (event) => {
             });
 
             if (!existingNotification) {
-                await db.insert(schema.notifications).values({
+                const reminderNotification = {
                     userId: player.userId!,
                     type: "move_reminder",
                     title: "Action Required",
                     message: `Only ${timeLeft} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                     payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
-                });
+                };
+                await db.insert(schema.notifications).values(reminderNotification);
+                await dispatchForNotifications(db, [reminderNotification]);
                 console.log(`Sent reminder to User ${player.userId} for Game ${game.gameId}`);
             }
 
