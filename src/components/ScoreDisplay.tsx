@@ -10,7 +10,7 @@ import {
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
 import ProfileLink from "./ProfileLink";
-import { robotBackgroundStyle, resolveRobotBackground } from "../profile/patterns";
+import RobotPiece from "../profile/RobotPiece";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -47,22 +47,15 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   // Pattern/avatar swatch replaces the initial when the player has
   // chosen one; decorative because the name is right next to it.
-  const robotMark = (robot: { name: string; color: string; avatarUrl?: string | null; patternUrl?: string | null; patternPreset?: string | null }) => {
-    if (resolveRobotBackground(robot).kind === "initials") {
-      return (
-        <span className="font-orbitron text-[11px] md:text-[13px] mr-0.5 md:mr-1" style={{ color: getColorHex(robot.color) }}>
-          {getRobotSymbol(robot.name)}
-        </span>
-      );
-    }
-    return (
-      <span
-        aria-hidden="true"
-        className="inline-block h-3.5 w-3.5 md:h-4 md:w-4 rounded-sm border border-slate-600 align-[-2px] mr-0.5 md:mr-1"
-        style={robotBackgroundStyle(robot)}
-      />
-    );
-  };
+  const robotMark = (robot: (typeof battle.playerRobot)) => (
+    <RobotPiece
+      source={robot}
+      color={getColorHex(robot.color)}
+      symbol={getRobotSymbol(robot.name)}
+      symbolClassName="font-orbitron text-[9px] md:text-[10px] font-black leading-none text-slate-950"
+      className="h-4 w-4 md:h-5 md:w-5 align-middle"
+    />
+  );
 
   const getActiveStyles = (robotId: string, color: string) => {
     if (robotId !== activePlayerId) return {};
@@ -222,9 +215,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         </div>
       )}
-      <div className="text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100">
+      <div className="flex items-center justify-center gap-1 text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100 min-w-0">
         {robotMark(robot)}
-        <span className="truncate inline-block max-w-full align-bottom">
+        <span className="truncate min-w-0">
           {linkProfiles ? <ProfileLink username={robot.name} /> : robot.name}
         </span>
       </div>

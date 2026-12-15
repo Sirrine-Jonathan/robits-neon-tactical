@@ -1,4 +1,5 @@
 import { isPresetPatternId } from "./patterns";
+import { isShipShapeId } from "./shapes";
 
 /**
  * Device-local preset pattern choice. Presets are bundled with the
@@ -34,5 +35,36 @@ export function setLocalPresetPattern(
   } catch {
     // Storage unavailable (private mode etc.): the server copy,
     // once the column exists, is the fallback.
+  }
+}
+
+
+/** Device-local ship shape, same pre-migration story as presets. */
+const shapeKeyFor = (username: string | null | undefined) =>
+  `robits_robot_shape:${(username || "operator").toLowerCase()}`;
+
+export function getLocalRobotShape(
+  username: string | null | undefined
+): string | null {
+  try {
+    const value = localStorage.getItem(shapeKeyFor(username));
+    return value && isShipShapeId(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalRobotShape(
+  username: string | null | undefined,
+  shapeId: string | null
+): void {
+  try {
+    if (shapeId && isShipShapeId(shapeId)) {
+      localStorage.setItem(shapeKeyFor(username), shapeId);
+    } else {
+      localStorage.removeItem(shapeKeyFor(username));
+    }
+  } catch {
+    // Storage unavailable: server copy is the fallback.
   }
 }

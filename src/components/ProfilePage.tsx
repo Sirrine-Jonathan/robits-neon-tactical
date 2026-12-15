@@ -17,7 +17,7 @@ import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
-import { getLocalPresetPattern } from "../profile/presetStorage";
+import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 
 interface PlayerRanking {
   username: string;
@@ -59,7 +59,7 @@ const ProfilePage: React.FC = () => {
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [isChangingUsername, setIsChangingUsername] = useState(false);
   const [profileImages, setProfileImages] = useState<ProfileImages>({
-    avatarUrl: null, patternUrl: null, patternPreset: null,
+    avatarUrl: null, patternUrl: null, patternPreset: null, robotShape: null,
   });
 
   useEffect(() => {
@@ -108,6 +108,9 @@ const ProfilePage: React.FC = () => {
         const localPreset = isOwnProfile
           ? getLocalPresetPattern(statsData.username || targetUsername)
           : null;
+        const localShape = isOwnProfile
+          ? getLocalRobotShape(statsData.username || targetUsername)
+          : null;
         setProfileImages({
           avatarUrl: statsData.avatarUrl ?? null,
           patternUrl: statsData.patternUrl ?? null,
@@ -115,6 +118,7 @@ const ProfilePage: React.FC = () => {
           // once it does, a server value wins and a local-only pick
           // is synced up below.
           patternPreset: statsData.patternPreset ?? localPreset,
+          robotShape: statsData.robotShape ?? localShape,
         });
         if (
           isOwnProfile && localPreset && !statsData.patternPreset &&
@@ -133,9 +137,12 @@ const ProfilePage: React.FC = () => {
         if (isOwnProfile) {
           setProfileUsername((prev) => prev ?? targetUsername ?? null);
           const localPreset = getLocalPresetPattern(targetUsername);
-          if (localPreset) {
-            setProfileImages((prev) => ({ ...prev, patternPreset: localPreset }));
-          }
+          const localShape = getLocalRobotShape(targetUsername);
+          setProfileImages((prev) => ({
+            ...prev,
+            patternPreset: localPreset ?? prev.patternPreset,
+            robotShape: localShape ?? prev.robotShape,
+          }));
         }
       } finally {
         setIsLoading(false);

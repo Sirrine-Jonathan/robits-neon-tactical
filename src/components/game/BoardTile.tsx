@@ -4,7 +4,7 @@ import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, Coins } from "lucide-react";
 import HazardIcon from "../HazardIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
-import { robotBackgroundStyle, resolveRobotBackground } from "../../profile/patterns";
+import RobotPiece from "../../profile/RobotPiece";
 
 interface BoardTileProps {
   pos: Position;
@@ -96,7 +96,6 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             transform: `translate(-50%, -50%) rotate(${
               robotVisualDegrees[playerRobot.id] || playerRobot.facing * 90
             }deg)`,
-            filter: "drop-shadow(0 0 4px rgba(6,182,212,0.9))",
           }}
         >
           <span
@@ -104,26 +103,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             data-position={`[${playerRobot.position.x},${playerRobot.position.y}]`}
             className="hidden"
           />
-          <div
-            className="w-full h-full flex items-center justify-center"
-            style={{
-              backgroundColor: getColorHex(playerRobot.color),
-              ...robotBackgroundStyle(playerRobot),
-              borderRadius: "40% 40% 8% 8%",
-              clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
-            }}
-          >
-            <span
-              className={`${resolveRobotBackground(playerRobot).kind === "initials" ? "" : "sr-only "}text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl flex items-center justify-center`}
-              style={{
-                transform: `rotate(-${
-                  robotVisualDegrees[playerRobot.id] || playerRobot.facing * 90
-                }deg)`,
-              }}
-            >
-              {getRobotSymbol(playerRobot)}
-            </span>
-          </div>
+          <RobotPiece source={playerRobot} color={getColorHex(playerRobot.color)} symbol={getRobotSymbol(playerRobot)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
         </div>
       )}
       {enemyRobot && (
@@ -134,7 +114,6 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             transform: `translate(-50%, -50%) rotate(${
               robotVisualDegrees[enemyRobot.id] || enemyRobot.facing * 90
             }deg)`,
-            filter: "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
           }}
         >
           <span
@@ -142,26 +121,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             data-position={`[${enemyRobot.position.x},${enemyRobot.position.y}]`}
             className="hidden"
           />
-          <div
-            className={`w-full h-full flex items-center justify-center`}
-            style={{
-              backgroundColor: getColorHex(enemyRobot.color),
-              ...robotBackgroundStyle(enemyRobot),
-              borderRadius: "40% 40% 8% 8%",
-              clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 50% 92%, 0% 100%)",
-            }}
-          >
-            <span
-              className={`${resolveRobotBackground(enemyRobot).kind === "initials" ? "" : "sr-only "}text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg flex items-center justify-center`}
-              style={{
-                transform: `rotate(-${
-                  robotVisualDegrees[enemyRobot.id] || enemyRobot.facing * 90
-                }deg)`,
-              }}
-            >
-              {getRobotSymbol(enemyRobot)}
-            </span>
-          </div>
+          <RobotPiece source={enemyRobot} color={getColorHex(enemyRobot.color)} symbol={getRobotSymbol(enemyRobot)} symbolClassName="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg" className="h-full w-full" />
         </div>
       )}
 
