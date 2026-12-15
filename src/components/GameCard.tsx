@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
+import ProfileLink from "./ProfileLink";
 
 export interface GameCardPlayer {
   username: string;
@@ -130,16 +131,14 @@ const GameCard: React.FC<GameCardProps> = ({
             >
               {game.name || `Match #${game.gameId}`}
             </div>
-            {game.hostName && (
-              <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800">
-                <User size={10} />
-                <span className="font-bold truncate max-w-[100px]">
-                  {game.hostName}
-                </span>
-              </div>
-            )}
           </div>
         </Link>
+        {game.hostName && (
+          <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
+            <User size={10} aria-hidden="true" />
+            <ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" />
+          </div>
+        )}
 
         {/* Details Row */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-bold uppercase tracking-wider">
@@ -193,7 +192,7 @@ const GameCard: React.FC<GameCardProps> = ({
                   }`}
                 >
                   <span className="truncate max-w-[110px]">
-                    {player.username}
+                    <ProfileLink username={player.username} />
                     {player.isYou ? " (you)" : ""}
                   </span>
                   <span className="flex items-center gap-0.5 text-yellow-400 font-bold">

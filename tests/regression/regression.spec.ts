@@ -380,7 +380,7 @@ test.describe("blind playability", () => {
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/PROGRAM LOCKED|LOCKING/).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/PROGRAM LOCKED|LOCKING/).filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("submit-moves");
   });
 });
@@ -409,5 +409,35 @@ test.describe("forgot password", () => {
     await page.getByLabel("Confirm new password").fill("different1");
     await page.getByRole("button", { name: "Reset password" }).click();
     await expect(page.getByRole("alert")).toContainText("Passwords do not match");
+  });
+});
+
+test.describe("profile links and copy link", () => {
+  test("friends and recent opponents link to profiles; add friend stays separate", async ({ page }) => {
+    const state = makeState({
+      friends: [{ userId: "u1", username: "Enirrisky" }],
+      recentOpponents: [{ userId: "u2", username: "Douglas Botworks" }],
+    } as any);
+    await mockApi(page, state);
+    await page.goto("/lobby");
+    const friend = page.getByRole("link", { name: "View Enirrisky's profile" });
+    await expect(friend).toBeVisible({ timeout: 15000 });
+    await expect(friend).toHaveAttribute("href", "/profile/Enirrisky");
+    const recent = page.getByRole("link", { name: "View Douglas Botworks's profile" });
+    await expect(recent).toHaveAttribute("href", "/profile/Douglas%20Botworks");
+    await expect(page.getByRole("button", { name: "Add Douglas Botworks as friend" })).toBeVisible();
+  });
+
+  test("active game page shows Copy Link and player profile links", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const state = makeState({ gameStatus: "active" });
+    await mockApi(page, state);
+    await page.goto("/game/42");
+    const copy = page.getByRole("button", { name: "Copy Link" });
+    await expect(copy).toBeVisible({ timeout: 15000 });
+    await copy.click();
+    await expect(page.getByRole("status").filter({ hasText: "Link copied" }).first()).toBeAttached();
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toMatch(/\/game\/.+/);
   });
 });

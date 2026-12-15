@@ -48,6 +48,7 @@ import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
+import CopyShareLinkButton from "./CopyShareLinkButton";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -85,6 +86,7 @@ const BattleArena: React.FC<{
   lockedMoves?: Command[];
   playerLockStatus?: any[];
   gameName?: string | null;
+  shareId?: string | null;
   onReset?: () => void;
   onTerminate?: () => void;
 }> = ({
@@ -101,6 +103,7 @@ const BattleArena: React.FC<{
   lockedMoves,
   playerLockStatus,
   gameName,
+  shareId,
   onReset,
   onTerminate,
 }) => {
@@ -431,7 +434,7 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          <ScoreDisplay linkProfiles={isMultiplayer} battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
           
           <div data-testid="arena-header" className="relative flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
@@ -448,6 +451,9 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
+            {isMultiplayer && shareId && (
+              <CopyShareLinkButton shareId={shareId} className="ml-auto shrink-0 px-2 py-1 text-[9px]" />
+            )}
             <button
               type="button"
               onClick={() => setShowMobileControls((v) => !v)}

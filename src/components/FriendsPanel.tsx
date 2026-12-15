@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { API_BASE_URL } from "../game/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
+import ProfileLink from "./ProfileLink";
 
 type Person = { userId: string; username: string };
 
@@ -83,7 +84,7 @@ export default function FriendsPanel() {
         <ul className="space-y-1">
           {friends.map((f) => (
             <li key={f.userId} className="flex items-center gap-2 text-sm">
-              <span className="font-bold text-slate-200">{f.username}</span>
+              <ProfileLink username={f.username} className="font-bold text-slate-200" />
               <button onClick={() => remove(f.userId)} aria-label={`Remove ${f.username} from friends`}
                 className="ml-auto text-[10px] text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider">Remove</button>
             </li>
@@ -96,7 +97,7 @@ export default function FriendsPanel() {
           <ul className="space-y-1">
             {recent.filter((r) => !friends.some((f) => f.userId === r.userId)).map((r) => (
               <li key={r.userId} className="flex items-center gap-2 text-sm">
-                <span className="text-slate-300">{r.username}</span>
+                <ProfileLink username={r.username} className="text-slate-300" />
                 <button onClick={() => addById(r.username)} aria-label={`Add ${r.username} as friend`}
                   className="ml-auto text-[10px] text-cyan-400 hover:text-cyan-300 font-bold uppercase tracking-wider">Add friend</button>
               </li>
