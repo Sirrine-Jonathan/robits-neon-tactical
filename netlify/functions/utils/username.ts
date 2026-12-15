@@ -13,8 +13,11 @@ export function validateUsername(raw: unknown): { ok: true; username: string } |
   if (username.length < 3 || username.length > 24) {
     return { ok: false, message: "Username must be 3-24 characters." };
   }
-  if (!/^[A-Za-z0-9_-]+$/.test(username)) {
-    return { ok: false, message: "Username can only contain letters, numbers, underscores, and hyphens." };
+  // Single spaces between words are allowed (e.g. "Mica Botworks",
+  // "Douglas Botworks"); leading/trailing space is trimmed above and
+  // consecutive spaces fail this pattern.
+  if (!/^[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*$/.test(username)) {
+    return { ok: false, message: "Username can only contain letters, numbers, underscores, hyphens, and single spaces between words." };
   }
   if (RESERVED.has(username.toLowerCase())) {
     return { ok: false, message: "That username is reserved." };
