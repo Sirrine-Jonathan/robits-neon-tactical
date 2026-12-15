@@ -14,12 +14,12 @@ Before initiating any implementation, ensure your environment is synchronized an
     ```bash
     git stash
     ```
-3.  **Synchronize Main**: Move to the `main` branch and pull the latest changes from the remote.
+3.  **Synchronize Dev**: Move to the `dev` branch and pull the latest changes from the remote. `dev` is the integration branch; `main` is production.
     ```bash
-    git checkout main
-    git pull origin main
+    git checkout dev
+    git pull origin dev
     ```
-4.  **Create Feature Branch**: Always work on a new branch created off the up-to-date `main`.
+4.  **Create Feature Branch**: Always work on a new branch created off the up-to-date `dev`. Never branch feature work off `main`, and never open a feature PR against `main`.
     ```bash
     git checkout -b feature/your-feature-name
     ```
@@ -35,11 +35,12 @@ Validation is mandatory for every change.
     ```bash
     npm run test:unit
     ```
-*   **Integration/E2E Tests**: Use Playwright for UI and game mechanic verification.
+*   **Integration/E2E Tests**: E2E is MSW-only. Use the Playwright regression suite (`playwright.regression.config.ts`), which mocks every backend function with MSW. Never run E2E against production (robits.fun) and never point tests at the production database.
     ```bash
-    npm run test:e2e
+    npm run test:e2e:regression
     ```
-*   **Comprehensive Check**: Run the full validation suite (linting, types, unit, and E2E).
+*   **Accessibility**: Run the axe/keyboard a11y specs in the regression suite; zero critical/serious violations, and keyboard-only full-turn play must keep passing.
+*   **Comprehensive Check**: Run the full validation suite (linting, types, unit, regression, and a11y) before requesting merge.
     ```bash
     npm run check
     ```
@@ -62,22 +63,25 @@ Once changes are verified locally, follow the standard pull request flow.
     ```bash
     git push origin feature/your-feature-name
     ```
-4.  **Create Pull Request**: Use the GitHub CLI or web interface to open a PR against the `main` branch. Provide a summary of changes and reference any related issues.
+4.  **Create Pull Request**: Open the PR against the `dev` branch, never `main`. Provide a summary of changes and reference any related issues. Mica/Douglas may merge feature PRs into `dev` after review; merging to `dev` does not deploy production.
     ```bash
-    gh pr create --title "feat: your feature" --body "Detailed description"
+    gh pr create --base dev --title "feat: your feature" --body "Detailed description"
     ```
 
-## 4. Deployment
+## 4. Deployment and Releases
 
-Deployment to production is handled automatically by Netlify upon merging a Pull Request into the `main` branch. 
+Production (robits.fun) is Netlify deploying the `main` branch. Netlify is on the Free plan: 300 credits/month with a hard limit (sites pause when credits run out), and each successful production deploy costs 15 credits. Deploy Previews are free. That budget is why `dev` exists: merge freely into `dev`, deploy to production in batches.
 
-*   **Staging/Preview**: Netlify generates "Deploy Previews" for every open PR. Use these to verify changes in a live environment before merging.
-*   **Production**: Only authorized human maintainers should merge PRs to `main`. Never push directly to `main` unless explicitly instructed for urgent hotfixes.
+*   **Dev integration**: Feature PRs target `dev`. Merging to `dev` does NOT deploy production.
+*   **Staging/Preview**: Netlify generates free "Deploy Previews" for every open PR. Use these to verify changes before merging.
+*   **Release**: A release is one PR from `dev` to `main`, batching everything ready since the last release, so one 15-credit deploy ships many changes. Jonathan approves releases. Never merge feature branches directly to `main`; the only PRs into `main` are release PRs (`dev` -> `main`) and true hotfixes with Jonathan's explicit approval.
+*   **After a release**: Sync `dev` with `main` if needed (merge `main` back into `dev`) so the branches do not drift.
+*   **Production**: Never push directly to `main`.
 
 ## 5. Housekeeping
 
 After a PR is merged:
-1.  Switch back to `main`.
+1.  Switch back to `dev`.
 2.  Pull the merged changes.
 3.  Delete the local feature branch.
     ```bash
@@ -103,3 +107,7 @@ After a PR is merged:
 - **Project Item Synchronization**: Not all repository Issues are automatically added to the GitHub Project. Use `gh project item-add <project_number> --owner <owner> --url <issue_url>` to import unplanned Issues from the repository into the project before they can be assigned a status.
 - **`jq` Availability**: The `jq` utility is not available in this environment's shell. When processing complex JSON from the `gh` CLI, avoid piping to `jq` and instead use the agent's internal processing or simpler text-based filtering.
 - **Neon HTTP Transactions**: The `drizzle-orm/neon-http` driver used in Netlify functions does not support persistent sessions or row-level locking (e.g., `FOR UPDATE`) within transactions due to the stateless nature of HTTP. Drizzle transactions on this driver bundle queries into a single HTTP request when possible but do not provide the same isolation guarantees as persistent TCP connections.
+
+## Public Repository
+
+This repository is public (since 2026-12-14, so Netlify Free allows contributor deploys). Never commit secrets, tokens, passwords, or connection strings to code, docs, tests, or commit history. All secrets live in Netlify/Neon environment variables only. If a secret is ever committed, treat it as compromised and rotate it immediately.
