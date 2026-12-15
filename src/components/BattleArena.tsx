@@ -29,6 +29,7 @@ import {
   Zap,
   Logs,
   LogOut,
+  Menu,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -107,6 +108,7 @@ const BattleArena: React.FC<{
   const navigate = useNavigate();
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
+  const [showMobileControls, setShowMobileControls] = useState(false);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
@@ -412,7 +414,7 @@ const BattleArena: React.FC<{
   };
 
   return (
-    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-2 font-rajdhani overflow-hidden relative">
+    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -427,14 +429,14 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
-      <div className="w-full max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1.5 h-full min-h-0 overflow-hidden relative">
+      <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
+        <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
           
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 p-2 rounded border border-slate-800 backdrop-blur-sm">
+          <div data-testid="arena-header" className="relative flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">
                 {isSkipping
                   ? "Calculating..."
                   : isReplaying
@@ -446,7 +448,20 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowMobileControls((v) => !v)}
+              aria-expanded={showMobileControls}
+              aria-controls="arena-secondary-controls"
+              aria-label="Playback controls"
+              className="lg:hidden p-2 rounded text-cyan-400 hover:bg-slate-700"
+            >
+              <Menu size={16} aria-hidden="true" />
+            </button>
+            <div
+              id="arena-secondary-controls"
+              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+            >
               <button
                 onClick={() => setIsSkipping(true)}
                 disabled={!isReplaying || isSkipping || isAlwaysSkip}
@@ -501,7 +516,7 @@ const BattleArena: React.FC<{
         </div>
       </div>
       {winningRobot && isMultiplayer && gameId && (
-        <div className="w-full max-w-7xl flex-shrink-0 mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>

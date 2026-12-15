@@ -19,8 +19,6 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
-      lockedMoves: null,
-      playerLockStatus: [],
     };
     render(<ProgramCommands {...props} />);
     expect(screen.queryByText(/preview/i)).toBeNull();
@@ -42,15 +40,14 @@ describe("ProgramCommands", () => {
       isGameOver: false,
       isMultiplayer: false,
       isPending: false,
-      lockedMoves: null,
-      playerLockStatus: [],
     };
     const { rerender } = render(<ProgramCommands {...props} />);
 
-    expect(screen.getByRole("button", { name: "LOCK PROGRAM" })).toHaveProperty(
-      "disabled",
-      true
-    );
+    // Two Lock buttons exist (mobile summary bar + desktop panel);
+    // CSS hides one per breakpoint, jsdom sees both.
+    for (const btn of screen.getAllByRole("button", { name: "LOCK PROGRAM" })) {
+      expect(btn).toHaveProperty("disabled", true);
+    }
 
     rerender(
       <ProgramCommands
@@ -59,11 +56,11 @@ describe("ProgramCommands", () => {
       />
     );
 
-    expect(screen.getByRole("button", { name: "LOCK PROGRAM" })).toHaveProperty(
-      "disabled",
-      false
-    );
-    fireEvent.click(screen.getByRole("button", { name: "LOCK PROGRAM" }));
+    const lockButtons = screen.getAllByRole("button", { name: "LOCK PROGRAM" });
+    for (const btn of lockButtons) {
+      expect(btn).toHaveProperty("disabled", false);
+    }
+    fireEvent.click(lockButtons[0]);
     expect(props.executeTurn).toHaveBeenCalledOnce();
   });
 });
