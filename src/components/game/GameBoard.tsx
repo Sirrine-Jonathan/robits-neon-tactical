@@ -99,8 +99,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   React.useEffect(() => {
-    if (battle) {
-        console.log(`[BOARD DEBUG] Status: ${battle.gameStatus}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
+    if (import.meta.env.DEV && battle) {
+        console.log(`[BOARD DEBUG] Status: ${battle.phase}, CoinsToWin: ${currentCoinsToWin}, PlayerCoins: ${battle.playerRobot.coins}, EnemyCoins: ${battle.enemies.map(e => `${e.name}:${e.coins}`).join(', ')}`);
     }
   }, [battle, currentCoinsToWin]);
 
