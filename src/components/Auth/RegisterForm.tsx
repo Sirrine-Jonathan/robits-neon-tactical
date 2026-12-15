@@ -1,10 +1,11 @@
 // src/components/Auth/RegisterForm.tsx
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
 import { useAuth } from '../../contexts/AuthContext';
 import { Home, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { pushToDataLayer } from '../../utils/gtm';
+import { safeReturnPath } from '../../utils/returnTo';
 
 interface RegisterFormProps {
   onRegisterSuccess?: () => void;
@@ -19,6 +20,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate(); // Hook for navigation
+  const location = useLocation();
+  const returnTo = safeReturnPath(location.state, location.search);
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,7 +36,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           // Show verification message
           setError(null);
           alert("Registration successful! Please check your email to verify your account before logging in.");
-          navigate('/login');
+          navigate('/login', { state: location.state });
           return;
       }
 
@@ -49,7 +52,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
             onRegisterSuccess();
           } else {
             // Redirect to lobby
-            navigate('/lobby'); 
+            navigate(returnTo, { replace: true });
           }
       }
     } catch (err: any) {
@@ -131,7 +134,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
       </form>
       <div className="mt-4 text-center text-sm text-slate-400">
         Already have an account?{' '}
-        <button onClick={() => navigate('/login')} className="text-cyan-400 hover:underline">
+        <button onClick={() => navigate('/login', { state: location.state })} className="text-cyan-400 hover:underline">
           Log In
         </button>
       </div>

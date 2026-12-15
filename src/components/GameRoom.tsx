@@ -1,7 +1,7 @@
 // src/components/GameRoom.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import GamePlayback from './GamePlayback';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
 import PlayerSearch, { UserSearchResult } from './PlayerSearch';
@@ -19,6 +19,7 @@ import { normalizeSpecialMoves, specialMoveLabel } from '../game/specials';
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { token, isAuthenticated, logout, user } = useAuth();
   const [gameState, setGameState] = useState<BattleState | null>(null);
   const [gameName, setGameName] = useState<string | null>(null);
@@ -55,7 +56,7 @@ const GameRoom: React.FC = () => {
 
       if (response.status === 401) {
           logout();
-          navigate('/login');
+          navigate('/login', { state: { from: location } });
           return;
       }
 
@@ -152,7 +153,7 @@ const GameRoom: React.FC = () => {
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     if (!gameId) {
@@ -345,7 +346,7 @@ const GameRoom: React.FC = () => {
 
       if (response.status === 401) {
         logout();
-        navigate("/login");
+        navigate("/login", { state: { from: location } });
         return;
       }
 
@@ -416,10 +417,10 @@ const GameRoom: React.FC = () => {
                 >
                     JOIN MATCH
                 </button>
-            ) : (
+            ) : publicGameInfo.status === 'completed' ? (
                 <div className="space-y-4 text-left">
                     <p className="text-center text-slate-400 text-sm font-bold uppercase tracking-widest">
-                        {publicGameInfo.status === 'completed' ? "Match completed" : `Match in progress — turn ${publicGameInfo.currentTurn || ""}`}
+                        Match completed
                     </p>
                     <ol className="space-y-1" aria-label="Standings">
                         {(publicGameInfo.players || []).map((p: any, i: number) => (
@@ -429,9 +430,16 @@ const GameRoom: React.FC = () => {
                             </li>
                         ))}
                     </ol>
-                    {publicGameInfo.status === 'completed' && (
-                        <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
-                    )}
+                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
+                </div>
+            ) : (
+                <div className="space-y-3">
+                    <p role="status" className="text-slate-200 text-base font-bold">
+                        This game has already started.
+                    </p>
+                    <p className="text-slate-400 text-sm">
+                        You are not a player in this match, so there is nothing to join here. Head to the lobby to find or start another match.
+                    </p>
                 </div>
             )}
             
@@ -459,7 +467,10 @@ const GameRoom: React.FC = () => {
             <p className="text-slate-400 text-sm mt-2">
               Special moves: {normalizeSpecialMoves(gameState?.specialMoves).map(specialMoveLabel).join(" + ")}
             </p>
-            <div className="mt-2"><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
+            <div className="mt-4 space-y-2">
+              <CopyShareLinkButton shareId={publicId || String(gameId)} label="Copy invite link" className="w-full text-sm py-3" />
+              <p className="text-slate-500 text-xs">Send this link to anyone you want in this match. They will land here to join before the battle starts.</p>
+            </div>
           </div>
 
           <div className="space-y-4">

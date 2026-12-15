@@ -1,10 +1,11 @@
 // src/components/Auth/LoginForm.tsx
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { loginUser } from "../../services/authService";
 import { useAuth } from "../../contexts/AuthContext";
 import { Home, LogIn, Eye, EyeOff } from "lucide-react";
 import { pushToDataLayer } from "../../utils/gtm";
+import { safeReturnPath } from "../../utils/returnTo";
 
 interface LoginFormProps {
   onLoginSuccess?: () => void; // Callback for successful login
@@ -18,6 +19,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = safeReturnPath(location.state, location.search);
   // FIX: Use the useAuth hook to access context functions and state
   const { login } = useAuth();
 
@@ -40,8 +43,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
       if (onLoginSuccess) {
         onLoginSuccess();
       } else {
-        // Redirect to the main game lobby
-        navigate("/lobby", { replace: true }); // Use replace to avoid going back to login
+        // Back to wherever they were headed (e.g. an invite link
+        // to /game/<id>), else the lobby.
+        navigate(returnTo, { replace: true });
       }
     } catch (err: any) {
       setError(err.message || "Login failed. Please check your credentials.");
@@ -146,7 +150,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
       <div className="mt-2 text-center text-sm text-slate-400">
         Don't have an account?{" "}
         <button
-          onClick={() => navigate("/register")}
+          onClick={() => navigate("/register", { state: location.state })}
           className="text-cyan-400 hover:underline"
         >
           Sign Up
