@@ -22,6 +22,7 @@ import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStor
 import EmailSettings from "./EmailSettings";
 import { isBotSpeechEnabled, setBotSpeechEnabled, removeBotSpeechModel } from "../services/botSpeechModel";
 import FriendsPanel from "./FriendsPanel";
+import PushNotificationSettings from "./PushNotificationSettings";
 import Modal from "./common/Modal";
 
 interface PlayerRanking {
@@ -493,6 +494,7 @@ const ProfilePage: React.FC = () => {
                   </label>
                 </div>
               </section>
+              <PushNotificationSettings token={token} />
               <section aria-labelledby="bot-speech-heading" className="space-y-3">
                 <h2 id="bot-speech-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest">Bot Speech</h2>
                 <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
@@ -512,7 +514,6 @@ const ProfilePage: React.FC = () => {
                   </label>
                 </div>
               </section>
-              {/* Push notification settings are added here by the push PR. */}
               <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}
