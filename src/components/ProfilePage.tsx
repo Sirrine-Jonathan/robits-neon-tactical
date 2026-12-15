@@ -12,6 +12,7 @@ import {
   History,
   Trophy,
   Target,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
@@ -20,6 +21,8 @@ import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
 import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
+import FriendsPanel from "./FriendsPanel";
+import Modal from "./common/Modal";
 
 interface PlayerRanking {
   username: string;
@@ -60,6 +63,10 @@ const ProfilePage: React.FC = () => {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [isChangingUsername, setIsChangingUsername] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [alwaysSkip, setAlwaysSkip] = useState<boolean>(
+    () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
+  );
   const [profileImages, setProfileImages] = useState<ProfileImages>({
     avatarUrl: null, patternUrl: null, patternPreset: null, robotShape: null,
   });
@@ -201,15 +208,69 @@ const ProfilePage: React.FC = () => {
               Operator Profile
             </p>
           </div>
-          <div className="bg-slate-900/80 px-4 py-2 rounded-t-lg border-t border-x border-slate-800">
+          <div className="flex items-center gap-3">
+            {isOwnProfile && (
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-haspopup="dialog"
+                className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-slate-200 font-bold px-4 py-2 rounded-lg uppercase tracking-widest text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
+              >
+                <SettingsIcon size={16} aria-hidden="true" /> Settings
+              </button>
+            )}
+          <div className="bg-slate-900/80 px-4 py-2 rounded-t-lg border-t border-x border-slate-800 hidden sm:block">
             <span className="text-[10px] font-black text-cyan-400 tracking-[0.2em] uppercase">
               Status: Online
             </span>
           </div>
         </div>
+          </div>
+
+        {/* Active games first on your own profile. */}
+            {isOwnProfile && (
+            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
+              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Play
+                  size={14}
+                  className="text-fuchsia-500"
+                  fill="currentColor"
+                />{" "}
+                Active Mission Signals
+              </h3>
+
+              {isLoading ? (
+                <div className="text-center py-4 text-slate-600 italic">
+                  Scanning frequencies...
+                </div>
+              ) : myGames.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
+                  <p className="text-slate-500 italic text-sm">
+                    No active signals detected.
+                  </p>
+                  <button
+                    onClick={() => navigate("/lobby")}
+                    className="mt-2 text-cyan-400 text-xs font-bold hover:underline"
+                  >
+                    VISIT LOBBY
+                  </button>
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {myGames.map((game) => (
+                    <GameCard
+                      key={game.gameId}
+                      game={game}
+                      isJoined={true}
+                      onAction={() => navigate(`/game/${game.gameId}`)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
             <div className="aspect-square max-h-72 w-full bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
               {profileImages.avatarUrl ? (
@@ -276,88 +337,9 @@ const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
-            {isOwnProfile && (
-              <form
-                onSubmit={handleChangeUsername}
-                className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
-                aria-label="Change username"
-              >
-                <h2 className="text-sm font-black text-slate-300 uppercase tracking-widest">
-                  Change Callsign
-                </h2>
-                <div>
-                  <label htmlFor="new-username" className="block text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    New username
-                  </label>
-                  <input
-                    id="new-username"
-                    type="text"
-                    autoComplete="username"
-                    value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    disabled={onCooldown || isChangingUsername}
-                    aria-describedby={usernameError ? "username-error" : "username-hint"}
-                    aria-invalid={!!usernameError}
-                    className="mt-1 block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 disabled:opacity-50"
-                    placeholder={profileUsername || ""}
-                  />
-                  <p id="username-hint" className="mt-1 text-xs text-slate-400">
-                    3-24 characters: letters, numbers, underscores, hyphens, and single spaces between words. You can change your username once every 10 days.
-                  </p>
-                </div>
-                {onCooldown && (
-                  <p className="text-xs text-amber-300">
-                    Next change available{" "}
-                    {new Date(nextUsernameChangeAt!).toLocaleDateString(undefined, {
-                      year: "numeric", month: "long", day: "numeric",
-                    })}
-                    .
-                  </p>
-                )}
-                {usernameError && (
-                  <p id="username-error" role="alert" className="text-sm text-red-400">
-                    {usernameError}
-                  </p>
-                )}
-                {usernameSuccess && (
-                  <p role="status" aria-live="polite" className="text-sm text-emerald-400">
-                    {usernameSuccess}
-                  </p>
-                )}
-                <button
-                  type="submit"
-                  disabled={onCooldown || isChangingUsername || newUsername.trim().length === 0}
-                  className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-orbitron font-bold py-2 rounded uppercase tracking-widest text-xs"
-                >
-                  {isChangingUsername ? "Changing..." : "Change Username"}
-                </button>
-              </form>
-            )}
-
+            {isOwnProfile && <FriendsPanel />}
           </div>
 
-          {isOwnProfile && (
-            <div className="md:col-span-2">
-              <ProfileImageEditor
-                token={token}
-                username={profileUsername || targetUsername || "Operator"}
-                images={profileImages}
-                onChange={setProfileImages}
-              />
-            </div>
-          )}
-            {isOwnProfile && (
-              <div className="md:col-span-1">
-                <EmailSettings token={token} fallbackEmail={user?.email} />
-              </div>
-            )}
-            {isOwnProfile && (
-              <div className="md:col-span-1">
-                <WebhookSettings token={token} />
-              </div>
-            )}
-
-          {/* Stats & Details */}
           <div className="md:col-span-2 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
@@ -390,87 +372,20 @@ const ProfilePage: React.FC = () => {
                 </span>
               </div>
             </div>
-
-            {/* Active Matches Section - Only visible for own profile */}
-            {isOwnProfile && (
-            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Play
-                  size={14}
-                  className="text-fuchsia-500"
-                  fill="currentColor"
-                />{" "}
-                Active Mission Signals
-              </h3>
-
-              {isLoading ? (
-                <div className="text-center py-4 text-slate-600 italic">
-                  Scanning frequencies...
-                </div>
-              ) : myGames.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
-                  <p className="text-slate-500 italic text-sm">
-                    No active signals detected.
-                  </p>
-                  <button
-                    onClick={() => navigate("/lobby")}
-                    className="mt-2 text-cyan-400 text-xs font-bold hover:underline"
-                  >
-                    VISIT LOBBY
-                  </button>
-                </div>
-              ) : (
-                <div className="grid gap-3">
-                  {myGames.map((game) => (
-                    <GameCard
-                      key={game.gameId}
-                      game={game}
-                      isJoined={true}
-                      onAction={() => navigate(`/game/${game.gameId}`)}
-                    />
-                  ))}
-                </div>
-              )}
+          {isOwnProfile && (
+            <div className="md:col-span-2">
+              <ProfileImageEditor
+                token={token}
+                username={profileUsername || targetUsername || "Operator"}
+                images={profileImages}
+                onChange={setProfileImages}
+              />
             </div>
-            )}
+          )}
+          </div>
+        </div>
 
-            {/* Operator Preferences Section - Only visible for own profile */}
-            {isOwnProfile && (
-            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Shield
-                  size={14}
-                  className="text-cyan-500"
-                />{" "}
-                Operator Preferences
-              </h3>
-
-              <div className="flex items-center justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg group hover:border-cyan-500/30 transition-colors">
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
-                  <p className="text-[10px] text-slate-500 uppercase font-black">Fast-forward through mission execution sequences</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    aria-label="Always skip playback"
-                    className="sr-only peer"
-                    checked={localStorage.getItem("always_skip_playback") === "true"}
-                    onChange={(e) => {
-                      localStorage.setItem("always_skip_playback", String(e.target.checked));
-                      // Force a re-render to update UI if needed, though local state is enough for single page
-                      window.dispatchEvent(new Event('storage')); 
-                      setStats(prev => ({...prev!})); // dummy state update to trigger render
-                    }}
-                  />
-                  <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
-                </label>
-              </div>
-            </div>
-            )}
-
-            {/* Game History Section */}
-
+        {/* Past games at the bottom. */}
             <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
               <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
                 <History
@@ -545,8 +460,101 @@ const ProfilePage: React.FC = () => {
               )}
             </div>
 
-          </div>
-        </div>
+        {isOwnProfile && (
+          <Modal
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            title={<span className="text-lg font-orbitron font-black text-cyan-400 uppercase tracking-widest">Settings</span>}
+            className="max-w-2xl max-h-[90vh]"
+          >
+            <div className="p-4 md:p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-4rem)]">
+              <section aria-labelledby="playback-settings-heading" className="space-y-3">
+                <h2 id="playback-settings-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                  <Shield size={14} className="text-cyan-500" aria-hidden="true" /> Playback
+                </h2>
+                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
+                    <p className="text-xs text-slate-400">Fast-forward through mission execution sequences on this device.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label="Always skip playback"
+                      className="sr-only peer"
+                      checked={alwaysSkip}
+                      onChange={(e) => {
+                        setAlwaysSkip(e.target.checked);
+                        localStorage.setItem("always_skip_playback", String(e.target.checked));
+                        window.dispatchEvent(new Event("storage"));
+                      }}
+                    />
+                    <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>
+                  </label>
+                </div>
+              </section>
+              {/* Push notification settings are added here by the push PR. */}
+              <EmailSettings token={token} fallbackEmail={user?.email} />
+              <WebhookSettings token={token} />
+              <form
+                onSubmit={handleChangeUsername}
+                className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
+                aria-label="Change username"
+              >
+                <h2 className="text-sm font-black text-slate-300 uppercase tracking-widest">
+                  Change Callsign
+                </h2>
+                <div>
+                  <label htmlFor="new-username" className="block text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    New username
+                  </label>
+                  <input
+                    id="new-username"
+                    type="text"
+                    autoComplete="username"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    disabled={onCooldown || isChangingUsername}
+                    aria-describedby={usernameError ? "username-error" : "username-hint"}
+                    aria-invalid={!!usernameError}
+                    className="mt-1 block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 disabled:opacity-50"
+                    placeholder={profileUsername || ""}
+                  />
+                  <p id="username-hint" className="mt-1 text-xs text-slate-400">
+                    3-24 characters: letters, numbers, underscores, hyphens, and single spaces between words. You can change your username once every 10 days.
+                  </p>
+                </div>
+                {onCooldown && (
+                  <p className="text-xs text-amber-300">
+                    Next change available{" "}
+                    {new Date(nextUsernameChangeAt!).toLocaleDateString(undefined, {
+                      year: "numeric", month: "long", day: "numeric",
+                    })}
+                    .
+                  </p>
+                )}
+                {usernameError && (
+                  <p id="username-error" role="alert" className="text-sm text-red-400">
+                    {usernameError}
+                  </p>
+                )}
+                {usernameSuccess && (
+                  <p role="status" aria-live="polite" className="text-sm text-emerald-400">
+                    {usernameSuccess}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={onCooldown || isChangingUsername || newUsername.trim().length === 0}
+                  className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-orbitron font-bold py-2 rounded uppercase tracking-widest text-xs"
+                >
+                  {isChangingUsername ? "Changing..." : "Change Username"}
+                </button>
+              </form>
+            </div>
+          </Modal>
+        )}
+
       </div>
     </div>
   );
