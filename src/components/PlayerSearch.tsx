@@ -76,6 +76,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={placeholder}
+          aria-label={placeholder}
           className="w-full bg-slate-900/50 border border-slate-700 text-slate-100 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 placeholder:text-slate-600 font-rajdhani transition-all"
         />
       </div>

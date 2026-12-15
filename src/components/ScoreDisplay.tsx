@@ -195,7 +195,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 p-0.5 md:p-1 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{

@@ -225,8 +225,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
         )}
       </TransformWrapper>
       {isGameOver && winningRobot && (
-        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm transition:all duration-300">
-          <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">
+        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm p-6 text-center transition:all duration-300">
+          <h2 className="text-4xl font-orbitron font-black text-white mb-4 px-4 py-2 uppercase tracking-widest">
             {winningRobot.name} WINS!
           </h2>
           <button
