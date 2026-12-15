@@ -674,10 +674,20 @@ const BattleArena: React.FC<{
             <dt className="font-bold text-slate-400">Special moves</dt>
             <dd>{normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" + ")}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
-            <dd className="capitalize">{(battle.turnSequencing || "SEQUENTIAL").toLowerCase()}</dd>
+            <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>
             <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
           </dl>
+          <div>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+            </ul>
+          </div>
           <div>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
             <ul className="space-y-1">

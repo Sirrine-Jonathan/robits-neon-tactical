@@ -89,6 +89,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
     if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
     if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
+    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
+    if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
       parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
     if (parts.length === 1) parts.push("empty");
@@ -164,6 +166,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                           turnSequencing={battle.turnSequencing}
                           robotVisualDegrees={robotVisualDegrees}
                           coinEffects={coinEffects}
+                          hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
+                          hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                           activeTile={activeTile}
                           onTileClick={onTileClick}
                           tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
@@ -269,8 +273,8 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
   const bulletRef = React.useRef<HTMLDivElement>(null);
   const tilePct = 100 / gridSize;
   React.useEffect(() => {
-    if (!effect || effect.kind !== "SHOOT" || !bulletRef.current) return;
-    const end = effect.tiles[effect.tiles.length - 1] || effect.from;
+    if (!effect || (effect.kind !== "SHOOT" && effect.kind !== "BULLET") || !bulletRef.current) return;
+    const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
     const dx = (end.x - effect.from.x) * 100;
     const dy = (end.y - effect.from.y) * 100;
     const anim = bulletRef.current.animate(
@@ -284,7 +288,7 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
-  if (effect.kind === "SHOOT") {
+  if (effect.kind === "SHOOT" || effect.kind === "BULLET") {
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
         <div
@@ -297,6 +301,31 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
             left: `${(effect.from.x + 0.5) * tilePct}%`,
             top: `${(effect.from.y + 0.5) * tilePct}%`,
             transform: "translate(-50%, -50%)",
+          }}
+        />
+      </div>
+    );
+  }
+  if (effect.kind === "LASER") {
+    const end = effect.tiles[effect.tiles.length - 1] || effect.from;
+    const horizontal = end.y === effect.from.y;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        <div
+          data-testid="laser-beam"
+          className="absolute bg-fuchsia-400 shadow-[0_0_14px_rgba(232,121,249,0.95)] animate-pulse"
+          style={horizontal ? {
+            height: `${tilePct * 0.22}%`,
+            top: `${(effect.from.y + 0.5) * tilePct}%`,
+            left: `${(Math.min(effect.from.x, end.x) + 0.5) * tilePct}%`,
+            width: `${Math.abs(end.x - effect.from.x) * tilePct}%`,
+            transform: "translateY(-50%)",
+          } : {
+            width: `${tilePct * 0.22}%`,
+            left: `${(effect.from.x + 0.5) * tilePct}%`,
+            top: `${(Math.min(effect.from.y, end.y) + 0.5) * tilePct}%`,
+            height: `${Math.abs(end.y - effect.from.y) * tilePct}%`,
+            transform: "translateX(-50%)",
           }}
         />
       </div>

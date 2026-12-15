@@ -126,14 +126,40 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       // Earlier shield covers more of the turn.
       return base - slot * 25 + robot.coins * 20;
     }
+    if (type === CommandType.MINE) {
+      // Worth placing where opponents are close enough to plausibly
+      // cross this tile, or to guard a lead. Not on a coin spawner.
+      if (state.hazards.some((h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos))) return -100;
+      if ((state.mines ?? []).some((m) => isSamePos(m.pos, pos))) return -100;
+      const nearest = others.length
+        ? Math.min(...others.map((o) =>
+            Math.abs(o.position.x - pos.x) + Math.abs(o.position.y - pos.y)))
+        : 99;
+      if (nearest > 3 && !leading) return -50;
+      const base = personality === "defender" ? 260 : personality === "balanced" ? 220 : 170;
+      return base - nearest * 30 + (leading ? 80 : 0);
+    }
     let hits: RobotState[] = [];
-    if (type === CommandType.SHOOT) {
+    if (type === CommandType.SHOOT || type === CommandType.LASER) {
       const d = DIRECTIONS[facing];
       hits = others.filter((o) =>
         d.dx !== 0
           ? o.position.y === pos.y && Math.sign(o.position.x - pos.x) === d.dx
           : o.position.x === pos.x && Math.sign(o.position.y - pos.y) === d.dy
       );
+      if (type === CommandType.SHOOT && hits.length) {
+        // Temporal bullet: it takes a round per tile, so distant
+        // targets will likely have moved. Discount by distance to
+        // the nearest hit; laser is instant and undiscounted.
+        const dist = Math.min(...hits.map((h) =>
+          Math.abs(h.position.x - pos.x) + Math.abs(h.position.y - pos.y)));
+        const raw = hits.reduce((sum, h) => sum + 120 + targetValue(h), 0);
+        const discounted = raw / (1 + dist * 0.45);
+        if (personality === "hunter") return discounted * 1.4;
+        if (personality === "balanced") return discounted;
+        const runaway = hits.some((h) => h.coins >= coinsToWin - 2);
+        return runaway ? discounted : discounted * 0.08;
+      }
     } else if (type === CommandType.BLAST) {
       hits = others.filter(
         (o) => Math.abs(o.position.x - pos.x) <= 1 && Math.abs(o.position.y - pos.y) <= 1

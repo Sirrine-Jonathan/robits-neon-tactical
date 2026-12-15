@@ -3,7 +3,8 @@ import { SpecialMove } from "../types";
 import { SPECIAL_MOVE_OPTIONS } from "../game/specials";
 
 /**
- * Host setup: choose exactly two of Shoot / Shield / Blast for this
+ * Host setup: choose exactly two of Shoot / Shield / Blast / Mine /
+ * Laser for this
  * game. The third is unavailable in the match, keeping six actions.
  */
 export function SpecialMovePicker({
@@ -27,7 +28,7 @@ export function SpecialMovePicker({
   return (
     <fieldset className="space-y-2">
       <legend className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-        Special moves: choose 2 of 3
+        Special moves: choose 2 of 5
       </legend>
       <div className="grid grid-cols-1 gap-2">
         {SPECIAL_MOVE_OPTIONS.map((opt) => {

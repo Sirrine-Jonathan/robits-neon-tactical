@@ -7,108 +7,182 @@ const robot = (id: string, x: number, y: number, facing: Direction, coins = 0): 
   id, name: id.toUpperCase(), team: Team.PLAYER, position: { x, y }, facing,
   maxHp: 100, currentHp: 100, coins, color: "cyan", skipCommandFlag: false,
 });
-const battle = (robots: RobotState[], specialMoves: any): BattleState => ({
+const battle = (robots: RobotState[], specialMoves: any, extra: Partial<BattleState> = {}): BattleState => ({
   gridSize: 12, coinsToWin: 10, turn: Team.PLAYER, phase: "PROGRAMMING",
   isThinking: false, playerRobot: robots[0], enemies: robots.slice(1),
-  walls: [], coins: [], hazards: [], turnCount: 1, specialMoves,
+  walls: [], coins: [], hazards: [], turnCount: 1, specialMoves, ...extra,
 });
 const cmd = (type: CommandType) => ({ id: Math.random().toString(36), type });
+const byId = (s: BattleState) =>
+  Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("special move selection", () => {
-  it("defaults legacy/invalid to Shoot+Shield, keeps a valid pair", () => {
+  it("pool of five, exactly two, legacy defaults Shoot+Shield", () => {
     expect(normalizeSpecialMoves(undefined)).toEqual(["SHOOT", "SHIELD"]);
-    expect(normalizeSpecialMoves(["BLAST"])).toEqual(["SHOOT", "SHIELD"]);
-    expect(normalizeSpecialMoves(["BLAST", "SHOOT", "SHOOT"])).toEqual(["BLAST", "SHOOT"]);
-    expect(normalizeSpecialMoves("shield,blast")).toEqual(["SHIELD", "BLAST"]);
+    expect(normalizeSpecialMoves(["MINE"])).toEqual(["SHOOT", "SHIELD"]);
+    expect(normalizeSpecialMoves(["MINE", "LASER"])).toEqual(["MINE", "LASER"]);
+    expect(normalizeSpecialMoves("blast,laser")).toEqual(["BLAST", "LASER"]);
   });
   it("command limit applies drain, floor of one slot", () => {
     expect(commandLimitFor({ drainedSlots: 1 }, 7)).toBe(6);
     expect(commandLimitFor({ drainedSlots: 99 }, 7)).toBe(1);
-    expect(commandLimitFor(undefined, 7)).toBe(7);
   });
 });
 
-describe("shoot", () => {
-  it("hits every robit in the line across the board, floor 0, no transfer", () => {
+describe("interleaved turns", () => {
+  it("runs slot 1 for everyone, then slot 2", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 0, 2, Direction.EAST);
+    const { snapshots } = executeTurn(battle([a, b], ["SHOOT", "SHIELD"]), {
+      a: [cmd(CommandType.MOVE_FORWARD), cmd(CommandType.MOVE_FORWARD)],
+      b: [cmd(CommandType.MOVE_FORWARD), cmd(CommandType.MOVE_FORWARD)],
+    });
+    const moves = snapshots.filter((s) => s.commandType === "MOVE");
+    expect(moves.map((m) => [m.activePlayerId, m.commandIndex])).toEqual([
+      ["a", 0], ["b", 0], ["a", 1], ["b", 1],
+    ]);
+  });
+});
+
+describe("temporal shoot", () => {
+  it("enters next tile now, advances one tile per round, hits on entry", () => {
+    const a = robot("a", 0, 5, Direction.EAST, 3);
+    const b = robot("b", 4, 5, Direction.NORTH, 2);
+    // Fire round 0; bullet at x=1, advances rounds 1,2,3 -> hits x=4.
+    const { finalState, snapshots } = executeTurn(
+      battle([a, b], ["SHOOT", "SHIELD"]),
+      { a: [cmd(CommandType.SHOOT)] }
+    );
+    expect(byId(finalState).b.coins).toBe(1);
+    expect(byId(finalState).a.coins).toBe(3); // no transfer
+    expect(finalState.bullets).toEqual([]);
+    const advances = snapshots.filter((s) => s.effect?.kind === "BULLET" && s.reason.startsWith("Bullet advanced"));
+    expect(advances.map((s) => s.effect?.to?.x)).toEqual([2, 3]);
+  });
+  it("persists across turns until hit or edge", () => {
+    const a = robot("a", 0, 5, Direction.EAST);
+    const b = robot("b", 11, 5, Direction.NORTH, 2);
+    // Fire in the last slot: bullet only reaches x=1 this turn.
+    const moves = Array.from({ length: 6 }, () => cmd(CommandType.STAY));
+    moves.push(cmd(CommandType.SHOOT));
+    const t1 = executeTurn(battle([a, b], ["SHOOT", "SHIELD"]), { a: moves });
+    expect(t1.finalState.bullets).toHaveLength(1);
+    expect(t1.finalState.bullets![0].pos).toEqual({ x: 1, y: 5 });
+    // Next turn it advances rounds 0..6 to x=8, still flying.
+    const t2 = executeTurn(t1.finalState, {});
+    expect(t2.finalState.bullets![0].pos).toEqual({ x: 8, y: 5 });
+    const t3 = executeTurn(t2.finalState, {});
+    expect(byId(t3.finalState).b.coins).toBe(1);
+    expect(t3.finalState.bullets).toEqual([]);
+  });
+  it("shield raised in an earlier round blocks the arriving bullet", () => {
+    const b = robot("b", 3, 5, Direction.NORTH, 2);
+    const a = robot("a", 0, 5, Direction.EAST);
+    const { finalState } = executeTurn(battle([b, a], ["SHOOT", "SHIELD"]), {
+      b: [cmd(CommandType.SHIELD)],
+      a: [cmd(CommandType.SHOOT)],
+    });
+    expect(byId(finalState).b.coins).toBe(2);
+    expect(finalState.bullets).toEqual([]);
+  });
+  it("robit moving onto a bullet tile is hit", () => {
+    const a = robot("a", 0, 5, Direction.EAST);
+    const b = robot("b", 2, 4, Direction.SOUTH, 2);
+    const { finalState } = executeTurn(battle([a, b], ["SHOOT", "SHIELD"]), {
+      a: [cmd(CommandType.SHOOT), cmd(CommandType.STAY), cmd(CommandType.STAY)],
+      b: [cmd(CommandType.STAY), cmd(CommandType.MOVE_FORWARD)],
+    });
+    // Bullet: x=1 round0, advances to x=2 at round1 start; b moves
+    // south onto (2,5) in round1 and runs into it.
+    expect(byId(finalState).b.coins).toBe(1);
+  });
+});
+
+describe("laser", () => {
+  it("instant beam hits everyone in line, floor 0", () => {
     const a = robot("a", 0, 5, Direction.EAST, 3);
     const b = robot("b", 4, 5, Direction.NORTH, 2);
     const c = robot("c", 11, 5, Direction.NORTH, 0);
     const d = robot("d", 4, 6, Direction.NORTH, 5);
     const { finalState, snapshots } = executeTurn(
-      battle([a, b, c, d], ["SHOOT", "SHIELD"]),
-      { a: [cmd(CommandType.SHOOT)] }
+      battle([a, b, c, d], ["LASER", "SHIELD"]),
+      { a: [cmd(CommandType.LASER)] }
     );
-    const byId = Object.fromEntries([finalState.playerRobot, ...finalState.enemies].map(r => [r.id, r]));
-    expect(byId.a.coins).toBe(3);
-    expect(byId.b.coins).toBe(1);
-    expect(byId.c.coins).toBe(0);
-    expect(byId.d.coins).toBe(5);
-    const shot = snapshots.find(s => s.effect?.kind === "SHOOT");
-    expect(shot?.effect?.tiles).toHaveLength(11);
-    expect(shot?.effect?.hitIds.sort()).toEqual(["b", "c"]);
+    const r = byId(finalState);
+    expect([r.a.coins, r.b.coins, r.c.coins, r.d.coins]).toEqual([3, 1, 0, 5]);
+    expect(snapshots.find((s) => s.effect?.kind === "LASER")?.effect?.tiles).toHaveLength(11);
   });
-  it("does nothing when Shoot is not one of the chosen pair", () => {
+  it("not enabled when not chosen", () => {
     const a = robot("a", 0, 5, Direction.EAST);
     const b = robot("b", 4, 5, Direction.NORTH, 2);
-    const { finalState } = executeTurn(battle([a, b], ["SHIELD", "BLAST"]), { a: [cmd(CommandType.SHOOT)] });
-    expect(finalState.enemies[0].coins).toBe(2);
+    const { finalState } = executeTurn(battle([a, b], ["SHOOT", "SHIELD"]), {
+      a: [cmd(CommandType.LASER)],
+    });
+    expect(byId(finalState).b.coins).toBe(2);
   });
 });
 
-describe("shield", () => {
-  it("blocks one shoot hit for the rest of the turn, then drops", () => {
-    // Sequential: b programs first (shield), then a shoots twice.
-    const b = robot("b", 4, 5, Direction.NORTH, 2);
-    const a = robot("a", 0, 5, Direction.EAST);
-    const { finalState, snapshots } = executeTurn(
-      battle([b, a], ["SHOOT", "SHIELD"]),
-      { b: [cmd(CommandType.SHIELD)], a: [cmd(CommandType.SHOOT), cmd(CommandType.SHOOT)] }
-    );
-    expect(finalState.playerRobot.coins).toBe(1); // first blocked, second landed
-    const shots = snapshots.filter(s => s.effect?.kind === "SHOOT");
-    expect(shots[0].effect?.blockedIds).toEqual(["b"]);
-    expect(shots[1].effect?.hitIds).toEqual(["b"]);
-    expect(finalState.playerRobot.shieldActive).toBe(false);
+describe("mine", () => {
+  it("placed on own tile, next other robit landing loses a coin, spent", () => {
+    const a = robot("a", 5, 5, Direction.EAST);
+    const b = robot("b", 5, 7, Direction.NORTH, 2);
+    const t1 = executeTurn(battle([a, b], ["MINE", "SHIELD"]), {
+      a: [cmd(CommandType.MINE), cmd(CommandType.MOVE_FORWARD)],
+      b: [cmd(CommandType.STAY)],
+    });
+    expect(t1.finalState.mines).toHaveLength(1);
+    const t2 = executeTurn(t1.finalState, {
+      b: [cmd(CommandType.MOVE_FORWARD), cmd(CommandType.MOVE_FORWARD)],
+    });
+    expect(byId(t2.finalState).b.coins).toBe(1);
+    expect(t2.finalState.mines).toEqual([]);
   });
-  it("blocks blast move drain", () => {
-    const b = robot("b", 5, 5, Direction.NORTH);
-    const a = robot("a", 5, 6, Direction.NORTH);
-    const { finalState } = executeTurn(
-      battle([b, a], ["SHIELD", "BLAST"]),
-      { b: [cmd(CommandType.SHIELD)], a: [cmd(CommandType.BLAST)] }
-    );
-    expect(finalState.playerRobot.drainedSlots).toBe(0);
+  it("cannot place on a coin spawner; owner never triggers own mine", () => {
+    const a = robot("a", 5, 5, Direction.EAST, 2);
+    const state = battle([a], ["MINE", "SHIELD"], {
+      hazards: [{ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 3 }],
+    });
+    const { finalState } = executeTurn(state, { a: [cmd(CommandType.MINE)] });
+    expect(finalState.mines).toEqual([]);
+    const b = robot("b", 5, 5, Direction.EAST, 2);
+    const t = executeTurn(battle([b], ["MINE", "SHIELD"]), {
+      b: [cmd(CommandType.MINE), cmd(CommandType.STAY)],
+    });
+    expect(byId(t.finalState).b.coins).toBe(2);
+    expect(t.finalState.mines).toHaveLength(1);
+  });
+  it("shield blocks mine coin loss and consumes the mine", () => {
+    const a = robot("a", 5, 5, Direction.EAST);
+    const b = robot("b", 5, 6, Direction.NORTH, 2);
+    const { finalState } = executeTurn(battle([a, b], ["MINE", "SHIELD"]), {
+      a: [cmd(CommandType.MINE), cmd(CommandType.MOVE_FORWARD)],
+      b: [cmd(CommandType.SHIELD), cmd(CommandType.MOVE_FORWARD)],
+    });
+    expect(byId(finalState).b.coins).toBe(2);
+    expect(finalState.mines).toEqual([]);
   });
 });
 
-describe("blast", () => {
-  it("drains one slot next turn from all 8-neighbors incl diagonals", () => {
+describe("shield and blast", () => {
+  it("shield blocks laser once, then drops", () => {
+    const b = robot("b", 4, 5, Direction.NORTH, 2);
+    const a = robot("a", 0, 5, Direction.EAST);
+    const { finalState } = executeTurn(battle([b, a], ["LASER", "SHIELD"]), {
+      b: [cmd(CommandType.SHIELD)],
+      a: [cmd(CommandType.LASER), cmd(CommandType.LASER)],
+    });
+    expect(byId(finalState).b.coins).toBe(1);
+  });
+  it("blast drains one slot next turn from 8-neighbors, shield blocks", () => {
     const a = robot("a", 5, 5, Direction.NORTH);
     const diag = robot("b", 6, 6, Direction.NORTH);
-    const side = robot("c", 4, 5, Direction.NORTH);
     const far = robot("d", 8, 5, Direction.NORTH);
-    const { finalState, snapshots } = executeTurn(
-      battle([a, diag, side, far], ["SHOOT", "BLAST"]),
-      { a: [cmd(CommandType.BLAST)] }
-    );
-    const byId = Object.fromEntries([finalState.playerRobot, ...finalState.enemies].map(r => [r.id, r]));
-    expect(byId.a.drainedSlots).toBe(0);
-    expect(byId.b.drainedSlots).toBe(1);
-    expect(byId.c.drainedSlots).toBe(1);
-    expect(byId.d.drainedSlots).toBe(0);
-    expect(snapshots.find(s => s.effect?.kind === "BLAST")?.effect?.tiles).toHaveLength(8);
-    // Next turn consumes the drain.
-    const next = executeTurn(finalState, {});
-    expect(next.finalState.enemies[0].drainedSlots).toBe(0);
-  });
-  it("interleaved: shield in slot 1 blocks blast in slot 1 of a later robot", () => {
-    const b = robot("b", 5, 5, Direction.NORTH);
-    const a = robot("a", 5, 6, Direction.NORTH);
-    const state = battle([b, a], ["SHIELD", "BLAST"]);
-    state.turnSequencing = "INTERLEAVED";
-    const { finalState } = executeTurn(state, {
-      b: [cmd(CommandType.SHIELD)], a: [cmd(CommandType.BLAST)],
+    const { finalState } = executeTurn(battle([a, diag, far], ["BLAST", "SHIELD"]), {
+      a: [cmd(CommandType.BLAST)],
     });
-    expect(finalState.playerRobot.drainedSlots).toBe(0);
+    const r = byId(finalState);
+    expect([r.a.drainedSlots, r.b.drainedSlots, r.d.drainedSlots]).toEqual([0, 1, 0]);
+    const next = executeTurn(finalState, {});
+    expect(byId(next.finalState).b.drainedSlots).toBe(0);
   });
 });

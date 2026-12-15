@@ -12,6 +12,8 @@ import {
   Crosshair,
   Shield,
   Bomb,
+  CircleDot,
+  Cpu,
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
@@ -83,15 +85,20 @@ const AboutPage: React.FC = () => {
               </div>
               <p className="text-slate-400 text-sm md:text-base">
                 Plus two special moves chosen by the host at setup, from
-                three: <span className="font-bold text-white">Shoot</span> fires
-                straight ahead across the whole board and every robit hit
-                loses 1 coin. <span className="font-bold text-white">Shield</span>{" "}
-                protects you for the rest of the turn and blocks one hit.{" "}
+                five: <span className="font-bold text-white">Shoot</span> fires
+                a bullet that enters the next tile, then advances one tile
+                each following round until it hits a robit (loses 1 coin),
+                a wall, or the edge. <span className="font-bold text-white">Laser</span>{" "}
+                is an instant beam across the whole line.{" "}
+                <span className="font-bold text-white">Shield</span> protects
+                you for the rest of the turn and blocks one hit.{" "}
+                <span className="font-bold text-white">Mine</span> sits on
+                your tile until another robit lands there and loses 1 coin.{" "}
                 <span className="font-bold text-white">Blast</span> shocks all
                 8 tiles around you; robits hit lose one programmable slot
                 next turn.
               </p>
-              <div className="grid grid-cols-3 gap-2 mt-2">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2">
                 <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <Crosshair size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">SHOOT</span>
@@ -104,6 +111,14 @@ const AboutPage: React.FC = () => {
                   <Bomb size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">BLAST</span>
                 </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <CircleDot size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">MINE</span>
+                </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Zap size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">LASER</span>
+                </div>
               </div>
             </div>
             <div className="space-y-4">
@@ -111,9 +126,11 @@ const AboutPage: React.FC = () => {
                 2. Execution Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Watch the chaos unfold! All robots execute their commands
-                sequentially. If you locked in your moves first, you move first.
-                Magnets check all robots and may pull robots that have not acted yet. With full turns in order, magnets sweep after each robot's full command sequence; with one command at a time, they sweep after each robot's command.
+                Turns are interleaved: command slot 1 runs for every robit
+                in player order, then slot 2, and so on. Magnets sweep
+                after each command. Bullets advance one tile at the start
+                of each round, so a shield raised in an earlier round can
+                block one arriving later.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
@@ -123,6 +140,22 @@ const AboutPage: React.FC = () => {
               </p>
             </div>
           </div>
+        </section>
+
+        {/* Bots */}
+        <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-6 flex items-center gap-3">
+            <Cpu className="text-cyan-400 flex-shrink-0" size={28} />
+            ARCADE BOTS
+          </h2>
+          <p className="text-slate-400 text-sm md:text-base">
+            Arcade bots plan from the public board only: positions, facing,
+            and coins. They never see your programmed moves. Each bot has a
+            style: hunters go after the leader and anyone close to winning,
+            defenders play for coins and shield when threatened or leading,
+            and balanced bots mix both. They use whichever two special
+            moves the game was set up with.
+          </p>
         </section>
 
         {/* Section 3: Hazards */}

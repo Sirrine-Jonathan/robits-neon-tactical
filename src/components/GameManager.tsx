@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu, Users, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Target, Grid, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
@@ -28,7 +28,6 @@ export const MainMenuUI: React.FC<{
   const [botCount, setBotCount] = React.useState(3);
   const [gridSize, setGridSize] = React.useState(GRID_SIZE);
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
-  const [turnSequencing, setTurnSequencing] = React.useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
   const [showHazards, setShowHazards] = React.useState(false);
   const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
@@ -78,13 +77,12 @@ export const MainMenuUI: React.FC<{
       className={`w-full ${compact ? "max-w-lg" : "max-w-3xl"} rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3`}
     >
       <h2 id="account-pitch-heading" className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">
-        Create a free account
+        Create an account
       </h2>
       <p className="text-slate-200">
-        Arcade mode is free with no account. An account unlocks multiplayer
-        matches against other operators, friends and rematches, turn
-        deadlines with reminders, and your own robot pattern and ship shape
-        that follow you into every game.
+        An account unlocks multiplayer matches against other operators,
+        friends and rematches, your profile, and customization: your own
+        robot pattern and ship shape that follow you into every game.
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
         <button
@@ -103,10 +101,8 @@ export const MainMenuUI: React.FC<{
     </section>
   );
 
-  return (
-    <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
-      <div className="scanline" />
-
+  const hero = (
+    <>
       {/* Hero Section */}
       <div className="text-center mb-12">
         <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
@@ -117,45 +113,13 @@ export const MainMenuUI: React.FC<{
         </p>
       </div>
 
-      {!isAuthenticated && !arcadeStatus?.exists && (
-        <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
-      )}
+    </>
+  );
 
-      {/* Selling points */}
-      <div className="w-full space-y-4 mb-12">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Cpu className="text-cyan-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Arcade Mode
-            </span>
-            <p className="text-xs text-slate-500">
-              Program moves. Outsmart tactical AI.
-            </p>
-          </div>
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Users className="text-fuchsia-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Multiplayer
-            </span>
-            <p className="text-xs text-slate-500">
-              Challenge other operators in multiplayer battles.
-            </p>
-          </div>
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Shield className="text-emerald-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Async Turns
-            </span>
-            <p className="text-xs text-slate-500">
-              Plan at your pace with 24-hour turns.
-            </p>
-          </div>
-        </div>
-      </div>
-
+  const callToAction = (
+    <>
       {/* Call to Action */}
-      <div className="flex flex-col items-center gap-4 bg-slate-900/30 p-6 rounded-2xl border border-slate-800/50 backdrop-blur-sm w-full max-w-lg">
+      <div className="flex flex-col items-center gap-4 bg-slate-900/30 p-6 rounded-2xl border border-slate-800/50 backdrop-blur-sm w-full max-w-lg mb-12">
         {arcadeStatus?.exists && !isStartingNew ? (
           <div className="w-full space-y-4">
              <div className="flex flex-col items-center gap-2 mb-4">
@@ -262,18 +226,6 @@ export const MainMenuUI: React.FC<{
                 </label>
             </div>
 
-            <label className="block w-full space-y-2">
-                <span className="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">Turn Sequencing</span>
-                <select
-                    aria-label="Turn sequencing"
-                    value={turnSequencing}
-                    onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
-                    className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
-                >
-                    <option value="SEQUENTIAL">Full turns in order</option>
-                    <option value="INTERLEAVED">One command at a time</option>
-                </select>
-            </label>
 
             <div className="w-full text-left">
                 <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
@@ -321,7 +273,7 @@ export const MainMenuUI: React.FC<{
                   botCount: String(botCount),
                   gridSize: String(gridSize),
                   coinsToWin: String(coinsToWin),
-                  turnSequencing,
+                  turnSequencing: "INTERLEAVED",
                   enabledHazards: enabledHazards.join(","),
                   specialMoves: specialMoves.join(","),
                 });
@@ -365,6 +317,36 @@ export const MainMenuUI: React.FC<{
             )}
         </div>
       </div>
+    </>
+  );
+
+  const learnLink = (
+    <p className="text-center">
+      <a
+        href="/about"
+        className="text-cyan-400 hover:text-cyan-300 underline underline-offset-4 font-bold uppercase tracking-widest text-sm"
+      >
+        Learn about the game / How to play
+      </a>
+    </p>
+  );
+
+  // Landing order: an active arcade game is the top thing; logged
+  // out with no arcade game, login/create account is at the very
+  // top.
+  return (
+    <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
+      <div className="scanline" />
+      {arcadeStatus?.exists ? (
+        <>{callToAction}{hero}{learnLink}</>
+      ) : !isAuthenticated ? (
+        <>
+          <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
+          {hero}{callToAction}{learnLink}
+        </>
+      ) : (
+        <>{hero}{callToAction}{learnLink}</>
+      )}
     </div>
   );
 };

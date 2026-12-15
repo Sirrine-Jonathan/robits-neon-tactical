@@ -97,7 +97,7 @@ export const handler: Handler = async (event) => {
         coinsToWin,
         maxPlayers,
         enabledHazards,
-        turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        turnSequencing: "INTERLEAVED",
         turnDeadlineHours: ALLOWED_TURN_DEADLINE_HOURS.includes(parseInt(event.queryStringParameters?.turnDeadlineHours || ""))
             ? parseInt(event.queryStringParameters!.turnDeadlineHours!)
             : GAME_DEFAULTS.turnDeadlineHours,

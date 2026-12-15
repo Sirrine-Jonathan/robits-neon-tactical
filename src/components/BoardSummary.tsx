@@ -38,6 +38,16 @@ export default function BoardSummary({ battle }: { battle: any }) {
         <p>{(battle.coins ?? []).length
           ? (battle.coins ?? []).map((c: any) => at(c)).join("; ") + "."
           : "No coins on the board."}</p>
+        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Mines and bullets</h3>
+        <p>
+          {(battle.mines ?? []).length
+            ? "Mines at " + battle.mines.map((m: any) => at(m.pos)).join("; ") + ". "
+            : "No mines placed. "}
+          {(battle.bullets ?? []).length
+            ? "Bullets in flight at " + battle.bullets.map((b: any) =>
+                `${at(b.pos)} heading ${DIRS[b.direction]}`).join("; ") + "."
+            : "No bullets in flight."}
+        </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
         <p>{(battle.hazards ?? []).length
           ? (battle.hazards ?? []).map((h: any) =>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
@@ -55,7 +55,9 @@ export function ProgramCommands({
                 : cmd.type === CommandType.TURN_RIGHT ? "Turn right"
                 : cmd.type === CommandType.SHOOT ? `Shoot ${DIRECTION_NAMES[facing]}`
                 : cmd.type === CommandType.SHIELD ? "Shield"
-                : cmd.type === CommandType.BLAST ? "Blast" : "Stay";
+                : cmd.type === CommandType.BLAST ? "Blast"
+                : cmd.type === CommandType.MINE ? "Place mine"
+                : cmd.type === CommandType.LASER ? `Laser ${DIRECTION_NAMES[facing]}` : "Stay";
               return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
             });
             return `${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
@@ -174,7 +176,11 @@ export function ProgramCommands({
                             ? "Shield"
                             : cmd.type === CommandType.BLAST
                               ? "Blast"
-                              : "Stay";
+                              : cmd.type === CommandType.MINE
+                                ? "Place mine"
+                                : cmd.type === CommandType.LASER
+                                  ? `Laser ${DIRECTION_NAMES[facingAtCmd]}`
+                                  : "Stay";
                 return (
                 <button
                   key={cmd.id}
@@ -195,6 +201,8 @@ export function ProgramCommands({
                   {cmd.type === CommandType.SHOOT && <Crosshair size={20} />}
                   {cmd.type === CommandType.SHIELD && <Shield size={20} />}
                   {cmd.type === CommandType.BLAST && <Bomb size={20} />}
+                  {cmd.type === CommandType.MINE && <CircleDot size={20} />}
+                  {cmd.type === CommandType.LASER && <Zap size={20} />}
                 </button>
                 );
               })}
@@ -265,7 +273,7 @@ export function ProgramCommands({
               </button>
               {specialMoves.map((special) => {
                 const opt = SPECIAL_MOVE_OPTIONS.find((o) => o.id === special)!;
-                const Icon = special === CommandType.SHOOT ? Crosshair : special === CommandType.SHIELD ? Shield : Bomb;
+                const Icon = special === CommandType.SHOOT ? Crosshair : special === CommandType.SHIELD ? Shield : special === CommandType.MINE ? CircleDot : special === CommandType.LASER ? Zap : Bomb;
                 return (
                   <button
                     key={special}

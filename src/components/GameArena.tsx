@@ -93,7 +93,7 @@ const GameArena: React.FC = () => {
     return {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
-        turnSequencing: queryParams.get("turnSequencing") === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        turnSequencing: "INTERLEAVED",
         specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
         turn: Team.PLAYER,
         phase: "PROGRAMMING",

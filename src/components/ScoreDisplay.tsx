@@ -9,6 +9,8 @@ import {
   Crosshair,
   Shield,
   Bomb,
+  Zap,
+  CircleDot,
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
@@ -93,6 +95,10 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         return <Shield size={size} className={className} />;
       case CommandType.BLAST:
         return <Bomb size={size} className={className} />;
+      case CommandType.MINE:
+        return <CircleDot size={size} className={className} />;
+      case CommandType.LASER:
+        return <Zap size={size} className={className} />;
       default:
         return null;
     }

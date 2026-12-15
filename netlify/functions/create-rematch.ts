@@ -46,7 +46,7 @@ export const handler: Handler = async (event) => {
       gridSize, walls, coins, hazards,
       coinsToWin: old.coinsToWin, maxPlayers,
       enabledHazards: old.enabledHazards,
-      turnSequencing: old.turnSequencing,
+      turnSequencing: "INTERLEAVED",
       turnDeadlineHours: old.turnDeadlineHours,
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       rematchOf: gameId,

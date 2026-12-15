@@ -240,8 +240,10 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
-                turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+                turnSequencing: "INTERLEAVED",
                 specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+                bullets: gameSettings.bullets || [],
+                mines: gameSettings.mines || [],
                 isTest: gameSettings.isTest
             };
     

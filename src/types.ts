@@ -24,20 +24,29 @@ export enum CommandType {
   SHOOT = "SHOOT",
   SHIELD = "SHIELD",
   BLAST = "BLAST",
+  MINE = "MINE",
+  LASER = "LASER",
 }
 
 /** Special moves; the host picks exactly two of the three per game. */
-export type SpecialMove = CommandType.SHOOT | CommandType.SHIELD | CommandType.BLAST;
+export type SpecialMove =
+  | CommandType.SHOOT
+  | CommandType.SHIELD
+  | CommandType.BLAST
+  | CommandType.MINE
+  | CommandType.LASER;
 
 export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET";
   robotId: string;
   from: Position;
   direction?: Direction;
-  /** Tiles the effect covers (bullet path / blast ring / own tile). */
+  /** Tiles the effect covers (laser line / blast ring / bullet step). */
+  /** For BULLET/SHOOT animation: tile the bullet travels to. */
+  to?: Position;
   tiles: Position[];
   hitIds: string[];
   blockedIds: string[];
@@ -114,6 +123,19 @@ export interface Hazard {
   spawnOffset?: number; // For COIN_SPAWNER logic
 }
 
+export interface Bullet {
+  id: string;
+  ownerId: string;
+  pos: Position;
+  direction: Direction;
+}
+
+export interface Mine {
+  id: string;
+  ownerId: string;
+  pos: Position;
+}
+
 export interface BattleState {
   gridSize: number;
   coinsToWin: number;
@@ -131,5 +153,9 @@ export interface BattleState {
   specialMoves?: SpecialMove[];
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
+  /** In-flight temporal bullets; persist across turns until hit/edge. */
+  bullets?: Bullet[];
+  /** Placed mines; persist until triggered. */
+  mines?: Mine[];
   isTest?: boolean;
 }
