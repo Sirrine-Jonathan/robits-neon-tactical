@@ -16,6 +16,7 @@ import {
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import EmailSettings from "./EmailSettings";
 
 interface PlayerRanking {
   username: string;
@@ -281,6 +282,12 @@ const ProfilePage: React.FC = () => {
                   {isChangingUsername ? "Changing..." : "Change Username"}
                 </button>
               </form>
+            )}
+
+            {isOwnProfile && (
+              <div className="md:col-span-1">
+                <EmailSettings token={token} fallbackEmail={user?.email} />
+              </div>
             )}
 
           {/* Stats & Details */}
