@@ -5,6 +5,7 @@ import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns } from "./utils/profileImagesDb";
+import { sendPushToUsers } from "./utils/push";
 
 /**
  * Friends (one-directional bookmarks) + recent opponents.
@@ -26,9 +27,27 @@ export const handler: Handler = async (event) => {
         .where(ilike(schema.users.username, escaped)).limit(1))[0];
       if (!friend) return json(404, { message: "No operator with that callsign." });
       if (friend.userId === userId) return json(400, { message: "You cannot friend yourself." });
-      await db.insert(schema.friendships)
+      const inserted = await db.insert(schema.friendships)
         .values({ userId, friendId: friend.userId })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: schema.friendships.id });
+      if (inserted.length > 0) {
+        const adder = (await db.select({ username: schema.users.username })
+          .from(schema.users).where(eq(schema.users.userId, userId)).limit(1))[0];
+        await db.insert(schema.notifications).values({
+          userId: friend.userId,
+          type: "friend_add",
+          title: "New Friend",
+          message: `${adder?.username || "An operator"} added you as a friend.`,
+          payload: JSON.stringify({ friendId: userId }),
+        }).catch(() => {});
+        await sendPushToUsers(db, [friend.userId], "friend_add", {
+          title: "New friend on Robits",
+          body: `${adder?.username || "An operator"} added you as a friend.`,
+          url: adder?.username ? `/profile/${encodeURIComponent(adder.username)}` : "/profile",
+          tag: `friend-add-${userId}`,
+        });
+      }
       const cols = await fetchProfileImageColumns(db, [friend.userId]);
       return json(200, { friend: { userId: friend.userId, username: friend.username, ...(await profileImageUrls(cols.byUser.get(friend.userId))) } });
     }

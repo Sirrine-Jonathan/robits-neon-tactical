@@ -9,6 +9,7 @@ import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } 
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { sendPushToUsers } from "./utils/push";
 
 /**
  * Rematch: creates a waiting lobby with the same settings as a
@@ -96,6 +97,12 @@ export const handler: Handler = async (event) => {
       payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId }),
     }));
     if (notifications.length) await db.insert(schema.notifications).values(notifications);
+    await sendPushToUsers(db, notifications.map((n) => n.userId), "invite", {
+      title: "Rematch?",
+      body: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
+      url: `/game/${newGameId}`,
+      tag: `rematch-invite-${newGameId}`,
+    });
 
     return json(201, { gameId: newGameId, rematchOf: gameId });
   } catch (error: any) {

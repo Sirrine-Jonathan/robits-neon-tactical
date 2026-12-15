@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
+import { sendPushToUsers } from "./utils/push";
 
 /**
  * Opt in to a rematch lobby you were invited to. When every human
@@ -65,6 +66,12 @@ export const handler: Handler = async (event) => {
           message: `Game #${gameId} has started! Deploy your logic.`,
           payload: JSON.stringify({ gameId }),
         })));
+        await sendPushToUsers(db, humans.map((pl) => pl.userId), "game_start", {
+          title: "Rematch started",
+          body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
+          url: `/game/${game.publicId || gameId}`,
+          tag: `game-start-${gameId}`,
+        });
       } else {
         // Another opt-in won the race and already started it.
         started = true;
