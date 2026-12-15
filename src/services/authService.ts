@@ -321,31 +321,30 @@ export const verifyEmailWithCode = async (email: string, otp: string) => {
 };
 
 /**
- * Start an email change. Re-authenticates with the current password
- * first. Better Auth then emails the new address; the address only
- * changes once that verification completes, so callers must not
- * treat a successful request as a completed change.
+ * Robits' own email-change flow (netlify/functions/change-email.ts).
+ * Neon Managed Auth does not expose Better Auth changeEmail, so the
+ * server re-verifies the current password, emails a code to the new
+ * address, and only applies the change after that code confirms.
  */
-export const changeEmailAddress = async (opts: {
-  currentEmail: string;
-  newEmail: string;
-  password: string;
-}) => {
-  const signIn = await client.signIn.email({
-    email: opts.currentEmail,
-    password: opts.password,
+const postChangeEmail = async (body: Record<string, unknown>) => {
+  const token = getAuthToken();
+  const res = await fetch(`${AUTH_API_BASE}/change-email`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
   });
-  if (signIn.error) {
-    throw new Error("Current password did not match. Email was not changed.");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || "Email change failed. Your address was not changed.");
   }
-  const { error } = await (client as any).changeEmail({
-    newEmail: opts.newEmail,
-    callbackURL: `${window.location.origin}/profile`,
-  });
-  if (error) {
-    throw new Error(
-      error.message ||
-        "Email change is not available right now. Your address was not changed."
-    );
-  }
+  return data;
 };
+
+export const requestEmailChange = async (opts: { newEmail: string; password: string }) =>
+  postChangeEmail({ action: "request", newEmail: opts.newEmail, password: opts.password });
+
+export const confirmEmailChange = async (code: string) =>
+  postChangeEmail({ action: "confirm", code });
