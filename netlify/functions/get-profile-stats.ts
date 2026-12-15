@@ -3,6 +3,8 @@ import * as schema from "../../db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -83,6 +85,10 @@ export const handler: Handler = async (event) => {
       }
     }
 
+    const imageCols = await fetchProfileImageColumns(db, [targetUserId]);
+    const imageUrls = await profileImageUrls(imageCols.byUser.get(targetUserId));
+    const robotShape = (await fetchRobotShapes(db, [targetUserId])).get(targetUserId) ?? null;
+
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
       where: eq(schema.gamePlayers.userId, targetUserId),
@@ -96,6 +102,9 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({
           joinedAt: targetUserProfile.createdAt,
           username: targetUserProfile.username,
+          ...imageUrls,
+          robotShape,
+          profileImageColumnsAvailable: imageCols.available,
           nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
             ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
             : null,
@@ -203,6 +212,9 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({
         joinedAt: targetUserProfile.createdAt,
         username: targetUserProfile.username,
+        ...imageUrls,
+          robotShape,
+          profileImageColumnsAvailable: imageCols.available,
         nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
           ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
           : null,

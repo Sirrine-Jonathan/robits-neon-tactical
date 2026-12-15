@@ -105,7 +105,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   }, [battle, currentCoinsToWin]);
 
   return (
-    <div className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-center overflow-hidden w-full">
+    <div className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -117,8 +117,63 @@ const GameBoard: React.FC<GameBoardProps> = ({
       >
         {(utils) => (
           <>
-            <div className="absolute z-40 pointer-events-none bottom-4 md:top-4 md:right-4 md:left-auto md:-translate-x-0 md:flex-col flex flex-row gap-2">
-              <div className="md:flex-col pointer-events-auto flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
+            <TransformComponent
+              wrapperClass="w-full flex-1 min-h-0"
+              wrapperStyle={{ width: "100%", flex: "1 1 auto", minHeight: 0 }}
+              contentClass="w-full h-full flex items-center justify-center"
+              contentStyle={{ width: "100%", height: "100%" }}
+            >
+              <div
+                data-testid="game-grid"
+                role="grid"
+                aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
+                onKeyDown={handleGridKeyDown}
+                className="grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
+                style={{
+                  gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
+                }}
+              >
+                {Array.from({ length: gridSize }).map((_, y) => (
+                  <div key={y} role="row" className="contents">
+                    {Array.from({ length: gridSize }).map((__, x) => {
+                      const pos = { x, y };
+                      const isPlayer = isSamePos(battle.playerRobot.position, pos);
+                      const enemyRobot = battle.enemies.find((e) =>
+                        isSamePos(e.position, pos)
+                      );
+                      const isWall = battle.walls.some((w) => isSamePos(w, pos));
+                      const isCoin = battle.coins.some((c) => isSamePos(c, pos));
+                      const hazardsOnTile = battle.hazards.filter((h) =>
+                        isSamePos(h.pos, pos)
+                      );
+                      return (
+                        <BoardTile
+                          key={`${x}-${y}`}
+                          pos={pos}
+                          isPlayer={isPlayer}
+                          playerRobot={battle.playerRobot}
+                          enemyRobot={enemyRobot}
+                          isWall={isWall}
+                          isCoin={isCoin}
+                          hazardsOnTile={hazardsOnTile}
+                          turnCount={battle.turnCount}
+                          turnSequencing={battle.turnSequencing}
+                          robotVisualDegrees={robotVisualDegrees}
+                          coinEffects={coinEffects}
+                          activeTile={activeTile}
+                          onTileClick={onTileClick}
+                          tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
+                          ariaLabel={describeTile(pos)}
+                          onFocus={() => setFocusedTile(pos)}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </TransformComponent>
+            <div className="flex flex-row justify-center gap-2 pt-1 pb-1 shrink-0">
+              <div className="flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
                 <button
                   onClick={() => utils.zoomIn()}
                   aria-label="Zoom in"
@@ -166,69 +221,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   <LogOut size={16} />
                 </button>
               </div>
-            </div>
-
-            <TransformComponent
-              wrapperClass="w-full h-full"
-              wrapperStyle={{ width: "100%", height: "100%" }}
-              contentClass="w-full h-full flex items-center justify-center"
-              contentStyle={{ width: "100%", height: "100%" }}
-            >
-              <div
-                data-testid="game-grid"
-                role="grid"
-                aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
-                onKeyDown={handleGridKeyDown}
-                className="grid gap-0.5 w-full max-w-[700px] max-h-full aspect-square"
-                style={{
-                  gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
-                }}
-              >
-                {Array.from({ length: gridSize }).map((_, y) => (
-                  <div key={y} role="row" className="contents">
-                    {Array.from({ length: gridSize }).map((__, x) => {
-                      const pos = { x, y };
-                      const isPlayer = isSamePos(battle.playerRobot.position, pos);
-                      const enemyRobot = battle.enemies.find((e) =>
-                        isSamePos(e.position, pos)
-                      );
-                      const isWall = battle.walls.some((w) => isSamePos(w, pos));
-                      const isCoin = battle.coins.some((c) => isSamePos(c, pos));
-                      const hazardsOnTile = battle.hazards.filter((h) =>
-                        isSamePos(h.pos, pos)
-                      );
-                      return (
-                        <BoardTile
-                          key={`${x}-${y}`}
-                          pos={pos}
-                          isPlayer={isPlayer}
-                          playerRobot={battle.playerRobot}
-                          enemyRobot={enemyRobot}
-                          isWall={isWall}
-                          isCoin={isCoin}
-                          hazardsOnTile={hazardsOnTile}
-                          turnCount={battle.turnCount}
-                          turnSequencing={battle.turnSequencing}
-                          robotVisualDegrees={robotVisualDegrees}
-                          coinEffects={coinEffects}
-                          activeTile={activeTile}
-                          onTileClick={onTileClick}
-                          tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
-                          ariaLabel={describeTile(pos)}
-                          onFocus={() => setFocusedTile(pos)}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </TransformComponent>
-          </>
+            </div>          </>
         )}
       </TransformWrapper>
       {isGameOver && winningRobot && (
-        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm transition:all duration-300">
-          <h2 className="text-4xl font-orbitron font-black text-white mb-4 uppercase tracking-widest">
+        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm p-6 text-center transition:all duration-300">
+          <h2 className="text-4xl font-orbitron font-black text-white mb-4 px-4 py-2 uppercase tracking-widest">
             {winningRobot.name} WINS!
           </h2>
           <button

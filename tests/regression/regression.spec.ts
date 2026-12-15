@@ -528,3 +528,22 @@ test.describe("profile links and copy link", () => {
     expect(clipboard).toMatch(/\/game\/.+/);
   });
 });
+
+test.describe("email settings", () => {
+  test("shows address, change form, and persists update opt-in", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/profile");
+    await expect(page.getByRole("heading", { name: "Email Settings" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByLabel("New email")).toBeVisible();
+    await expect(page.getByLabel("Current password")).toBeVisible();
+    const toggle = page.getByRole("switch", { name: "Email me game updates" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await expect(page.getByText(/Game update emails on/)).toBeVisible();
+    await expect.poll(() => state.calls).toContain("email-settings-save");
+    expect(state.emailUpdatesEnabled).toBe(true);
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Email me game updates" })).toBeChecked({ timeout: 15000 });
+  });
+});

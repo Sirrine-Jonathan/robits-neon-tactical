@@ -1,12 +1,20 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and, like } from "drizzle-orm";
+import { eq, and, like, inArray } from "drizzle-orm";
 import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
+import { profileImageUrls } from "./utils/s3";
+import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+
+/** Parse a JSON column; one malformed row must not 500 the game. */
+function safeJsonParse(value: unknown): any {
+  if (typeof value !== "string" || !value) return null;
+  try { return JSON.parse(value); } catch { return null; }
+}
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -164,7 +172,7 @@ export const handler: Handler = async (event) => {
 
     const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
     const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? JSON.parse(userMovesData.moves) : null;
+    const lockedMoves = userMovesData ? safeJsonParse(userMovesData.moves) : null;
 
     // Map lock status for all players to display in Scoreboard
     const playerLockStatus = currentTurnMoves.map(m => ({
@@ -176,16 +184,28 @@ export const handler: Handler = async (event) => {
     let gameSettings: any = {};
     try { gameSettings = JSON.parse(game.settings || "{}"); } catch { gameSettings = {}; }
     
+    // Profile images for robot backgrounds (pattern, else avatar,
+    // else initials on the client). One lookup for all human players.
+    const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
+    const imageCols = await fetchProfileImageColumns(db, humanIds);
+    const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
+    await Promise.all(humanIds.map(async (id) => {
+        imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
+    }));
+    const robotShapesByUser = await fetchRobotShapes(db, humanIds);
+
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
-        const robotState = JSON.parse(p.robotState);
+        const robotState = safeJsonParse(p.robotState) ?? {};
         return {
             ...robotState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             dbId: p.id,
             userId: p.userId || undefined,
             name: robotState.name ? robotState.name : `Robot ${p.id}`,
-            role: p.team
+            role: p.team,
+            ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
+            robotShape: p.userId ? robotShapesByUser.get(p.userId) ?? null : null,
         };
     });
 
