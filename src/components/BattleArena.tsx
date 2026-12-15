@@ -109,6 +109,33 @@ const BattleArena: React.FC<{
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
+  const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
+  const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
+  // Close the mobile playback-controls menu on Escape or outside tap.
+  React.useEffect(() => {
+    if (!showMobileControls) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowMobileControls(false);
+        mobileControlsButtonRef.current?.focus();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        !mobileControlsMenuRef.current?.contains(target) &&
+        !mobileControlsButtonRef.current?.contains(target)
+      ) {
+        setShowMobileControls(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [showMobileControls]);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
@@ -433,7 +460,7 @@ const BattleArena: React.FC<{
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay battle={battle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
           
-          <div data-testid="arena-header" className="relative flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
+          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">
@@ -449,6 +476,7 @@ const BattleArena: React.FC<{
               </span>
             </div>
             <button
+              ref={mobileControlsButtonRef}
               type="button"
               onClick={() => setShowMobileControls((v) => !v)}
               aria-expanded={showMobileControls}
@@ -459,6 +487,7 @@ const BattleArena: React.FC<{
               <Menu size={16} aria-hidden="true" />
             </button>
             <div
+              ref={mobileControlsMenuRef}
               id="arena-secondary-controls"
               className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
             >

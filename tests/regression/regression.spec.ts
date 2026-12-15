@@ -212,9 +212,32 @@ test.describe("lock program and grid stability", () => {
     expect(headerBox!.height).toBeLessThan(48);
     // Secondary playback controls hide behind the header menu button.
     await expect(page.getByRole("button", { name: "Skip playback" })).toBeHidden();
-    await page.getByRole("button", { name: "Playback controls" }).click();
+    const menuButton = page.getByRole("button", { name: "Playback controls" });
+    await menuButton.tap();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByLabel("Auto-skip playback")).toBeVisible();
-    await page.getByRole("button", { name: "Playback controls" }).click();
+    // Menu must paint above the board, not behind it (regression:
+    // board container painted over the dropdown, hamburger looked dead).
+    const menuIsTopmost = await page.evaluate(() => {
+      const menu = document.getElementById("arena-secondary-controls");
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      const el = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!el && menu.contains(el);
+    });
+    expect(menuIsTopmost).toBe(true);
+    const autoSkip = page.getByLabel("Auto-skip playback");
+    const wasChecked = await autoSkip.isChecked();
+    await page.getByText("Auto-Skip", { exact: true }).tap();
+    await expect(autoSkip).toBeChecked({ checked: !wasChecked });
+    await page.keyboard.press("Escape");
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByLabel("Auto-skip playback")).toBeHidden();
+    await expect(menuButton).toBeFocused();
+    await menuButton.tap();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    await page.touchscreen.tap(20, 400);
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
 
     // Programming panel starts collapsed to a summary bar on mobile;
     // expanding overlays the board without resizing the grid.
