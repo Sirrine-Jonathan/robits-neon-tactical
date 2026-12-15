@@ -21,7 +21,8 @@ export const handler: Handler = async (event) => {
       const { username } = JSON.parse(event.body || "{}");
       if (!username) return json(400, { message: "Username is required." });
       const escaped = String(username).replace(/[%_\\]/g, "\\$&");
-      const friend = (await db.select().from(schema.users)
+      const friend = (await db.select({ userId: schema.users.userId, username: schema.users.username })
+        .from(schema.users)
         .where(ilike(schema.users.username, escaped)).limit(1))[0];
       if (!friend) return json(404, { message: "No operator with that callsign." });
       if (friend.userId === userId) return json(400, { message: "You cannot friend yourself." });
@@ -46,7 +47,8 @@ export const handler: Handler = async (event) => {
       .where(eq(schema.friendships.userId, userId));
     const friendIds = friendRows.map((f) => f.friendId);
     const friendUsers = friendIds.length
-      ? await db.select().from(schema.users).where(inArray(schema.users.userId, friendIds))
+      ? await db.select({ userId: schema.users.userId, username: schema.users.username })
+          .from(schema.users).where(inArray(schema.users.userId, friendIds))
       : [];
 
     // Recent opponents: distinct humans from your most recent games.
@@ -67,7 +69,8 @@ export const handler: Handler = async (event) => {
         if (row.userId && !seen.has(row.userId)) { seen.add(row.userId); opponentIds.push(row.userId); }
       }
       opponentUsers = opponentIds.length
-        ? await db.select().from(schema.users).where(inArray(schema.users.userId, opponentIds.slice(0, 10)))
+        ? await db.select({ userId: schema.users.userId, username: schema.users.username })
+            .from(schema.users).where(inArray(schema.users.userId, opponentIds.slice(0, 10)))
         : [];
       recentOpponents = opponentUsers;
     }

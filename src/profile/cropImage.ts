@@ -25,10 +25,13 @@ export async function prepareImageUpload(file: File): Promise<PreparedImage> {
     throw new Error("Image must be 12 MB or smaller before cropping.");
   }
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  // Source may be up to MAX_SOURCE_BYTES; it is cropped/resized
+  // below and the cropped blob is checked against MAX_IMAGE_BYTES.
   const check = validateImageUpload({
     declaredType: file.type,
-    size: Math.min(file.size, MAX_IMAGE_BYTES),
+    size: file.size,
     bytes: head,
+    maxBytes: MAX_SOURCE_BYTES,
   });
   if (!check.ok) throw new Error(check.message);
 
@@ -95,7 +98,9 @@ function canvasBlob(canvas: HTMLCanvasElement, type: AllowedImageType): Promise<
       (blob) => {
         // Some browsers silently fall back to PNG for WebP; that is
         // fine, the blob's real type is what we declare and upload.
-        if (blob && blob.type !== type && type !== "image/png" && blob.type !== "image/png") {
+        // But a null blob, or a downgrade to some other type, gets
+        // one retry as PNG instead of failing the upload.
+        if (type !== "image/png" && (!blob || (blob.type !== type && blob.type !== "image/png"))) {
           canvas.toBlob(resolve, "image/png");
         } else {
           resolve(blob);

@@ -50,13 +50,20 @@ export const isRobitsImageKey = (key: unknown): key is string =>
   typeof key === "string" &&
   /^robits\/[^/]+\/(avatar|pattern)-[0-9a-f-]{36}\.(png|jpg|webp)$/.test(key);
 
+/** Key format is valid AND belongs to this user. */
+export const isRobitsImageKeyForUser = (key: unknown, userId: string): key is string =>
+  isRobitsImageKey(key) && key.split("/")[1] === userId;
+
 export async function putRobitsImage(
   config: S3Config,
+  userId: string,
   key: string,
   body: Uint8Array,
   contentType: string
 ): Promise<void> {
-  if (!isRobitsImageKey(key)) throw new Error("Refusing to write outside robits/ prefix");
+  if (!isRobitsImageKeyForUser(key, userId)) {
+    throw new Error("Refusing to write outside the caller's robits/ folder");
+  }
   await clientFor(config).send(
     new PutObjectCommand({
       Bucket: config.bucket,

@@ -62,6 +62,15 @@ describe("validateImageUpload", () => {
       validateImageUpload({ declaredType: "image/png", size: MAX_IMAGE_BYTES, bytes: PNG }).ok
     ).toBe(true);
   });
+  it("honors a larger pre-crop source cap when given one", () => {
+    const sourceCap = 12 * 1024 * 1024;
+    expect(
+      validateImageUpload({ declaredType: "image/png", size: 10 * 1024 * 1024, bytes: PNG, maxBytes: sourceCap }).ok
+    ).toBe(true);
+    expect(
+      validateImageUpload({ declaredType: "image/png", size: sourceCap + 1, bytes: PNG, maxBytes: sourceCap }).ok
+    ).toBe(false);
+  });
 });
 
 describe("preset patterns", () => {
@@ -133,5 +142,17 @@ describe("device-local preset storage", () => {
     setLocalPresetPattern("Enirrisky", "grid");
     setLocalPresetPattern("Enirrisky", null);
     expect(getLocalPresetPattern("Enirrisky")).toBeNull();
+  });
+});
+
+describe("S3 key ownership", () => {
+  it("binds image keys to the owning user", async () => {
+    const { isRobitsImageKeyForUser } = await import(
+      "../../netlify/functions/utils/s3"
+    );
+    const key = "robits/user-a/avatar-123e4567-e89b-12d3-a456-426614174000.png";
+    expect(isRobitsImageKeyForUser(key, "user-a")).toBe(true);
+    expect(isRobitsImageKeyForUser(key, "user-b")).toBe(false);
+    expect(isRobitsImageKeyForUser("robits/user-a/evil.png", "user-a")).toBe(false);
   });
 });

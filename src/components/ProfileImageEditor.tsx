@@ -270,7 +270,14 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onload = () => {
+      const base64 = String(reader.result).split(",")[1];
+      if (!base64) {
+        reject(new Error("Could not read that image."));
+        return;
+      }
+      resolve(base64);
+    };
     reader.onerror = () => reject(new Error("Could not read that image."));
     reader.readAsDataURL(blob);
   });
