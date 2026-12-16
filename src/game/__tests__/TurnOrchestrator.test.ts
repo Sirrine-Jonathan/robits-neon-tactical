@@ -91,12 +91,13 @@ describe("TurnOrchestrator", () => {
     };
 
     const { finalState } = executeTurn(battle as any, moves, true, "INTERLEAVED");
-    const { finalState: sequentialState } = executeTurn(battle as any, moves, true);
+    const { finalState: defaultState } = executeTurn(battle as any, moves, true);
 
     expect(finalState.playerRobot.position).toEqual({ x: 3, y: 5 });
     expect(finalState.enemies[0].position).toEqual({ x: 4, y: 5 });
-    expect(sequentialState.playerRobot.position).toEqual({ x: 4, y: 5 });
-    expect(sequentialState.enemies[0].position).toEqual({ x: 5, y: 5 });
+    // Interleaved-only: default matches explicit INTERLEAVED.
+    expect(defaultState.playerRobot.position).toEqual({ x: 3, y: 5 });
+    expect(defaultState.enemies[0].position).toEqual({ x: 4, y: 5 });
   });
 
   it("uses interleaved sequencing for multiplayer turns", async () => {

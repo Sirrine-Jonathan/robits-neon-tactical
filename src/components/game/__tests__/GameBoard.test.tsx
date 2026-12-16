@@ -99,13 +99,13 @@ describe("GameBoard", () => {
     expect(onQuit).toHaveBeenCalledOnce();
   });
 
-  it("opens mobile hazard intel from the board toolbar", () => {
+  it("opens mobile intel from the board toolbar", () => {
     const setShowMobileIntel = vi.fn();
     render(
       <GameBoard {...defaultProps} setShowMobileIntel={setShowMobileIntel} />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Hazard Intel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Intel" }));
 
     expect(setShowMobileIntel).toHaveBeenCalledWith(true);
   });
