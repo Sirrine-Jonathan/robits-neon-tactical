@@ -235,7 +235,7 @@ export const MainMenuUI: React.FC<{
                         step="2"
                         value={gridSize}
                         onChange={(e) => setGridSize(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                 </label>
                 <label className="block space-y-2">
@@ -250,7 +250,7 @@ export const MainMenuUI: React.FC<{
                         max="50"
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                 </label>
             </div>
@@ -287,7 +287,7 @@ export const MainMenuUI: React.FC<{
                   enabledHazards: enabledHazards.join(","),
                   specialMoves: specialMoves.join(","),
                 });
-                if (arcadeStatus?.exists) params.set("forceNew", "true");
+                params.set("forceNew", "true"); // explicit start: chosen settings win over any saved arcade state
                 navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
