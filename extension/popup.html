@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Robits WebMCP</title>
+<style>body{font-family:system-ui,sans-serif;width:360px;padding:12px}select,textarea{width:100%}pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#111;color:#eee;padding:8px}</style>
+</head>
+<body>
+<h1 style="font-size:16px">Robits WebMCP tools</h1>
+<p id="status">Open a signed-in Robits tab, then list tools. Sign-in happens in the web app; this extension never handles passwords.</p>
+<button id="list" type="button">List tools</button>
+<label>Tool <select id="tool"></select></label>
+<label>Arguments (JSON) <textarea id="args" rows="5">{}</textarea></label>
+<button id="invoke" type="button">Invoke</button>
+<pre id="out" aria-live="polite"></pre>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
@@ -37,6 +38,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "submit-moves", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,

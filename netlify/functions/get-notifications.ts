@@ -2,6 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 
@@ -30,6 +31,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "get-notifications", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,

@@ -2,6 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, sql } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
@@ -34,6 +35,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "join-game", event.httpMethod || "GET");
     username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
   } catch (error) {
     return {

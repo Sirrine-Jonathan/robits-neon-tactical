@@ -2,6 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, count, or, and, lt, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { turnDeadlineAt } from "./utils/turnDeadline";
@@ -39,6 +40,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "list-games", event.httpMethod || "GET");
   } catch (error: any) {
     console.warn("Authentication failed: Invalid token.", {
       error: error.message,

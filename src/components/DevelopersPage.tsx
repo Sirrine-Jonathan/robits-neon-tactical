@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import WebMcpTester from "./WebMcpTester";
 import Nav from "./Nav";
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -55,21 +54,18 @@ robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
-        <p>
-          No <code>navigator.modelContext</code> invocation surface? Use the in-page
-          WebMCP tester below: it lists the registered tools, takes JSON arguments,
-          and invokes them through the same execute path with your existing session.
-          Sign-in/create-account are excluded there; never type a password into it.
-        </p>
-        <WebMcpTester />
       </Section>
 
       <Section title="AUTHENTICATED HTTP API">
         <p>
-          Base <code>https://robits.fun/api/&lt;endpoint&gt;</code>, JSON in/out. Every endpoint
-          requires your own account's Neon Auth JWT: <code>Authorization: Bearer &lt;jwt&gt;</code>.
-          Sign in through the web app or WebMCP to get a session; never send passwords to API
-          endpoints, never share tokens. On 401, sign in again and retry once.
+          Base <code>https://robits.fun/api/&lt;endpoint&gt;</code>, JSON in/out. Auth is{" "}
+          <code>Authorization: Bearer &lt;token&gt;</code> with either your Neon Auth JWT
+          from a signed-in session, or a personal API token (<code>robits_pat_...</code>)
+          for headless bots. Create tokens in Profile &gt; Settings &gt; API Tokens
+          (name, read/play/social scopes, optional expiry; shown once, stored hashed,
+          revocable). Same rate limits/errors. Tokens cannot change email, password, or
+          username, or manage tokens/webhooks. Full OAuth is a future option. Never send
+          passwords to API endpoints, never share tokens.
         </p>
         <Code>{`curl -H "Authorization: Bearer $ROBITS_JWT" https://robits.fun/api/list-games
 

@@ -2,6 +2,8 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, ilike, ne, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { validateUsername, nextUsernameChangeAt } from "./utils/username";
 import { apiRateLimit } from "./utils/rateLimit";
@@ -25,7 +27,9 @@ export const handler: Handler = async (event) => {
 
   let userId: string;
   try {
-    userId = (await verifyNeonToken(authHeader.split(" ")[1])).userId;
+    const decoded: any = await verifyNeonToken(authHeader.split(" ")[1]);
+    assertTokenScope(decoded, "change-username", event.httpMethod || "GET");
+    userId = decoded.userId;
   } catch {
     return json(401, { message: "Unauthorized. Invalid token." });
   }

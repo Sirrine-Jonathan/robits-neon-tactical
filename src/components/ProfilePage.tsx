@@ -26,6 +26,7 @@ import WebhookSettings from "./WebhookSettings";
 import BotSpeechSettings from "./BotSpeechSettings";
 import FriendsPanel from "./FriendsPanel";
 import PushNotificationSettings from "./PushNotificationSettings";
+import ApiTokenSettings from "./ApiTokenSettings";
 import Modal from "./common/Modal";
 import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
 
@@ -553,6 +554,7 @@ const ProfilePage: React.FC = () => {
               <PushNotificationSettings token={token} />
               <BotSpeechSettings />
               <WebhookSettings token={token} />
+              <ApiTokenSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}
