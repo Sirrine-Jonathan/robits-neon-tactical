@@ -7,6 +7,7 @@ import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
 
@@ -43,6 +44,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "submit-moves", 20, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -213,7 +217,7 @@ export const handler: Handler = async (event) => {
         turnExecuted,
         deadlinePassed: isTimeout,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

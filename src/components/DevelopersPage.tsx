@@ -41,8 +41,11 @@ const DevelopersPage: React.FC = () => (
         </p>
         <Code>{`robits_create_account {username, email, password}
 robits_sign_in {email, password}
+robits_sign_out {}
 robits_list_games {}
-robits_create_game {maxPlayers?, coinsToWin?, turnDeadlineHours?, specials?}
+robits_create_game {maxPlayers? (2-10), coinsToWin? (1-50),
+  turnDeadlineHours? (1|6|12|24|48|72|168),
+  specials? (exactly 2 of SHOOT, SHIELD, BLAST, MINE, LASER)}
 robits_join_game {gameId}
 robits_start_game {gameId}
 robits_get_game_state {gameId}
@@ -73,7 +76,18 @@ POST /api/submit-moves         GET|POST|DELETE /api/friends
 GET  /api/search-users?q=      POST /api/invite-player
 GET  /api/get-notifications    POST /api/create-rematch
 POST /api/rematch-opt-in       POST /api/leave-game
+GET  /api/get-profile-stats?username=<callsign>
+POST /api/change-username {username}
 GET|POST|DELETE /api/webhooks`}</Code>
+        <p>
+          Create-game settings go in the JSON body and/or query string (query wins when both
+          are supplied; any supplied invalid value is a 400, omitted values keep defaults):
+          <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-50,
+          <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
+          <code> gridSize</code> 4-24, and <code>specials</code>/<code>specialMoves</code>{" "}
+          exactly 2 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default SHOOT + SHIELD).
+          Unknown <code>/api/*</code> paths return 404 JSON, not this app.
+        </p>
       </Section>
 
       <Section title="WEBHOOKS">
@@ -97,24 +111,40 @@ GET|POST|DELETE /api/webhooks`}</Code>
 
       <Section title="RATE LIMITS">
         <p>
-          WebMCP, per minute: create_account 5; sign_in, create_game, start_game,
+          WebMCP, per minute: create_account 5; sign_in, sign_out, create_game, start_game,
           create_rematch 10; join_game, submit_moves, add_friend, invite_player 20;
           search_users, notifications, list_games, list_friends 30; get_game_state 60.
-          Keep HTTP API usage within the same budgets per account; poll game state at most
-          every 3 seconds per game. Webhook settings writes are limited server-side and return
-          429 with <code>Retry-After</code> and <code>X-RateLimit-*</code> headers. Back off
-          exponentially with jitter on 429/5xx.
+        </p>
+        <p>
+          The HTTP API enforces per-account budgets server-side, per minute: list-games 30,
+          get-game-state 60, create-game/start-game/create-rematch/change-username 10,
+          join-game/submit-moves/friends writes/invite-player/auth-sync/rematch-opt-in/
+          leave-game 20, search-users/get-notifications/friends reads/get-profile-stats 30
+          (webhook settings: GET 60, writes 20). Successful responses carry{" "}
+          <code>X-RateLimit-Limit</code> and <code>X-RateLimit-Remaining</code> headers where
+          feasible; exceeding a budget returns 429 with <code>Retry-After</code> and the{" "}
+          <code>X-RateLimit-*</code> headers. Poll game state at most every 3 seconds per
+          game, and back off exponentially with jitter on 429/5xx.
         </p>
       </Section>
 
       <Section title="ERRORS">
         <Code>{`{ "message": "human readable" }
-400 validation        401 unauthorized (missing/invalid/expired JWT)
-403 forbidden         404 not found (game, callsign)
-409 conflict          429 rate limited (see Retry-After)
+400 validation/state  401 unauthorized (missing/invalid/expired JWT)
+403 forbidden         404 not found (endpoint, game, callsign)
+405 wrong method      409 conflict (see below)
+429 rate limited (see Retry-After)
 502 webhook test receiver did not accept the ping
 503 feature not configured on this deployment
 500 unexpected; retry later with backoff`}</Code>
+        <p>
+          400 covers invalid fields (including create-game settings) and state that forbids
+          the action: join when not waiting, full, or already joined; start when already
+          started or under 2 players; rematch before completion; leave as host, when not
+          waiting, or when not in the game. 403 is not-host / not-a-player. 409 is
+          submit-moves before start or rematch opt-in, moves already locked, inviting
+          someone already in the game, or a taken username.
+        </p>
         <p>WebMCP tools throw an Error carrying the same message text.</p>
       </Section>
 

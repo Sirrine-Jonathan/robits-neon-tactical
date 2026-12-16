@@ -40,6 +40,70 @@ function requireSignedIn() {
   if (!getAuthToken()) throw new Error("Not signed in. Call robits_sign_in or robits_create_account first.");
 }
 
+export const SPECIAL_MOVES = ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] as const;
+export const BASE_MOVES = ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY"] as const;
+export const ALLOWED_TURN_DEADLINE_HOURS = [1, 6, 12, 24, 48, 72, 168] as const;
+
+function validateSpecials(specials: unknown): string[] | undefined {
+  if (specials === undefined) return undefined;
+  const list = Array.isArray(specials)
+    ? specials.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""))
+    : [];
+  if (
+    list.length !== 2 ||
+    new Set(list).size !== 2 ||
+    list.some((v) => !(SPECIAL_MOVES as readonly string[]).includes(v))
+  ) {
+    throw new Error(`specials must be exactly 2 distinct values from ${SPECIAL_MOVES.join(", ")}.`);
+  }
+  return list;
+}
+
+function validateCreateGameArgs(a: any) {
+  if (a?.maxPlayers !== undefined &&
+      (!Number.isInteger(a.maxPlayers) || a.maxPlayers < 2 || a.maxPlayers > 10)) {
+    throw new Error("maxPlayers must be an integer between 2 and 10.");
+  }
+  if (a?.coinsToWin !== undefined &&
+      (!Number.isInteger(a.coinsToWin) || a.coinsToWin < 1 || a.coinsToWin > 50)) {
+    throw new Error("coinsToWin must be an integer between 1 and 50.");
+  }
+  if (a?.turnDeadlineHours !== undefined &&
+      !(ALLOWED_TURN_DEADLINE_HOURS as readonly number[]).includes(a.turnDeadlineHours)) {
+    throw new Error(`turnDeadlineHours must be one of ${ALLOWED_TURN_DEADLINE_HOURS.join(", ")}.`);
+  }
+  return validateSpecials(a?.specials ?? a?.specialMoves);
+}
+
+function validateSubmitMovesArgs(a: any): string[] {
+  if (!Number.isInteger(a?.gameId) || a.gameId < 1) {
+    throw new Error("gameId must be a positive integer.");
+  }
+  if (!Number.isInteger(a?.turnNumber) || a.turnNumber < 1) {
+    throw new Error("turnNumber must be a positive integer.");
+  }
+  if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 7) {
+    throw new Error("moves must be an array of 1 to 7 command types, e.g. [\"MOVE_FORWARD\", \"STAY\"].");
+  }
+  const allowed = [...BASE_MOVES, ...SPECIAL_MOVES] as readonly string[];
+  const moves = a.moves.map((m: unknown) =>
+    typeof m === "string" ? m.trim().toUpperCase() : ""
+  );
+  const bad = moves.find((m: string) => !allowed.includes(m));
+  if (bad !== undefined) {
+    throw new Error(`moves entries must be command types (${allowed.join(", ")}); got ${JSON.stringify(bad || a.moves[moves.indexOf(bad)])}.`);
+  }
+  return moves;
+}
+
+function validateSearchQuery(a: any): string {
+  const query = typeof a?.query === "string" ? a.query.trim() : "";
+  if (query.length < 2) {
+    throw new Error("query must be a callsign prefix of at least 2 characters.");
+  }
+  return query;
+}
+
 export const WEBMCP_TOOLS = [
   {
     name: "robits_create_account",
@@ -57,7 +121,7 @@ export const WEBMCP_TOOLS = [
     name: "robits_sign_out",
     description: "Sign out of Robits.",
     inputSchema: { type: "object", properties: {} },
-    execute: async () => { await logoutUser(); return { signedOut: true }; },
+    execute: async () => { guard("robits_sign_out", 10); await logoutUser(); return { signedOut: true }; },
   },
   {
     name: "robits_list_games",
@@ -67,9 +131,9 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings mirror the create-game form (name, maxPlayers, gridSize, coinsToWin, turnDeadlineHours, specials: choose exactly 2 of SHOOT, LASER, SHIELD, BLAST, MINE when supported). Returns the new game; share its invite link from the waiting room.",
-    inputSchema: { type: "object", properties: { name: { type: "string" }, maxPlayers: { type: "integer", minimum: 2, maximum: 12 }, coinsToWin: { type: "integer", minimum: 1 }, turnDeadlineHours: { type: "number" }, specials: { type: "array", items: { type: "string" } } } },
-    execute: async (a: any) => { guard("robits_create_game", 10); requireSignedIn(); const q = new URLSearchParams(); if (a.maxPlayers) q.set("maxPlayers", String(a.maxPlayers)); if (a.turnDeadlineHours) q.set("turnDeadlineHours", String(a.turnDeadlineHours)); return post(`create-game?${q}`, { coinsToWin: a.coinsToWin, specials: a.specials }); },
+    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10), coinsToWin (1-50), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168), specials (choose exactly 2 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). The game name and grid size are not settable here. Returns the new game; share its invite link from the waiting room.",
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 2, maxItems: 2, uniqueItems: true } } },
+    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); return post("create-game", { maxPlayers: a?.maxPlayers, coinsToWin: a?.coinsToWin, turnDeadlineHours: a?.turnDeadlineHours, specialMoves: specials }); },
   },
   {
     name: "robits_join_game",
@@ -92,8 +156,8 @@ export const WEBMCP_TOOLS = [
   {
     name: "robits_submit_moves",
     description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
-    inputSchema: { type: "object", properties: { gameId: { type: "integer" }, turnNumber: { type: "integer" }, moves: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12 } }, required: ["gameId", "turnNumber", "moves"] },
-    execute: async (a: any) => { guard("robits_submit_moves", 20); requireSignedIn(); return post("submit-moves", { gameId: a.gameId, turnNumber: a.turnNumber, moves: a.moves.map((type: string, i: number) => ({ id: `mcp-${i}`, type })) }); },
+    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { type: "string", enum: ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 1, maxItems: 7 } }, required: ["gameId", "turnNumber", "moves"] },
+    execute: async (a: any) => { const moves = validateSubmitMovesArgs(a ?? {}); guard("robits_submit_moves", 20); requireSignedIn(); return post("submit-moves", { gameId: a.gameId, turnNumber: a.turnNumber, moves: moves.map((type: string, i: number) => ({ id: `mcp-${i}`, type })) }); },
   },
   {
     name: "robits_add_friend",
@@ -110,8 +174,8 @@ export const WEBMCP_TOOLS = [
   {
     name: "robits_search_users",
     description: "Search operators by callsign prefix.",
-    inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
-    execute: async (a: any) => { guard("robits_search_users", 30); requireSignedIn(); return call(`search-users?q=${encodeURIComponent(a.query)}`); },
+    inputSchema: { type: "object", properties: { query: { type: "string", minLength: 2 } }, required: ["query"] },
+    execute: async (a: any) => { const query = validateSearchQuery(a ?? {}); guard("robits_search_users", 30); requireSignedIn(); return call(`search-users?q=${encodeURIComponent(query)}`); },
   },
   {
     name: "robits_invite_player",

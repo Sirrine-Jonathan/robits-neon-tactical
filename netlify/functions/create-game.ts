@@ -7,8 +7,8 @@ import {
     getFacingTowardCenter,
 } from "../../src/game/boardGenerator";
 import { GAME_DEFAULTS } from "../../src/game/defaults";
-import { normalizeSpecialMoves } from "../../src/game/specials";
-import { ALLOWED_TURN_DEADLINE_HOURS } from "./utils/turnDeadline";
+import { parseCreateGameSettings } from "./utils/createGameSettings";
+import { apiRateLimit } from "./utils/rateLimit";
 import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { generatePublicId } from "./utils/publicId";
@@ -54,6 +54,9 @@ export const handler: Handler = async (event) => {
     };
   }
 
+  const rl = apiRateLimit(event, "create-game", 10, userId);
+  if (rl.response) return rl.response;
+
   try {
     const db = getDbClient();
     // Username may have changed since the JWT was issued; the users
@@ -65,28 +68,35 @@ export const handler: Handler = async (event) => {
     } catch { /* fall back to JWT claim */ }
 
     const isTest = event.queryStringParameters?.test === "true";
-    let gridSize: number = GAME_DEFAULTS.gridSize;
-    const parsedGrid = parseInt(event.queryStringParameters?.gridSize || "");
-    if (Number.isFinite(parsedGrid) && parsedGrid >= 4 && parsedGrid <= 24) gridSize = parsedGrid;
+
+    // Settings from query string or JSON body; any supplied value
+    // must be valid (400 otherwise), omitted values keep defaults.
+    let body: unknown = {};
+    if (event.body) {
+        try {
+            body = JSON.parse(event.body);
+        } catch {
+            return {
+              statusCode: 400,
+              body: JSON.stringify({ message: "Request body must be valid JSON." }),
+              headers: { "Content-Type": "application/json", ...rl.headers },
+            };
+        }
+    }
+    const parsed = parseCreateGameSettings(event.queryStringParameters, body);
+    if (!parsed.ok) {
+        return {
+          statusCode: 400,
+          body: JSON.stringify({ message: parsed.message }),
+          headers: { "Content-Type": "application/json", ...rl.headers },
+        };
+    }
+    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves } = parsed.settings;
 
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
     // 2. Generate Board
     const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-    
-    // Check for coinsToWin in body or query params
-    let coinsToWin: number = GAME_DEFAULTS.coinsToWin;
-    try {
-        const body = JSON.parse(event.body || "{}");
-        const parsed = parseInt(body.coinsToWin);
-        if (Number.isFinite(parsed) && parsed > 0) coinsToWin = parsed;
-    } catch(e) {}
-    const parsedCoins = parseInt(event.queryStringParameters?.coinsToWin || "");
-    if (Number.isFinite(parsedCoins) && parsedCoins > 0) coinsToWin = parsedCoins;
-
-    let maxPlayers: number = GAME_DEFAULTS.maxPlayers;
-    const parsedMax = parseInt(event.queryStringParameters?.maxPlayers || "");
-    if (Number.isFinite(parsedMax) && parsedMax >= 2 && parsedMax <= 10) maxPlayers = parsedMax;
 
     const boardSettings = {
         gridSize,
@@ -98,10 +108,8 @@ export const handler: Handler = async (event) => {
         maxPlayers,
         enabledHazards,
         turnSequencing: "INTERLEAVED",
-        turnDeadlineHours: ALLOWED_TURN_DEADLINE_HOURS.includes(parseInt(event.queryStringParameters?.turnDeadlineHours || ""))
-            ? parseInt(event.queryStringParameters!.turnDeadlineHours!)
-            : GAME_DEFAULTS.turnDeadlineHours,
-        specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves)
+        turnDeadlineHours,
+        specialMoves
     };
 
     // 3. Create Game Record
@@ -161,7 +169,7 @@ export const handler: Handler = async (event) => {
         message: "Game created successfully.",
         gameId: gameId,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

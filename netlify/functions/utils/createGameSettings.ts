@@ -1,0 +1,136 @@
+import { GAME_DEFAULTS } from "../../../src/game/defaults";
+import { SPECIAL_MOVE_OPTIONS } from "../../../src/game/specials";
+import type { SpecialMove } from "../../../src/types";
+import { ALLOWED_TURN_DEADLINE_HOURS } from "./turnDeadline";
+
+/**
+ * Create-game settings validation for the documented API.
+ * Every supplied value (query string or JSON body; query wins when both
+ * are supplied) must be valid, otherwise the caller returns 400.
+ * Omitted values keep GAME_DEFAULTS. Nothing silently defaults.
+ */
+export interface CreateGameSettings {
+  gridSize: number;
+  coinsToWin: number;
+  maxPlayers: number;
+  turnDeadlineHours: number;
+  specialMoves: SpecialMove[];
+}
+
+type Result =
+  | { ok: true; settings: CreateGameSettings }
+  | { ok: false; message: string };
+
+const VALID_SPECIALS = SPECIAL_MOVE_OPTIONS.map((o) => o.id as string);
+
+function parseIntValue(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? value : null;
+  }
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
+    return parseInt(value.trim(), 10);
+  }
+  return null;
+}
+
+/** Validate one integer field from query and/or body. */
+function intField(
+  name: string,
+  query: Record<string, string | undefined>,
+  body: Record<string, unknown>,
+  fallback: number,
+  valid: (n: number) => boolean,
+  requirement: string
+): { value: number } | { message: string } {
+  let value = fallback;
+  // Body first, query overrides; both are validated when supplied.
+  for (const supplied of [body[name], query[name]]) {
+    if (supplied === undefined) continue;
+    const parsed = parseIntValue(supplied);
+    if (parsed === null || !valid(parsed)) {
+      return { message: `${name} must be ${requirement}.` };
+    }
+    value = parsed;
+  }
+  return { value };
+}
+
+function parseSpecials(value: unknown): SpecialMove[] | null {
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : null;
+  if (!list) return null;
+  const picked = list.map((v) =>
+    typeof v === "string" ? v.trim().toUpperCase() : ""
+  );
+  if (
+    picked.length !== 2 ||
+    new Set(picked).size !== 2 ||
+    picked.some((v) => !VALID_SPECIALS.includes(v))
+  ) {
+    return null;
+  }
+  return picked as SpecialMove[];
+}
+
+export function parseCreateGameSettings(
+  query: Record<string, string | undefined> | null | undefined,
+  body: unknown
+): Result {
+  const q = query || {};
+  const b: Record<string, unknown> =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : {};
+  if (body !== undefined && body !== null && (typeof body !== "object" || Array.isArray(body))) {
+    return { ok: false, message: "Request body must be a JSON object." };
+  }
+
+  const gridSize = intField("gridSize", q, b, GAME_DEFAULTS.gridSize,
+    (n) => n >= 4 && n <= 24, "an integer between 4 and 24");
+  if ("message" in gridSize) return { ok: false, message: gridSize.message };
+
+  const coinsToWin = intField("coinsToWin", q, b, GAME_DEFAULTS.coinsToWin,
+    (n) => n >= 1 && n <= 50, "an integer between 1 and 50");
+  if ("message" in coinsToWin) return { ok: false, message: coinsToWin.message };
+
+  const maxPlayers = intField("maxPlayers", q, b, GAME_DEFAULTS.maxPlayers,
+    (n) => n >= 2 && n <= 10, "an integer between 2 and 10");
+  if ("message" in maxPlayers) return { ok: false, message: maxPlayers.message };
+
+  const turnDeadlineHours = intField(
+    "turnDeadlineHours", q, b, GAME_DEFAULTS.turnDeadlineHours,
+    (n) => ALLOWED_TURN_DEADLINE_HOURS.includes(n),
+    `one of ${ALLOWED_TURN_DEADLINE_HOURS.join(", ")}`
+  );
+  if ("message" in turnDeadlineHours) {
+    return { ok: false, message: turnDeadlineHours.message };
+  }
+
+  // specials / specialMoves, body first then query; both validated.
+  let specialMoves: SpecialMove[] = [...GAME_DEFAULTS.specialMoves] as SpecialMove[];
+  for (const supplied of [b.specials, b.specialMoves, q.specials, q.specialMoves]) {
+    if (supplied === undefined) continue;
+    const parsed = parseSpecials(supplied);
+    if (!parsed) {
+      return {
+        ok: false,
+        message: `specials must be exactly 2 distinct values from ${VALID_SPECIALS.join(", ")}.`,
+      };
+    }
+    specialMoves = parsed;
+  }
+
+  return {
+    ok: true,
+    settings: {
+      gridSize: gridSize.value,
+      coinsToWin: coinsToWin.value,
+      maxPlayers: maxPlayers.value,
+      turnDeadlineHours: turnDeadlineHours.value,
+      specialMoves,
+    },
+  };
+}

@@ -4,11 +4,12 @@ import { eq, ilike, ne, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { validateUsername, nextUsernameChangeAt } from "./utils/username";
+import { apiRateLimit } from "./utils/rateLimit";
 
-const json = (statusCode: number, body: any) => ({
+const json = (statusCode: number, body: any, extraHeaders: Record<string, string> = {}) => ({
   statusCode,
   body: JSON.stringify(body),
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", ...extraHeaders },
 });
 
 /**
@@ -28,6 +29,9 @@ export const handler: Handler = async (event) => {
   } catch {
     return json(401, { message: "Unauthorized. Invalid token." });
   }
+
+  const rl = apiRateLimit(event, "change-username", 10, userId);
+  if (rl.response) return rl.response;
 
   let requested: unknown;
   try {
@@ -91,7 +95,7 @@ export const handler: Handler = async (event) => {
       message: "Username updated.",
       username,
       nextChangeAt: new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-    });
+    }, rl.headers);
   } catch (error: any) {
     // Unique-index race: someone grabbed the name between check and update.
     if (error?.code === "23505") return json(409, { message: "That username is already taken." });

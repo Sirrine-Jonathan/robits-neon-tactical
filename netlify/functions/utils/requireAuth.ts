@@ -12,8 +12,8 @@ export async function requireAuth(event: any): Promise<string | null> {
   }
 }
 
-export const json = (statusCode: number, body: any) => ({
+export const json = (statusCode: number, body: any, extraHeaders: Record<string, string> = {}) => ({
   statusCode,
   body: JSON.stringify(body),
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", ...extraHeaders },
 });

@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and, ilike, desc, inArray, ne } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
+import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns } from "./utils/profileImagesDb";
 import { dispatchWebhook } from "./utils/webhookDispatch";
@@ -17,6 +18,8 @@ import { sendPushToUsers } from "./utils/push";
 export const handler: Handler = async (event) => {
   const userId = await requireAuth(event);
   if (!userId) return json(401, { message: "Unauthorized." });
+  const rl = apiRateLimit(event, event.httpMethod === "GET" ? "friends-read" : "friends-write", event.httpMethod === "GET" ? 30 : 20, userId);
+  if (rl.response) return rl.response;
   const db = getDbClient();
   try {
     if (event.httpMethod === "POST") {
@@ -106,7 +109,7 @@ export const handler: Handler = async (event) => {
     return json(200, {
       friends: await Promise.all(friendUsers.map(withImages)),
       recentOpponents: await Promise.all(opponentUsers.map(withImages)),
-    });
+    }, rl.headers);
   } catch (error: any) {
     console.error("Friends error:", error);
     return json(500, { message: "Internal Server Error" });
