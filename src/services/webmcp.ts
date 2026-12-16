@@ -132,7 +132,7 @@ export const WEBMCP_TOOLS = [
   {
     name: "robits_create_game",
     description: "Create a multiplayer game. Optional settings: maxPlayers (2-10), coinsToWin (1-50), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). The game name and grid size are not settable here. Returns the new game; share its invite link from the waiting room.",
-    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true } } },
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 2, maxItems: 2, uniqueItems: true } } },
     execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); return post("create-game", { maxPlayers: a?.maxPlayers, coinsToWin: a?.coinsToWin, turnDeadlineHours: a?.turnDeadlineHours, specialMoves: specials }); },
   },
   {
@@ -200,9 +200,28 @@ export const WEBMCP_TOOLS = [
 let registered = false;
 export function registerWebMCP(): void {
   if (registered || typeof navigator === "undefined") return;
+  registered = true;
+  // Page bridge for the Robits Chrome extension (extension/ in repo):
+  // same tools, same execute path, existing session. No passwords
+  // are handled by the extension; sign in through the web app.
+  try {
+    (window as any).__robitsWebMCP = {
+      version: 1,
+      tools: WEBMCP_TOOLS.map((t) => ({
+        name: t.name, description: t.description, inputSchema: t.inputSchema,
+      })),
+      invoke: async (name: string, args: unknown) => {
+        const tool = WEBMCP_TOOLS.find((t) => t.name === name);
+        if (!tool) throw new Error(`Unknown tool: ${name}`);
+        if (name === "robits_create_account" || name === "robits_sign_in") {
+          throw new Error("Sign in through the Robits web app; the extension never handles passwords.");
+        }
+        return tool.execute(args ?? {});
+      },
+    };
+  } catch { /* bridge is best-effort */ }
   const mc: any = (navigator as any).modelContext;
   if (!mc) return;
-  registered = true;
   try {
     if (typeof mc.provideContext === "function") mc.provideContext({ tools: WEBMCP_TOOLS });
     else if (typeof mc.registerTool === "function") WEBMCP_TOOLS.forEach((t) => mc.registerTool(t));

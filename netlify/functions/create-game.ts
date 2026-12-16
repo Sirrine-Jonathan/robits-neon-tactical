@@ -13,6 +13,7 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { generatePublicId } from "./utils/publicId";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 
 export const handler: Handler = async (event) => {
@@ -42,6 +43,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "create-game", event.httpMethod || "GET");
     // Neon token might not have username, or it might be in 'name'. 
     // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
     username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;

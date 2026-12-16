@@ -4,6 +4,7 @@ import { eq, and, like, inArray } from "drizzle-orm";
 import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
@@ -43,6 +44,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "get-game-state", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,

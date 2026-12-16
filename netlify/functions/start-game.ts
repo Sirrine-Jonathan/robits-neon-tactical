@@ -3,6 +3,7 @@ import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
@@ -32,6 +33,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "start-game", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
