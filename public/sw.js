@@ -1,5 +1,5 @@
 // public/sw.js
-const CACHE_NAME = 'robits-cache-v2';
+const CACHE_NAME = 'robits-cache-v3';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -8,8 +8,6 @@ const urlsToCache = [
   '/manifest.json',
   '/icons/robits_icon_192.png',
   '/icons/robits_icon_512.png',
-  '/assets/index-DytH6zW9.js',
-  '/assets/manifest-daMk0jTI.json',
   '/apple-splash-dark-1125-2436.jpg',
   '/apple-splash-dark-1136-640.jpg',
   '/apple-splash-dark-1170-2532.jpg',
@@ -82,19 +80,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Check if the request is for an API call to netlify functions
-  if (event.request.url.startsWith(self.location.origin + '/.netlify/functions/')) {
-    event.respondWith(
-      caches.open('api-cache').then((cache) => {
-        return cache.match(event.request).then((cachedResponse) => {
-          const fetchPromise = fetch(event.request).then((networkResponse) => {
-            cache.put(event.request, networkResponse.clone());
-            return networkResponse;
-          });
-          return cachedResponse || fetchPromise;
-        });
-      })
-    );
+  // Authenticated API calls are network-only: never cache them.
+  // Caching keyed by URL ignores the Authorization header, so polls
+  // lagged a cycle and a second account on a shared browser could be
+  // served the first account's lobby/notifications/game state.
+  if (event.request.url.startsWith(self.location.origin + '/.netlify/functions/') ||
+      new URL(event.request.url).pathname.startsWith('/api/')) {
+    event.respondWith(fetch(event.request));
     return;
   }
 
@@ -119,7 +111,7 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
-  const cacheWhitelist = [CACHE_NAME, 'api-cache'];
+  const cacheWhitelist = [CACHE_NAME]; // api-cache purged on activate
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -138,12 +130,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { /* plain text */ }
-  const title = data.title || 'Robits';
+  const rawTitle = data.title || 'Robits';
+  const title = /robits/i.test(rawTitle) ? rawTitle : `Robits: ${rawTitle}`;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/icons/robits_icon_192.png',
-      badge: '/favicon-196.png',
+      icon: '/icons/robits_icon_512.png',
+      badge: '/icons/robits_favicon.png',
       tag: data.tag || undefined,
       data: { url: data.url || '/' },
     })

@@ -195,13 +195,21 @@ export const handler: Handler = async (event) => {
     // Profile images for robot backgrounds (preset pattern, else
     // avatar, else solid on the client). One lookup for all human players.
     const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
-    const imageCols = await fetchProfileImageColumns(db, humanIds);
+    // Cosmetic enrichment must fail soft: a profile/pattern lookup error
+    // degrades to solid robots, never 500s the whole game state.
     const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
-    await Promise.all(humanIds.map(async (id) => {
-        imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
-    }));
-    const robotShapesByUser = await fetchRobotShapes(db, humanIds);
-    const patternStylesByUser = await fetchPatternStyles(db, humanIds);
+    let robotShapesByUser = new Map<string, string | null>();
+    let patternStylesByUser = new Map<string, any>();
+    try {
+        const imageCols = await fetchProfileImageColumns(db, humanIds);
+        await Promise.all(humanIds.map(async (id) => {
+            imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
+        }));
+        robotShapesByUser = await fetchRobotShapes(db, humanIds);
+        patternStylesByUser = await fetchPatternStyles(db, humanIds);
+    } catch (e) {
+        console.error('get-game-state profile enrichment failed, continuing without it', e);
+    }
 
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
