@@ -14,8 +14,7 @@ import {
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
-import ProfileLink from "./ProfileLink";
-import RobotPiece from "../profile/RobotPiece";
+import PlayerCard from "./PlayerCard";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -42,16 +41,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
-
-  // Pattern/avatar swatch replaces the initial when the player has
-  // chosen one; decorative because the name is right next to it.
-  const robotMark = (robot: (typeof battle.playerRobot)) => (
-    <RobotPiece
-      source={robot}
-      color={getColorHex(robot.color)}
-      className="h-4 w-4 md:h-5 md:w-5 self-center"
-    />
-  );
 
   const getActiveStyles = (robotId: string, color: string) => {
     if (robotId !== activePlayerId) return {};
@@ -200,7 +189,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -220,16 +209,24 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         </div>
       )}
-      <div className="flex items-center justify-center gap-1 text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100 min-w-0">
-        {robotMark(robot)}
-        <span className="truncate min-w-0">
-          {linkProfiles ? <ProfileLink username={robot.name} /> : robot.name}
+      <PlayerCard
+        username={robot.name}
+        robotShape={robot.robotShape}
+        patternPreset={robot.patternPreset}
+        patternScale={robot.patternScale}
+        patternBg={robot.patternBg}
+        patternFg={robot.patternFg}
+        color={robot.color}
+        avatarSizeClass="h-5 w-5 md:h-6 md:w-6"
+        linkProfile={linkProfiles}
+        nameClassName="text-[10px] md:text-[12px] tracking-tighter uppercase leading-none text-slate-100"
+      >
+        <span className="flex items-center justify-between gap-1 text-xs md:text-base font-bold leading-none">
+          <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
+          {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
         </span>
-      </div>
-      <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-        <Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}
-      </div>
-      {renderMoves(robot.id)}
+        {renderMoves(robot.id)}
+      </PlayerCard>
     </div>
   );
 

@@ -4,10 +4,10 @@ import { getBotProfile } from "../game/bots";
 import { getColorHex } from "../game/utils";
 
 /**
- * List avatar, vertically centered left of a name: the uploaded
- * profile image in a circle when present, otherwise the robot
- * itself (chosen shape/colors/pattern/scale, no circle, no
- * initial). Decorative by default because the name is adjacent.
+ * Avatar is always the player's robot (chosen shape/colors/
+ * pattern/scale, no circle, no initial). Uploaded profile
+ * images show only on the profile page, never as an avatar.
+ * Decorative by default because the name is adjacent.
  */
 const UserAvatar: React.FC<{
   username: string;
@@ -21,15 +21,7 @@ const UserAvatar: React.FC<{
   sizeClass?: string;
   alt?: string;
 }> = ({ username, avatarUrl, robotShape, patternPreset, patternScale, patternBg, patternFg, color, sizeClass = "h-8 w-8", alt = "" }) => {
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={alt}
-        className={`${sizeClass} shrink-0 self-center rounded-full border border-slate-700 object-cover`}
-      />
-    );
-  }
+  void avatarUrl; void alt; // uploaded image: profile page only
   const bot = getBotProfile(username);
   return (
     <RobotPiece

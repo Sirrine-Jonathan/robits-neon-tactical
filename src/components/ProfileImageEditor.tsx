@@ -11,6 +11,7 @@ import {
 import { getLocalPatternStyle, setLocalPatternStyle, setLocalPresetPattern, setLocalRobotShape } from "../profile/presetStorage";
 import { SHIP_SHAPES, getShipShape } from "../profile/shapes";
 import RobotPiece from "../profile/RobotPiece";
+import PlayerCard from "./PlayerCard";
 
 export interface ProfileImages {
   avatarUrl: string | null;
@@ -32,7 +33,7 @@ type Kind = "avatar" | "pattern"; // "pattern" = preset/style saves, no uploads
 
 /**
  * Own-profile editor: preset pattern picker with scale/colors and
- * ship shape. Upload-your-own-pattern was removed Dec 16. Files are validated (MIME type and
+ * robot shape. Upload-your-own-pattern was removed Dec 16. Files are validated (MIME type and
  * magic bytes), center-cropped square, and resized in the browser;
  * the server re-validates and stores them in S3.
  */
@@ -129,35 +130,46 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     patternScale,
     patternBg,
     patternFg,
-    avatarUrl: previews.avatar ?? images.avatarUrl,
     robotShape: images.robotShape,
   };
   const previewBackground = resolveRobotBackground(previewSource);
   const previewLabel =
     previewBackground.kind === "preset"
       ? `${getPresetPattern(previewBackground.presetId)?.label ?? previewBackground.label} preset pattern`
-      : previewBackground.kind === "avatar-image"
-        ? "your profile image"
-        : "solid color, no pattern";
+      : "solid color, no pattern";
+  // Sticky live preview: player card (robot avatar + name, as in
+  // lists/score bar) beside the board-size robot, updating live
+  // with pattern, scale, colors, and robot shape.
   const robotPreview = (
     <figure
       role="img"
-      aria-label={`Preview of your ${getShipShape(images.robotShape).label} robot piece using ${previewLabel}, shown at board size and score bar size`}
-      className="flex items-end gap-4 rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+      aria-label={`Preview of your ${getShipShape(images.robotShape).label} robot using ${previewLabel}, shown as a player card and at board size`}
+      className="sticky top-2 z-20 flex items-start gap-4 rounded-lg border border-slate-700 bg-slate-950/95 p-3 shadow-lg"
     >
+      <div aria-hidden="true" className="min-w-0 flex-1">
+        <PlayerCard
+          username={username}
+          robotShape={images.robotShape}
+          patternPreset={images.patternPreset}
+          patternScale={patternScale}
+          patternBg={patternBg}
+          patternFg={patternFg}
+          avatarSizeClass="h-10 w-10"
+          linkProfile={false}
+        >
+          <span className="flex items-center justify-between gap-2 text-xs text-slate-400">
+            <span>{previewLabel}</span>
+            <span className="font-bold text-slate-300">0/10</span>
+          </span>
+        </PlayerCard>
+        <span className="mt-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400">Player card</span>
+      </div>
       <div aria-hidden="true" className="flex flex-col items-center gap-1">
         <div className="flex h-24 w-24 items-center justify-center rounded bg-slate-800/80">
           <RobotPiece testId="robot-piece-preview" source={previewSource} className="h-4/5 w-4/5" />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">On the board</span>
       </div>
-      <div aria-hidden="true" className="flex flex-col items-center gap-1 pb-5">
-        <RobotPiece testId="robot-avatar-preview" source={previewSource} className="h-6 w-6" />
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Score bar</span>
-      </div>
-      <figcaption aria-hidden="true" className="pb-5 text-xs text-slate-400">
-        Your {getShipShape(images.robotShape).label} robot with {previewLabel}.
-      </figcaption>
     </figure>
   );
 
@@ -191,7 +203,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     setError(null);
     setLocalRobotShape(username, shapeId);
     onChange({ ...images, robotShape: shapeId });
-    setStatus(`${label} ship shape selected. Saved on this device.`);
+    setStatus(`${label} robot shape selected. Saved on this device.`);
     try {
       const next = await post({ kind: "shape", shapeId }, "pattern");
       // Shape save must never clear the pattern selection: the
@@ -262,12 +274,12 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
 
       <fieldset>
         <legend className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-          Ship shape
+          Robot shape
         </legend>
         <p className="mt-1 text-xs text-slate-400">
-          Your robot piece shape in games. Patterns below preview on this shape.
+          Your robot shape in games. Patterns below preview on this shape.
         </p>
-        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Ship shape">
+        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Robot shape">
           {SHIP_SHAPES.map((shape) => (
             <label
               key={shape.id}
@@ -344,7 +356,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
               type="range"
               min={-50}
               max={50}
-              step={1}
+              step={0.5}
               value={patternScale}
               aria-valuetext={patternScale === 0 ? "Default scale" : patternScale > 0 ? `Zoomed in ${patternScale}` : `Zoomed out ${-patternScale}`}
               onChange={(e) => updateStyle({ patternScale: Number(e.target.value) })}

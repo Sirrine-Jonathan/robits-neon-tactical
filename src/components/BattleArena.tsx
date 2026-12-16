@@ -34,6 +34,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
+import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
@@ -166,7 +167,7 @@ const BattleArena: React.FC<{
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
-        // Arcade bots vary ship shape but stay Solid (no pattern).
+        // Arcade bots vary robot shape but stay Solid (no pattern).
         enemies: battle.enemies.map((enemy) => {
           const bot = enemy.id.startsWith("bot-") ? getBotProfile(enemy.name) : null;
           return bot
@@ -734,9 +735,13 @@ const BattleArena: React.FC<{
               {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
                 const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
                 return (
-                  <li key={robot.id} className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-100">{robot.name}</span>
-                    <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins{isMultiplayer ? (lock ? " · Locked in" : " · Programming") : ""}</span>
+                  <li key={robot.id}>
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" nameClassName="text-slate-100">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+                      </span>
+                    </PlayerCard>
                   </li>
                 );
               })}

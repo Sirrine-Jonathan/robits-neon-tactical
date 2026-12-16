@@ -115,15 +115,15 @@ export type RobotBackground =
   | { kind: "solid" };
 
 /**
- * Fallback chain for a robot's background: chosen preset pattern,
- * then the profile image, then solid background color.
+ * Robot background: chosen preset pattern, else solid background
+ * color. Uploaded profile images never render on robots/avatars;
+ * they show only on the profile page.
  */
 export function resolveRobotBackground(
   source: RobotBackgroundSource | null | undefined
 ): RobotBackground {
   const preset = getPresetPattern(source?.patternPreset);
   if (preset) return { kind: "preset", presetId: preset.id, label: preset.label };
-  if (source?.avatarUrl) return { kind: "avatar-image", url: source.avatarUrl };
   return { kind: "solid" };
 }
 
