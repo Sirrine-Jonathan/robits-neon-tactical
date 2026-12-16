@@ -106,4 +106,47 @@ describe("getBotStartPositions", () => {
       random.mockRestore();
     }
   });
+
+  it("places conveyors in chains of 3 or 4 chained belts", () => {
+    const deltas = [
+      { dx: 0, dy: -1 },
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: -1, dy: 0 },
+    ];
+    let chained = 0;
+    let total = 0;
+    let longest = 0;
+    for (let board = 0; board < 25; board++) {
+      const conveyors = generateBoardElements(false, 12).hazards.filter(
+        ({ type }) => type === "CONVEYOR"
+      );
+      total += conveyors.length;
+      const byPos = new Map(conveyors.map((c) => [`${c.pos.x},${c.pos.y}`, c]));
+      for (const conveyor of conveyors) {
+        // Follow the belt forward while the next tile is a conveyor
+        // pointing the same way.
+        let length = 1;
+        let pos = conveyor.pos;
+        for (;;) {
+          const delta = deltas[conveyor.dir!];
+          const next = byPos.get(`${pos.x + delta.dx},${pos.y + delta.dy}`);
+          if (!next || next.dir !== conveyor.dir) break;
+          length++;
+          pos = next.pos;
+        }
+        longest = Math.max(longest, length);
+        // In a chain if it points into a same-direction belt or is
+        // pointed into by one.
+        const delta = deltas[conveyor.dir!];
+        const prev = byPos.get(`${conveyor.pos.x - delta.dx},${conveyor.pos.y - delta.dy}`);
+        if (length > 1 || (prev && prev.dir === conveyor.dir)) chained++;
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+    expect(longest).toBeGreaterThanOrEqual(3);
+    // Nearly every belt belongs to a chain (board validation may
+    // rarely clear a tile).
+    expect(chained / total).toBeGreaterThan(0.8);
+  });
 });

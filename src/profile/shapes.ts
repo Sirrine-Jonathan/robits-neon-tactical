@@ -11,10 +11,14 @@ export interface ShipShape {
 
 export const SHIP_SHAPES: ShipShape[] = [
   {
+    // Stored id stays "arrow" so existing selections keep working;
+    // the shape is the original pre-shapes robot (rounded front,
+    // Dart-like flared tail) with a flat back, now called Bullet.
     id: "arrow",
-    label: "Arrow",
-    clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)",
-    borderRadius: "40% 40% 8% 8%",
+    label: "Bullet",
+    clipPath:
+      "polygon(50% 0%, 63% 7%, 74% 22%, 82% 44%, 100% 100%, 0% 100%, 18% 44%, 26% 22%, 37% 7%)",
+    borderRadius: "50% 50% 8% 8%",
   },
   {
     id: "dart",
@@ -33,8 +37,11 @@ export const SHIP_SHAPES: ShipShape[] = [
 const byId = new Map(SHIP_SHAPES.map((s) => [s.id, s]));
 export const DEFAULT_SHIP_SHAPE = SHIP_SHAPES[0];
 
+// "bullet" is the current name for the shape stored as "arrow".
+const aliases: Record<string, string> = { bullet: "arrow" };
+
 export const isShipShapeId = (id: unknown): id is string =>
-  typeof id === "string" && byId.has(id);
+  typeof id === "string" && (byId.has(id) || id in aliases);
 
 export const getShipShape = (id: string | null | undefined): ShipShape =>
-  (id && byId.get(id)) || DEFAULT_SHIP_SHAPE;
+  (id && byId.get(aliases[id] ?? id)) || DEFAULT_SHIP_SHAPE;

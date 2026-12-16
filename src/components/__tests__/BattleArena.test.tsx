@@ -73,7 +73,7 @@ const mockBattle = {
 };
 
 describe("BattleArena exit match options", () => {
-  it("offers Save & Exit in arcade mode", () => {
+  it("exits directly with no confirmation in arcade mode", () => {
     const onQuit = vi.fn();
     render(
       <BattleArena
@@ -86,11 +86,9 @@ describe("BattleArena exit match options", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /EXIT TO MENU/i }));
 
-    expect(screen.getByRole("button", { name: "Save & Exit" })).toBeTruthy();
-    expect(onQuit).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Save & Exit" }));
     expect(onQuit).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /Save & Exit/i })).toBeNull();
+    expect(screen.queryByText("Exit Match?")).toBeNull();
   });
 
   it("exits directly without a Save & Exit option in multiplayer", () => {

@@ -168,8 +168,13 @@ describe("ship shapes", () => {
       expect(shape.clipPath).toContain("50% 0%");
       expect(isShipShapeId(shape.id)).toBe(true);
     }
-    // Arrow has a flat back; Bulwark's back is notched so facing reads.
-    expect(getShipShape("arrow").clipPath).toBe("polygon(50% 0%, 100% 100%, 0% 100%)");
+    // Bullet (stored as "arrow" for backward compatibility) has a
+    // rounded front, flared tail, and flat back; Bulwark's back is
+    // notched so facing reads.
+    expect(getShipShape("arrow").label).toBe("Bullet");
+    expect(getShipShape("bullet").id).toBe("arrow");
+    expect(getShipShape("arrow").clipPath).toContain("100% 100%, 0% 100%");
+    expect(getShipShape("arrow").clipPath).not.toContain("50% 84%");
     expect(getShipShape("bulwark").clipPath).toContain("50% 84%");
     expect(getShipShape("bogus").id).toBe(SHIP_SHAPES[0].id);
     expect(getShipShape(null).id).toBe(SHIP_SHAPES[0].id);

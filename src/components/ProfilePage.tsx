@@ -427,10 +427,6 @@ const ProfilePage: React.FC = () => {
                           <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
                             COMPLETED
                           </div>
-                          <a href={`/game/${(game as any).publicId || game.gameId}`}
-                            className="text-[10px] font-black text-cyan-400 hover:text-cyan-300 uppercase tracking-wider">
-                            Watch playback
-                          </a>
                         </div>
                       </div>
                       

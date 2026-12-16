@@ -84,6 +84,10 @@ const GameArena: React.FC = () => {
         maxHp: 100,
         color: config.color,
         skipCommandFlag: false,
+        // Bots vary ship shape but stay Solid (no pattern).
+        robotShape: ["dart", "bulwark", "arrow"][i % 3],
+        patternPreset: null,
+        patternUrl: null,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
     }));
 
