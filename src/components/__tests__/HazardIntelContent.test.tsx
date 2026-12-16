@@ -9,19 +9,16 @@ describe("HazardIntelContent", () => {
 
     expect(screen.getByText(/Execution opening:/)).toBeTruthy();
     expect(screen.getByText("On Move")).toBeTruthy();
-    expect(screen.getByText("Magnet Sweep (Turn-order dependent)")).toBeTruthy();
     expect(screen.getByText("Global Turn-end")).toBeTruthy();
     expect(screen.getByText(/Instant Rotator \(Clockwise\)/)).toBeTruthy();
-    expect(screen.getByText(/before its own sequence/i)).toBeTruthy();
-    expect(screen.getByText(/In SEQUENTIAL mode/i)).toBeTruthy();
-    expect(screen.getByText(/In INTERLEAVED mode/i)).toBeTruthy();
+    expect(screen.getByText(/end of the turn/i)).toBeTruthy();
   });
 
-  it("describes magnet timing for the configured turn-sequencing mode", () => {
+  it("describes magnets as end-of-turn only", () => {
     render(<HazardIntelContent turnSequencing="INTERLEAVED" />);
 
-    expect(screen.getByText(/After each robot command:/)).toBeTruthy();
-    expect(screen.getByText(/between its commands/i)).toBeTruthy();
+    expect(screen.getByText(/never sticks a robot in place/i)).toBeTruthy();
+    expect(screen.queryByText(/After each robot command/i)).toBeNull();
   });
 
   it("shows the oil slick with a black fill and white outline", () => {

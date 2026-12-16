@@ -331,21 +331,22 @@ export const MainMenuUI: React.FC<{
     </p>
   );
 
-  // Landing order: an active arcade game is the top thing; logged
-  // out with no arcade game, login/create account is at the very
-  // top.
+  // Landing order: the game title is always at the top, then an
+  // active arcade game, or login/create account when logged out
+  // with no arcade game.
   return (
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
       <div className="scanline" />
+      {hero}
       {arcadeStatus?.exists ? (
-        <>{callToAction}{hero}{learnLink}</>
+        <>{callToAction}{learnLink}</>
       ) : !isAuthenticated ? (
         <>
           <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
-          {hero}{callToAction}{learnLink}
+          {callToAction}{learnLink}
         </>
       ) : (
-        <>{hero}{callToAction}{learnLink}</>
+        <>{callToAction}{learnLink}</>
       )}
     </div>
   );

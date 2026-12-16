@@ -143,7 +143,6 @@ const BattleArena: React.FC<{
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [showMobileControls]);
-  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
@@ -165,6 +164,17 @@ const BattleArena: React.FC<{
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
+        // Arcade bots vary ship shape but stay Solid (no pattern).
+        enemies: battle.enemies.map((enemy, i) =>
+          enemy.id.startsWith("bot-")
+            ? {
+                ...enemy,
+                robotShape: enemy.robotShape ?? ["dart", "bulwark", "arrow"][i % 3],
+                patternPreset: null,
+                patternUrl: null,
+              }
+            : enemy
+        ),
         playerRobot: {
           ...battle.playerRobot,
           ...(localPreset && !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
@@ -548,10 +558,10 @@ const BattleArena: React.FC<{
             </div>
             <button
               type="button"
-              onClick={() => setShowGameInfo(true)}
-              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+              onClick={onQuit}
+              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
             >
-              Game Info
+              Exit
             </button>
             <button
               ref={mobileControlsButtonRef}
@@ -597,10 +607,10 @@ const BattleArena: React.FC<{
               </label>
               <button
                 type="button"
-                onClick={() => { setShowMobileControls(false); if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }}
-                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-red-400"
+                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
-                Exit
+                Game Info
               </button>
             </div>
           </div>
@@ -619,7 +629,6 @@ const BattleArena: React.FC<{
             setIsAlwaysSkip={setIsAlwaysSkip}
             setIsSkipping={setIsSkipping}
             onQuit={onQuit}
-            setShowQuitConfirm={setShowQuitConfirm}
             setShowMobileIntel={setShowMobileIntel}
             gameId={gameId}
             isMultiplayer={isMultiplayer}
@@ -629,7 +638,7 @@ const BattleArena: React.FC<{
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={() => { if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
           <BoardSummary battle={battle} />
@@ -669,17 +678,6 @@ const BattleArena: React.FC<{
         </div>
       )}
       <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
-      {showQuitConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
-            <h2 className="text-2xl font-orbitron font-black text-white uppercase">Exit Match?</h2>
-            <div className="flex flex-col gap-3">
-              <button onClick={() => onQuit()} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold py-3 rounded uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.2)]">{isMultiplayer ? "Exit Match" : "Save & Exit"}</button>
-              <button onClick={() => setShowQuitConfirm(false)} className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded">Resume Battle</button>
-            </div>
-          </div>
-        </div>
-      )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal

@@ -19,7 +19,6 @@ interface GameBoardProps {
   setIsAlwaysSkip: (val: boolean) => void;
   setIsSkipping: (val: boolean) => void;
   onQuit: () => void;
-  setShowQuitConfirm: (val: boolean) => void;
   setShowMobileIntel: (val: boolean) => void;
   gameId?: string;
   isMultiplayer?: boolean;
@@ -42,7 +41,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
   setIsAlwaysSkip,
   setIsSkipping,
   onQuit,
-  setShowQuitConfirm,
   setShowMobileIntel,
   gameId,
   isMultiplayer,
@@ -243,10 +241,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
                 <button
-                  onClick={() => {
-                    if (isMultiplayer) onQuit();
-                    else setShowQuitConfirm(true);
-                  }}
+                  onClick={onQuit}
                   aria-label="Quit"
                   className="p-2 hover:bg-red-900/50 rounded text-red-400"
                 >

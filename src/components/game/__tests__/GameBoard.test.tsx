@@ -47,7 +47,6 @@ describe("GameBoard", () => {
     setIsAlwaysSkip: vi.fn(),
     setIsSkipping: vi.fn(),
     onQuit: vi.fn(),
-    setShowQuitConfirm: vi.fn(),
     setShowMobileIntel: vi.fn(),
   };
 

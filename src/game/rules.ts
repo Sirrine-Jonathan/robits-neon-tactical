@@ -707,7 +707,9 @@ export function executeTurn(
 
   // Timing semantics (also in Game Info / How to play):
   // - Turns are always interleaved: slot 1 for every robit in player
-  //   order, then slot 2, and so on. Magnets sweep after each command.
+  //   order, then slot 2, and so on. Magnets sweep once, at the end
+  //   of the turn, so passing adjacent to one mid-turn never sticks
+  //   a robit in place.
   // - Shield: up from when it resolves until end of turn, blocks
   //   exactly one hit (bullet, laser, blast, or mine), then drops.
   // - Shoot: temporal bullet. It enters the next tile immediately,
@@ -961,12 +963,18 @@ export function executeTurn(
       const cmd = allMoves[robot.id]?.[commandIndex];
       if (!cmd) continue;
       executeCommand(robot, cmd, commandIndex);
-      resolveRobotMagnets("AFTER_ROBOT_COMMAND");
       resolveLandings(commandIndex);
     }
   }
 
-  // 4. Apply End-of-Turn Rules
+  // 4. Magnets sweep once at the end of the turn (never after
+  // individual commands), then the other end-of-turn rules.
+  if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
+    resolveRobotMagnets("GLOBAL_TURN_END");
+    resolveLandings(undefined);
+  }
+
+  // 5. Apply End-of-Turn Rules
   if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
     applyEndOfTurnRules(
       allRobots,

@@ -127,8 +127,8 @@ const AboutPage: React.FC = () => {
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
                 Turns are interleaved: command slot 1 runs for every robit
-                in player order, then slot 2, and so on. Magnets sweep
-                after each command. Bullets advance one tile at the start
+                in player order, then slot 2, and so on. Magnets only
+                sweep once, at the end of the turn. Bullets advance one tile at the start
                 of each round, so a shield raised in an earlier round can
                 block one arriving later.
               </p>
@@ -136,7 +136,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Spawner tiles count down the turns until a coin appears. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. After command execution and magnet sweeps, pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
+                Spawner tiles count down the turns until a coin appears. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. After command execution, magnets sweep once, then pushers → rotators → scramblers resolve globally in that order (unless a robot has already won).
               </p>
             </div>
           </div>

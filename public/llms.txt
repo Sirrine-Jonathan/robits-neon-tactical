@@ -39,6 +39,8 @@
     mine is spent; shield blocks it and consumes the mine. Mines persist
     across turns; you never trigger your own.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
+  Magnets pull adjacent robots only once, at the end of the turn, never
+  after individual commands. Conveyor belts come in chains of 3 or 4.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
   mixes). Bots use only public board state, never your programmed moves.
@@ -48,7 +50,7 @@
   "already started" page. Host starts with 2+ players. Rematches: players
   opt in, host starts (auto-starts when everyone opts in).
 - Friends are one-directional bookmarks; invite friends/recent opponents
-  from the lobby. Profiles have pattern/shape robot customization.
+  from the lobby. Profiles have pattern/shape robot customization (Bullet, Dart, and Bulwark ship shapes).
 
 ## WebMCP (in-browser agents)
 
