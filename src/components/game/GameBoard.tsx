@@ -350,7 +350,7 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
               height: `${tilePct * 0.52}%`,
               left: `${(end.x + 0.5) * tilePct}%`,
               top: `${(end.y + 0.5) * tilePct}%`,
-              borderRadius: "999px 999px 18% 18% / 60% 60% 12% 12%",
+              borderRadius: "50% 50% 14% 14% / 42% 42% 10% 10%",
               transform: `translate(-50%, -50%) rotate(${(effect.direction ?? 0) * 90}deg)`,
             }}
           />

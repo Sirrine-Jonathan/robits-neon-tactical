@@ -170,7 +170,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         <div data-testid="bullet-tile" aria-hidden="true"
           className="absolute top-1/2 left-1/2 z-20 h-[52%] w-[30%] bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.95)]"
           style={{
-            borderRadius: "999px 999px 18% 18% / 60% 60% 12% 12%",
+            borderRadius: "50% 50% 14% 14% / 42% 42% 10% 10%",
             transform: `translate(-50%, -50%) rotate(${(bulletDirection ?? 0) * 90}deg)`,
           }} />
       )}

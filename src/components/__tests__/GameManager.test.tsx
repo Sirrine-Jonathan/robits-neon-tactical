@@ -58,6 +58,7 @@ describe("Arcade initialization settings", () => {
     expect(params.get("botCount")).toBe("3");
     expect(params.get("gridSize")).toBe("8");
     expect(params.get("coinsToWin")).toBe("17");
+    expect(params.get("forceNew")).toBe("true");
     expect(params.get("turnSequencing")).toBe("INTERLEAVED");
     expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
     expect(params.get("enabledHazards")?.split(",")).toContain("COIN_SPAWNER");

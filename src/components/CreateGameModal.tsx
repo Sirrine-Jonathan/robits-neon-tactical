@@ -59,7 +59,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         step="2"
                         value={gridSize}
                         onChange={(e) => setGridSize(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Tactical (4x4)</span>
@@ -82,7 +82,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         max="50"
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Blitz (1)</span>
@@ -104,7 +104,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         max="10"
                         value={maxPlayers}
                         onChange={(e) => setMaxPlayers(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Duel (2)</span>
