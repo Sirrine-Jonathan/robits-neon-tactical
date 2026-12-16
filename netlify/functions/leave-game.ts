@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -35,6 +36,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "leave-game", 20, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -106,7 +110,7 @@ export const handler: Handler = async (event) => {
         message: `Successfully left game ${gameId}.`,
         gameId,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
   } catch (error: any) {
     console.error("Leave game error:", error);

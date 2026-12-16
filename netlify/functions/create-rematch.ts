@@ -4,6 +4,7 @@ import * as schema from "../../db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
+import { apiRateLimit } from "./utils/rateLimit";
 import { generateGameName } from "./utils/nameGenerator";
 import { generatePublicId } from "./utils/publicId";
 import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
@@ -24,6 +25,8 @@ export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { message: "Method Not Allowed" });
   const userId = await requireAuth(event);
   if (!userId) return json(401, { message: "Unauthorized." });
+  const rl = apiRateLimit(event, "create-rematch", 10, userId);
+  if (rl.response) return rl.response;
   const db = getDbClient();
   try {
     const { gameId } = JSON.parse(event.body || "{}");
@@ -105,7 +108,7 @@ export const handler: Handler = async (event) => {
       tag: `rematch-invite-${newGameId}`,
     });
 
-    return json(201, { gameId: newGameId, rematchOf: gameId });
+    return json(201, { gameId: newGameId, rematchOf: gameId }, rl.headers);
   } catch (error: any) {
     console.error("Create rematch error:", error);
     return json(500, { message: "Internal Server Error" });

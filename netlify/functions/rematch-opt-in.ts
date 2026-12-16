@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
+import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
 
 /**
@@ -17,6 +18,8 @@ export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { message: "Method Not Allowed" });
   const userId = await requireAuth(event);
   if (!userId) return json(401, { message: "Unauthorized." });
+  const rl = apiRateLimit(event, "rematch-opt-in", 20, userId);
+  if (rl.response) return rl.response;
   const db = getDbClient();
   try {
     const { gameId } = JSON.parse(event.body || "{}");
@@ -77,7 +80,7 @@ export const handler: Handler = async (event) => {
         started = true;
       }
     }
-    return json(200, { optedIn: true, started, optIns });
+    return json(200, { optedIn: true, started, optIns }, rl.headers);
   } catch (error: any) {
     console.error("Rematch opt-in error:", error);
     return json(500, { message: "Internal Server Error" });

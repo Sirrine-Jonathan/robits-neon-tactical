@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
 import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 
@@ -38,6 +39,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "get-profile-stats", 30, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -115,7 +119,7 @@ export const handler: Handler = async (event) => {
           },
           gameHistory: [],
         }),
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
@@ -230,7 +234,7 @@ export const handler: Handler = async (event) => {
         },
         gameHistory: historyData,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

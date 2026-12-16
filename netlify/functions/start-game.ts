@@ -4,6 +4,7 @@ import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
 
 export const handler: Handler = async (event) => {
@@ -38,6 +39,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "start-game", 10, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -123,7 +127,7 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       body: JSON.stringify({ message: "Game started successfully.", gameId }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
   } catch (error: any) {
     console.error("Start game error:", error);

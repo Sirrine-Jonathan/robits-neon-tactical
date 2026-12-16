@@ -5,6 +5,7 @@ import { BattleState, RobotState, Team } from "../../src/types";
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
@@ -49,6 +50,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "get-game-state", 60, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -138,7 +142,7 @@ export const handler: Handler = async (event) => {
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
@@ -303,7 +307,7 @@ export const handler: Handler = async (event) => {
                         movesData: h.movesData ? JSON.parse(h.movesData) : []
                     }))
                 }),
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...rl.headers },
             };
   } catch (error: any) {
     console.error("Get game state error:", error);

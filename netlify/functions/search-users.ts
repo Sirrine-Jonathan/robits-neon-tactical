@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { ilike } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -23,8 +24,9 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
+  let userId: string;
   try {
-    await verifyNeonToken(token);
+    userId = (await verifyNeonToken(token)).userId;
   } catch (error) {
     return {
       statusCode: 401,
@@ -32,6 +34,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "search-users", 30, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -59,7 +64,7 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       body: JSON.stringify({ users: foundUsers }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {
