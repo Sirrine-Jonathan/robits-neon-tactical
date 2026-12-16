@@ -34,6 +34,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
+import CopyShareLinkButton from "./CopyShareLinkButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
@@ -606,6 +607,9 @@ const BattleArena: React.FC<{
               >
                 Game Info
               </button>
+              {shareId && (
+                <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
+              )}
               <button
                 type="button"
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
