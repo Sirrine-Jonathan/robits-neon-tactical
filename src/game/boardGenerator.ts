@@ -180,7 +180,7 @@ export const generateBoardElements = (
         const requestedCount = hazardCounts[typeIndex];
         if (type === "WARP") {
             const warpCount = requestedCount - (requestedCount % 2);
-            for (let i = 0; i < warpCount; i += 2) {
+            for (let i = 0; i < warpCount && nextTile + 1 < openTiles.length; i += 2) {
                 const firstPos = openTiles[nextTile++];
                 const secondPos = openTiles[nextTile++];
                 hazards.push(
@@ -244,7 +244,7 @@ export const generateBoardElements = (
             return;
         }
 
-        for (let i = 0; i < requestedCount; i++) {
+        for (let i = 0; i < requestedCount && nextTile < openTiles.length; i++) {
             hazards.push(hazardFactories[type](openTiles[nextTile++]));
         }
     });
