@@ -50,17 +50,21 @@ describe("webmcp tool set", () => {
     ]);
   });
 
-  it("create_game schema matches server limits and claims no name/gridSize", () => {
+  it("create_game schema matches server limits including gridSize and valid defaults", () => {
     const schema = tool("robits_create_game").inputSchema;
     expect(Object.keys(schema.properties).sort()).toEqual([
       "coinsToWin",
+      "gridSize",
       "maxPlayers",
       "specials",
       "turnDeadlineHours",
     ]);
-    expect(schema.properties.maxPlayers).toMatchObject({ minimum: 2, maximum: 10 });
-    expect(schema.properties.coinsToWin).toMatchObject({ minimum: 1, maximum: 50 });
+    expect(schema.properties.maxPlayers).toMatchObject({ minimum: 2, maximum: 10, default: 2 });
+    expect(schema.properties.coinsToWin).toMatchObject({ minimum: 1, maximum: 50, default: 10 });
+    expect(schema.properties.gridSize).toMatchObject({ minimum: 4, maximum: 24, default: 12 });
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
+    expect(schema.properties.turnDeadlineHours.default).toBe(24);
+    expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD"]);
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
@@ -73,9 +77,10 @@ describe("webmcp tool set", () => {
   });
 
   it("create_game sends chosen specials and settings in the body", async () => {
-    await tool("robits_create_game").execute({
+    const result = await tool("robits_create_game").execute({
       maxPlayers: 6,
       coinsToWin: 20,
+      gridSize: 16,
       turnDeadlineHours: 48,
       specials: ["laser", "mine"],
     });
@@ -85,8 +90,31 @@ describe("webmcp tool set", () => {
     expect(JSON.parse(init.body)).toEqual({
       maxPlayers: 6,
       coinsToWin: 20,
+      gridSize: 16,
       turnDeadlineHours: 48,
+      specials: ["LASER", "MINE"],
       specialMoves: ["LASER", "MINE"],
+    });
+    expect(result.appliedSettings).toEqual({
+      maxPlayers: 6, coinsToWin: 20, gridSize: 16, turnDeadlineHours: 48,
+      specials: ["LASER", "MINE"],
+    });
+    expect(result.gameUrl).toContain("/game/42");
+    expect(result.shareLink).toBe(result.gameUrl);
+  });
+
+  it("create_game defaults are valid and invite echoes recipient/game/status", async () => {
+    const created = await tool("robits_create_game").execute({});
+    expect(created.appliedSettings).toEqual({
+      maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
+      specials: ["SHOOT", "SHIELD"],
+    });
+    const invited = await tool("robits_invite_player").execute({
+      gameId: 42, targetUserId: "u2",
+    });
+    expect(invited).toMatchObject({
+      gameId: 42, targetUserId: "u2", inviteStatus: "sent",
+      recipient: { userId: "u2" },
     });
   });
 
@@ -94,6 +122,7 @@ describe("webmcp tool set", () => {
     await expect(tool("robits_create_game").execute({ maxPlayers: 11 })).rejects.toThrow(/maxPlayers/);
     await expect(tool("robits_create_game").execute({ coinsToWin: 51 })).rejects.toThrow(/coinsToWin/);
     await expect(tool("robits_create_game").execute({ turnDeadlineHours: 3 })).rejects.toThrow(/turnDeadlineHours/);
+    await expect(tool("robits_create_game").execute({ gridSize: 3 })).rejects.toThrow(/gridSize/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "SHOOT"] })).rejects.toThrow(/0-5/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "NOPE"] })).rejects.toThrow(/0-5/);
     expect(fetchMock).not.toHaveBeenCalled();

@@ -40,6 +40,15 @@ function requireSignedIn() {
   if (!getAuthToken()) throw new Error("Not signed in. Call robits_sign_in or robits_create_account first.");
 }
 
+function withAbsoluteGameUrls<T extends Record<string, any>>(result: T): T {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const path = result.gameUrl || result.shareLink ||
+    (result.publicId || result.gameId ? `/game/${result.publicId || result.gameId}` : undefined);
+  if (!path) return result;
+  const absolute = origin && path.startsWith("/") ? `${origin}${path}` : path;
+  return { ...result, gameUrl: absolute, shareLink: absolute };
+}
+
 export const SPECIAL_MOVES = ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] as const;
 export const BASE_MOVES = ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY"] as const;
 export const ALLOWED_TURN_DEADLINE_HOURS = [1, 6, 12, 24, 48, 72, 168] as const;
@@ -67,6 +76,10 @@ function validateCreateGameArgs(a: any) {
   if (a?.coinsToWin !== undefined &&
       (!Number.isInteger(a.coinsToWin) || a.coinsToWin < 1 || a.coinsToWin > 50)) {
     throw new Error("coinsToWin must be an integer between 1 and 50.");
+  }
+  if (a?.gridSize !== undefined &&
+      (!Number.isInteger(a.gridSize) || a.gridSize < 4 || a.gridSize > 24)) {
+    throw new Error("gridSize must be an integer between 4 and 24.");
   }
   if (a?.turnDeadlineHours !== undefined &&
       !(ALLOWED_TURN_DEADLINE_HOURS as readonly number[]).includes(a.turnDeadlineHours)) {
@@ -131,9 +144,9 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10), coinsToWin (1-50), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). The game name and grid size are not settable here. Returns the new game; share its invite link from the waiting room.",
-    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 2, maxItems: 2, uniqueItems: true } } },
-    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); return post("create-game", { maxPlayers: a?.maxPlayers, coinsToWin: a?.coinsToWin, turnDeadlineHours: a?.turnDeadlineHours, specialMoves: specials }); },
+    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10, default 2 in the tester prefill), coinsToWin (1-50, default 10), gridSize (4-24, default 12), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168; default 24), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). Returns the new game with the applied settings echoed plus gameUrl/shareLink to share.",
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10, default: 2 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50, default: 10 }, gridSize: { type: "integer", minimum: 4, maximum: 24, default: 12 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168], default: 24 }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true, default: ["SHOOT", "SHIELD"] } } },
+    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); const appliedSettings = { maxPlayers: a?.maxPlayers ?? 2, coinsToWin: a?.coinsToWin ?? 10, gridSize: a?.gridSize ?? 12, turnDeadlineHours: a?.turnDeadlineHours ?? 24, specials: specials ?? ["SHOOT", "SHIELD"] }; const result = await post("create-game", { ...appliedSettings, specialMoves: appliedSettings.specials }); return withAbsoluteGameUrls({ ...result, settings: result.settings ?? appliedSettings, appliedSettings: result.appliedSettings ?? result.settings ?? appliedSettings }); },
   },
   {
     name: "robits_join_game",
@@ -179,9 +192,9 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_invite_player",
-    description: "Invite a user (by userId from search/friends) to a waiting game.",
-    inputSchema: { type: "object", properties: { gameId: { type: "integer" }, targetUserId: { type: "string" } }, required: ["gameId", "targetUserId"] },
-    execute: async (a: any) => { guard("robits_invite_player", 20); requireSignedIn(); return post("invite-player", a); },
+    description: "Invite a user (by userId from search/friends) to a waiting game. Returns the recipient, game, and invite status.",
+    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, targetUserId: { type: "string" } }, required: ["gameId", "targetUserId"] },
+    execute: async (a: any) => { guard("robits_invite_player", 20); requireSignedIn(); const result = await post("invite-player", a); return withAbsoluteGameUrls({ ...result, gameId: result.gameId ?? a.gameId, targetUserId: result.targetUserId ?? a.targetUserId, recipient: result.recipient ?? result.invitedUser ?? { userId: a.targetUserId }, inviteStatus: result.inviteStatus ?? "sent" }); },
   },
   {
     name: "robits_notifications",

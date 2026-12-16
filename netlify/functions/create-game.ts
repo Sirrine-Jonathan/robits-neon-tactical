@@ -116,18 +116,22 @@ export const handler: Handler = async (event) => {
 
     // 3. Create Game Record
     let gameId: number;
+    let gameName = "";
+    let publicId = "";
     let attempts = 0;
     while (true) {
         try {
             const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
             const newGame = await db.insert(schema.games).values({
-                status: 'waiting', publicId: generatePublicId(),
+                status: 'waiting', publicId: (publicId = generatePublicId()),
                 currentTurn: 1,
                 settings: JSON.stringify(boardSettings),
                 name: name
-            }).returning({ gameId: schema.games.gameId, name: schema.games.name });
+            }).returning({ gameId: schema.games.gameId, name: schema.games.name, publicId: schema.games.publicId });
 
             gameId = newGame[0].gameId;
+            gameName = newGame[0].name;
+            publicId = newGame[0].publicId || publicId;
             console.log(`[CREATE GAME] New match initialized: ID ${gameId} "${newGame[0].name}" by User ${userId} (${username})`);
             break;
         } catch (e: any) {
@@ -169,7 +173,14 @@ export const handler: Handler = async (event) => {
       statusCode: 201,
       body: JSON.stringify({
         message: "Game created successfully.",
-        gameId: gameId,
+        gameId,
+        name: gameName,
+        publicId,
+        status: "waiting",
+        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, enabledHazards },
+        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves },
+        gameUrl: `/game/${publicId || gameId}`,
+        shareLink: `/game/${publicId || gameId}`,
       }),
       headers: { "Content-Type": "application/json", ...rl.headers },
     };
