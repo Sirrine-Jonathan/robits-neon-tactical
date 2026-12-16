@@ -11,13 +11,13 @@
     .text-slate-400,
     .text-slate-500,
     .text-slate-600 {
-        color: #fff;
+        color: var(--theme-muted-text, #fff);
     }
 }
 
 body {
-    background-color: #020617;
-    color: #f8fafc;
+    background-color: var(--theme-bg, #020617);
+    color: var(--theme-ink, #f8fafc);
     font-family: 'Rajdhani', sans-serif;
     overflow-x: hidden;
 }
@@ -27,11 +27,11 @@ body {
 }
 
 .neon-glow-cyan {
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.5), 0 0 20px rgba(34, 211, 238, 0.2);
+    box-shadow: 0 0 10px var(--theme-glow-primary, rgba(34, 211, 238, 0.5)), 0 0 20px var(--theme-glow-primary-soft, rgba(34, 211, 238, 0.2));
 }
 
 .neon-glow-magenta {
-    box-shadow: 0 0 10px rgba(232, 121, 249, 0.5), 0 0 20px rgba(232, 121, 249, 0.2);
+    box-shadow: 0 0 10px var(--theme-glow-accent, rgba(232, 121, 249, 0.5)), 0 0 20px var(--theme-glow-accent-soft, rgba(232, 121, 249, 0.2));
 }
 
 .grid-cell {
@@ -49,7 +49,7 @@ body {
     left: 0;
     width: 100%;
     height: 2px;
-    background: rgba(34, 211, 238, 0.1);
+    background: var(--theme-glow-primary-soft, rgba(34, 211, 238, 0.1));
     animation: scanline 4s linear infinite;
     pointer-events: none;
 }
@@ -74,7 +74,7 @@ body {
 
 /* Accessibility baseline (WCAG 2.2 AA target) */
 :focus-visible {
-    outline: 2px solid #22d3ee;
+    outline: 2px solid var(--theme-focus, #22d3ee);
     outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -84,4 +84,202 @@ body {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* ---------- Palette-only themes ----------
+   Themes recolor the existing layout by remapping Tailwind color tokens.
+   No layout, spacing, font, radius, or component changes. Neon Tactical is
+   the current palette and keeps Tailwind defaults untouched. */
+:root {
+    --theme-bg: #020617;
+    --theme-ink: #f8fafc;
+    --theme-muted-text: #ffffff;
+    --theme-focus: #22d3ee;
+    --theme-glow-primary: rgba(34, 211, 238, 0.5);
+    --theme-glow-primary-soft: rgba(34, 211, 238, 0.2);
+    --theme-glow-accent: rgba(232, 121, 249, 0.5);
+    --theme-glow-accent-soft: rgba(232, 121, 249, 0.2);
+    color-scheme: dark;
+}
+
+
+:root[data-theme="forge"] {
+    --theme-bg: #16120d;
+    --theme-ink: #f5ecdc;
+    --theme-muted-text: #c4b294;
+    --theme-focus: #ffb020;
+    --theme-glow-primary: rgba(255, 176, 32, 0.45);
+    --theme-glow-primary-soft: rgba(255, 176, 32, 0.18);
+    --theme-glow-accent: rgba(255, 107, 53, 0.45);
+    --theme-glow-accent-soft: rgba(255, 107, 53, 0.18);
+    color-scheme: dark;
+    --color-slate-50: #fbf6ea; --color-slate-100: #f5ecdc; --color-slate-200: #efe3cb; --color-slate-300: #e0d2b4; --color-slate-400: #c4b294; --color-slate-500: #a68f68; --color-slate-600: #57492e; --color-slate-700: #3d3220; --color-slate-800: #2c2417; --color-slate-900: #211b13; --color-slate-950: #16120d;
+    --color-cyan-100: #fff3d6; --color-cyan-200: #ffe3a3; --color-cyan-300: #ffd34d; --color-cyan-400: #ffb020; --color-cyan-500: #e8930c; --color-cyan-600: #b45309; --color-cyan-700: #92400e; --color-cyan-800: #5c3410; --color-cyan-900: #3a2408; --color-cyan-950: #241a05;
+    --color-fuchsia-100: #ffe4d6; --color-fuchsia-200: #ffc4a3; --color-fuchsia-300: #ff9d6b; --color-fuchsia-400: #ff7a45; --color-fuchsia-500: #ff6b35; --color-fuchsia-600: #c2410c; --color-fuchsia-700: #9a3412; --color-fuchsia-800: #5f2410; --color-fuchsia-900: #3d1a08; --color-fuchsia-950: #2a1205;
+    --color-yellow-200: #ffedb3; --color-yellow-300: #ffd34d; --color-yellow-400: #ffcf3f; --color-yellow-500: #f5b921; --color-yellow-600: #d97706; --color-yellow-900: #3a2a05; --color-yellow-950: #241a05;
+    --color-red-200: #ffc9c9; --color-red-300: #ff9d9d; --color-red-400: #ff7a7a; --color-red-500: #ff4d4d; --color-red-600: #dc2626; --color-red-700: #b91c1c; --color-red-800: #5f1a1a; --color-red-900: #3d1010; --color-red-950: #2a0a0a;
+    --color-rose-300: #ffa4b8; --color-rose-400: #fb7185; --color-rose-500: #f43f5e; --color-rose-600: #e11d48; --color-rose-900: #3d0f1a;
+    --color-emerald-300: #a7d7a7; --color-emerald-400: #7fc97f; --color-emerald-500: #4caf50; --color-emerald-600: #2e7d32; --color-emerald-900: #14301a;
+    --color-amber-300: #ffd34d; --color-amber-400: #ffb020; --color-amber-500: #f59e0b; --color-amber-700: #b45309;
+    --color-orange-300: #ffb38a; --color-orange-400: #ff8a50; --color-orange-500: #ff6b35; --color-orange-600: #ea580c;
+    --color-purple-300: #d8b4fe; --color-purple-400: #c084fc; --color-purple-500: #a855f7;
+    --color-indigo-400: #a5b4fc; --color-indigo-500: #818cf8;
+    --color-green-400: #7fc97f; --color-green-500: #4caf50; --color-green-900: #14301a;
+    --color-gray-300: #e0d2b4;
+}
+
+:root[data-theme="void"] {
+    --theme-bg: #020605;
+    --theme-ink: #e6fff5;
+    --theme-muted-text: #93c9b4;
+    --theme-focus: #2ee6a8;
+    --theme-glow-primary: rgba(46, 230, 168, 0.45);
+    --theme-glow-primary-soft: rgba(46, 230, 168, 0.18);
+    --theme-glow-accent: rgba(255, 209, 102, 0.45);
+    --theme-glow-accent-soft: rgba(255, 209, 102, 0.18);
+    color-scheme: dark;
+    --color-slate-50: #f4fff9; --color-slate-100: #e6fff5; --color-slate-200: #dcf7ea; --color-slate-300: #c2e8d8; --color-slate-400: #93c9b4; --color-slate-500: #6fae97; --color-slate-600: #1f4d3a; --color-slate-700: #143327; --color-slate-800: #0c211a; --color-slate-900: #071410; --color-slate-950: #020605;
+    --color-cyan-100: #d2fff0; --color-cyan-200: #a7f7dc; --color-cyan-300: #5ff0bd; --color-cyan-400: #2ee6a8; --color-cyan-500: #14c98d; --color-cyan-600: #0a7a57; --color-cyan-700: #065f46; --color-cyan-800: #06402e; --color-cyan-900: #04291d; --color-cyan-950: #021a12;
+    --color-fuchsia-100: #fff3d6; --color-fuchsia-200: #ffe8ad; --color-fuchsia-300: #ffdd85; --color-fuchsia-400: #ffd166; --color-fuchsia-500: #f5b921; --color-fuchsia-600: #b45309; --color-fuchsia-700: #92400e; --color-fuchsia-800: #5c3410; --color-fuchsia-900: #3a2408; --color-fuchsia-950: #241a05;
+    --color-yellow-200: #ffedb3; --color-yellow-300: #ffe08a; --color-yellow-400: #ffd166; --color-yellow-500: #f5b921; --color-yellow-600: #d97706; --color-yellow-900: #3a2a05; --color-yellow-950: #241a05;
+    --color-red-200: #ffd2cc; --color-red-300: #ffb0a6; --color-red-400: #ff8a7a; --color-red-500: #ff6b5e; --color-red-600: #d92d20; --color-red-700: #b42318; --color-red-800: #5f1a12; --color-red-900: #3d130e; --color-red-950: #2a0d09;
+    --color-rose-300: #ffa4b8; --color-rose-400: #fb7185; --color-rose-500: #f43f5e; --color-rose-600: #e11d48; --color-rose-900: #3d0f1a;
+    --color-emerald-300: #5ff0bd; --color-emerald-400: #2ee6a8; --color-emerald-500: #14c98d; --color-emerald-600: #0a7a57; --color-emerald-900: #04291d;
+    --color-amber-300: #ffe08a; --color-amber-400: #ffd166; --color-amber-500: #f5b921; --color-amber-700: #b45309;
+    --color-orange-300: #ffb38a; --color-orange-400: #ff9d6b; --color-orange-500: #ff7a45; --color-orange-600: #ea580c;
+    --color-purple-300: #d8b4fe; --color-purple-400: #c084fc; --color-purple-500: #a855f7;
+    --color-indigo-400: #a5b4fc; --color-indigo-500: #818cf8;
+    --color-green-400: #2ee6a8; --color-green-500: #14c98d; --color-green-900: #04291d;
+    --color-gray-300: #c2e8d8;
+}
+
+:root[data-theme="daylight"] {
+    --theme-bg: #eef2f7;
+    --theme-ink: #16233a;
+    --theme-muted-text: #52637c;
+    --theme-focus: #1d4ed8;
+    --theme-glow-primary: rgba(37, 99, 235, 0.35);
+    --theme-glow-primary-soft: rgba(37, 99, 235, 0.15);
+    --theme-glow-accent: rgba(124, 58, 237, 0.35);
+    --theme-glow-accent-soft: rgba(124, 58, 237, 0.15);
+    color-scheme: light;
+    --color-slate-50: #0d1728; --color-slate-100: #16233a; --color-slate-200: #22344f; --color-slate-300: #33465f; --color-slate-400: #52637c; --color-slate-500: #52637c; --color-slate-600: #a8bdd6; --color-slate-700: #c3d2e6; --color-slate-800: #dbe5f2; --color-slate-900: #ffffff; --color-slate-950: #eef2f7;
+    --color-cyan-100: #dbeafe; --color-cyan-200: #bfdbfe; --color-cyan-300: #1d4ed8; --color-cyan-400: #2563eb; --color-cyan-500: #2563eb; --color-cyan-600: #1d4ed8; --color-cyan-700: #1e40af; --color-cyan-800: #dbeafe; --color-cyan-900: #e3edfd; --color-cyan-950: #eef4ff;
+    --color-fuchsia-100: #ede9fe; --color-fuchsia-200: #ddd6fe; --color-fuchsia-300: #6d28d9; --color-fuchsia-400: #7c3aed; --color-fuchsia-500: #7c3aed; --color-fuchsia-600: #6d28d9; --color-fuchsia-700: #5b21b6; --color-fuchsia-800: #ede9fe; --color-fuchsia-900: #f1eafd; --color-fuchsia-950: #f7f3ff;
+    --color-yellow-200: #fde68a; --color-yellow-300: #b45309; --color-yellow-400: #b45309; --color-yellow-500: #b45309; --color-yellow-600: #92400e; --color-yellow-900: #fef3c7; --color-yellow-950: #fffbeb;
+    --color-red-200: #fecaca; --color-red-300: #b91c1c; --color-red-400: #dc2626; --color-red-500: #dc2626; --color-red-600: #b91c1c; --color-red-700: #991b1b; --color-red-800: #fee2e2; --color-red-900: #fef2f2; --color-red-950: #fff5f5;
+    --color-rose-300: #be123c; --color-rose-400: #e11d48; --color-rose-500: #e11d48; --color-rose-600: #be123c; --color-rose-900: #fff1f2;
+    --color-emerald-300: #047857; --color-emerald-400: #047857; --color-emerald-500: #059669; --color-emerald-600: #047857; --color-emerald-900: #ecfdf5;
+    --color-amber-300: #b45309; --color-amber-400: #d97706; --color-amber-500: #d97706; --color-amber-700: #92400e;
+    --color-orange-300: #c2410c; --color-orange-400: #c2410c; --color-orange-500: #ea580c; --color-orange-600: #c2410c;
+    --color-purple-300: #7e22ce; --color-purple-400: #9333ea; --color-purple-500: #9333ea;
+    --color-indigo-400: #4f46e5; --color-indigo-500: #4f46e5;
+    --color-green-400: #15803d; --color-green-500: #16a34a; --color-green-900: #f0fdf4;
+    --color-gray-300: #52637c;
+}
+
+:root[data-theme="blueprint"] {
+    --theme-bg: #f4efe2;
+    --theme-ink: #1c2b4a;
+    --theme-muted-text: #5b6a86;
+    --theme-focus: #1d4ed8;
+    --theme-glow-primary: rgba(29, 78, 216, 0.3);
+    --theme-glow-primary-soft: rgba(29, 78, 216, 0.12);
+    --theme-glow-accent: rgba(194, 65, 12, 0.3);
+    --theme-glow-accent-soft: rgba(194, 65, 12, 0.12);
+    color-scheme: light;
+    --color-slate-50: #121f38; --color-slate-100: #1c2b4a; --color-slate-200: #2a3a5c; --color-slate-300: #3d4f73; --color-slate-400: #5b6a86; --color-slate-500: #5b6a86; --color-slate-600: #a99a78; --color-slate-700: #c9bfa4; --color-slate-800: #e7dec6; --color-slate-900: #fffdf4; --color-slate-950: #f4efe2;
+    --color-cyan-100: #dbeafe; --color-cyan-200: #bfdbfe; --color-cyan-300: #1e40af; --color-cyan-400: #1d4ed8; --color-cyan-500: #1d4ed8; --color-cyan-600: #1e40af; --color-cyan-700: #1e3a8a; --color-cyan-800: #e0e7ff; --color-cyan-900: #e6ebf7; --color-cyan-950: #eef1f8;
+    --color-fuchsia-100: #ffedd5; --color-fuchsia-200: #fed7aa; --color-fuchsia-300: #9a3412; --color-fuchsia-400: #c2410c; --color-fuchsia-500: #c2410c; --color-fuchsia-600: #9a3412; --color-fuchsia-700: #7c2d12; --color-fuchsia-800: #ffedd5; --color-fuchsia-900: #fdf0e2; --color-fuchsia-950: #fff7ed;
+    --color-yellow-200: #fde68a; --color-yellow-300: #92400e; --color-yellow-400: #b45309; --color-yellow-500: #b45309; --color-yellow-600: #92400e; --color-yellow-900: #fef3c7; --color-yellow-950: #fffbeb;
+    --color-red-200: #fecaca; --color-red-300: #991b1b; --color-red-400: #b91c1c; --color-red-500: #b91c1c; --color-red-600: #991b1b; --color-red-700: #7f1d1d; --color-red-800: #fee2e2; --color-red-900: #fef2f2; --color-red-950: #fff5f5;
+    --color-rose-300: #9f1239; --color-rose-400: #be123c; --color-rose-500: #be123c; --color-rose-600: #9f1239; --color-rose-900: #fff1f2;
+    --color-emerald-300: #166534; --color-emerald-400: #15803d; --color-emerald-500: #15803d; --color-emerald-600: #166534; --color-emerald-900: #f0fdf4;
+    --color-amber-300: #92400e; --color-amber-400: #b45309; --color-amber-500: #b45309; --color-amber-700: #78350f;
+    --color-orange-300: #9a3412; --color-orange-400: #c2410c; --color-orange-500: #ea580c; --color-orange-600: #c2410c;
+    --color-purple-300: #6b21a8; --color-purple-400: #7e22ce; --color-purple-500: #7e22ce;
+    --color-indigo-400: #3730a3; --color-indigo-500: #4338ca;
+    --color-green-400: #15803d; --color-green-500: #16a34a; --color-green-900: #f0fdf4;
+    --color-gray-300: #5b6a86;
+}
+
+:root[data-theme="solar"] {
+    --theme-bg: #ffffff;
+    --theme-ink: #1e2a3d;
+    --theme-muted-text: #556274;
+    --theme-focus: #a03e20;
+    --theme-glow-primary: rgba(199, 81, 44, 0.35);
+    --theme-glow-primary-soft: rgba(199, 81, 44, 0.15);
+    --theme-glow-accent: rgba(233, 180, 76, 0.45);
+    --theme-glow-accent-soft: rgba(233, 180, 76, 0.2);
+    color-scheme: light;
+    --color-slate-50: #131e2e; --color-slate-100: #1e2a3d; --color-slate-200: #26344a; --color-slate-300: #33465f; --color-slate-400: #556274; --color-slate-500: #556274; --color-slate-600: #c9ae83; --color-slate-700: #e8d5b5; --color-slate-800: #f7ead2; --color-slate-900: #fff6e8; --color-slate-950: #ffffff;
+    --color-cyan-100: #fbe3d9; --color-cyan-200: #f6c9b3; --color-cyan-300: #a03e20; --color-cyan-400: #b54424; --color-cyan-500: #c7512c; --color-cyan-600: #a03e20; --color-cyan-700: #84331a; --color-cyan-800: #fbe3d9; --color-cyan-900: #fdf0e8; --color-cyan-950: #fff7f2;
+    --color-fuchsia-100: #fdf0d3; --color-fuchsia-200: #f9dfa8; --color-fuchsia-300: #8a5a10; --color-fuchsia-400: #9c6a14; --color-fuchsia-500: #9c6a14; --color-fuchsia-600: #8a5a10; --color-fuchsia-700: #6f470c; --color-fuchsia-800: #fdf0d3; --color-fuchsia-900: #fdf6e0; --color-fuchsia-950: #fffaf0;
+    --color-yellow-200: #f9dfa8; --color-yellow-300: #8a5a10; --color-yellow-400: #9c6a14; --color-yellow-500: #b97f1e; --color-yellow-600: #8a5a10; --color-yellow-900: #fdf0d3; --color-yellow-950: #fffaf0;
+    --color-red-200: #fecaca; --color-red-300: #b42318; --color-red-400: #d92d20; --color-red-500: #d92d20; --color-red-600: #b42318; --color-red-700: #912018; --color-red-800: #fee4e2; --color-red-900: #fef3f2; --color-red-950: #fff6f5;
+    --color-rose-300: #9f1239; --color-rose-400: #be123c; --color-rose-500: #be123c; --color-rose-600: #9f1239; --color-rose-900: #fff1f2;
+    --color-emerald-300: #44573c; --color-emerald-400: #5f7355; --color-emerald-500: #5f7355; --color-emerald-600: #44573c; --color-emerald-900: #eef2e9;
+    --color-amber-300: #8a5a10; --color-amber-400: #9c6a14; --color-amber-500: #b97f1e; --color-amber-700: #6f470c;
+    --color-orange-300: #a03e20; --color-orange-400: #c7512c; --color-orange-500: #c7512c; --color-orange-600: #a03e20;
+    --color-purple-300: #6b21a8; --color-purple-400: #7e22ce; --color-purple-500: #7e22ce;
+    --color-indigo-400: #3730a3; --color-indigo-500: #4338ca;
+    --color-green-400: #5f7355; --color-green-500: #5f7355; --color-green-900: #eef2e9;
+    --color-gray-300: #556274;
+}
+
+
+/* Hardcoded app-background utility follows the theme. */
+.bg-\[\#020617\] {
+    background-color: var(--theme-bg);
+}
+
+/* Light themes: headings written as text-white sit on light panels, so they
+   take the ink color; labels on colored buttons and dark overlays stay white. */
+
+:root[data-theme="daylight"] .text-white,
+:root[data-theme="blueprint"] .text-white,
+:root[data-theme="solar"] .text-white {
+    color: var(--theme-ink);
+}
+
+:root[data-theme="daylight"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
+:root[data-theme="blueprint"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
+:root[data-theme="solar"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
+:root[data-theme="daylight"] .bg-black\/50 > .text-white,
+:root[data-theme="blueprint"] .bg-black\/50 > .text-white,
+:root[data-theme="solar"] .bg-black\/50 > .text-white {
+    color: #ffffff;
+}
+
+:root[data-theme="daylight"] .hover\:bg-cyan-600:hover.text-white,
+:root[data-theme="daylight"] .hover\:bg-emerald-600:hover.text-white,
+:root[data-theme="blueprint"] .hover\:bg-cyan-600:hover.text-white,
+:root[data-theme="blueprint"] .hover\:bg-emerald-600:hover.text-white,
+:root[data-theme="solar"] .hover\:bg-cyan-600:hover.text-white,
+:root[data-theme="solar"] .hover\:bg-emerald-600:hover.text-white {
+    color: #ffffff;
+}
+
+:root[data-theme="daylight"] .hover\:text-white:hover,
+:root[data-theme="blueprint"] .hover\:text-white:hover,
+:root[data-theme="solar"] .hover\:text-white:hover {
+    color: var(--theme-ink);
+}
+
+/* Loading screens fade panel color to black in dark themes; to the app
+   background in light themes. */
+
+:root[data-theme="daylight"] .to-black,
+:root[data-theme="blueprint"] .to-black,
+:root[data-theme="solar"] .to-black {
+    --tw-gradient-to: var(--theme-bg) var(--tw-gradient-to-position);
+}
+
+/* Speech bubble is a white card in every theme; its text follows ink. */
+
+:root[data-theme="daylight"] [data-testid="bot-speech-bubble"],
+:root[data-theme="blueprint"] [data-testid="bot-speech-bubble"],
+:root[data-theme="solar"] [data-testid="bot-speech-bubble"] {
+    color: var(--theme-ink);
 }
