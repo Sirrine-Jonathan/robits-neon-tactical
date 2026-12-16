@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
+import { toast } from "sonner";
 import {
   PUSH_TYPES,
   PUSH_TYPE_LABELS,
@@ -88,9 +89,12 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
       await enablePushOnThisDevice(token, vapidPublicKey, preferences);
       setSubscribedHere(true);
       setEnabled(true);
-      setNotice("Push notifications are on for this device.");
+      setNotice("Push notifications enabled");
+      toast.success("Push notifications enabled");
     } catch (e: any) {
-      setError(e.message || "Could not enable push notifications.");
+      const message = e.message || "Could not enable push notifications.";
+      setError(message);
+      toast.error(`Error enabling push notifications: ${message}`);
     } finally { setBusy(false); }
   };
 
@@ -169,6 +173,8 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
               {busy ? "Enabling..." : "Enable push on this device"}
             </button>
           )}
+          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+          {notice && <p role="status" aria-live="polite" className="text-sm text-emerald-400">{notice}</p>}
           {switchRow(
             "All push notifications",
             "Master switch. Turn this off to silence every push type below.",
@@ -190,8 +196,6 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
           </div>
         </>
       )}
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      {notice && <p role="status" aria-live="polite" className="text-sm text-emerald-400">{notice}</p>}
     </section>
   );
 };
