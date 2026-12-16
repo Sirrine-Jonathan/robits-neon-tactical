@@ -358,3 +358,18 @@ body {
 :root[data-theme="solar"] :is(.bg-cyan-400, .bg-fuchsia-400, .bg-emerald-500, .bg-rose-400, .bg-red-400, .bg-orange-500, .bg-purple-500, .bg-indigo-500).text-white {
     color: #ffffff;
 }
+
+/* Special-move picker 3x3 mini board previews */
+@keyframes special-preview-bullet { 0% { transform: translateY(14px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+.special-preview-bullet { animation: special-preview-bullet 1.6s linear infinite; }
+@keyframes special-preview-laser { 0%, 100% { opacity: 0.15; transform: scaleY(0.4); } 50% { opacity: 1; transform: scaleY(1); } }
+.special-preview-laser { animation: special-preview-laser 1.2s ease-in-out infinite; transform-origin: bottom; }
+@keyframes special-preview-shield { 0%, 100% { opacity: 0.35; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.05); } }
+.special-preview-shield { animation: special-preview-shield 1.6s ease-in-out infinite; }
+@keyframes special-preview-mine { 0%, 100% { opacity: 0.4; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.5); } }
+.special-preview-mine { animation: special-preview-mine 1s ease-in-out infinite; }
+@keyframes special-preview-blast { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+.special-preview-blast { animation: special-preview-blast 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .special-preview-bullet, .special-preview-laser, .special-preview-shield, .special-preview-mine, .special-preview-blast { animation: none; }
+}

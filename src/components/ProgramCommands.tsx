@@ -104,7 +104,7 @@ export function ProgramCommands({
             </button>
           ) : (
             <span className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-slate-500" role="status">
-              Buffer empty
+              {isLocked ? "Program locked" : "Buffer empty"}
             </span>
           )}
           {isLocked && (
