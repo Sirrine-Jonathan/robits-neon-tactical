@@ -101,9 +101,9 @@ describe("resolveRobotBackground fallback chain", () => {
     expect(resolveRobotBackground({ patternPreset: "grid", avatarUrl: "https://x/a" }))
       .toMatchObject({ kind: "preset", presetId: "grid" });
   });
-  it("avatar is used when no pattern is chosen", () => {
+  it("avatar is not used on robots (profile page only)", () => {
     expect(resolveRobotBackground({ avatarUrl: "https://x/a" }))
-      .toEqual({ kind: "avatar-image", url: "https://x/a" });
+      .toEqual({ kind: "solid" });
   });
   it("solid when nothing is chosen or preset is unknown", () => {
     expect(resolveRobotBackground({})).toEqual({ kind: "solid" });
@@ -114,7 +114,7 @@ describe("resolveRobotBackground fallback chain", () => {
     expect(robotBackgroundStyle({})).toBeUndefined();
     expect(robotBackgroundStyle({ patternPreset: "grid" })?.backgroundImage)
       .toContain("data:image/svg+xml");
-    expect(robotBackgroundStyle({ avatarUrl: "https://x/a" })?.backgroundSize).toBe("cover");
+    expect(robotBackgroundStyle({ avatarUrl: "https://x/a" })).toBeUndefined();
     // Whole preset tile scales to the robot, no center-crop to one dot.
     expect(robotBackgroundStyle({ patternPreset: "circuit-dots" })?.backgroundSize).toBe("100% 100%");
     // Scale slider: middle is default, up zooms in, down zooms out.
@@ -172,13 +172,13 @@ describe("ship shapes", () => {
     }
     // Bullet (stored as "arrow" for backward compatibility) is a
     // capsule: semicircular nose, straight parallel sides at
-    // x=18%/82% (no bell flare), short tail flare, flat back.
+    // x=10%/90% (no bell flare), flat base.
     // Bulwark's back is notched so facing reads.
     expect(getShipShape("arrow").label).toBe("Bullet");
     expect(getShipShape("bullet").id).toBe("arrow");
-    expect(getShipShape("arrow").clipPath).toContain("82% 32%, 82% 78%");
-    expect(getShipShape("arrow").clipPath).toContain("18% 78%, 18% 32%");
-    expect(getShipShape("arrow").clipPath).toContain("100% 100%, 0% 100%");
+    expect(getShipShape("arrow").clipPath).toContain("90% 34%, 90% 100%");
+    expect(getShipShape("arrow").clipPath).toContain("10% 100%, 10% 34%");
+    expect(getShipShape("arrow").clipPath).toContain("90% 100%, 10% 100%");
     expect(getShipShape("arrow").clipPath).not.toContain("50% 84%");
     expect(getShipShape("bulwark").clipPath).toContain("50% 84%");
     expect(getShipShape("bogus").id).toBe(SHIP_SHAPES[0].id);

@@ -66,7 +66,7 @@ describe("BoardTile", () => {
       <BoardTile {...defaultProps} isPlayer={true} />
     );
     expect(getByTestId("robot-p1")).toBeTruthy();
-    expect(getByTestId("robot-p1").textContent).toContain("α");
+    expect(getByTestId("robot-p1").textContent).not.toContain("α");
   });
 
   it("renders an enemy robot", () => {
@@ -81,7 +81,7 @@ describe("BoardTile", () => {
       <BoardTile {...defaultProps} enemyRobot={enemyRobot} />
     );
     expect(getByTestId("robot-e1")).toBeTruthy();
-    expect(getByTestId("robot-e1").textContent).toContain("Ω");
+    expect(getByTestId("robot-e1").textContent).not.toContain("Ω");
   });
 
   it("triggers onTileClick when clicked", () => {

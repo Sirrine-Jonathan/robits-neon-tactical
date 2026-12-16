@@ -8,13 +8,13 @@ import * as schema from '../../db/schema';
 
 function fixture(executed: boolean, nextTurnLocked = false) {
   let advanced = false;
-  const before = {gameId:7,name:'Synthetic match',status:'active',currentTurn:3,lastTurnAt:new Date().toISOString(),settings:JSON.stringify({gridSize:8,walls:[],coins:[],hazards:[]}),executionLog:null};
+  const before = {gameId:7,publicId:'AbC123xYz9Qq',name:'Synthetic match',status:'active',currentTurn:3,lastTurnAt:new Date().toISOString(),settings:JSON.stringify({gridSize:8,walls:[],coins:[],hazards:[]}),executionLog:null};
   const players = [{id:11,userId:'user-1',team:'PLAYER',robotState:JSON.stringify({name:'One',position:{x:1,y:1}})}];
   const moves = [{playerId:11,turnNumber:3,moves:JSON.stringify(['MOVE_FORWARD']),lockedAt:'2026-10-16T12:00:00Z'}];
   const calls: string[] = [];
   const moveTurns: number[] = [];
   function parameters(value: any): any[] { if (value?.queryChunks) return value.queryChunks.flatMap(parameters); if (value?.constructor?.name === "Param") return [value.value]; return []; }
-  mocks.db = {select: () => ({from: (table:any) => {
+  mocks.db = {execute: async () => ({rows: []}), select: () => ({from: (table:any) => {
     let predicate: any;
     const q:any = {where: (value: any) => {predicate=value;return q;},limit: () => q,orderBy: () => q,leftJoin: () => q,then: (resolve:any) => {
       if (table === schema.games) {calls.push('games');return Promise.resolve([advanced?{...before,currentTurn:4,executionLog:'[]'}:before]).then(resolve);}

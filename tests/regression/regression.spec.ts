@@ -12,17 +12,15 @@ import { mockApi, makeState, openGame } from "./mock-api";
 test.use({ viewport: { width: 1400, height: 900 } });
 
 test.describe("exit match options", () => {
-  test("arcade mode offers Save & Exit", async ({ page }) => {
+  test("arcade exits directly and offers Continue", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
 
     await page.getByRole("button", { name: /EXIT TO MENU/i }).click();
-    await expect(page.getByRole("button", { name: "Save & Exit" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Resume Battle" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Save & Exit" }).click();
-    await expect(page).not.toHaveURL(/\/arcade/);
+    await expect(page.getByRole("button", { name: "Save & Exit" })).toHaveCount(0);
+    await expect(page).not.toHaveURL(/\/arcade/, { timeout: 15000 });
+    await expect(page.getByText(/Continue Your Arcade Game/i)).toBeVisible({ timeout: 15000 });
   });
 
   test("multiplayer never offers Save & Exit and exits to the lobby", async ({ page }) => {
@@ -279,7 +277,7 @@ test.describe("username change", () => {
   test("changes callsign with success announcement", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
-    await page.goto("/profile");
+    await page.goto("/profile?settings=1");
     await page.getByLabel("New username").fill("Mica");
     await page.getByRole("button", { name: "Change Username" }).click();
     await expect(page.getByText("Your callsign is now Mica.")).toBeVisible({ timeout: 15000 });
@@ -289,7 +287,7 @@ test.describe("username change", () => {
   test("taken name is rejected with associated error", async ({ page }) => {
     const state = makeState({ changeUsernameError: "That username is already taken." });
     await mockApi(page, state);
-    await page.goto("/profile");
+    await page.goto("/profile?settings=1");
     await page.getByLabel("New username").fill("Enirrisky");
     await page.getByRole("button", { name: "Change Username" }).click();
     await expect(page.getByRole("alert")).toHaveText("That username is already taken.");
@@ -300,7 +298,7 @@ test.describe("username change", () => {
       nextUsernameChangeAt: new Date(Date.now() + 5 * 24 * 3600_000).toISOString(),
     });
     await mockApi(page, state);
-    await page.goto("/profile");
+    await page.goto("/profile?settings=1");
     await expect(page.getByText(/Next change available/)).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("New username")).toBeDisabled();
     await expect(page.getByRole("button", { name: "Change Username" })).toBeDisabled();
@@ -323,13 +321,13 @@ test.describe("draft autosave + no preview", () => {
 
 test.describe("friends + rematch", () => {
   test("add a friend from the lobby panel", async ({ page }) => {
-    const state = makeState({ recentOpponents: [{ userId: "u-douglas", username: "Douglas" }] });
+    const state = makeState({ recentOpponents: [{ userId: "u-douglas", username: "Douglas" }], searchUsers: [{ userId: "u-enirrisky", username: "Enirrisky" }] } as any);
     await mockApi(page, state);
     await page.goto("/lobby");
     await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Douglas")).toBeVisible();
-    await page.getByLabel("Friend callsign").fill("Enirrisky");
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByPlaceholder("Search operators to add...").fill("Enirrisky");
+    await page.getByRole("button", { name: "Add Enirrisky as friend" }).click();
     await expect(page.getByRole("button", { name: "Remove Enirrisky from friends" })).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("friends-add");
   });
@@ -431,7 +429,7 @@ test.describe("share link + playback", () => {
     await mockApi(page, state);
     await page.goto("/game/AbC123xYz9Qq");
     await expect(page.getByText("Match completed")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("1. Enirrisky")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Standings" }).getByRole("listitem").filter({ hasText: "Enirrisky" }).first()).toContainText("10");
     await expect(page.getByRole("heading", { name: "Playback" })).toBeVisible();
     await expect(page.getByText(/Turn 1, step 1 of 2/)).toBeVisible();
     await page.getByRole("button", { name: "Next step" }).click();
@@ -493,7 +491,7 @@ test.describe("forgot password", () => {
     await mockApi(page, state);
     await page.goto("/reset-password?token=test-token");
     await page.getByLabel("New password", { exact: true }).fill("longenough1");
-    await page.getByLabel("Confirm new password").fill("different1");
+    await page.getByLabel("Confirm new password", { exact: true }).fill("different1");
     await page.getByRole("button", { name: "Reset password" }).click();
     await expect(page.getByRole("alert")).toContainText("Passwords do not match");
   });
@@ -533,10 +531,10 @@ test.describe("email settings", () => {
   test("shows address, change form, and persists update opt-in", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
-    await page.goto("/profile");
+    await page.goto("/profile?settings=1");
     await expect(page.getByRole("heading", { name: "Email Settings" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("New email")).toBeVisible();
-    await expect(page.getByLabel("Current password")).toBeVisible();
+    await expect(page.getByLabel("Current password", { exact: true })).toBeVisible();
     const toggle = page.getByRole("switch", { name: "Email me game updates" });
     await expect(toggle).not.toBeChecked();
     await toggle.check();

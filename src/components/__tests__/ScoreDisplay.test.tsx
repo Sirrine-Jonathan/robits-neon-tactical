@@ -45,8 +45,8 @@ describe("ScoreDisplay", () => {
       />
     );
 
-    const playerCard = screen.getByText("Player").parentElement?.parentElement;
-    const enemyCard = screen.getByText("Enemy").parentElement?.parentElement;
+    const playerCard = screen.getByText("Player").parentElement?.parentElement?.parentElement;
+    const enemyCard = screen.getByText("Enemy").parentElement?.parentElement?.parentElement;
     const container = playerCard?.parentElement;
     expect(container?.parentElement?.className).toContain("w-full");
 
@@ -78,7 +78,7 @@ describe("ScoreDisplay", () => {
     );
 
     const cardOf = (name: string) =>
-      screen.getByText(name).parentElement?.parentElement;
+      screen.getByText(name).parentElement?.parentElement?.parentElement;
     const topRow = cardOf("Player")?.parentElement;
     const bottomRow = cardOf("Enemy4")?.parentElement;
 

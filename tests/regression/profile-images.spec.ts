@@ -38,45 +38,8 @@ test.describe("profile images and robot patterns", () => {
       page.getByRole("img", { name: /profile image/i }).first()
     ).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Profile image", { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("Upload your own robot pattern")).toBeVisible();
+    await expect(page.getByLabel("Upload your own robot pattern")).toHaveCount(0);
     await expectNoSeriousAxeViolations(page, "profile with image editor");
-  });
-
-  test("uploading a robot pattern crops, previews, and saves", async ({ page }) => {
-    const state = makeState();
-    await mockApi(page, state);
-    await page.goto("/profile");
-    const input = page.getByLabel("Upload your own robot pattern");
-    await expect(input).toBeVisible({ timeout: 15000 });
-    await input.setInputFiles({
-      name: "me.png",
-      mimeType: "image/png",
-      buffer: PNG_2X2,
-    });
-    await expect(page.getByRole("status").filter({ hasText: "Robot pattern updated." }))
-      .toBeVisible({ timeout: 15000 });
-    await expect(
-      page.getByRole("img", { name: "Preview of your new robot pattern" })
-    ).toBeVisible();
-    expect(state.calls).toContain("upload-profile-image");
-    expect(state.patternUrl).toBeTruthy();
-  });
-
-  test("non-image files are rejected before upload", async ({ page }) => {
-    const state = makeState();
-    await mockApi(page, state);
-    await page.goto("/profile");
-    const input = page.getByLabel("Upload your own robot pattern");
-    await expect(input).toBeVisible({ timeout: 15000 });
-    await input.setInputFiles({
-      name: "evil.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("this is not a png"),
-    });
-    await expect(page.getByRole("alert")).toContainText(/not a PNG, JPEG, or WebP/i, {
-      timeout: 15000,
-    });
-    expect(state.calls).not.toContain("upload-profile-image");
   });
 
   test("preset pattern picker is a labelled radio group with live feedback", async ({ page }) => {
@@ -85,8 +48,8 @@ test.describe("profile images and robot patterns", () => {
     await page.goto("/profile");
     const hazard = page.getByRole("radio", { name: "Hazard stripes" });
     await expect(hazard).toBeAttached({ timeout: 15000 });
-    // All 20 presets plus "Solid" are offered.
-    await expect(page.locator('input[name="pattern-preset"]')).toHaveCount(21);
+    // All 21 presets plus "Solid" are offered.
+    await expect(page.locator('input[name="pattern-preset"]')).toHaveCount(22);
     await expect(page.getByRole("radio", { name: "Solid" })).toBeAttached();
     await page.getByText("Hazard stripes", { exact: true }).click();
     await expect(hazard).toBeChecked();
@@ -96,7 +59,7 @@ test.describe("profile images and robot patterns", () => {
     expect(state.patternPreset).toBe("hazard-stripes");
   });
 
-  test("friends list shows avatars next to callsigns", async ({ page }) => {
+  test("friends list shows robot pieces next to callsigns", async ({ page }) => {
     const state = makeState({
       friends: [{ userId: "u1", username: "Enirrisky", avatarUrl: MOCK_AVATAR }],
     });
@@ -105,7 +68,7 @@ test.describe("profile images and robot patterns", () => {
     await expect(page.getByRole("link", { name: "View Enirrisky's profile" }))
       .toBeVisible({ timeout: 15000 });
     const friendsSection = page.locator("section", { hasText: "Friends" });
-    await expect(friendsSection.locator("img")).toHaveCount(1);
+    await expect(friendsSection.getByRole("link", { name: "View Enirrisky's profile" })).toBeVisible();
   });
 
   test("chosen pattern becomes the robot background on the board", async ({ page }) => {
@@ -117,7 +80,7 @@ test.describe("profile images and robot patterns", () => {
     await page.goto("/game/42");
     const robot = page.getByTestId("robot-p1");
     await expect(robot).toBeVisible({ timeout: 15000 });
-    const style = await robot.locator("div").first().getAttribute("style");
+    const style = await robot.locator("span[style] span[style]").first().getAttribute("style");
     expect(style).toContain("data:image/svg+xml");
   });
 });
@@ -153,7 +116,7 @@ test.describe("preset patterns before migration", () => {
     await page.goto("/game/42");
     const robot = page.getByTestId("robot-p1");
     await expect(robot).toBeVisible({ timeout: 15000 });
-    const style = await robot.locator("div").first().getAttribute("style");
+    const style = await robot.locator("span[style] span[style]").first().getAttribute("style");
     expect(style).toContain("data:image/svg+xml");
   });
 });

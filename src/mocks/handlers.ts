@@ -191,6 +191,11 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ success: true });
     }),
 
+    http.get(`${FN}/api-tokens`, () => {
+      track("api-tokens");
+      return HttpResponse.json({ tokens: [] });
+    }),
+
     http.get(`${FN}/search-users`, () => {
       track("search-users");
       return HttpResponse.json({ users: state.searchUsers });
