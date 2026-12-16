@@ -162,15 +162,6 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
-      {((isPlayer && playerRobot.drainedSlots) || enemyRobot?.drainedSlots) ? (
-        <div
-          data-testid="drained-badge"
-          aria-hidden="true"
-          className="absolute bottom-[2%] left-[2%] z-20 rounded bg-slate-800 px-1 text-[8px] font-black leading-tight text-slate-200 border border-slate-500"
-        >
-          -1 slot
-        </div>
-      ) : null}
       {hasMine && (
         <div data-testid="mine" aria-hidden="true"
           className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] motion-safe:animate-pulse" />
@@ -215,14 +206,19 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             pages.push({
               label: person.name,
               body: (
-                <div className="flex flex-col items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                <div className="flex flex-col items-center gap-1">
                   <div className="flex items-center gap-2">
                     <UserAvatar username={person.name} avatarUrl={person.avatarUrl} patternPreset={person.patternPreset} robotShape={person.robotShape} patternScale={person.patternScale} patternBg={person.patternBg} patternFg={person.patternFg} color={person.color} sizeClass="h-7 w-7" />
-                    <ProfileLink username={person.name} className="font-black uppercase" />
+                    <span onClick={(e) => e.stopPropagation()}><ProfileLink username={person.name} className="font-black uppercase" /></span>
                   </div>
                   <span className="flex items-center gap-1 font-bold text-yellow-300">
                     <Coins size={12} aria-hidden="true" /> {person.coins} coins
                   </span>
+                  {person.drainedSlots ? (
+                    <span data-testid="drained-badge" className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-200 border border-slate-500">
+                      -{person.drainedSlots} slot{person.drainedSlots > 1 ? "s" : ""} (blast drained)
+                    </span>
+                  ) : null}
                 </div>
               ),
             });
@@ -235,17 +231,19 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           }
           if (isCoin && !isWall) pages.push({ label: "Coin", body: "COIN: Collect for points." });
           if (pages.length === 0) pages.push({ label: "Clear", body: "CLEAR: Safe to move." });
-          const page = ((calloutPage % pages.length) + pages.length) % pages.length;
+          const page = Math.min(Math.max(calloutPage, 0), pages.length - 1);
+          const advance = () => { if (page >= pages.length - 1) onTileClick(pos); else setCalloutPage(page + 1); };
+          const retreat = () => { if (page <= 0) onTileClick(pos); else setCalloutPage(page - 1); };
           return (
-            <div className={containerClass} role="group" aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}`}>
+            <div className={containerClass} role="group" aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}. Activate to ${page >= pages.length - 1 ? "close" : "see next"}.`} onClick={(e) => { e.stopPropagation(); advance(); }} onPointerDown={(e) => e.stopPropagation()}>
               <div>{pages[page].body}</div>
               {pages.length > 1 && (
                 <div className="mt-1 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" aria-label="Previous tile element" onClick={(e) => { e.stopPropagation(); setCalloutPage(page - 1); }} className="rounded p-1 hover:bg-slate-700">
+                  <button type="button" aria-label="Previous tile element" onClick={(e) => { e.stopPropagation(); retreat(); }} onPointerDown={(e) => e.stopPropagation()} className="rounded p-1 hover:bg-slate-700">
                     <ChevronLeft size={14} aria-hidden="true" />
                   </button>
                   <span aria-hidden="true" className="text-[10px] font-bold">{page + 1}/{pages.length}</span>
-                  <button type="button" aria-label="Next tile element" onClick={(e) => { e.stopPropagation(); setCalloutPage(page + 1); }} className="rounded p-1 hover:bg-slate-700">
+                  <button type="button" aria-label="Next tile element" onClick={(e) => { e.stopPropagation(); advance(); }} onPointerDown={(e) => e.stopPropagation()} className="rounded p-1 hover:bg-slate-700">
                     <ChevronRight size={14} aria-hidden="true" />
                   </button>
                 </div>

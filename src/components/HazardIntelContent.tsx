@@ -15,6 +15,8 @@ import {
 import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
+import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
+import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
 
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
   COIN_SPAWNER: <Circle size={14} />,
@@ -53,9 +55,28 @@ const colors: Partial<Record<HazardType, string>> = {
   SCRAMBLER: "text-orange-400",
 };
 
+const specialIcons: Record<string, React.ReactNode> = {
+  SHOOT: <Crosshair size={14} />, SHIELD: <Shield size={14} />, MINE: <Bomb size={14} />,
+  LASER: <ZapIcon size={14} />, BLAST: <Radiation size={14} />,
+};
+
 export const HazardIntelContent: React.FC<{
   turnSequencing?: TurnSequencingMode;
-}> = ({ turnSequencing }) => (
+  specialMoves?: unknown;
+}> = ({ turnSequencing, specialMoves }) => (
+  <>
+  <section className="space-y-2 pb-4">
+    <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Special Moves</h4>
+    {normalizeSpecialMoves(specialMoves).length === 0 ? (
+      <p className="text-xs text-slate-400">No special moves in this game.</p>
+    ) : (
+      <div className="space-y-3">
+        {SPECIAL_MOVE_OPTIONS.filter((o) => normalizeSpecialMoves(specialMoves).includes(o.id)).map((o) => (
+          <HazardInfoItem key={o.id} icon={specialIcons[o.id]} iconTextColor="text-fuchsia-400" title={o.label} description={o.desc} />
+        ))}
+      </div>
+    )}
+  </section>
   <div className="space-y-4 pb-4">
     <section className="space-y-2">
       <h4 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
@@ -90,4 +111,5 @@ export const HazardIntelContent: React.FC<{
       </section>
     ))}
   </div>
+  </>
 );

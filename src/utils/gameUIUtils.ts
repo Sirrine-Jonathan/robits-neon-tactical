@@ -15,7 +15,7 @@ export const getTooltipPosition = (x: number, y: number) => {
   const isTop = y < 3;
   const isLeft = x < 3;
   const isRight = x >= GRID_SIZE - 3;
-  let containerClass = `absolute z-50 bg-slate-900/95 border border-cyan-500/50 text-cyan-100 text-xs font-bold p-2 rounded shadow-[0_0_10px_rgba(0,0,0,0.8)] w-32 text-center pointer-events-none backdrop-blur-md`;
+  let containerClass = `absolute z-[70] bg-slate-900/95 border border-cyan-500/50 text-cyan-100 text-xs font-bold p-2 rounded shadow-[0_0_10px_rgba(0,0,0,0.8)] w-32 text-center pointer-events-auto cursor-pointer backdrop-blur-md`;
   containerClass += isTop ? " top-full mt-2" : " bottom-full mb-2";
   if (isLeft) containerClass += " left-0";
   else if (isRight) containerClass += " right-0";
