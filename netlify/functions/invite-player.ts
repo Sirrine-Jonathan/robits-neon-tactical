@@ -1,8 +1,12 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
+import { sendPushToUsers } from "./utils/push";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -27,6 +31,7 @@ export const handler: Handler = async (event) => {
   let requesterId: string;
   try {
     const decoded = await verifyNeonToken(token);
+    assertTokenScope(decoded as any, "invite-player", event.httpMethod || "GET");
     requesterId = decoded.userId;
   } catch (error) {
     return {
@@ -36,9 +41,13 @@ export const handler: Handler = async (event) => {
     };
   }
 
+  const rl = apiRateLimit(event, "invite-player", 20, requesterId);
+  if (rl.response) return rl.response;
+
   try {
     const db = getDbClient();
-    const { gameId, targetUserId } = JSON.parse(event.body || "{}");
+    const { gameId: rawGameId, targetUserId } = JSON.parse(event.body || "{}");
+    const gameId = Number(rawGameId);
 
     if (!gameId || !targetUserId) {
         return {
@@ -113,18 +122,37 @@ export const handler: Handler = async (event) => {
         columns: { username: true }
     }))?.username || "Unknown Operator";
 
-    await db.insert(schema.notifications).values({
+    const inviteNotification = {
         userId: targetUserId,
         type: "invite",
         title: "Mission Invite",
         message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
         payload: JSON.stringify({ gameId, inviterId: requesterId }),
+    };
+    await db.insert(schema.notifications).values(inviteNotification);
+    await dispatchForNotifications(db, [inviteNotification]);
+
+    await sendPushToUsers(db, [targetUserId], "invite", {
+      title: "Mission invite",
+      body: `${requesterName} invited you to join ${game.name || `Game #${gameId}`}.`,
+      url: `/game/${game.publicId || gameId}`,
+      tag: `invite-${gameId}`,
     });
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ message: "Invite sent successfully." }),
-      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Invite sent successfully.",
+        inviteStatus: "sent",
+        gameId,
+        targetUserId,
+        recipient: { userId: targetUserId, username: targetUser.username },
+        invitedUser: { userId: targetUserId, username: targetUser.username },
+        game: { gameId, name: game.name, publicId: game.publicId, status: game.status },
+        gameUrl: `/game/${game.publicId || gameId}`,
+        shareLink: `/game/${game.publicId || gameId}`,
+      }),
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

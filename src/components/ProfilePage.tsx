@@ -12,13 +12,23 @@ import {
   History,
   Trophy,
   Target,
+  Settings as SettingsIcon,
+  Palette,
 } from "lucide-react";
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import RobotPiece from "../profile/RobotPiece";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPresetPattern, getLocalRobotShape, getLocalPatternStyle } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
+import WebhookSettings from "./WebhookSettings";
+import BotSpeechSettings from "./BotSpeechSettings";
+import FriendsPanel from "./FriendsPanel";
+import PushNotificationSettings from "./PushNotificationSettings";
+import ApiTokenSettings from "./ApiTokenSettings";
+import Modal from "./common/Modal";
+import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
 
 interface PlayerRanking {
   username: string;
@@ -37,6 +47,13 @@ interface HistoryGame {
 interface Stats {
   totalGames: number;
   gamesWon: number;
+  totalCoins?: number;
+  coinsPerGame?: number;
+  coinsPerTurn?: number;
+  totalTurns?: number;
+  turnsPlayed?: number;
+  commandsQueued?: number;
+  specials?: { id: string; uses: number; hits: number }[];
   activeGamesCount: number;
 }
 
@@ -59,8 +76,13 @@ const ProfilePage: React.FC = () => {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [isChangingUsername, setIsChangingUsername] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() => new URLSearchParams(window.location.search).get('settings') === '1');
+  const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme());
+  const [alwaysSkip, setAlwaysSkip] = useState<boolean>(
+    () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
+  );
   const [profileImages, setProfileImages] = useState<ProfileImages>({
-    avatarUrl: null, patternUrl: null, patternPreset: null, robotShape: null,
+    avatarUrl: null, patternPreset: null, robotShape: null, patternScale: null, patternBg: null, patternFg: null,
   });
 
   useEffect(() => {
@@ -114,7 +136,9 @@ const ProfilePage: React.FC = () => {
           : null;
         setProfileImages({
           avatarUrl: statsData.avatarUrl ?? null,
-          patternUrl: statsData.patternUrl ?? null,
+          patternScale: statsData.patternScale ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternScale : null),
+          patternBg: statsData.patternBg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternBg : null),
+          patternFg: statsData.patternFg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternFg : null),
           // Device-local preset applies until the DB column exists;
           // once it does, a server value wins and a local-only pick
           // is synced up below.
@@ -123,7 +147,7 @@ const ProfilePage: React.FC = () => {
         });
         if (
           isOwnProfile && localPreset && !statsData.patternPreset &&
-          !statsData.patternUrl && statsData.profileImageColumnsAvailable
+          statsData.profileImageColumnsAvailable
         ) {
           fetch(`${API_BASE_URL}/upload-profile-image`, {
             method: "POST",
@@ -200,28 +224,81 @@ const ProfilePage: React.FC = () => {
               Operator Profile
             </p>
           </div>
-          <div className="bg-slate-900/80 px-4 py-2 rounded-t-lg border-t border-x border-slate-800">
+          <div className="flex items-center gap-3">
+            {isOwnProfile && (
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-haspopup="dialog"
+                className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-slate-200 font-bold px-4 py-2 rounded-lg uppercase tracking-widest text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
+              >
+                <SettingsIcon size={16} aria-hidden="true" /> Settings
+              </button>
+            )}
+          <div className="bg-slate-900/80 px-4 py-2 rounded-t-lg border-t border-x border-slate-800 hidden sm:block">
             <span className="text-[10px] font-black text-cyan-400 tracking-[0.2em] uppercase">
               Status: Online
             </span>
           </div>
         </div>
+          </div>
+
+        {/* Active games first on your own profile. */}
+            {isOwnProfile && (
+            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
+              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Play
+                  size={14}
+                  className="text-fuchsia-500"
+                  fill="currentColor"
+                />{" "}
+                Active Mission Signals
+              </h3>
+
+              {isLoading ? (
+                <div className="text-center py-4 text-slate-600 italic">
+                  Scanning frequencies...
+                </div>
+              ) : myGames.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
+                  <p className="text-slate-500 italic text-sm">
+                    No active signals detected.
+                  </p>
+                  <button
+                    onClick={() => navigate("/lobby")}
+                    className="mt-2 text-cyan-400 text-xs font-bold hover:underline"
+                  >
+                    VISIT LOBBY
+                  </button>
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {myGames.map((game) => (
+                    <GameCard
+                      key={game.gameId}
+                      game={game}
+                      isJoined={true}
+                      onAction={() => navigate(`/game/${game.gameId}`)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Avatar & Basic Info */}
           <div className="md:col-span-1 space-y-6">
             <div className="aspect-square max-h-72 w-full bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
-              {profileImages.avatarUrl ? (
+              <RobotPiece
+                source={profileImages}
+                className="h-3/4 w-3/4"
+                testId="active-operator-robot"
+              />
+              {profileImages.avatarUrl && (
                 <img
                   src={profileImages.avatarUrl}
                   alt={`${profileUsername || targetUsername || "Operator"}'s profile image`}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              ) : (
-                <User
-                  size={120}
-                  className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-                  aria-hidden="true"
+                  className="absolute right-3 top-3 h-16 w-16 rounded-full border-2 border-slate-700 object-cover"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />
@@ -275,7 +352,206 @@ const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
-            {isOwnProfile && (
+            {isOwnProfile && <FriendsPanel />}
+          </div>
+
+          <div className="md:col-span-2 space-y-6">
+            <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+<div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalGames || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Played</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.gamesWon || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Won</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{`${stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%`}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Win Rate</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalCoins || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.coinsPerGame ?? 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins/game</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.coinsPerTurn ?? 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins/turn</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalTurns || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Turns</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.turnsPlayed || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Turns played</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.commandsQueued || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Commands</div></div>
+</div>
+{stats?.specials && (
+  <div className="mt-2 overflow-x-auto">
+    <table className="w-full text-left text-[11px]">
+      <thead><tr className="text-slate-500 uppercase tracking-widest"><th className="py-1 pr-2">Special</th><th className="py-1 pr-2">Uses</th><th className="py-1">Hits</th></tr></thead>
+      <tbody>{stats.specials.map((sp) => (<tr key={sp.id} className="border-t border-slate-800"><td className="py-1 pr-2 font-bold capitalize">{sp.id.toLowerCase()}</td><td className="py-1 pr-2">{sp.uses}</td><td className="py-1">{sp.hits}</td></tr>))}</tbody>
+    </table>
+  </div>
+)}
+</div>
+          {isOwnProfile && (
+            <div className="md:col-span-2">
+              <ProfileImageEditor
+                token={token}
+                username={profileUsername || targetUsername || "Operator"}
+                images={profileImages}
+                onChange={setProfileImages}
+              />
+            </div>
+          )}
+          </div>
+        </div>
+
+        {/* Past games at the bottom. */}
+            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
+              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <History
+                  size={14}
+                  className="text-cyan-500"
+                />{" "}
+                Mission Archive
+              </h3>
+
+              {isLoading ? (
+                <div className="text-center py-4 text-slate-600 italic">
+                  Retrieving archives...
+                </div>
+              ) : history.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
+                  <p className="text-slate-500 italic text-sm">
+                    No archived missions found.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {history.map((game) => (
+                    <div
+                      key={game.gameId}
+                      className="w-full p-4 bg-slate-900/50 border border-slate-800 rounded-lg"
+                    >
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <div className="text-sm font-bold text-slate-200 uppercase tracking-tighter">
+                            {game.name || `MISSION #${game.gameId}`}
+                          </div>
+                          <div className="text-[10px] text-slate-500 uppercase font-bold">
+                            {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
+                            COMPLETED
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-1.5">
+                        {game.players.map((p, idx) => (
+                          <div key={idx} className="flex items-center justify-between text-[11px]">
+                            <div className="flex items-center gap-2">
+                              <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black ${
+                                p.rank === 1 ? 'bg-yellow-500 text-slate-950' : 
+                                p.rank === 2 ? 'bg-slate-400 text-slate-950' :
+                                p.rank === 3 ? 'bg-amber-700 text-slate-950' :
+                                'bg-slate-800 text-slate-400'
+                              }`}>
+                                {p.rank}
+                              </span>
+                              <span className={`font-bold ${String(p.userId) === String(user?.userId ?? '') ? 'text-cyan-400' : 'text-slate-400'}`}>
+                                {p.username}
+                              </span>
+                            </div>
+                            <div className="font-mono text-slate-500">
+                              {p.coins} <span className="text-[8px] opacity-50">COINS</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+        {isOwnProfile && (
+          <Modal
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            title={<span className="text-lg font-orbitron font-black text-cyan-400 uppercase tracking-widest">Settings</span>}
+            className="max-w-2xl max-h-[90vh]"
+          >
+            <div className="p-4 md:p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-4rem)]">
+              <section aria-labelledby="theme-settings-heading" className="space-y-3">
+                <h2 id="theme-settings-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                  <Palette size={14} className="text-cyan-500" aria-hidden="true" /> Theme
+                </h2>
+                <fieldset>
+                  <legend className="sr-only">Color theme</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Color theme">
+                    {THEMES.map((option) => (
+                      <label
+                        key={option.id}
+                        className={`flex items-start gap-3 p-4 min-h-[44px] bg-slate-950/50 border rounded-lg cursor-pointer transition-colors ${
+                          theme === option.id
+                            ? "border-cyan-400 ring-1 ring-cyan-400"
+                            : "border-slate-800 hover:border-slate-600"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="robits-theme"
+                          value={option.id}
+                          checked={theme === option.id}
+                          onChange={() => {
+                            setThemeState(option.id);
+                            setTheme(option.id);
+                          }}
+                          className="mt-1 shrink-0 accent-cyan-500"
+                        />
+                        <span className="space-y-1 min-w-0">
+                          <span className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-slate-200">{option.name}</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                              {option.mode}
+                            </span>
+                          </span>
+                          <span className="flex gap-1" aria-hidden="true">
+                            {option.swatches.map((swatch) => (
+                              <span
+                                key={swatch}
+                                className="h-4 w-4 rounded-sm border border-slate-700"
+                                style={{ backgroundColor: swatch }}
+                              />
+                            ))}
+                          </span>
+                          <span className="block text-xs text-slate-400">{option.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <p className="text-xs text-slate-400">
+                  Palettes only: layout stays the same. Saved on this device.
+                </p>
+              </section>
+              <section aria-labelledby="playback-settings-heading" className="space-y-3">
+                <h2 id="playback-settings-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                  <Shield size={14} className="text-cyan-500" aria-hidden="true" /> Playback
+                </h2>
+                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
+                    <p className="text-xs text-slate-400">Fast-forward through mission execution sequences on this device.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label="Always skip playback"
+                      className="sr-only peer"
+                      checked={alwaysSkip}
+                      onChange={(e) => {
+                        setAlwaysSkip(e.target.checked);
+                        localStorage.setItem("always_skip_playback", String(e.target.checked));
+                        window.dispatchEvent(new Event("storage"));
+                      }}
+                    />
+                    <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>
+                  </label>
+                </div>
+              </section>
+              <PushNotificationSettings token={token} />
+              <BotSpeechSettings />
+              <WebhookSettings token={token} />
+              <ApiTokenSettings token={token} />
+              <EmailSettings token={token} fallbackEmail={user?.email} />
               <form
                 onSubmit={handleChangeUsername}
                 className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
@@ -331,216 +607,10 @@ const ProfilePage: React.FC = () => {
                   {isChangingUsername ? "Changing..." : "Change Username"}
                 </button>
               </form>
-            )}
-
-          </div>
-
-          {isOwnProfile && (
-            <div className="md:col-span-2">
-              <ProfileImageEditor
-                token={token}
-                username={profileUsername || targetUsername || "Operator"}
-                images={profileImages}
-                onChange={setProfileImages}
-              />
             </div>
-          )}
-            {isOwnProfile && (
-              <div className="md:col-span-1">
-                <EmailSettings token={token} fallbackEmail={user?.email} />
-              </div>
-            )}
+          </Modal>
+        )}
 
-          {/* Stats & Details */}
-          <div className="md:col-span-2 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
-                <Target className="text-fuchsia-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.totalGames || 0}
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Played
-                </span>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-yellow-500/50 transition-colors">
-                <Trophy className="text-yellow-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.gamesWon || 0}
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Won
-                </span>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-green-500/50 transition-colors">
-                <Award className="text-green-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Win Rate
-                </span>
-              </div>
-            </div>
-
-            {/* Active Matches Section - Only visible for own profile */}
-            {isOwnProfile && (
-            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Play
-                  size={14}
-                  className="text-fuchsia-500"
-                  fill="currentColor"
-                />{" "}
-                Active Mission Signals
-              </h3>
-
-              {isLoading ? (
-                <div className="text-center py-4 text-slate-600 italic">
-                  Scanning frequencies...
-                </div>
-              ) : myGames.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
-                  <p className="text-slate-500 italic text-sm">
-                    No active signals detected.
-                  </p>
-                  <button
-                    onClick={() => navigate("/lobby")}
-                    className="mt-2 text-cyan-400 text-xs font-bold hover:underline"
-                  >
-                    VISIT LOBBY
-                  </button>
-                </div>
-              ) : (
-                <div className="grid gap-3">
-                  {myGames.map((game) => (
-                    <GameCard
-                      key={game.gameId}
-                      game={game}
-                      isJoined={true}
-                      onAction={() => navigate(`/game/${game.gameId}`)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-            )}
-
-            {/* Operator Preferences Section - Only visible for own profile */}
-            {isOwnProfile && (
-            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Shield
-                  size={14}
-                  className="text-cyan-500"
-                />{" "}
-                Operator Preferences
-              </h3>
-
-              <div className="flex items-center justify-between p-4 bg-slate-950/50 border border-slate-800 rounded-lg group hover:border-cyan-500/30 transition-colors">
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-slate-200">Always Skip Playback</p>
-                  <p className="text-[10px] text-slate-500 uppercase font-black">Fast-forward through mission execution sequences</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    aria-label="Always skip playback"
-                    className="sr-only peer"
-                    checked={localStorage.getItem("always_skip_playback") === "true"}
-                    onChange={(e) => {
-                      localStorage.setItem("always_skip_playback", String(e.target.checked));
-                      // Force a re-render to update UI if needed, though local state is enough for single page
-                      window.dispatchEvent(new Event('storage')); 
-                      setStats(prev => ({...prev!})); // dummy state update to trigger render
-                    }}
-                  />
-                  <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
-                </label>
-              </div>
-            </div>
-            )}
-
-            {/* Game History Section */}
-
-            <div className="bg-slate-900/30 border border-slate-800 rounded-xl p-6 space-y-4">
-              <h3 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                <History
-                  size={14}
-                  className="text-cyan-500"
-                />{" "}
-                Mission Archive
-              </h3>
-
-              {isLoading ? (
-                <div className="text-center py-4 text-slate-600 italic">
-                  Retrieving archives...
-                </div>
-              ) : history.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-slate-800 rounded-lg">
-                  <p className="text-slate-500 italic text-sm">
-                    No archived missions found.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {history.map((game) => (
-                    <div
-                      key={game.gameId}
-                      className="w-full p-4 bg-slate-900/50 border border-slate-800 rounded-lg"
-                    >
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <div className="text-sm font-bold text-slate-200 uppercase tracking-tighter">
-                            {game.name || `MISSION #${game.gameId}`}
-                          </div>
-                          <div className="text-[10px] text-slate-500 uppercase font-bold">
-                            {new Date(game.dateFinished).toLocaleDateString()} • {new Date(game.dateFinished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                          <div className="px-2 py-1 bg-slate-950 rounded border border-slate-800 text-[10px] font-black text-slate-500 uppercase">
-                            COMPLETED
-                          </div>
-                          <a href={`/game/${(game as any).publicId || game.gameId}`}
-                            className="text-[10px] font-black text-cyan-400 hover:text-cyan-300 uppercase tracking-wider">
-                            Watch playback
-                          </a>
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-1.5">
-                        {game.players.map((p, idx) => (
-                          <div key={idx} className="flex items-center justify-between text-[11px]">
-                            <div className="flex items-center gap-2">
-                              <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black ${
-                                p.rank === 1 ? 'bg-yellow-500 text-slate-950' : 
-                                p.rank === 2 ? 'bg-slate-400 text-slate-950' :
-                                p.rank === 3 ? 'bg-amber-700 text-slate-950' :
-                                'bg-slate-800 text-slate-400'
-                              }`}>
-                                {p.rank}
-                              </span>
-                              <span className={`font-bold ${String(p.userId) === String(user?.userId ?? '') ? 'text-cyan-400' : 'text-slate-400'}`}>
-                                {p.username}
-                              </span>
-                            </div>
-                            <div className="font-mono text-slate-500">
-                              {p.coins} <span className="text-[8px] opacity-50">COINS</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-          </div>
-        </div>
       </div>
     </div>
   );

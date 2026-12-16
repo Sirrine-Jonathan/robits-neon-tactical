@@ -106,7 +106,8 @@ const robot = (id: string, name: string, role: string, x: number, userId?: strin
 const battleState = (state: MockApiState) => ({
   gridSize: 12,
   coinsToWin: 10,
-  turnSequencing: "SEQUENTIAL",
+  turnSequencing: "INTERLEAVED",
+  specialMoves: ["SHOOT", "SHIELD"],
   turn: "PLAYER",
   phase: "PROGRAMMING",
   isThinking: false,
@@ -378,6 +379,32 @@ export function createHandlers(state: MockApiState) {
         }
       }
       return HttpResponse.json({ optedIn: true, started, optIns: state.rematch?.optIns || [] });
+    }),
+
+    http.get(`${FN}/push-subscriptions`, () => {
+      track("push-subscriptions");
+      return HttpResponse.json({
+        vapidPublicKey: null, configured: false, enabled: true, preferences: {},
+      });
+    }),
+
+    http.post(`${FN}/push-subscriptions`, async () => {
+      track("push-subscribe");
+      return HttpResponse.json({ configured: false, enabled: true, preferences: {} });
+    }),
+
+    http.put(`${FN}/push-subscriptions`, async ({ request }) => {
+      track("push-preferences-save");
+      const body: any = await request.json().catch(() => ({}));
+      return HttpResponse.json({
+        configured: false, enabled: body?.enabled !== false,
+        preferences: body?.preferences || {},
+      });
+    }),
+
+    http.delete(`${FN}/push-subscriptions`, async () => {
+      track("push-unsubscribe");
+      return HttpResponse.json({ removed: true });
     }),
 
     http.get(`${FN}/email-settings`, () => {

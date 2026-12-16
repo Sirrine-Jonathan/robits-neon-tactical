@@ -21,6 +21,35 @@ export enum CommandType {
   TURN_LEFT = "TURN_LEFT",
   TURN_RIGHT = "TURN_RIGHT",
   STAY = "STAY",
+  SHOOT = "SHOOT",
+  SHIELD = "SHIELD",
+  BLAST = "BLAST",
+  MINE = "MINE",
+  LASER = "LASER",
+}
+
+/** Special moves; the host picks any count 0-5 per game. */
+export type SpecialMove =
+  | CommandType.SHOOT
+  | CommandType.SHIELD
+  | CommandType.BLAST
+  | CommandType.MINE
+  | CommandType.LASER;
+
+export type BotPersonality = "hunter" | "defender" | "balanced";
+
+/** Visual/narration payload attached to a special-move snapshot. */
+export interface SpecialEffect {
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET";
+  robotId: string;
+  from: Position;
+  direction?: Direction;
+  /** Tiles the effect covers (laser line / blast ring / bullet step). */
+  /** For BULLET/SHOOT animation: tile the bullet travels to. */
+  to?: Position;
+  tiles: Position[];
+  hitIds: string[];
+  blockedIds: string[];
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -45,7 +74,9 @@ export interface RobotIdentity {
   // Profile images for the robot background (pattern, else avatar,
   // else initials). URLs are short-lived presigned S3 GETs.
   avatarUrl?: string | null;
-  patternUrl?: string | null;
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
   patternPreset?: string | null;
   robotShape?: string | null;
 }
@@ -58,6 +89,13 @@ export interface RobotState extends RobotIdentity {
   coins: number;
   color: string;
   skipCommandFlag: boolean; // Indicates if the robot's next command should be skipped
+  /** Shield up for the rest of this turn; blocks one hit, then drops. */
+  shieldActive?: boolean;
+  /** Blast hits taken this turn; become drainedSlots next turn. */
+  pendingMoveDrain?: number;
+  /** Programmable slots lost this turn (from last turn's blast). */
+  drainedSlots?: number;
+  botPersonality?: BotPersonality;
 }
 
 export type HazardType =
@@ -87,6 +125,19 @@ export interface Hazard {
   spawnOffset?: number; // For COIN_SPAWNER logic
 }
 
+export interface Bullet {
+  id: string;
+  ownerId: string;
+  pos: Position;
+  direction: Direction;
+}
+
+export interface Mine {
+  id: string;
+  ownerId: string;
+  pos: Position;
+}
+
 export interface BattleState {
   gridSize: number;
   coinsToWin: number;
@@ -100,5 +151,13 @@ export interface BattleState {
   hazards: Hazard[];
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
+  /** The two special moves enabled for this game. */
+  specialMoves?: SpecialMove[];
+  /** Transient playback effect (bullet/blast/shield) for animation. */
+  activeEffect?: SpecialEffect | null;
+  /** In-flight temporal bullets; persist across turns until hit/edge. */
+  bullets?: Bullet[];
+  /** Placed mines; persist until triggered. */
+  mines?: Mine[];
   isTest?: boolean;
 }

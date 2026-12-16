@@ -1,4 +1,5 @@
 import { jwtVerify, createRemoteJWKSet } from 'jose';
+import { isApiToken, verifyApiToken } from './apiTokens';
 
 const jwksUrlStr = process.env.NEON_AUTH_JWKS_URL;
 
@@ -30,6 +31,19 @@ export interface VerifiedUser {
  * @returns Promise resolving to the decoded token payload if valid.
  */
 export const verifyNeonToken = async (token: string): Promise<VerifiedUser> => {
+  // Personal API tokens (headless bots) verify against hashed rows;
+  // everything else is a Neon Auth JWT from a browser session.
+  if (isApiToken(token)) {
+    const verified = await verifyApiToken(token);
+    return {
+      sub: verified.userId,
+      userId: verified.userId,
+      email: "",
+      authKind: "api-token",
+      scopes: verified.scopes,
+      tokenId: verified.tokenId,
+    } as unknown as VerifiedUser;
+  }
   if (!JWKS) {
       throw new Error("Server configuration error: JWKS URL is missing or invalid.");
   }

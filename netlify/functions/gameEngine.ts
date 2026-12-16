@@ -12,6 +12,8 @@ import { DIRECTIONS, isSamePos, GRID_SIZE } from "../../src/game/utils";
 import * as schema from "../../db/schema";
 import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
+import { normalizeSpecialMoves } from "../../src/game/specials";
+import { sendPushToUsers } from "./utils/push";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -59,6 +61,8 @@ export async function executeMultiplayerTurn(
       updatedRobots: [],
       updatedCoins: currentCoins,
       updatedHazards: hazards,
+      updatedBullets: gameSettings.bullets || [],
+      updatedMines: gameSettings.mines || [],
       executionLog: [],
       executionOrder,
       gameStatus: 'active',
@@ -75,7 +79,10 @@ export async function executeMultiplayerTurn(
   const battleState: BattleState = {
     gridSize,
     coinsToWin,
-    turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+    turnSequencing: "INTERLEAVED",
+    specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+    bullets: gameSettings.bullets || [],
+    mines: gameSettings.mines || [],
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,
@@ -93,7 +100,7 @@ export async function executeMultiplayerTurn(
     battleState,
     allMoves,
     isTest,
-    gameSettings.turnSequencing || "SEQUENTIAL"
+    "INTERLEAVED"
   );
 
   const allUpdatedRobots = [finalState.playerRobot, ...finalState.enemies];
@@ -120,6 +127,8 @@ export async function executeMultiplayerTurn(
           maxHp: r.maxHp,
           color: r.color,
           skipCommandFlag: r.skipCommandFlag,
+          shieldActive: r.shieldActive ?? false,
+          drainedSlots: r.drainedSlots ?? 0,
           role: (r as any).role || p?.team,
         };
       }),
@@ -151,6 +160,8 @@ export async function executeMultiplayerTurn(
     }),
     updatedCoins: finalState.coins,
     updatedHazards: finalState.hazards,
+    updatedBullets: finalState.bullets || [],
+    updatedMines: finalState.mines || [],
     executionLog,
     executionOrder,
     gameStatus,
@@ -194,10 +205,13 @@ export async function processTurnExecution(
     const settings = JSON.parse(latestGame.settings);
     const isTest = settings.isTest || false;
 
-    const { updatedRobots, updatedCoins, updatedHazards, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
+    const { updatedRobots, updatedCoins, updatedHazards, updatedBullets, updatedMines, executionLog, executionOrder, gameStatus } = await executeMultiplayerTurn({ ...latestGame, isTest }, allPlayers, submittedMoves);
 
     settings.coins = updatedCoins;
     settings.hazards = updatedHazards;
+    settings.bullets = updatedBullets;
+    settings.mines = updatedMines;
+    settings.turnSequencing = "INTERLEAVED";
 
     const executionLogJson = JSON.stringify(executionLog);
 
@@ -269,5 +283,26 @@ export async function processTurnExecution(
     }
 
     console.log(`[PROCESS TURN ${gameId}] Turn ${turnNumber} complete. Final Status: ${gameStatus}`);
+    // Exactly one of these per executed turn (the claim above is the
+    // gate): game over, or the next program is ready. Individual
+    // lock-ins never push.
+    const humanIds = allPlayers.filter((p: any) => p.userId).map((p: any) => p.userId);
+    const gameLabel = latestGame.name || `Game #${gameId}`;
+    const gameUrl = `/game/${latestGame.publicId || gameId}`;
+    if (gameStatus === "completed") {
+        await sendPushToUsers(db, humanIds, "game_end", {
+            title: "Mission complete",
+            body: `${gameLabel} has ended. See the final standings and playback.`,
+            url: gameUrl,
+            tag: `game-end-${gameId}`,
+        });
+    } else {
+        await sendPushToUsers(db, humanIds, "turn_ready", {
+            title: "Turn ready",
+            body: `Everyone locked in for ${gameLabel}. Turn ${turnNumber + 1} is ready to program.`,
+            url: gameUrl,
+            tag: `turn-ready-${gameId}-${turnNumber + 1}`,
+        });
+    }
     return true;
 }

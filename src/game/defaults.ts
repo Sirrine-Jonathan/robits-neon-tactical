@@ -12,7 +12,9 @@ export const GAME_DEFAULTS = {
   gridSize: 12,
   coinsToWin: 10,
   maxPlayers: 4,
-  turnSequencing: "SEQUENTIAL",
+  turnSequencing: "INTERLEAVED",
+  /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
+  specialMoves: ["SHOOT", "SHIELD"],
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [

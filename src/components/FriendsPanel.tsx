@@ -2,9 +2,9 @@ import React, { useEffect, useState } from "react";
 import { API_BASE_URL } from "../game/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
-import ProfileLink from "./ProfileLink";
-import UserAvatar from "./UserAvatar";
+import PlayerCard from "./PlayerCard";
 import PlayerSearch from "./PlayerSearch";
+import { usePolling } from "../hooks/usePolling";
 
 type Person = { userId: string; username: string; avatarUrl?: string | null };
 
@@ -20,6 +20,7 @@ export default function FriendsPanel() {
     try {
       const res = await fetch(`${API_BASE_URL}/friends`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -28,13 +29,21 @@ export default function FriendsPanel() {
     } catch { /* panel is best-effort */ }
   };
   useEffect(() => { load(); }, [token]);
+  // Keep friends/recent opponents current without a manual refresh
+  // (someone adding you, new recent opponents after a match).
+  usePolling(load, 15000, !!token);
 
-  const remove = async (friendId: string) => {
-    await fetch(`${API_BASE_URL}/friends`, {
+  const remove = async (friend: Person) => {
+    // Optimistic: list updates immediately, toast confirms, reload
+    // reconciles with the server (and restores on failure).
+    setFriends((prev) => prev.filter((f) => f.userId !== friend.userId));
+    const res = await fetch(`${API_BASE_URL}/friends`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ friendId }),
-    }).catch(() => {});
+      body: JSON.stringify({ friendId: friend.userId }),
+    }).catch(() => null);
+    if (res?.ok) toast.success(`${friend.username} removed from friends.`);
+    else toast.error(`Could not remove ${friend.username}.`);
     load();
   };
 
@@ -45,7 +54,16 @@ export default function FriendsPanel() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ username }),
     }).catch(() => null);
-    if (res?.ok) { toast.success(`${username} added to friends.`); load(); } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }
+    if (res?.ok) {
+      // The POST returns the added friend; put them in the list right
+      // away instead of waiting on a reload that may come back cached.
+      const data = await res.json().catch(() => ({}));
+      if (data.friend) {
+        setFriends((prev) => prev.some((f) => f.userId === data.friend.userId) ? prev : [...prev, data.friend]);
+      }
+      toast.success(`${username} added to friends.`);
+      load();
+    } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }
   };
 
   return (
@@ -66,11 +84,10 @@ export default function FriendsPanel() {
       ) : (
         <ul className="space-y-1">
           {friends.map((f) => (
-            <li key={f.userId} className="flex items-center gap-2 text-sm">
-              <UserAvatar username={f.username} avatarUrl={f.avatarUrl} sizeClass="h-7 w-7" />
-              <ProfileLink username={f.username} className="font-bold text-slate-200" />
-              <button onClick={() => remove(f.userId)} aria-label={`Remove ${f.username} from friends`}
-                className="ml-auto text-[10px] text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider">Remove</button>
+            <li key={f.userId} className="text-sm">
+              <PlayerCard username={f.username} robotShape={f.robotShape} patternPreset={f.patternPreset} patternScale={f.patternScale} patternBg={f.patternBg} patternFg={f.patternFg} avatarSizeClass="h-7 w-7" nameClassName="text-slate-200">
+                <span className="flex justify-end"><button onClick={() => remove(f)} aria-label={`Remove ${f.username} from friends`} className="text-[10px] text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider">Remove</button></span>
+              </PlayerCard>
             </li>
           ))}
         </ul>
@@ -80,11 +97,10 @@ export default function FriendsPanel() {
           <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest pt-2">Recent opponents</h3>
           <ul className="space-y-1">
             {recent.filter((r) => !friends.some((f) => f.userId === r.userId)).map((r) => (
-              <li key={r.userId} className="flex items-center gap-2 text-sm">
-                <UserAvatar username={r.username} avatarUrl={r.avatarUrl} sizeClass="h-7 w-7" />
-                <ProfileLink username={r.username} className="text-slate-300" />
-                <button onClick={() => addById(r.username)} aria-label={`Add ${r.username} as friend`}
-                  className="ml-auto text-[10px] text-cyan-400 hover:text-cyan-300 font-bold uppercase tracking-wider">Add friend</button>
+              <li key={r.userId} className="text-sm">
+                <PlayerCard username={r.username} robotShape={r.robotShape} patternPreset={r.patternPreset} patternScale={r.patternScale} patternBg={r.patternBg} patternFg={r.patternFg} avatarSizeClass="h-7 w-7" nameClassName="text-slate-300">
+                  <span className="flex justify-end"><button onClick={() => addById(r.username)} aria-label={`Add ${r.username} as friend`} className="text-[10px] text-cyan-400 hover:text-cyan-300 font-bold uppercase tracking-wider">Add friend</button></span>
+                </PlayerCard>
               </li>
             ))}
           </ul>

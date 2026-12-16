@@ -12,6 +12,7 @@ import { BOT_CONFIGS, COINS_TO_WIN, GRID_SIZE } from "../../src/game/utils";
 import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -108,10 +109,10 @@ export const handler: Handler = async (event) => {
         const enabledHazards = enabledHazardsParam === undefined
             ? undefined
             : enabledHazardsParam.split(",").filter(Boolean);
-        const turnSequencing = event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL";
+        const turnSequencing = "INTERLEAVED";
 
         const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing };
+        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves) };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name

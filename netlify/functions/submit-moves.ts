@@ -1,12 +1,16 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
+import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -34,6 +38,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "submit-moves", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
@@ -41,6 +46,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "submit-moves", 20, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -98,8 +106,19 @@ export const handler: Handler = async (event) => {
     );
 
     if (!isTimeout) {
-        if (moves.length > PLAYER_MAX_COMMANDS) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+        const settings = JSON.parse(game.settings || "{}");
+        const specialMoves = normalizeSpecialMoves(settings.specialMoves);
+        const allowedTypes = new Set<string>([
+            CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+            CommandType.TURN_RIGHT, CommandType.STAY, ...specialMoves,
+        ]);
+        const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
+        const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
+        if (moves.length > limit) {
+            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn.` : `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+        }
+        if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}.` }) };
         }
         
         if (existingMoves.length > 0) {
@@ -144,8 +163,9 @@ export const handler: Handler = async (event) => {
                     phase: 'PROGRAMMING',
                     turn: Team.PLAYER,
                     isThinking: false,
-                    isTest: gameSettings.isTest
-                }, bot.id.toString());
+                    isTest: gameSettings.isTest,
+                    specialMoves: normalizeSpecialMoves(gameSettings.specialMoves)
+                } as any, bot.id.toString());
 
                 await db.insert(schema.gameMoves).values({
                     gameId,
@@ -183,6 +203,7 @@ export const handler: Handler = async (event) => {
 
              if (notificationValues.length > 0) {
                  await db.insert(schema.notifications).values(notificationValues);
+        await dispatchForNotifications(db, notificationValues);
              }
         }
     }
@@ -198,7 +219,7 @@ export const handler: Handler = async (event) => {
         turnExecuted,
         deadlinePassed: isTimeout,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

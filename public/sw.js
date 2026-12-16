@@ -1,5 +1,5 @@
 // public/sw.js
-const CACHE_NAME = 'robits-cache-v1';
+const CACHE_NAME = 'robits-cache-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -54,6 +54,7 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => {
@@ -97,6 +98,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // llms.txt is a live brief for bots: never serve a stale cached copy.
+  if (new URL(event.request.url).pathname === '/llms.txt') {
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+    return;
+  }
+
   // For other assets, use the existing cache-first strategy
   event.respondWith(
     caches.match(event.request)
@@ -111,7 +118,8 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const cacheWhitelist = [CACHE_NAME];
+  event.waitUntil(self.clients.claim());
+  const cacheWhitelist = [CACHE_NAME, 'api-cache'];
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -121,6 +129,39 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
+    })
+  );
+});
+
+
+// --- Web Push ---
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { /* plain text */ }
+  const title = data.title || 'Robits';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      icon: '/icons/robits_icon_192.png',
+      badge: '/favicon-196.png',
+      tag: data.tag || undefined,
+      data: { url: data.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      return clients.openWindow(url);
     })
   );
 });

@@ -57,8 +57,20 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // Fetch feedback
-    const feedbackItems = await db.select().from(schema.feedback).orderBy(desc(schema.feedback.createdAt));
+    // Fetch feedback with the author's username for the admin list.
+    const rows = await db.select({
+        id: schema.feedback.id,
+        userId: schema.feedback.userId,
+        username: schema.users.username,
+        rating: schema.feedback.rating,
+        comment: schema.feedback.comment,
+        surveyId: schema.feedback.surveyId,
+        createdAt: schema.feedback.createdAt,
+      })
+      .from(schema.feedback)
+      .leftJoin(schema.users, eq(schema.feedback.userId, schema.users.userId))
+      .orderBy(desc(schema.feedback.createdAt));
+    const feedbackItems = rows;
 
     return {
       statusCode: 200,

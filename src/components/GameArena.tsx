@@ -3,7 +3,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
+import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
+import { TutorialOverlay } from './TutorialOverlay';
 import {
   generateBoardElements,
   getBotStartPositions,
@@ -12,7 +14,10 @@ import {
 } from '../game/boardGenerator';
 import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
-import { Team, Direction, BattleState } from '../types';
+import { Team, Direction, BattleState, BotPersonality } from '../types';
+import { normalizeSpecialMoves } from '../game/specials';
+
+const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
 
 class ErrorBoundary extends React.Component<
@@ -47,7 +52,9 @@ const GameArena: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
-  const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+  const isTutorial = new URLSearchParams(location.search).get('tutorial') === '1';
+  const [showTutorial, setShowTutorial] = useState(isTutorial);
+  const storageKey = isTutorial ? 'tutorial_arcade_state' : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);
@@ -81,6 +88,12 @@ const GameArena: React.FC = () => {
         maxHp: 100,
         color: config.color,
         skipCommandFlag: false,
+        robotShape: BOT_PROFILES[i % BOT_PROFILES.length].robotShape,
+        patternPreset: BOT_PROFILES[i % BOT_PROFILES.length].patternPreset,
+        patternBg: BOT_PROFILES[i % BOT_PROFILES.length].patternBg,
+        patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
+        patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
+        botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
     }));
 
     const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
@@ -89,7 +102,8 @@ const GameArena: React.FC = () => {
     return {
         gridSize: currentGridSize,
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
-        turnSequencing: queryParams.get("turnSequencing") === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL",
+        turnSequencing: "INTERLEAVED",
+        specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -145,7 +159,9 @@ const GameArena: React.FC = () => {
       const saved = localStorage.getItem(storageKey);
       if (saved && !forceNew) {
         try {
-          setLocalBattle(JSON.parse(saved));
+          const parsed = JSON.parse(saved);
+          parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
+          setLocalBattle(parsed);
           return;
         } catch {
           localStorage.removeItem(storageKey);
@@ -160,6 +176,7 @@ const GameArena: React.FC = () => {
           if (response.ok) {
             const data = await response.json();
             if (data.gameState) {
+              data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
               if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));
@@ -238,7 +255,7 @@ const GameArena: React.FC = () => {
   if (!localBattle) return null;
 
   return (
-    <div className="min-h-screen text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
+    <div className="h-[100dvh] overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
       <BattleArena 
         onQuit={handleQuit} 
         onTerminate={handleTerminate}
@@ -253,6 +270,7 @@ const GameArena: React.FC = () => {
         isMultiplayer={false}
         onReset={initNewGame}
       />
+      {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}
     </div>
   );
 };

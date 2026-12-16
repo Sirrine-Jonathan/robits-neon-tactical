@@ -2,9 +2,11 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
-import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -31,6 +33,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "get-profile-stats", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
@@ -38,6 +41,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "get-profile-stats", 30, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -88,6 +94,7 @@ export const handler: Handler = async (event) => {
     const imageCols = await fetchProfileImageColumns(db, [targetUserId]);
     const imageUrls = await profileImageUrls(imageCols.byUser.get(targetUserId));
     const robotShape = (await fetchRobotShapes(db, [targetUserId])).get(targetUserId) ?? null;
+    const patternStyle = (await fetchPatternStyles(db, [targetUserId])).get(targetUserId) ?? { patternScale: null, patternBg: null, patternFg: null };
 
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
@@ -104,6 +111,7 @@ export const handler: Handler = async (event) => {
           username: targetUserProfile.username,
           ...imageUrls,
           robotShape,
+          ...patternStyle,
           profileImageColumnsAvailable: imageCols.available,
           nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
             ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
@@ -115,7 +123,7 @@ export const handler: Handler = async (event) => {
           },
           gameHistory: [],
         }),
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
@@ -207,6 +215,50 @@ export const handler: Handler = async (event) => {
     gamesWon = await calculateWins(completedGames, false);
     singleplayerWon = await calculateWins(singleplayerCompleted, true);
 
+    // Extended stats from existing tables (no event-history table):
+    // coins/turns from robot_state + games.current_turn; special uses
+    // from game_moves planned commands; hits best-effort from
+    // turn_results execution-log effect snapshots.
+    const SPECIAL_IDS = ["SHOOT", "SHIELD", "MINE", "LASER", "BLAST"];
+    const specialUses: Record<string, number> = Object.fromEntries(SPECIAL_IDS.map((k) => [k, 0]));
+    const specialHits: Record<string, number> = Object.fromEntries(SPECIAL_IDS.map((k) => [k, 0]));
+    let totalCoins = 0, totalTurns = 0, commandsQueued = 0, turnsPlayed = 0;
+    for (const part of userParticipations) {
+      try { totalCoins += JSON.parse(part.robotState).coins || 0; } catch {}
+    }
+    for (const g of userGames) totalTurns += Math.max(0, (g.currentTurn || 1) - 1);
+    const myPlayerIds = userParticipations.map((p) => p.id);
+    if (myPlayerIds.length) {
+      const myMoves = await db.query.gameMoves.findMany({ where: inArray(schema.gameMoves.playerId, myPlayerIds) });
+      turnsPlayed = myMoves.length;
+      for (const row of myMoves) {
+        try {
+          const moves = JSON.parse(row.moves);
+          for (const m of Array.isArray(moves) ? moves : []) {
+            const type = String(typeof m === "string" ? m : m?.type ?? "").toUpperCase();
+            if (type) commandsQueued++;
+            if (specialUses[type] !== undefined) specialUses[type]++;
+          }
+        } catch {}
+      }
+      const results = await db.query.turnResults.findMany({ where: inArray(schema.turnResults.gameId, userGameIds) });
+      const myIds = new Set<string>([...myPlayerIds.map(String), targetUserId, targetUserProfile.username]);
+      for (const r of results) {
+        try {
+          const log = JSON.parse(r.executionLog);
+          for (const snap of Array.isArray(log) ? log : []) {
+            const kind = String(snap?.effect?.kind ?? snap?.effect?.type ?? snap?.kind ?? "").toUpperCase();
+            if (specialHits[kind] === undefined) continue;
+            const actor = String(snap?.effect?.actorId ?? snap?.actorId ?? snap?.robotId ?? snap?.effect?.robotId ?? snap?.actorName ?? "");
+            const reason = String(snap?.reason ?? snap?.effect?.reason ?? "").toLowerCase();
+            const isHit = snap?.effect?.hit === true || /hit|lose|lost|drain|blocked/.test(reason);
+            if (isHit && (myIds.has(actor) || reason.includes(String(targetUserProfile.username).toLowerCase()))) specialHits[kind]++;
+          }
+        } catch {}
+      }
+    }
+    const completedCount = completedGames.length + singleplayerCompleted.length;
+
     return {
       statusCode: 200,
       body: JSON.stringify({
@@ -214,6 +266,7 @@ export const handler: Handler = async (event) => {
         username: targetUserProfile.username,
         ...imageUrls,
           robotShape,
+          ...patternStyle,
           profileImageColumnsAvailable: imageCols.available,
         nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
           ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
@@ -226,11 +279,18 @@ export const handler: Handler = async (event) => {
           singleplayer: {
               total: singleplayerGames.length,
               won: singleplayerWon
-          }
+          },
+          totalCoins,
+          coinsPerGame: completedCount ? +(totalCoins / completedCount).toFixed(2) : 0,
+          coinsPerTurn: totalTurns ? +(totalCoins / totalTurns).toFixed(2) : 0,
+          totalTurns,
+          turnsPlayed,
+          commandsQueued,
+          specials: SPECIAL_IDS.map((id) => ({ id, uses: specialUses[id], hits: specialHits[id] }))
         },
         gameHistory: historyData,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

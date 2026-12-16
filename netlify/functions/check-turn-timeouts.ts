@@ -1,8 +1,10 @@
 import { schedule } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, and, like } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { inReminderWindow, turnDeadlineAt } from "./utils/turnDeadline";
+import { sendPushToUsers } from "./utils/push";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
@@ -62,14 +64,49 @@ export const handler = schedule("@hourly", async (event) => {
             });
 
             if (!existingNotification) {
-                await db.insert(schema.notifications).values({
+                const reminderNotification = {
                     userId: player.userId!,
                     type: "move_reminder",
                     title: "Action Required",
                     message: `Only ${timeLeft} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                     payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
-                });
+                };
+                await db.insert(schema.notifications).values(reminderNotification);
+                await dispatchForNotifications(db, [reminderNotification]);
                 console.log(`Sent reminder to User ${player.userId} for Game ${game.gameId}`);
+            }
+
+            // 1-hour deadline warning (push + in-app), once per turn.
+            // The hourly cron plus a 65-minute window guarantees a
+            // run lands inside the last hour without double-sending.
+            if (minutesLeft <= 65) {
+                const priorDeadline = await db.query.notifications.findMany({
+                    where: and(
+                        eq(schema.notifications.userId, player.userId!),
+                        eq(schema.notifications.type, "deadline_1h")
+                    )
+                });
+                const alreadyWarned = priorDeadline.some((n: any) => {
+                    try {
+                        const payload = JSON.parse(n.payload || "{}");
+                        return payload.gameId === game.gameId && payload.turnNumber === game.currentTurn;
+                    } catch { return false; }
+                });
+                if (!alreadyWarned) {
+                    await db.insert(schema.notifications).values({
+                        userId: player.userId!,
+                        type: "deadline_1h",
+                        title: "1 hour left",
+                        message: `About 1 hour left to submit your move for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
+                        payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
+                    });
+                    await sendPushToUsers(db, [player.userId], "deadline", {
+                        title: "1 hour left to submit your move",
+                        body: `${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}: about 1 hour until the deadline.`,
+                        url: `/game/${game.publicId || game.gameId}`,
+                        tag: `deadline-${game.gameId}-${game.currentTurn}`,
+                    });
+                }
             }
         }
       }

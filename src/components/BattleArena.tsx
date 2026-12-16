@@ -34,7 +34,9 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import PlayerCard from "./PlayerCard";
+import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
@@ -43,12 +45,15 @@ import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
+import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
 import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
+import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
+import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -140,7 +145,6 @@ const BattleArena: React.FC<{
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [showMobileControls]);
-  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
@@ -159,14 +163,26 @@ const BattleArena: React.FC<{
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
   const localShape = getLocalRobotShape(user?.username);
+  const localStyle = getLocalPatternStyle(user?.username);
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
+        // Arcade bots vary robot shape but stay Solid (no pattern).
+        enemies: battle.enemies.map((enemy) => {
+          const bot = enemy.id.startsWith("bot-") ? getBotProfile(enemy.name) : null;
+          return bot
+            ? { ...enemy, robotShape: bot.robotShape, patternPreset: bot.patternPreset, patternBg: bot.patternBg, patternFg: bot.patternFg, patternScale: bot.patternScale }
+            : enemy;
+        }),
         playerRobot: {
           ...battle.playerRobot,
-          ...(localPreset && !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
+          ...(localPreset && !battle.playerRobot.patternPreset
             ? { patternPreset: localPreset }
             : {}),
+          // Device-local pattern style wins for your own robot.
+          patternScale: localStyle.patternScale,
+          patternBg: localStyle.patternBg ?? battle.playerRobot.patternBg,
+          patternFg: localStyle.patternFg ?? battle.playerRobot.patternFg,
           ...(!battle.playerRobot.robotShape && localShape
             ? { robotShape: localShape }
             : {}),
@@ -196,6 +212,30 @@ const BattleArena: React.FC<{
   };
 
   const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
+  const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
+  const speechTokenRef = React.useRef(0);
+  const preRoundBattleRef = React.useRef<BattleState | null>(null);
+  const speakAfterRound = React.useCallback((finalState: BattleState) => {
+    const before = preRoundBattleRef.current;
+    preRoundBattleRef.current = null;
+    if (!before || isMultiplayer || !isBotSpeechEnabled() || finalState.enemies.length === 0) return;
+    const token = ++speechTokenRef.current;
+    const human = finalState.playerRobot;
+    const events = buildRoundEvents([before.playerRobot, ...before.enemies], [finalState.playerRobot, ...finalState.enemies], human.id);
+    const coinsToWin = finalState.coinsToWin || COINS_TO_WIN;
+    const pick = selectBotSpeaker(events, finalState.enemies, coinsToWin, finalState.turnCount);
+    if (!pick) return;
+    const standings = [finalState.playerRobot, ...finalState.enemies].map(r => ({ name: r.name, coins: r.coins, isHuman: r.id === human.id })).sort((a,b)=>b.coins-a.coins);
+    const ctx = { turn: finalState.turnCount, phase: finalState.phase, coinsToWin, humanUsername: user?.username || human.name,
+      speaker: { id: pick.bot.id, name: pick.bot.name, personality: personalityForBot(pick.index), coins: pick.bot.coins, rank: standings.findIndex(s=>s.name===pick.bot.name)+1 },
+      standings, events, headline: pick.headline };
+    // Fire and forget: generation never blocks programming the next turn.
+    generateBotLine(ctx).then(line => {
+      if (speechTokenRef.current !== token || !line) return;
+      setBotSpeech({ robotId: pick.bot.id, name: pick.bot.name, text: line });
+      setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, botSpeechDurationMs(line));
+    }).catch(() => {});
+  }, [isMultiplayer, user?.username]);
   const triggerCoinAnimation = (pos: Position) => {
     const id = Math.random().toString(36);
     setCoinEffects((prev) => [...prev, { id, pos }]);
@@ -212,6 +252,7 @@ const BattleArena: React.FC<{
     activeReplayId,
     currentCommandIndex,
     completedPlayerIds,
+    executedMoveCounts,
     playTurnExecution,
   } = useGamePlayback({
     currentViewTurn,
@@ -240,6 +281,7 @@ const BattleArena: React.FC<{
       } else {
         setBattle(finalState);
       }
+      speakAfterRound(finalState);
     },
   });
 
@@ -370,10 +412,14 @@ const BattleArena: React.FC<{
       const raw = localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        const validTypes = new Set(Object.values(CommandType));
+        const specials = normalizeSpecialMoves(battle.specialMoves);
+        const validTypes = new Set<string>([
+          CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+          CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
+        ]);
         if (Array.isArray(parsed) && parsed.length > 0 &&
             parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
-          setCommandQueue(parsed.slice(0, PLAYER_MAX_COMMANDS));
+          setCommandQueue(parsed.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
         }
       }
     } catch { /* corrupt draft: start fresh */ }
@@ -387,14 +433,14 @@ const BattleArena: React.FC<{
   }, [draftKey, commandQueue]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   const addToQueue = (type: CommandType) => {
-    if (commandQueue.length < PLAYER_MAX_COMMANDS) {
+    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) {
       setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
     }
   };
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
-    const completedMoves = fillCommandQueue(commandQueue);
+    const completedMoves = fillCommandQueue(commandQueue, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS));
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
       try {
@@ -431,6 +477,8 @@ const BattleArena: React.FC<{
     }
 
     // Arcade Mode
+    preRoundBattleRef.current = battle;
+    setBotSpeech(null); speechTokenRef.current++;
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
@@ -477,7 +525,7 @@ const BattleArena: React.FC<{
   };
 
   return (
-    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div className="h-[100dvh] w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -485,8 +533,9 @@ const BattleArena: React.FC<{
           const final = snaps.length ? snaps[snaps.length - 1] : null;
           if (!final || battle.turnCount <= 1) return "";
           const robots = (final.robots || []).map((r: any) =>
-            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins`).join("; ");
-          return `Turn ${battle.turnCount - 1} results: ${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
+          const specials = snaps.filter((s: any) => s.effect).map((s: any) => s.reason).join(". ");
+          return `Turn ${battle.turnCount - 1} results: ${specials ? specials + ". " : ""}${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
         })()}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
@@ -494,13 +543,13 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay linkProfiles={isMultiplayer} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           
           <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">
-                {isSkipping
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">
+                Turn {battle.turnCount} · {isSkipping
                   ? "Calculating..."
                   : isReplaying
                     ? "Replay Active"
@@ -511,12 +560,28 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
+            {isAlwaysSkip ? (
+              (battle.phase === "PROGRAMMING" || isReplaying) && (
+                <span className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+                  Auto skip enabled
+                </span>
+              )
+            ) : isReplaying && !isSkipping ? (
+              <button
+                type="button"
+                onClick={() => setIsSkipping(true)}
+                aria-label="Skip playback"
+                className="ml-auto shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+              >
+                Skip
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={() => setShowGameInfo(true)}
-              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+              onClick={onQuit}
+              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700`}
             >
-              Game Info
+              Exit
             </button>
             <button
               ref={mobileControlsButtonRef}
@@ -536,18 +601,17 @@ const BattleArena: React.FC<{
             >
               <button
                 type="button"
+                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+              >
+                Game Info
+              </button>
+              <button
+                type="button"
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
                 className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
-                Hazard Intel
-              </button>
-              <button
-                onClick={() => setIsSkipping(true)}
-                disabled={!isReplaying || isSkipping || isAlwaysSkip}
-                aria-label="Skip playback"
-                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
-              >
-                {isSkipping ? "Processing..." : "Skip"}
+                Intel
               </button>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -560,17 +624,12 @@ const BattleArena: React.FC<{
                 <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
                 <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
               </label>
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }}
-                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-red-400"
-              >
-                Exit
-              </button>
             </div>
           </div>
 
+          <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
           <GameBoard
+            botSpeech={botSpeech}
             battle={displayBattle}
             robotVisualDegrees={robotVisualDegrees}
             coinEffects={coinEffects}
@@ -582,7 +641,6 @@ const BattleArena: React.FC<{
             setIsAlwaysSkip={setIsAlwaysSkip}
             setIsSkipping={setIsSkipping}
             onQuit={onQuit}
-            setShowQuitConfirm={setShowQuitConfirm}
             setShowMobileIntel={setShowMobileIntel}
             gameId={gameId}
             isMultiplayer={isMultiplayer}
@@ -592,11 +650,11 @@ const BattleArena: React.FC<{
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={() => { if (isMultiplayer) onQuit(); else setShowQuitConfirm(true); }} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
           <BoardSummary battle={battle} />
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
+          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
@@ -632,17 +690,6 @@ const BattleArena: React.FC<{
         </div>
       )}
       <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
-      {showQuitConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-sm w-full text-center space-y-6">
-            <h2 className="text-2xl font-orbitron font-black text-white uppercase">Exit Match?</h2>
-            <div className="flex flex-col gap-3">
-              <button onClick={() => onQuit()} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold py-3 rounded uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.2)]">{isMultiplayer ? "Exit Match" : "Save & Exit"}</button>
-              <button onClick={() => setShowQuitConfirm(false)} className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded">Resume Battle</button>
-            </div>
-          </div>
-        </div>
-      )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -665,20 +712,36 @@ const BattleArena: React.FC<{
             <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
             <dt className="font-bold text-slate-400">Coins to win</dt>
             <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+            <dt className="font-bold text-slate-400">Special moves</dt>
+            <dd>{specialMovesLabel(battle.specialMoves)}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
-            <dd className="capitalize">{(battle.turnSequencing || "SEQUENTIAL").toLowerCase()}</dd>
+            <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>
             <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
           </dl>
           <div>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+            </ul>
+          </div>
+          <div>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
-            <ul className="space-y-1">
+            <ul className="flex flex-col space-y-1">
               {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
                 const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
                 return (
-                  <li key={robot.id} className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-100">{robot.name}</span>
-                    <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins{isMultiplayer ? (lock ? " · Locked in" : " · Programming") : ""}</span>
+                  <li key={robot.id}>
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" nameClassName="text-slate-100">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+                      </span>
+                    </PlayerCard>
                   </li>
                 );
               })}
@@ -689,11 +752,11 @@ const BattleArena: React.FC<{
       <Modal
         isOpen={showMobileIntel}
         onClose={() => setShowMobileIntel(false)}
-        title="Hazard Intel"
+        title="Intel"
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} />
         </div>
       </Modal>
     </div>

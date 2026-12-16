@@ -4,7 +4,7 @@ import { BattleStatus } from '../BattleStatus';
 import React from 'react';
 
 describe('BattleStatus', () => {
-  it('renders turn number and phase', () => {
+  it('does not render redundant turn number and phase', () => {
     const battle = {
       turnCount: 5,
       phase: 'EXECUTION',
@@ -13,8 +13,8 @@ describe('BattleStatus', () => {
 
     render(<BattleStatus battle={battle as any} gameName={null} />);
 
-    expect(screen.getByText(/TURN: 5/)).toBeTruthy();
-    expect(screen.getByText(/PHASE: EXECUTION/)).toBeTruthy();
+    expect(screen.queryByText(/TURN:/)).toBeNull();
+    expect(screen.queryByText(/PHASE:/)).toBeNull();
   });
 
   it('renders game name if provided', () => {
@@ -41,7 +41,7 @@ describe('BattleStatus', () => {
     expect(screen.getByText(/Bots Syncing.../)).toBeTruthy();
   });
 
-  it('labels multiplayer submission wait distinctly from hazard resolution', () => {
+  it('does not render phase for multiplayer submission wait', () => {
     render(
       <BattleStatus
         battle={{ turnCount: 2, phase: 'WAITING', isThinking: false } as any}
@@ -49,6 +49,6 @@ describe('BattleStatus', () => {
       />
     );
 
-    expect(screen.getByText(/PHASE: WAITING FOR PLAYERS/)).toBeTruthy();
+    expect(screen.queryByText(/PHASE:/)).toBeNull();
   });
 });

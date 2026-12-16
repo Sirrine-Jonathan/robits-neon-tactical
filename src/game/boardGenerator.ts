@@ -180,7 +180,7 @@ export const generateBoardElements = (
         const requestedCount = hazardCounts[typeIndex];
         if (type === "WARP") {
             const warpCount = requestedCount - (requestedCount % 2);
-            for (let i = 0; i < warpCount; i += 2) {
+            for (let i = 0; i < warpCount && nextTile + 1 < openTiles.length; i += 2) {
                 const firstPos = openTiles[nextTile++];
                 const secondPos = openTiles[nextTile++];
                 hazards.push(
@@ -191,7 +191,60 @@ export const generateBoardElements = (
             return;
         }
 
-        for (let i = 0; i < requestedCount; i++) {
+        if (type === "CONVEYOR") {
+            // Conveyors come in chains of 3 or 4 chained belts, each
+            // pointing at the next, never as lone random tiles. The
+            // tile count rounds up to the nearest 3/4 combination.
+            // Every count from 6 up splits into 3s and 4s; 5 rounds to 6.
+            const target = requestedCount <= 3 ? 3 : requestedCount === 5 ? 6 : requestedCount;
+            const chainLengths: number[] = [];
+            let remaining = target;
+            while (remaining > 0) {
+                const len = remaining % 3 === 0 ? 3 : 4;
+                chainLengths.push(Math.min(len, remaining));
+                remaining -= chainLengths[chainLengths.length - 1];
+            }
+            for (const len of chainLengths) {
+                let placed = false;
+                for (let attempt = 0; attempt < 300 && !placed; attempt++) {
+                    const dir = Math.floor(Math.random() * 4) as Direction;
+                    const delta = DIRECTIONS[dir];
+                    const start = {
+                        x: Math.floor(Math.random() * gridSize),
+                        y: Math.floor(Math.random() * gridSize),
+                    };
+                    const tiles = Array.from({ length: len }, (_, i) => ({
+                        x: start.x + delta.dx * i,
+                        y: start.y + delta.dy * i,
+                    }));
+                    const exit = {
+                        x: start.x + delta.dx * len,
+                        y: start.y + delta.dy * len,
+                    };
+                    const inBounds = (t: Position) =>
+                        t.x >= 0 && t.x < gridSize && t.y >= 0 && t.y < gridSize;
+                    if (!tiles.every(inBounds) || !inBounds(exit)) continue;
+                    if (walls.some((w) => isSamePos(w, exit))) continue;
+                    if (robotStarts.some((rs) => isSamePos(rs, exit))) continue;
+                    const indexes = tiles.map((tile) =>
+                        openTiles.findIndex((t, idx) => idx >= nextTile && isSamePos(t, tile))
+                    );
+                    if (indexes.some((idx) => idx === -1)) continue;
+                    indexes.sort((a, b) => b - a).forEach((idx) => openTiles.splice(idx, 1));
+                    tiles.forEach((pos) => hazards.push({ type: "CONVEYOR", pos, dir }));
+                    placed = true;
+                }
+                if (!placed) {
+                    // Cramped board fallback: keep the tile count.
+                    for (let i = 0; i < len && nextTile < openTiles.length; i++) {
+                        hazards.push(hazardFactories[type](openTiles[nextTile++]));
+                    }
+                }
+            }
+            return;
+        }
+
+        for (let i = 0; i < requestedCount && nextTile < openTiles.length; i++) {
             hazards.push(hazardFactories[type](openTiles[nextTile++]));
         }
     });

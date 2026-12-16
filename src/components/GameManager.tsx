@@ -1,10 +1,16 @@
 import React from "react";
-import { Cpu, Users, Shield, Target, Grid, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Target, Grid, Info, ShieldAlert } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
 import { HAZARD_OPTIONS } from "./CreateGameModal";
+import { HazardPicker } from "./HazardPicker";
+import { SpecialMove } from "../types";
+import { normalizeSpecialMoves } from "../game/specials";
+import { SpecialMovePicker } from "./SpecialMovePicker";
+import GameCard, { GameCardData } from "./GameCard";
+import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -25,11 +31,37 @@ export const MainMenuUI: React.FC<{
   const [botCount, setBotCount] = React.useState(3);
   const [gridSize, setGridSize] = React.useState(GRID_SIZE);
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
-  const [turnSequencing, setTurnSequencing] = React.useState<"SEQUENTIAL" | "INTERLEAVED">("SEQUENTIAL");
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
-  const [showHazards, setShowHazards] = React.useState(false);
+  const [showHazards, setShowHazards] = React.useState(true);
+  const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
+  const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
+  React.useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    fetch(`${API_BASE_URL}/list-games`, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setMyGames(d.myGames || []); })
+      .catch(() => {});
+  }, [isAuthenticated, token]);
+  // Dashboard order: actionable in-progress multiplayer (your move,
+  // not locked) first by soonest deadline, then other in-progress,
+  // then locked/waiting (greyed) by soonest deadline. Arcade is
+  // separate below this list.
+  const sortedGames = [...myGames].sort((a, b) => {
+    const rank = (g: GameCardData) => {
+      const you = g.players?.find((pl) => pl.isYou);
+      if (g.status === "active" && you && !you.hasLockedMoves) return 0;
+      if (g.status === "active") return 1;
+      return 2;
+    };
+    const deadline = (g: GameCardData) => g.turnDeadlineAt ? new Date(g.turnDeadlineAt).getTime() : Number.POSITIVE_INFINITY;
+    return rank(a) - rank(b) || deadline(a) - deadline(b);
+  });
+  const isGreyed = (g: GameCardData) => {
+    const you = g.players?.find((pl) => pl.isYou);
+    return g.status !== "active" || !!you?.hasLockedMoves;
+  };
 
   const fetchArcadeStatus = async () => {
     const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
@@ -74,13 +106,12 @@ export const MainMenuUI: React.FC<{
       className={`w-full ${compact ? "max-w-lg" : "max-w-3xl"} rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3`}
     >
       <h2 id="account-pitch-heading" className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">
-        Create a free account
+        Create an account
       </h2>
       <p className="text-slate-200">
-        Arcade mode is free with no account. An account unlocks multiplayer
-        matches against other operators, friends and rematches, turn
-        deadlines with reminders, and your own robot pattern and ship shape
-        that follow you into every game.
+        An account unlocks multiplayer matches against other operators,
+        friends and rematches, your profile, and customization: your own
+        robot pattern and ship shape that follow you into every game.
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
         <button
@@ -99,10 +130,8 @@ export const MainMenuUI: React.FC<{
     </section>
   );
 
-  return (
-    <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
-      <div className="scanline" />
-
+  const hero = (
+    <>
       {/* Hero Section */}
       <div className="text-center mb-12">
         <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
@@ -113,45 +142,13 @@ export const MainMenuUI: React.FC<{
         </p>
       </div>
 
-      {!isAuthenticated && !arcadeStatus?.exists && (
-        <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
-      )}
+    </>
+  );
 
-      {/* Selling points */}
-      <div className="w-full space-y-4 mb-12">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Cpu className="text-cyan-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Arcade Mode
-            </span>
-            <p className="text-xs text-slate-500">
-              Program moves. Outsmart tactical AI.
-            </p>
-          </div>
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Users className="text-fuchsia-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Multiplayer
-            </span>
-            <p className="text-xs text-slate-500">
-              Challenge other operators in multiplayer battles.
-            </p>
-          </div>
-          <div className="bg-slate-900/20 border border-slate-800/50 p-4 rounded-lg flex flex-col items-center text-center gap-2">
-            <Shield className="text-emerald-500/50" size={20} />
-            <span className="text-xs font-bold text-slate-300 uppercase">
-              Async Turns
-            </span>
-            <p className="text-xs text-slate-500">
-              Plan at your pace with 24-hour turns.
-            </p>
-          </div>
-        </div>
-      </div>
-
+  const callToAction = (
+    <>
       {/* Call to Action */}
-      <div className="flex flex-col items-center gap-4 bg-slate-900/30 p-6 rounded-2xl border border-slate-800/50 backdrop-blur-sm w-full max-w-lg">
+      <div className="flex flex-col items-center gap-4 bg-slate-900/30 p-6 rounded-2xl border border-slate-800/50 backdrop-blur-sm w-full max-w-lg mb-12">
         {arcadeStatus?.exists && !isStartingNew ? (
           <div className="w-full space-y-4">
              <div className="flex flex-col items-center gap-2 mb-4">
@@ -238,7 +235,7 @@ export const MainMenuUI: React.FC<{
                         step="2"
                         value={gridSize}
                         onChange={(e) => setGridSize(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                 </label>
                 <label className="block space-y-2">
@@ -253,23 +250,15 @@ export const MainMenuUI: React.FC<{
                         max="50"
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                 </label>
             </div>
 
-            <label className="block w-full space-y-2">
-                <span className="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em]">Turn Sequencing</span>
-                <select
-                    aria-label="Turn sequencing"
-                    value={turnSequencing}
-                    onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
-                    className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
-                >
-                    <option value="SEQUENTIAL">Full turns in order</option>
-                    <option value="INTERLEAVED">One command at a time</option>
-                </select>
-            </label>
+
+            <div className="w-full text-left">
+                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+            </div>
 
             <div className="w-full">
                 <button
@@ -282,27 +271,8 @@ export const MainMenuUI: React.FC<{
                     <span className="text-cyan-500">{enabledHazards.length} Active</span>
                 </button>
                 {showHazards && (
-                    <div className="grid grid-cols-2 gap-2 mt-3">
-                        {HAZARD_OPTIONS.map(({ id, label }) => (
-                            <label key={id} className="flex items-center gap-2 text-[10px] text-slate-400">
-                                <input
-                                    type="checkbox"
-                                    checked={enabledHazards.includes(id)}
-                                    disabled={id === "COIN_SPAWNER"}
-                                    title={id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
-                                    onChange={() => {
-                                        if (id === "COIN_SPAWNER") return;
-                                        setEnabledHazards(current =>
-                                            current.includes(id)
-                                                ? current.filter(hazard => hazard !== id)
-                                                : [...current, id]
-                                        );
-                                    }}
-                                    className="accent-cyan-500"
-                                />
-                                {label}
-                            </label>
-                        ))}
+                    <div className="mt-3">
+                        <HazardPicker value={enabledHazards} onChange={setEnabledHazards} />
                     </div>
                 )}
             </div>
@@ -313,10 +283,11 @@ export const MainMenuUI: React.FC<{
                   botCount: String(botCount),
                   gridSize: String(gridSize),
                   coinsToWin: String(coinsToWin),
-                  turnSequencing,
+                  turnSequencing: "INTERLEAVED",
                   enabledHazards: enabledHazards.join(","),
+                  specialMoves: specialMoves.join(","),
                 });
-                if (arcadeStatus?.exists) params.set("forceNew", "true");
+                params.set("forceNew", "true"); // explicit start: chosen settings win over any saved arcade state
                 navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
@@ -356,6 +327,84 @@ export const MainMenuUI: React.FC<{
             )}
         </div>
       </div>
+    </>
+  );
+
+  const learnLink = (
+    <p className="text-center">
+      <a
+        href="/about"
+        className="text-cyan-400 hover:text-cyan-300 underline underline-offset-4 font-bold uppercase tracking-widest text-sm"
+      >
+        Learn about the game / How to play
+      </a>
+    </p>
+  );
+
+  const doneTutorial = tutorialDone();
+  const tutorialLink = (
+    <p className="text-center mb-8">
+      <a href={tutorialUrl()} className={doneTutorial
+        ? "text-cyan-400 hover:text-cyan-300 underline underline-offset-4 font-bold uppercase tracking-widest text-sm"
+        : "inline-block rounded bg-fuchsia-500 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-slate-950 hover:bg-fuchsia-400"}>
+        {doneTutorial ? "Replay the tutorial" : "New here? Play the tutorial"}
+      </a>
+    </p>
+  );
+  const dashboardCards: { label: string; desc: string; href: string }[] = [
+    { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
+    { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
+    { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs 2 bots", href: tutorialUrl() },
+    { label: "How to play", desc: "Instructions and Intel", href: "/about" },
+    { label: "Create match", desc: "Start a multiplayer game", href: "/lobby" },
+    { label: "Friends", desc: "Friends and invites", href: "/lobby" },
+    { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
+    { label: "Arcade", desc: "Play against bots", href: "/arcade" },
+  ];
+  const dashboard = (
+    <div className="w-full space-y-8">
+      {sortedGames.length > 0 && (
+        <section aria-label="Your multiplayer games" className="space-y-3">
+          <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide">Your games</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sortedGames.map((game) => (
+              <div key={game.gameId} className={isGreyed(game) ? "opacity-60 saturate-50" : ""}>
+                <GameCard game={game} isJoined onAction={() => navigate(`/game/${game.gameId}`)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <section aria-label="Arcade" className="flex justify-center">{callToAction}</section>
+      <nav aria-label="Dashboard" className="grid grid-cols-2 gap-3 pb-8 md:grid-cols-4">
+        {dashboardCards.map((c) => (
+          <a key={c.label} href={c.href} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 hover:border-cyan-500/50">
+            <span className="block font-orbitron font-black uppercase tracking-wide text-cyan-300">{c.label}</span>
+            <span className="mt-1 block text-xs text-slate-400">{c.desc}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+
+  // Landing order: the game title is always at the top, then an
+  // active arcade game, or login/create account when logged out
+  // with no arcade game.
+  return (
+    <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
+      <div className="scanline" />
+      {hero}
+      {tutorialLink}
+      {isAuthenticated ? (
+        dashboard
+      ) : arcadeStatus?.exists ? (
+        <>{callToAction}{learnLink}</>
+      ) : (
+        <>
+          <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
+          {callToAction}{learnLink}
+        </>
+      )}
     </div>
   );
 };

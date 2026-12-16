@@ -2,7 +2,9 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, desc } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -29,6 +31,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "get-notifications", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
@@ -36,6 +39,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "get-notifications", 30, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -53,7 +59,7 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({
         notifications: userNotifications,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
   } catch (error: any) {
     console.error("Get notifications error:", error);

@@ -1,8 +1,12 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
+import { sendPushToUsers } from "./utils/push";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -29,6 +33,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "start-game", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
@@ -36,6 +41,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "start-game", 10, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -104,12 +112,24 @@ export const handler: Handler = async (event) => {
 
     if (notificationValues.length > 0) {
         await db.insert(schema.notifications).values(notificationValues);
+        await dispatchForNotifications(db, notificationValues);
     }
+    await sendPushToUsers(
+        db,
+        startingPlayers.filter(p => p.userId && p.userId !== userId).map(p => p.userId),
+        "game_start",
+        {
+            title: "Mission initialized",
+            body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
+            url: `/game/${game.publicId || gameId}`,
+            tag: `game-start-${gameId}`,
+        }
+    );
 
     return {
       statusCode: 200,
       body: JSON.stringify({ message: "Game started successfully.", gameId }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
   } catch (error: any) {
     console.error("Start game error:", error);

@@ -1,10 +1,12 @@
 // src/components/Auth/LoginForm.tsx
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { loginUser } from "../../services/authService";
 import { useAuth } from "../../contexts/AuthContext";
-import { Home, LogIn, Eye, EyeOff } from "lucide-react";
+import { Home, LogIn } from "lucide-react";
+import PasswordInput from "../common/PasswordInput";
 import { pushToDataLayer } from "../../utils/gtm";
+import { safeReturnPath } from "../../utils/returnTo";
 
 interface LoginFormProps {
   onLoginSuccess?: () => void; // Callback for successful login
@@ -13,11 +15,12 @@ interface LoginFormProps {
 const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = safeReturnPath(location.state, location.search);
   // FIX: Use the useAuth hook to access context functions and state
   const { login } = useAuth();
 
@@ -40,8 +43,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
       if (onLoginSuccess) {
         onLoginSuccess();
       } else {
-        // Redirect to the main game lobby
-        navigate("/lobby", { replace: true }); // Use replace to avoid going back to login
+        // Back to wherever they were headed (e.g. an invite link
+        // to /game/<id>), else the lobby.
+        navigate(returnTo, { replace: true });
       }
     } catch (err: any) {
       setError(err.message || "Login failed. Please check your credentials.");
@@ -97,9 +101,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
           >
             Password
           </label>
-          <div className="mt-1 relative">
-            <input
-              type={showPassword ? "text" : "password"}
+          <div className="mt-1">
+            <PasswordInput
               autoComplete="current-password"
               aria-describedby={error ? "auth-error" : undefined}
               aria-invalid={!!error}
@@ -107,17 +110,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="block w-full p-2 pr-10 border border-slate-700 rounded-md bg-slate-800 text-slate-100 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm"
+              className="block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm"
             />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-cyan-400 transition-colors"
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
           </div>
         </div>
 
@@ -146,7 +140,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
       <div className="mt-2 text-center text-sm text-slate-400">
         Don't have an account?{" "}
         <button
-          onClick={() => navigate("/register")}
+          onClick={() => navigate("/register", { state: location.state })}
           className="text-cyan-400 hover:underline"
         >
           Sign Up

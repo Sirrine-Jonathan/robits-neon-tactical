@@ -1,13 +1,17 @@
 import type { Handler } from "@netlify/functions";
+import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
+import { apiRateLimit } from "./utils/rateLimit";
 import { generateGameName } from "./utils/nameGenerator";
 import { generatePublicId } from "./utils/publicId";
 import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
+import { normalizeSpecialMoves } from "../../src/game/specials";
+import { sendPushToUsers } from "./utils/push";
 
 /**
  * Rematch: creates a waiting lobby with the same settings as a
@@ -21,6 +25,8 @@ export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { message: "Method Not Allowed" });
   const userId = await requireAuth(event);
   if (!userId) return json(401, { message: "Unauthorized." });
+  const rl = apiRateLimit(event, "create-rematch", 10, userId);
+  if (rl.response) return rl.response;
   const db = getDbClient();
   try {
     const { gameId } = JSON.parse(event.body || "{}");
@@ -45,8 +51,9 @@ export const handler: Handler = async (event) => {
       gridSize, walls, coins, hazards,
       coinsToWin: old.coinsToWin, maxPlayers,
       enabledHazards: old.enabledHazards,
-      turnSequencing: old.turnSequencing,
+      turnSequencing: "INTERLEAVED",
       turnDeadlineHours: old.turnDeadlineHours,
+      specialMoves: normalizeSpecialMoves(old.specialMoves),
       rematchOf: gameId,
       rematchOptIns: [userId],
     };
@@ -93,9 +100,15 @@ export const handler: Handler = async (event) => {
       message: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
       payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId }),
     }));
-    if (notifications.length) await db.insert(schema.notifications).values(notifications);
+    if (notifications.length) { await db.insert(schema.notifications).values(notifications); await dispatchForNotifications(db, notifications); }
+    await sendPushToUsers(db, notifications.map((n) => n.userId), "invite", {
+      title: "Rematch?",
+      body: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
+      url: `/game/${newGameId}`,
+      tag: `rematch-invite-${newGameId}`,
+    });
 
-    return json(201, { gameId: newGameId, rematchOf: gameId });
+    return json(201, { gameId: newGameId, rematchOf: gameId }, rl.headers);
   } catch (error: any) {
     console.error("Create rematch error:", error);
     return json(500, { message: "Internal Server Error" });

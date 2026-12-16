@@ -63,4 +63,31 @@ describe("ProgramCommands", () => {
     fireEvent.click(lockButtons[0]);
     expect(props.executeTurn).toHaveBeenCalledOnce();
   });
+
+  it("shows only the two chosen specials and the blast-drain limit", () => {
+    const props = {
+      commandQueue: [{ id: "s1", type: CommandType.SHOOT }],
+      setCommandQueue: vi.fn(),
+      addToQueue: vi.fn(),
+      executeTurn: vi.fn(),
+      battle: {
+        phase: "PROGRAMMING",
+        turnCount: 2,
+        gridSize: 12,
+        specialMoves: ["SHOOT", "BLAST"],
+        playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 1, drainedSlots: 1 },
+        enemies: [],
+      },
+      isGameOver: false,
+      isMultiplayer: false,
+      isPending: false,
+    };
+    render(<ProgramCommands {...props} />);
+    expect(screen.getByRole("button", { name: /Shoot:/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Blast:/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Shield:/ })).toBeNull();
+    expect(screen.getAllByText(/Blast drain: 1 fewer programmable slot/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("queued-readout").textContent).toContain("Shoot East");
+    expect(screen.getByTestId("queued-readout").textContent).toContain("6 of 7");
+  });
 });

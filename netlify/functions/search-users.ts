@@ -2,7 +2,10 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { ilike } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -23,8 +26,11 @@ export const handler: Handler = async (event) => {
   }
 
   const token = authHeader.split(" ")[1];
+  let userId: string;
   try {
-    await verifyNeonToken(token);
+    const decoded: any = await verifyNeonToken(token);
+    assertTokenScope(decoded, "search-users", event.httpMethod || "GET");
+    userId = decoded.userId;
   } catch (error) {
     return {
       statusCode: 401,
@@ -32,6 +38,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "search-users", 30, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -59,7 +68,7 @@ export const handler: Handler = async (event) => {
     return {
       statusCode: 200,
       body: JSON.stringify({ users: foundUsers }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
 
   } catch (error: any) {

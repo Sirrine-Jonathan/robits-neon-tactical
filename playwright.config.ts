@@ -19,6 +19,9 @@ if (
 
 export default defineConfig({
   testDir: "./tests",
+  // Sweeps E2E-marked defect reports after the run when a cleanup
+  // token is provided (see tests/global-teardown.ts).
+  globalTeardown: "./tests/global-teardown.ts",
   // Mocked-API regression specs have their own config
   // (playwright.regression.config.ts) and run on every PR.
   testIgnore: "**/regression/**",

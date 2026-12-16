@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { BattleState, Position } from "../types";
 import { MOVE_ANIMATION_DELAY } from "../game/utils";
 import { pushToDataLayer } from "../utils/gtm";
+import { playEffectSound } from "../game/sounds";
 
 interface PlaybackOptions {
   currentViewTurn: number;
@@ -21,6 +22,10 @@ export const useGamePlayback = (options: PlaybackOptions) => {
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentCommandIndex, setCurrentCommandIndex] = useState<number>(-1);
   const [completedPlayerIds, setCompletedPlayerIds] = useState<string[]>([]);
+  // Moves each player has finished executing this playback, for the
+  // score bar "Move N" next-move labels (all Move 1 at the start,
+  // incrementing only after that player's move executes).
+  const [executedMoveCounts, setExecutedMoveCounts] = useState<Record<string, number>>({});
 
   const playTurnExecution = async (
     log: any[],
@@ -39,6 +44,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
 
     setBattle((prev: any) => ({ ...prev!, phase: "EXECUTION" }));
     setCompletedPlayerIds([]);
+    setExecutedMoveCounts({});
 
     for (let i = 0; i < log.length; i++) {
       const snapshot = log[i];
@@ -65,6 +71,16 @@ export const useGamePlayback = (options: PlaybackOptions) => {
         if (activeRobot) {
           options.onCoinCollect(activeRobot.position);
         }
+      }
+
+      // Special-move sound feedback (skipped during fast-forward).
+      if (!isSkippingRef.current && snapshot.effect) {
+        const kind = snapshot.effect.kind;
+        const hit = (snapshot.effect.hitIds?.length ?? 0) > 0;
+        if (kind === "LASER") playEffectSound("laser");
+        else if (kind === "BULLET" && hit) playEffectSound("bulletHit");
+        else if (kind === "MINE" && hit) playEffectSound("mineHit");
+        else if (kind === "BLAST") playEffectSound("blast");
       }
 
       // GTM / Logging
@@ -100,6 +116,11 @@ export const useGamePlayback = (options: PlaybackOptions) => {
             : prev.playerRobot,
           enemies: updatedEnemies,
           coins: snapshot.coins,
+          bullets: snapshot.bullets ?? prev.bullets ?? [],
+          mines: snapshot.mines ?? prev.mines ?? [],
+          activeEffect: snapshot.effect
+            ? { ...snapshot.effect, snapshotIndex: i }
+            : null,
         };
       });
 
@@ -107,6 +128,16 @@ export const useGamePlayback = (options: PlaybackOptions) => {
         await new Promise((r) =>
           setTimeout(r, options.isTest ? 100 : MOVE_ANIMATION_DELAY)
         );
+      }
+      // This snapshot's move has now executed for its player.
+      if (snapshot.activePlayerId && snapshot.commandIndex !== undefined) {
+        setExecutedMoveCounts((prev) => ({
+          ...prev,
+          [snapshot.activePlayerId]: Math.max(
+            prev[snapshot.activePlayerId] ?? 0,
+            snapshot.commandIndex + 1
+          ),
+        }));
       }
     }
 
@@ -118,7 +149,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     setCurrentCommandIndex(-1);
     setCompletedPlayerIds([]);
 
-    options.onReplayComplete(finalState);
+    options.onReplayComplete({ ...finalState, activeEffect: null });
   };
 
   return {
@@ -132,6 +163,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     activeReplayId,
     currentCommandIndex,
     completedPlayerIds,
+    executedMoveCounts,
     playTurnExecution,
   };
 };

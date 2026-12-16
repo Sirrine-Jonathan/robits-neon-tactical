@@ -2,7 +2,9 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, sql } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { RobotState, Team } from "../../src/types";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
@@ -33,6 +35,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "join-game", event.httpMethod || "GET");
     username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
   } catch (error) {
     return {
@@ -41,6 +44,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "join-game", 20, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -167,7 +173,7 @@ export const handler: Handler = async (event) => {
         message: `Successfully joined game ${gameId}.`,
         gameId,
       }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...rl.headers },
     };
   } catch (error: any) {
     console.error("Join game error:", error);

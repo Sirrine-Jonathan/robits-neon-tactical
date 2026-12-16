@@ -1,14 +1,17 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and, like, inArray } from "drizzle-orm";
+import { eq, and, or, like, inArray } from "drizzle-orm";
 import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
+import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
-import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -41,6 +44,7 @@ export const handler: Handler = async (event) => {
   try {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
+    assertTokenScope(decoded as any, "get-game-state", event.httpMethod || "GET");
   } catch (error) {
     return {
       statusCode: 401,
@@ -48,6 +52,9 @@ export const handler: Handler = async (event) => {
       headers: { "Content-Type": "application/json" },
     };
   }
+
+  const rl = apiRateLimit(event, "get-game-state", 60, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -128,6 +135,7 @@ export const handler: Handler = async (event) => {
           gameStatus: game.status,
           currentTurn: game.currentTurn,
           maxPlayers: settings.maxPlayers || 4,
+          specialMoves: normalizeSpecialMoves(settings.specialMoves),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
           players: players.map((p: any) => {
@@ -136,7 +144,7 @@ export const handler: Handler = async (event) => {
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
@@ -184,8 +192,8 @@ export const handler: Handler = async (event) => {
     let gameSettings: any = {};
     try { gameSettings = JSON.parse(game.settings || "{}"); } catch { gameSettings = {}; }
     
-    // Profile images for robot backgrounds (pattern, else avatar,
-    // else initials on the client). One lookup for all human players.
+    // Profile images for robot backgrounds (preset pattern, else
+    // avatar, else solid on the client). One lookup for all human players.
     const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
     const imageCols = await fetchProfileImageColumns(db, humanIds);
     const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
@@ -193,6 +201,7 @@ export const handler: Handler = async (event) => {
         imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
     }));
     const robotShapesByUser = await fetchRobotShapes(db, humanIds);
+    const patternStylesByUser = await fetchPatternStyles(db, humanIds);
 
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
@@ -206,6 +215,7 @@ export const handler: Handler = async (event) => {
             role: p.team,
             ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
             robotShape: p.userId ? robotShapesByUser.get(p.userId) ?? null : null,
+            ...(p.userId ? patternStylesByUser.get(p.userId) : undefined),
         };
     });
 
@@ -238,7 +248,10 @@ export const handler: Handler = async (event) => {
                 coins: gameSettings.coins,
                 hazards: gameSettings.hazards,
                 turnCount: game.currentTurn,
-                turnSequencing: gameSettings.turnSequencing || "SEQUENTIAL",
+                turnSequencing: "INTERLEAVED",
+                specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+                bullets: gameSettings.bullets || [],
+                mines: gameSettings.mines || [],
                 isTest: gameSettings.isTest
             };
     
@@ -263,7 +276,7 @@ export const handler: Handler = async (event) => {
             .leftJoin(schema.users, eq(schema.notifications.userId, schema.users.userId))
             .where(and(
                 eq(schema.notifications.type, "invite"),
-                like(schema.notifications.payload, `%"gameId":${gameId}%`)
+                or(like(schema.notifications.payload, `%"gameId":${gameId}%`), like(schema.notifications.payload, `%"gameId":"${gameId}"%`))
             ));
 
             // Filter out users who have already joined
@@ -298,7 +311,7 @@ export const handler: Handler = async (event) => {
                         movesData: h.movesData ? JSON.parse(h.movesData) : []
                     }))
                 }),
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...rl.headers },
             };
   } catch (error: any) {
     console.error("Get game state error:", error);

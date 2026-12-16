@@ -1,48 +1,34 @@
 import React, { useState } from 'react';
 import Modal from './common/Modal';
 import { GAME_DEFAULTS } from '../game/defaults';
+import { SpecialMove } from '../types';
+import { normalizeSpecialMoves } from '../game/specials';
+import { SpecialMovePicker } from './SpecialMovePicker';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[] }) => Promise<void>;
     isLoading: boolean;
 }
 
-export const HAZARD_OPTIONS = [
-    { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
-    { id: "ROTATOR", label: "Rotators", desc: "Rotates robots 90°" },
-    { id: "INSTANT_ROTATOR", label: "Fast Rotators", desc: "Rotate mid-move" },
-    { id: "PUSHER", label: "Pushers", desc: "Pushes robots off-tile" },
-    { id: "SLICK", label: "Oil Slicks", desc: "Doubles move distance" },
-    { id: "SHOCK", label: "System Shock", desc: "Skips next command" },
-    { id: "SCRAMBLER", label: "Scramblers", desc: "Randomizes facing" },
-    { id: "MAGNET", label: "Magnets", desc: "Pulls robots closer" },
-    { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
-    { id: "COIN_SPAWNER", label: "Spawners (Required)", desc: "Generates new coins" },
-];
+export { HAZARD_OPTIONS } from "./HazardPicker";
+import { HazardPicker } from "./HazardPicker";
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
     const [gridSize, setGridSize] = useState(GAME_DEFAULTS.gridSize);
     const [coinsToWin, setCoinsToWin] = useState(GAME_DEFAULTS.coinsToWin);
     const [maxPlayers, setMaxPlayers] = useState(GAME_DEFAULTS.maxPlayers);
     const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
-    const [turnSequencing, setTurnSequencing] = useState<"SEQUENTIAL" | "INTERLEAVED">(GAME_DEFAULTS.turnSequencing);
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
-    const [showHazards, setShowHazards] = useState(false);
+    const [showHazards, setShowHazards] = useState(true);
+    const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing, turnDeadlineHours });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves });
         onClose();
-    };
-
-    const toggleHazard = (id: string) => {
-        if (id === "COIN_SPAWNER") return;
-        setEnabledHazards(prev => 
-            prev.includes(id) ? prev.filter(h => h !== id) : [...prev, id]
-        );
     };
 
     return (
@@ -73,7 +59,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         step="2"
                         value={gridSize}
                         onChange={(e) => setGridSize(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Tactical (4x4)</span>
@@ -96,7 +82,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         max="50"
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Blitz (1)</span>
@@ -118,7 +104,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         max="10"
                         value={maxPlayers}
                         onChange={(e) => setMaxPlayers(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Duel (2)</span>
@@ -126,21 +112,6 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     </div>
                 </div>
 
-                <label className="block space-y-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Turn Sequencing</span>
-                    <select
-                        aria-label="Turn sequencing"
-                        value={turnSequencing}
-                        onChange={(e) => setTurnSequencing(e.target.value as "SEQUENTIAL" | "INTERLEAVED")}
-                        className="w-full bg-slate-800 text-cyan-300 border border-slate-700 rounded px-3 py-2 text-sm"
-                    >
-                        <option value="SEQUENTIAL">Full turns in order</option>
-                        <option value="INTERLEAVED">One command at a time</option>
-                    </select>
-                    <span className="block text-[9px] text-slate-500">
-                        Magnet sweeps occur after each full robot sequence in full-turn mode, or after each robot command in one-command-at-a-time mode.
-                    </span>
-                </label>
 
                 <label className="block space-y-2">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Turn Deadline</span>
@@ -163,6 +134,8 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     </span>
                 </label>
 
+                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+
                 {/* Hazard Toggles */}
                 <div className="space-y-4">
                     <button 
@@ -180,38 +153,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     </button>
 
                     {showHazards && (
-                        <div className="grid grid-cols-1 gap-2 animate-in slide-in-from-top-2 duration-200">
-                            {HAZARD_OPTIONS.map(h => (
-                                <label 
-                                    key={h.id} 
-                                    className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-all ${
-                                        enabledHazards.includes(h.id) 
-                                            ? "bg-cyan-900/20 border-cyan-500/30 text-cyan-100" 
-                                            : "bg-slate-900/40 border-slate-800 text-slate-500"
-                                    }`}
-                                >
-                                    <div className="flex flex-col">
-                                        <span className="text-[10px] font-bold uppercase">{h.label}</span>
-                                        <span className="text-[8px] opacity-60">{h.desc}</span>
-                                    </div>
-                                    <input
-                                        type="checkbox"
-                                        checked={enabledHazards.includes(h.id)}
-                                        disabled={h.id === "COIN_SPAWNER"}
-                                        title={h.id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
-                                        onChange={() => toggleHazard(h.id)}
-                                        className="sr-only"
-                                    />
-                                    <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                        enabledHazards.includes(h.id) ? "bg-cyan-500 border-cyan-400" : "border-slate-700"
-                                    }`}>
-                                        {enabledHazards.includes(h.id) && (
-                                            <div className="w-1.5 h-1.5 bg-slate-950 rounded-full" />
-                                        )}
-                                    </div>
-                                </label>
-                            ))}
-                        </div>
+                        <HazardPicker value={enabledHazards} onChange={setEnabledHazards} />
                     )}
                 </div>
 

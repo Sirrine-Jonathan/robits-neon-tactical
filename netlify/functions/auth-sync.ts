@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -29,6 +30,8 @@ export const handler: Handler = async (event) => {
   }
 
   const { sub: userId, email, name } = userClaims;
+  const rl = apiRateLimit(event, "auth-sync", 20, userId);
+  if (rl.response) return rl.response;
 
   try {
     const db = getDbClient();
@@ -57,6 +60,7 @@ export const handler: Handler = async (event) => {
       return {
         statusCode: 200,
         body: JSON.stringify({ user: profile }),
+        headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
@@ -78,6 +82,7 @@ export const handler: Handler = async (event) => {
             return {
                 statusCode: 201,
                 body: JSON.stringify({ user: newUser[0] }),
+                headers: { "Content-Type": "application/json", ...rl.headers },
             };
         } catch (e: any) {
             if (e.code === "23505" && e.detail?.includes("username")) { // Unique constraint violation on username

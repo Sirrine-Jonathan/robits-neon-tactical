@@ -97,7 +97,6 @@ export async function presignRobitsImage(
 
 export interface ProfileImageFields {
   avatarKey?: string | null;
-  patternKey?: string | null;
   patternPreset?: string | null;
 }
 
@@ -107,9 +106,6 @@ export async function profileImageUrls(user?: ProfileImageFields | null) {
   // (empty map) or for users with no image row yet.
   const fields = user ?? {};
   const config = getS3Config();
-  const [avatarUrl, patternUrl] = await Promise.all([
-    presignRobitsImage(fields.avatarKey, config),
-    presignRobitsImage(fields.patternKey, config),
-  ]);
-  return { avatarUrl, patternUrl, patternPreset: fields.patternPreset ?? null };
+  const avatarUrl = await presignRobitsImage(fields.avatarKey, config);
+  return { avatarUrl, patternPreset: fields.patternPreset ?? null };
 }

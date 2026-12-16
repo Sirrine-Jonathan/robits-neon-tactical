@@ -8,6 +8,101 @@
   # in the Netlify UI for this branch to point to the dev database.
 
 [[redirects]]
+  from = "/api/auth-sync"
+  to = "/.netlify/functions/auth-sync"
+  status = 200
+
+[[redirects]]
+  from = "/api/list-games"
+  to = "/.netlify/functions/list-games"
+  status = 200
+
+[[redirects]]
+  from = "/api/create-game"
+  to = "/.netlify/functions/create-game"
+  status = 200
+
+[[redirects]]
+  from = "/api/join-game"
+  to = "/.netlify/functions/join-game"
+  status = 200
+
+[[redirects]]
+  from = "/api/start-game"
+  to = "/.netlify/functions/start-game"
+  status = 200
+
+[[redirects]]
+  from = "/api/get-game-state/*"
+  to = "/.netlify/functions/get-game-state/*"
+  status = 200
+
+[[redirects]]
+  from = "/api/submit-moves"
+  to = "/.netlify/functions/submit-moves"
+  status = 200
+
+[[redirects]]
+  from = "/api/friends"
+  to = "/.netlify/functions/friends"
+  status = 200
+
+[[redirects]]
+  from = "/api/search-users"
+  to = "/.netlify/functions/search-users"
+  status = 200
+
+[[redirects]]
+  from = "/api/invite-player"
+  to = "/.netlify/functions/invite-player"
+  status = 200
+
+[[redirects]]
+  from = "/api/get-notifications"
+  to = "/.netlify/functions/get-notifications"
+  status = 200
+
+[[redirects]]
+  from = "/api/create-rematch"
+  to = "/.netlify/functions/create-rematch"
+  status = 200
+
+[[redirects]]
+  from = "/api/rematch-opt-in"
+  to = "/.netlify/functions/rematch-opt-in"
+  status = 200
+
+[[redirects]]
+  from = "/api/leave-game"
+  to = "/.netlify/functions/leave-game"
+  status = 200
+
+[[redirects]]
+  from = "/api/get-profile-stats"
+  to = "/.netlify/functions/get-profile-stats"
+  status = 200
+
+[[redirects]]
+  from = "/api/change-username"
+  to = "/.netlify/functions/change-username"
+  status = 200
+
+[[redirects]]
+  from = "/api/webhooks"
+  to = "/.netlify/functions/webhooks"
+  status = 200
+
+[[redirects]]
+  from = "/api/api-tokens"
+  to = "/.netlify/functions/api-tokens"
+  status = 200
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api-not-found"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

@@ -1,7 +1,7 @@
 // src/components/GameRoom.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import GamePlayback from './GamePlayback';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BattleArena from './BattleArena';
 import PlayerSearch, { UserSearchResult } from './PlayerSearch';
@@ -10,14 +10,17 @@ import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
-import NotificationDropdown from './NotificationDropdown';
 import ProfileLink from './ProfileLink';
+import UserAvatar from './UserAvatar';
 import CopyShareLinkButton from './CopyShareLinkButton';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
+import { specialMovesLabel } from '../game/specials';
+import { HAZARD_OPTIONS } from './HazardPicker';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { token, isAuthenticated, logout, user } = useAuth();
   const [gameState, setGameState] = useState<BattleState | null>(null);
   const [gameName, setGameName] = useState<string | null>(null);
@@ -30,12 +33,14 @@ const GameRoom: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<string[]>([]);
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
   const [maxPlayers, setMaxPlayers] = useState<number>(MAX_PLAYERS);
   const [rematch, setRematch] = useState<any>(null);
   const [publicId, setPublicId] = useState<string | null>(null);
   const [quickInvite, setQuickInvite] = useState<any[]>([]);
   const [showTerminateModal, setShowTerminateModal] = useState(false);
+  const [showGameInfo, setShowGameInfo] = useState(false);
 
   // Previous poll's opponent names / status, to toast arrivals and
   // the waiting -> active transition exactly once.
@@ -49,12 +54,13 @@ const GameRoom: React.FC = () => {
       const response = await fetch(`${API_BASE_URL}/get-game-state/${gameId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
-        }
+        },
+        cache: "no-store",
       });
 
       if (response.status === 401) {
           logout();
-          navigate('/login');
+          navigate('/login', { state: { from: location } });
           return;
       }
 
@@ -63,7 +69,8 @@ const GameRoom: React.FC = () => {
           // stays live: new players and a game starting show up here
           // without a refresh, and joining flips us to the match room.
           const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
-              headers: { 'Authorization': `Bearer ${token}` }
+              headers: { 'Authorization': `Bearer ${token}` },
+              cache: "no-store",
           });
           if (infoRes.ok) {
               const info = await infoRes.json();
@@ -91,7 +98,7 @@ const GameRoom: React.FC = () => {
         setPublicGameInfo({
           name: data.gameName, status: data.gameStatus,
           players: data.players || [], history: data.history || [],
-          gridSize: data.gridSize, numericGameId: data.gameId,
+          gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves,
           currentTurn: data.currentTurn,
         });
         setPublicId(data.publicId || null);
@@ -133,7 +140,7 @@ const GameRoom: React.FC = () => {
       setHasLockedMoves(data.hasLockedMoves || false);
       setLockedMoves(data.lockedMoves || null);
       setPlayerLockStatus(data.playerLockStatus || []);
-      setOutstandingInvites(data.outstandingInvites || []);
+      setOutstandingInvites(prev => [...new Set([...(data.outstandingInvites || []), ...prev.filter(n => !opponentNames.includes(n))])]);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
       setRematch(data.rematch || null);
       hasLoadedRef.current = true;
@@ -151,7 +158,7 @@ const GameRoom: React.FC = () => {
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     if (!gameId) {
@@ -190,8 +197,11 @@ const GameRoom: React.FC = () => {
             body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) })
         });
         if (response.ok) {
-            toast.success("You have left the game.");
-            navigate('/lobby');
+            toast.success("You have left the match.");
+            // Stay in the match room: refetch flips us to the join
+            // view with the roster updated and Join Match restored.
+            setGameState(null);
+            await fetchGameState();
         } else {
             const err = await response.json();
             toast.error(err.message);
@@ -302,6 +312,7 @@ const GameRoom: React.FC = () => {
   };
 
   const handleInvite = async (user: UserSearchResult) => {
+    setPendingInvites(prev => prev.includes(user.username) ? prev : [...prev, user.username]);
     try {
       const response = await fetch(`${API_BASE_URL}/invite-player`, {
         method: 'POST',
@@ -309,7 +320,7 @@ const GameRoom: React.FC = () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ gameId, targetUserId: user.userId })
+        body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!), targetUserId: user.userId })
       });
       if (response.ok) {
           toast.success(`Invite sent to ${user.username}`);
@@ -327,6 +338,8 @@ const GameRoom: React.FC = () => {
     } catch (error) {
        console.error("Invite error", error);
        toast.error("An unexpected error occurred.");
+    } finally {
+       setPendingInvites(prev => prev.filter(n => n !== user.username));
     }
   };
 
@@ -344,7 +357,7 @@ const GameRoom: React.FC = () => {
 
       if (response.status === 401) {
         logout();
-        navigate("/login");
+        navigate("/login", { state: { from: location } });
         return;
       }
 
@@ -387,56 +400,98 @@ const GameRoom: React.FC = () => {
   }
 
   if (publicGameInfo) {
+      const infoPlayers = publicGameInfo.players || [];
+      const infoInvites: string[] = publicGameInfo.outstandingInvites || [];
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
-          <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6 text-center">
-            <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
-            <h1 className="text-3xl font-orbitron font-black text-cyan-400">MISSION DETAILS</h1>
-            <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
-            
-            <div className="space-y-2 text-left bg-slate-950 p-4 rounded border border-slate-800/50">
-                <div className="text-xs text-slate-500 uppercase font-bold">Status: <span className="text-slate-300">{publicGameInfo.status}</span></div>
-                <div className="text-xs text-slate-500 uppercase font-bold">Operators:</div>
-                <div className="flex flex-wrap gap-2">
-                    {publicGameInfo.players.map((p: any, i: number) => (
-                        <div key={i} className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded border border-slate-800">
-                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                            <span className="text-xs font-bold text-slate-300">{p.username}</span>
-                        </div>
-                    ))}
-                </div>
+        <div className="min-h-[100dvh] flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+          <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
+            <div className="text-center space-y-2">
+              <h1 className="text-3xl font-orbitron font-black text-cyan-400">MATCH ROOM</h1>
+              <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
+              <p className="text-slate-400 tracking-widest uppercase text-sm">
+                {publicGameInfo.status === 'waiting' ? "Waiting for Combatants..." : publicGameInfo.status}
+              </p>
+              <div className="flex gap-2 pt-2">
+                <CopyShareLinkButton shareId={publicGameInfo.publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
+                <button
+                  type="button"
+                  onClick={() => setShowGameInfo(true)}
+                  className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+                >
+                  Game Info
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-slate-500 uppercase text-xs font-bold tracking-tighter border-b border-slate-800 pb-1">Joined Operators</h2>
+              <ul className="flex flex-col space-y-2">
+                {infoPlayers.map((pl: any, i: number) => (
+                  <li key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(pl.color) }}></div>
+                    <span className="inline-flex items-center gap-2"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold" /></span>
+                    {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+                  </li>
+                ))}
+                {infoInvites.map((username: string, i: number) => (
+                  <li key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30 opacity-70">
+                    <div className="w-2 h-2 rounded-full bg-slate-700 motion-safe:animate-pulse"></div>
+                    <span className="font-bold text-slate-400 italic">Invited: {username}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {publicGameInfo.status === 'waiting' ? (
-                <button 
+                <button
                     onClick={handleJoinGame}
                     className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded transition-all neon-glow-cyan"
                 >
                     JOIN MATCH
                 </button>
-            ) : (
+            ) : publicGameInfo.status === 'completed' ? (
                 <div className="space-y-4 text-left">
                     <p className="text-center text-slate-400 text-sm font-bold uppercase tracking-widest">
-                        {publicGameInfo.status === 'completed' ? "Match completed" : `Match in progress — turn ${publicGameInfo.currentTurn || ""}`}
+                        Match completed
                     </p>
-                    <ol className="space-y-1" aria-label="Standings">
-                        {(publicGameInfo.players || []).map((p: any, i: number) => (
+                    <ol className="flex flex-col space-y-1" aria-label="Standings">
+                        {infoPlayers.map((pl: any, i: number) => (
                             <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
-                                <span className="font-bold text-slate-200">{i + 1}. {p.username}</span>
-                                <span className="text-cyan-300 font-bold">{p.coins ?? 0} coins</span>
+                                <span className="inline-flex items-center gap-2"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span>
+                                <span className="text-cyan-300 font-bold">{pl.coins ?? 0} coins</span>
                             </li>
                         ))}
                     </ol>
-                    {publicGameInfo.status === 'completed' && (
-                        <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
-                    )}
+                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
+                </div>
+            ) : (
+                <div className="space-y-3 text-center">
+                    <p role="status" className="text-slate-200 text-base font-bold">
+                        This game has already started.
+                    </p>
+                    <p className="text-slate-400 text-sm">
+                        You are not a player in this match, so there is nothing to join here. Head to the lobby to find or start another match.
+                    </p>
                 </div>
             )}
-            
-            <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest mt-4">
+
+            <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
                 Back to Lobby
             </button>
           </div>
+          <MatchRoomGameInfo
+            isOpen={showGameInfo}
+            onClose={() => setShowGameInfo(false)}
+            name={publicGameInfo.name}
+            status={publicGameInfo.status}
+            specialMoves={publicGameInfo.specialMoves}
+            enabledHazards={publicGameInfo.enabledHazards}
+            gridSize={publicGameInfo.gridSize}
+            coinsToWin={publicGameInfo.coinsToWin}
+            maxPlayers={publicGameInfo.maxPlayers}
+            players={infoPlayers.map((pl: any) => pl.username)}
+            invites={infoInvites}
+          />
         </div>
       );
   }
@@ -448,13 +503,27 @@ const GameRoom: React.FC = () => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
-          <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
           <div className="text-center">
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
             <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : "The board opens once the host initializes the battle."}</p>
-            <div className="mt-2"><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
+            <p className="text-slate-400 text-sm mt-2">
+              Special moves: {specialMovesLabel(gameState?.specialMoves)}
+            </p>
+            <div className="mt-4 space-y-2">
+              <div className="flex gap-2">
+                <CopyShareLinkButton shareId={publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
+                <button
+                  type="button"
+                  onClick={() => setShowGameInfo(true)}
+                  className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+                >
+                  Game Info
+                </button>
+              </div>
+              <p className="text-slate-500 text-xs">Send this link to anyone you want in this match. They will land here to join before the battle starts.</p>
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -462,7 +531,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <ProfileLink username={p.name} className="font-bold" />
+                <span className="inline-flex items-center gap-2"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><ProfileLink username={p.name} className="font-bold" /></span>
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -497,9 +566,9 @@ const GameRoom: React.FC = () => {
                   <li key={f.userId} className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800/50">
                     <span className="font-bold text-sm">{f.username}</span>
                     <span className="text-[10px] text-slate-500 uppercase">{f.kind}</span>
-                    <button onClick={() => handleInvite(f)} disabled={outstandingInvites.includes(f.username)}
+                    <button onClick={() => handleInvite(f)} disabled={outstandingInvites.includes(f.username) || pendingInvites.includes(f.username)}
                       className="ml-auto text-[10px] bg-cyan-900/50 hover:bg-cyan-800 disabled:opacity-50 text-cyan-400 px-2 py-1 rounded border border-cyan-500/30 font-bold uppercase tracking-wider">
-                      {outstandingInvites.includes(f.username) ? "SENT" : "INVITE"}
+                      {outstandingInvites.includes(f.username) ? "SENT" : pendingInvites.includes(f.username) ? "PENDING" : "INVITE"}
                     </button>
                   </li>
                 ))}
@@ -515,6 +584,7 @@ const GameRoom: React.FC = () => {
                     const isAlreadyJoined = allPlayers.some(p => p.name === user.username);
                     if (isAlreadyJoined) return <span className="text-[10px] text-emerald-500 font-bold">JOINED</span>;
                     if (isAlreadyInvited) return <span className="text-[10px] text-slate-500 font-bold">SENT</span>;
+                    if (pendingInvites.includes(user.username)) return <span className="text-[10px] text-slate-500 font-bold">PENDING</span>;
                     return (
                     <button
                         onClick={() => handleInvite(user)}
@@ -562,7 +632,7 @@ const GameRoom: React.FC = () => {
           {!isHost && (
             <div className="flex flex-col gap-3 border-t border-slate-800 pt-6">
                 <button onClick={handleLeaveGame} className="w-full bg-red-900/50 hover:bg-red-800/50 text-red-400 font-bold py-3 rounded border border-red-500/30 transition-all uppercase tracking-widest text-xs">
-                    Leave Game
+                    Leave Match
                 </button>
                 <button onClick={handleBackToLobby} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
                     Back to Lobby
@@ -570,6 +640,19 @@ const GameRoom: React.FC = () => {
             </div>
           )}
         </div>
+        <MatchRoomGameInfo
+          isOpen={showGameInfo}
+          onClose={() => setShowGameInfo(false)}
+          name={gameName}
+          status={gameStatus}
+          specialMoves={gameState?.specialMoves}
+          enabledHazards={gameState?.hazards ? [...new Set(gameState.hazards.map((h: any) => h.type))] : null}
+          gridSize={gameState?.gridSize}
+          coinsToWin={gameState?.coinsToWin}
+          maxPlayers={maxPlayers}
+          players={allPlayers.filter(Boolean).map((pl: any) => pl.name)}
+          invites={outstandingInvites}
+        />
         <Modal
           isOpen={showTerminateModal}
           onClose={() => setShowTerminateModal(false)}
@@ -655,3 +738,67 @@ const GameRoom: React.FC = () => {
 
 export default GameRoom;
 
+
+/**
+ * Mission details for the match room: status, specials, hazards
+ * included, arena settings, and the operator/invitee roster as a
+ * column (same on desktop and mobile).
+ */
+function MatchRoomGameInfo({
+  isOpen, onClose, name, status, specialMoves, enabledHazards,
+  gridSize, coinsToWin, maxPlayers, players, invites,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  name?: string | null;
+  status?: string;
+  specialMoves?: unknown;
+  enabledHazards?: string[] | null;
+  gridSize?: number | null;
+  coinsToWin?: number | null;
+  maxPlayers?: number | null;
+  players: string[];
+  invites: string[];
+}) {
+  const hazardLabels = enabledHazards
+    ? HAZARD_OPTIONS.filter((h) => enabledHazards.includes(h.id)).map((h) => h.label.replace(" (Required)", ""))
+    : null;
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Game Info" className="max-w-lg max-h-[85vh]">
+      <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <dt className="font-bold text-slate-400">Game</dt>
+          <dd>{name || "Multiplayer match"}</dd>
+          <dt className="font-bold text-slate-400">Status</dt>
+          <dd className="capitalize">{status || "waiting"}</dd>
+          <dt className="font-bold text-slate-400">Special moves</dt>
+          <dd>{specialMovesLabel(specialMoves)}</dd>
+          <dt className="font-bold text-slate-400">Hazards included</dt>
+          <dd>{hazardLabels ? (hazardLabels.length ? hazardLabels.join(", ") : "None") : "All"}</dd>
+          {gridSize ? (<><dt className="font-bold text-slate-400">Grid</dt><dd>{gridSize} x {gridSize}</dd></>) : null}
+          {coinsToWin ? (<><dt className="font-bold text-slate-400">Coins to win</dt><dd>{coinsToWin}</dd></>) : null}
+          {maxPlayers ? (<><dt className="font-bold text-slate-400">Max operators</dt><dd>{maxPlayers}</dd></>) : null}
+          <dt className="font-bold text-slate-400">Turn order</dt>
+          <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+        </dl>
+        <div>
+          <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Operators</h3>
+          <ul className="flex flex-col space-y-1">
+            {players.map((username, i) => (
+              <li key={i} className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2"><UserAvatar username={username} sizeClass="h-6 w-6" /><ProfileLink username={username} className="font-bold text-slate-100" /></span>
+                {i === 0 && <span className="text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+              </li>
+            ))}
+            {invites.map((username, i) => (
+              <li key={`invite-${i}`} className="flex items-center justify-between gap-2 opacity-70">
+                <span className="font-bold text-slate-400 italic">{username}</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Invited</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </Modal>
+  );
+}

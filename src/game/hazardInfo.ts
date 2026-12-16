@@ -3,16 +3,13 @@ import { HazardType, TurnSequencingMode } from "../types";
 export type HazardTiming =
   | "Execution opening"
   | "On move"
-  | "Magnet sweep (mode-dependent)"
-  | "After each robot command"
-  | "After each robot sequence"
   | "Global turn-end";
 
 export interface HazardInfo {
   title: string;
   timing: HazardTiming;
   description: string;
-  group: "static" | "onMove" | "afterSequence" | "global";
+  group: "static" | "onMove" | "global";
 }
 
 const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
@@ -65,23 +62,23 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
   MAGNET: {
     title: "Magnet",
-    timing: "Magnet sweep (mode-dependent)",
+    timing: "Global turn-end",
     description:
-      "The sweep can move any adjacent robot (including diagonals) onto this tile if it is unoccupied. In SEQUENTIAL mode it runs after each robot's full command sequence, so it can move a robot before its own sequence. In INTERLEAVED mode it runs after each robot's command, so it may change positions between commands.",
-    group: "afterSequence",
+      "Once, at the end of the turn, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Passing next to a magnet mid-turn does nothing, so it never sticks a robot in place between commands.",
+    group: "global",
   },
   PUSHER: {
     title: "Pusher",
     timing: "Global turn-end",
     description:
-      "After all robot sequences and magnet sweeps, pushes a robot here one tile in the arrow direction if the destination is clear.",
+      "After the end-of-turn magnet sweep, pushes a robot here one tile in the arrow direction if the destination is clear.",
     group: "global",
   },
   ROTATOR: {
     title: "Rotator",
     timing: "Global turn-end",
     description:
-      "After all robot sequences and magnet sweeps, turns a robot here 90° in the indicated direction.",
+      "After the end-of-turn magnet sweep, turns a robot here 90° in the indicated direction.",
     group: "global",
   },
   ROTATOR_CW: {
@@ -107,22 +104,8 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
 
 export const getHazardInfo = (
   type: HazardType,
-  turnSequencing?: TurnSequencingMode
+  _turnSequencing?: TurnSequencingMode
 ): HazardInfo => {
-  if (type === "MAGNET" && turnSequencing) {
-    return {
-      title: "Magnet",
-      timing:
-        turnSequencing === "INTERLEAVED"
-          ? "After each robot command"
-          : "After each robot sequence",
-      description:
-        turnSequencing === "INTERLEAVED"
-          ? "After each robot executes one command, pulls every adjacent robot (including diagonals) onto this tile if it is unoccupied. A pull can change a robot's position between its commands."
-          : "After each robot finishes its full command sequence, pulls every adjacent robot (including diagonals) onto this tile if it is unoccupied. This can move a robot before its own sequence.",
-      group: "afterSequence",
-    };
-  }
   return (
     hazardInfo[type] ?? {
       title: type,
@@ -152,13 +135,8 @@ export const HAZARD_INFO_GROUPS: Array<{
     ],
   },
   {
-    id: "afterSequence",
-    title: "Magnet Sweep (Turn-order dependent)",
-    items: ["MAGNET"],
-  },
-  {
     id: "global",
     title: "Global Turn-end",
-    items: ["PUSHER", "ROTATOR", "ROTATOR_CW", "ROTATOR_CCW", "SCRAMBLER"],
+    items: ["MAGNET", "PUSHER", "ROTATOR", "ROTATOR_CW", "ROTATOR_CCW", "SCRAMBLER"],
   },
 ];

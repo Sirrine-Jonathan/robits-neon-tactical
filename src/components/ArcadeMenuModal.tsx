@@ -5,6 +5,9 @@ import { Cpu, Play, Zap, Info, X, RefreshCw } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
 import { useAuth } from '../contexts/AuthContext';
 import Modal from './common/Modal';
+import { SpecialMove } from '../types';
+import { normalizeSpecialMoves } from '../game/specials';
+import { SpecialMovePicker } from './SpecialMovePicker';
 
 interface ArcadeStatus {
     exists: boolean;
@@ -23,6 +26,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   const navigate = useNavigate();
   const { isAuthenticated, user, token } = useAuth();
   const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
+  const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -73,7 +77,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
-    navigate(`/arcade?botCount=${botCount}${status?.exists ? '&forceNew=true' : ''}`);
+    navigate(`/arcade?botCount=${botCount}&specialMoves=${specialMoves.join(',')}${status?.exists ? '&forceNew=true' : ''}`);
     onClose();
   };
 
@@ -163,6 +167,9 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                     </div>
                 </div>
 
+                <div className="w-full text-left">
+                    <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+                </div>
                 <button
                     onClick={handleStart}
                     className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 rounded-sm transition-all shadow-[0_0_20px_rgba(6,182,212,0.3)]"

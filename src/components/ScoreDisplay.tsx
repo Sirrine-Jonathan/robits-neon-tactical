@@ -6,11 +6,15 @@ import {
   RotateCcw,
   RotateCw,
   Circle,
+  Crosshair,
+  Shield,
+  Bomb,
+  Zap,
+  CircleDot,
 } from "lucide-react";
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
-import ProfileLink from "./ProfileLink";
-import RobotPiece from "../profile/RobotPiece";
+import PlayerCard from "./PlayerCard";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -19,6 +23,7 @@ interface ScoreDisplayProps {
   programmedMoves?: Record<string, Command[]>;
   currentCommandIndex?: number;
   completedPlayerIds?: string[];
+  executedMoveCounts?: Record<string, number>;
   linkProfiles?: boolean;
 }
 
@@ -29,33 +34,13 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   programmedMoves,
   currentCommandIndex = -1,
   completedPlayerIds = [],
+  executedMoveCounts = {},
   linkProfiles = false,
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
   };
-
-  const getRobotSymbol = (name: string) => {
-    const n = name.toUpperCase();
-    if (n === "SIGMA") return "Σ";
-    if (n === "OMEGA") return "Ω";
-    if (n === "DELTA") return "Δ";
-    if (n === "ALPHA") return "α";
-    return name.charAt(0).toUpperCase();
-  };
-
-  // Pattern/avatar swatch replaces the initial when the player has
-  // chosen one; decorative because the name is right next to it.
-  const robotMark = (robot: (typeof battle.playerRobot)) => (
-    <RobotPiece
-      source={robot}
-      color={getColorHex(robot.color)}
-      symbol={getRobotSymbol(robot.name)}
-      symbolClassName="font-orbitron text-[9px] md:text-[10px] font-black leading-none text-slate-950"
-      className="h-4 w-4 md:h-5 md:w-5 align-middle"
-    />
-  );
 
   const getActiveStyles = (robotId: string, color: string) => {
     if (robotId !== activePlayerId) return {};
@@ -84,6 +69,16 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         return <RotateCw size={size} className={className} />;
       case CommandType.STAY:
         return <Circle size={size} className={className} />;
+      case CommandType.SHOOT:
+        return <Crosshair size={size} className={className} />;
+      case CommandType.SHIELD:
+        return <Shield size={size} className={className} />;
+      case CommandType.BLAST:
+        return <Bomb size={size} className={className} />;
+      case CommandType.MINE:
+        return <CircleDot size={size} className={className} />;
+      case CommandType.LASER:
+        return <Zap size={size} className={className} />;
       default:
         return null;
     }
@@ -107,7 +102,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     return (
       <div className="mt-1.5 pb-1 w-full">
         {/* Desktop: Full move list */}
-        <div className="hidden md:flex justify-center flex-wrap gap-0.5 max-w-full px-0.5">
+        {!isActiveRobot && (
+          <div className="hidden md:block text-center text-[9px] font-black text-slate-400 uppercase tracking-wider" aria-label={`Next move: move ${(executedMoveCounts[robotId] ?? 0) + 1}`}>
+            Move {(executedMoveCounts[robotId] ?? 0) + 1}
+          </div>
+        )}
+        <div className={`${isActiveRobot ? "hidden md:flex" : "hidden"} justify-center flex-wrap gap-0.5 max-w-full px-0.5`}>
           {moves.map((move, idx) => {
             let state: "executed" | "executing" | "pending" = "pending";
             if (isCompleted) state = "executed";
@@ -160,15 +160,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
                 )}
               </div>
             </>
-          ) : isCompleted ? (
-            <div className="text-[8px] font-black text-slate-600 uppercase tracking-tighter opacity-50">
-              COMPLETE
-            </div>
           ) : (
-            <div className="flex gap-0.5 opacity-20">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="w-1 h-1 rounded-full bg-slate-500 animate-pulse" style={{ animationDelay: `${i * 200}ms` }} />
-              ))}
+            <div className="text-[9px] font-black text-slate-400 uppercase tracking-wider" aria-label={`Next move: move ${(executedMoveCounts[robotId] ?? 0) + 1}`}>
+              Move {(executedMoveCounts[robotId] ?? 0) + 1}
             </div>
           )}
         </div>
@@ -195,7 +189,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md text-center relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -215,16 +209,24 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           </div>
         </div>
       )}
-      <div className="flex items-center justify-center gap-1 text-[10px] md:text-[12px] font-bold tracking-tighter uppercase leading-none mb-0.5 md:mb-1 text-slate-100 min-w-0">
-        {robotMark(robot)}
-        <span className="truncate min-w-0">
-          {linkProfiles ? <ProfileLink username={robot.name} /> : robot.name}
+      <PlayerCard
+        username={robot.name}
+        robotShape={robot.robotShape}
+        patternPreset={robot.patternPreset}
+        patternScale={robot.patternScale}
+        patternBg={robot.patternBg}
+        patternFg={robot.patternFg}
+        color={robot.color}
+        avatarSizeClass="h-6 w-6"
+        linkProfile={linkProfiles}
+        nameClassName="text-[10px] md:text-[12px] tracking-tighter uppercase leading-none text-slate-100"
+      >
+        <span className="flex items-center justify-between gap-1 text-xs md:text-base font-bold leading-none">
+          <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
+          {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
         </span>
-      </div>
-      <div className="text-xs md:text-base font-bold flex items-center justify-center gap-0.5 md:gap-1 leading-none">
-        <Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}
-      </div>
-      {renderMoves(robot.id)}
+        {renderMoves(robot.id)}
+      </PlayerCard>
     </div>
   );
 

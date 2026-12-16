@@ -26,6 +26,7 @@ export const RobotPiece: React.FC<{
 }> = ({ source, color, symbol, symbolClassName, className, style, testId }) => {
   const shape = getShipShape(source.robotShape);
   const background = resolveRobotBackground(source);
+  void symbol; void symbolClassName; // initials are no longer drawn on robots
   return (
     <span
       data-testid={testId}
@@ -42,17 +43,12 @@ export const RobotPiece: React.FC<{
       <span
         className="flex h-full w-full items-center justify-center"
         style={{
-          backgroundColor: color ?? "#06b6d4",
+          backgroundColor: background.kind === "solid" && source.patternBg ? source.patternBg : color ?? "#06b6d4",
           ...robotBackgroundStyle(source),
           clipPath: shape.clipPath,
           borderRadius: shape.borderRadius,
         }}
       >
-        {background.kind === "initials" && symbol ? (
-          <span className={symbolClassName ?? "font-orbitron font-black text-slate-950"}>
-            {symbol}
-          </span>
-        ) : null}
       </span>
     </span>
   );
