@@ -67,7 +67,7 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings mirror the create-game form (name, maxPlayers, gridSize, coinsToWin, turnDeadlineHours, specials: choose exactly 2 of SHOOT, LASER, SHIELD, BLAST, MINE when supported). Returns the new game; share its invite link from the waiting room.",
+    description: "Create a multiplayer game. Optional settings mirror the create-game form (name, maxPlayers, gridSize, coinsToWin, turnDeadlineHours, specials: choose any count 0-5 of SHOOT, LASER, SHIELD, BLAST, MINE when supported). Returns the new game; share its invite link from the waiting room.",
     inputSchema: { type: "object", properties: { name: { type: "string" }, maxPlayers: { type: "integer", minimum: 2, maximum: 12 }, coinsToWin: { type: "integer", minimum: 1 }, turnDeadlineHours: { type: "number" }, specials: { type: "array", items: { type: "string" } } } },
     execute: async (a: any) => { guard("robits_create_game", 10); requireSignedIn(); const q = new URLSearchParams(); if (a.maxPlayers) q.set("maxPlayers", String(a.maxPlayers)); if (a.turnDeadlineHours) q.set("turnDeadlineHours", String(a.turnDeadlineHours)); return post(`create-game?${q}`, { coinsToWin: a.coinsToWin, specials: a.specials }); },
   },

@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Play, Plus, RefreshCw, Users } from "lucide-react";
+import { Play, Plus, Users } from "lucide-react";
 import { API_BASE_URL } from "../game/utils";
 import Nav from "./Nav";
 import GameCard, { GameCardData } from "./GameCard";
@@ -34,6 +34,8 @@ const Lobby: React.FC = () => {
         headers: {
           Authorization: `Bearer ${token}`,
         },
+        // Polling only auto-updates if responses are never cached.
+        cache: "no-store",
       });
 
       if (response.status === 401) {
@@ -82,7 +84,9 @@ const Lobby: React.FC = () => {
       if (enabledHazards && enabledHazards.length > 0) params.append("enabledHazards", enabledHazards.join(","));
       if (turnSequencing) params.append("turnSequencing", turnSequencing);
       if (turnDeadlineHours) params.append("turnDeadlineHours", turnDeadlineHours.toString());
-      if (specialMoves.length) params.append("specialMoves", specialMoves.join(","));
+      // Always send, even when empty: "" means the host chose no
+      // specials, while omitting it would default to Shoot + Shield.
+      params.append("specialMoves", specialMoves.join(","));
       
       if (params.toString()) {
           url += `?${params.toString()}`;
@@ -176,14 +180,13 @@ const Lobby: React.FC = () => {
               Welcome, Operator {user?.username}
             </p>
           </div>
-          <button
-            onClick={() => fetchGames()}
-            className="p-2 bg-slate-800 rounded hover:bg-slate-700 text-cyan-400 transition-colors"
-            title="Refresh List"
-            aria-label="Refresh game list"
-          >
-            <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
-          </button>
+          {/* No manual refresh button: the list polls every 5s,
+              refetches on focus, and bypasses cache, so new matches,
+              joins, and status changes appear on their own. */}
+          <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500" role="status">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" aria-hidden="true" />
+            Live
+          </span>
         </div>
 
         {error && (

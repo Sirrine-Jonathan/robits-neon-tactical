@@ -250,7 +250,7 @@ const GameArena: React.FC = () => {
   if (!localBattle) return null;
 
   return (
-    <div className="min-h-screen text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
+    <div className="h-[100dvh] overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
       <BattleArena 
         onQuit={handleQuit} 
         onTerminate={handleTerminate}

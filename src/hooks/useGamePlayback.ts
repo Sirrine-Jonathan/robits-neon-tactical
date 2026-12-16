@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { BattleState, Position } from "../types";
 import { MOVE_ANIMATION_DELAY } from "../game/utils";
 import { pushToDataLayer } from "../utils/gtm";
+import { playEffectSound } from "../game/sounds";
 
 interface PlaybackOptions {
   currentViewTurn: number;
@@ -65,6 +66,16 @@ export const useGamePlayback = (options: PlaybackOptions) => {
         if (activeRobot) {
           options.onCoinCollect(activeRobot.position);
         }
+      }
+
+      // Special-move sound feedback (skipped during fast-forward).
+      if (!isSkippingRef.current && snapshot.effect) {
+        const kind = snapshot.effect.kind;
+        const hit = (snapshot.effect.hitIds?.length ?? 0) > 0;
+        if (kind === "LASER") playEffectSound("laser");
+        else if (kind === "BULLET" && hit) playEffectSound("bulletHit");
+        else if (kind === "MINE" && hit) playEffectSound("mineHit");
+        else if (kind === "BLAST") playEffectSound("blast");
       }
 
       // GTM / Logging

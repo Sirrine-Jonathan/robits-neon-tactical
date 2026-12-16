@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executeTurn } from "./rules";
-import { normalizeSpecialMoves, commandLimitFor } from "./specials";
+import { normalizeSpecialMoves, specialMovesLabel, commandLimitFor } from "./specials";
 import { BattleState, CommandType, Direction, RobotState, Team } from "../types";
 
 const robot = (id: string, x: number, y: number, facing: Direction, coins = 0): RobotState => ({
@@ -17,11 +17,18 @@ const byId = (s: BattleState) =>
   Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("special move selection", () => {
-  it("pool of five, exactly two, legacy defaults Shoot+Shield", () => {
+  it("pool of five, any count 0-5, legacy defaults Shoot+Shield", () => {
     expect(normalizeSpecialMoves(undefined)).toEqual(["SHOOT", "SHIELD"]);
-    expect(normalizeSpecialMoves(["MINE"])).toEqual(["SHOOT", "SHIELD"]);
+    expect(normalizeSpecialMoves(null)).toEqual(["SHOOT", "SHIELD"]);
+    expect(normalizeSpecialMoves([])).toEqual([]);
+    expect(normalizeSpecialMoves("")).toEqual([]);
+    expect(normalizeSpecialMoves(["MINE"])).toEqual(["MINE"]);
     expect(normalizeSpecialMoves(["MINE", "LASER"])).toEqual(["MINE", "LASER"]);
     expect(normalizeSpecialMoves("blast,laser")).toEqual(["BLAST", "LASER"]);
+    expect(normalizeSpecialMoves(["SHOOT", "SHIELD", "MINE", "LASER", "BLAST"])).toHaveLength(5);
+    expect(normalizeSpecialMoves(["MINE", "MINE", "NOPE"])).toEqual(["MINE"]);
+    expect(specialMovesLabel([])).toBe("None");
+    expect(specialMovesLabel(["MINE"])).toBe("Mine");
   });
   it("command limit applies drain, floor of one slot", () => {
     expect(commandLimitFor({ drainedSlots: 1 }, 7)).toBe(6);

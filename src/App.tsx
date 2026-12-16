@@ -38,7 +38,7 @@ const AppRoutesContent: React.FC = () => {
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className="min-h-screen flex flex-col"
+      className="min-h-[100dvh] flex flex-col"
     >
       <a
         href="#main-content"
@@ -46,7 +46,7 @@ const AppRoutesContent: React.FC = () => {
       >
         Skip to main content
       </a>
-      <main id="main-content" className="flex flex-col flex-grow">
+      <main id="main-content" className="flex min-h-0 flex-col flex-grow">
       {isLoading ? (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...

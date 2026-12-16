@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
 import { useAuth } from "../contexts/AuthContext";
 import { HAZARD_OPTIONS } from "./CreateGameModal";
+import { HazardPicker } from "./HazardPicker";
 import { SpecialMove } from "../types";
 import { normalizeSpecialMoves } from "../game/specials";
 import { SpecialMovePicker } from "./SpecialMovePicker";
@@ -29,7 +30,7 @@ export const MainMenuUI: React.FC<{
   const [gridSize, setGridSize] = React.useState(GRID_SIZE);
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
-  const [showHazards, setShowHazards] = React.useState(false);
+  const [showHazards, setShowHazards] = React.useState(true);
   const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
@@ -242,27 +243,8 @@ export const MainMenuUI: React.FC<{
                     <span className="text-cyan-500">{enabledHazards.length} Active</span>
                 </button>
                 {showHazards && (
-                    <div className="grid grid-cols-2 gap-2 mt-3">
-                        {HAZARD_OPTIONS.map(({ id, label }) => (
-                            <label key={id} className="flex items-center gap-2 text-[10px] text-slate-400">
-                                <input
-                                    type="checkbox"
-                                    checked={enabledHazards.includes(id)}
-                                    disabled={id === "COIN_SPAWNER"}
-                                    title={id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
-                                    onChange={() => {
-                                        if (id === "COIN_SPAWNER") return;
-                                        setEnabledHazards(current =>
-                                            current.includes(id)
-                                                ? current.filter(hazard => hazard !== id)
-                                                : [...current, id]
-                                        );
-                                    }}
-                                    className="accent-cyan-500"
-                                />
-                                {label}
-                            </label>
-                        ))}
+                    <div className="mt-3">
+                        <HazardPicker value={enabledHazards} onChange={setEnabledHazards} />
                     </div>
                 )}
             </div>

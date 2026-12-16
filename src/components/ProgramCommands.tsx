@@ -60,7 +60,7 @@ export function ProgramCommands({
                 : cmd.type === CommandType.LASER ? `Laser ${DIRECTION_NAMES[facing]}` : "Stay";
               return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
             });
-            return `${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+            return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
           })()}
         </div>
       {/* Mobile summary bar: queued count, expand toggle, Lock. */}
@@ -143,9 +143,6 @@ export function ProgramCommands({
                 </span>
               );
             })}
-            <span className="text-slate-500">
-              Facing {DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}
-            </span>
           </div>
         )}
 
@@ -222,7 +219,15 @@ export function ProgramCommands({
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-2 relative lg:flex-row">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 flex-grow">
+            <div
+              className={`grid gap-1 flex-grow ${
+                4 + specialMoves.length <= 4
+                  ? "grid-cols-4"
+                  : 4 + specialMoves.length <= 6
+                    ? "grid-cols-3 sm:grid-cols-6"
+                    : "grid-cols-5 sm:grid-cols-9"
+              }`}
+            >
               <button
                 disabled={
                   isLocked ||

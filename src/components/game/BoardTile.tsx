@@ -26,6 +26,12 @@ interface BoardTileProps {
   ariaLabel?: string;
   onFocus?: () => void;
   speechText?: string;
+  /** Robot being slid by a magnet pull; overlay draws it in motion. */
+  magnetPullRobotId?: string | null;
+  /** Robots the overlay redraws above an effect (e.g. laser beam). */
+  overlayRobotIds?: string[];
+  /** Direction a stationary bullet on this tile is travelling. */
+  bulletDirection?: number;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -48,6 +54,9 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   ariaLabel,
   onFocus,
   speechText,
+  magnetPullRobotId,
+  overlayRobotIds,
+  bulletDirection,
 }) => {
   const { x, y } = pos;
 
@@ -94,7 +103,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           ))}
         </div>
       )}
-      {isPlayer && (
+      {isPlayer && magnetPullRobotId !== playerRobot.id && !overlayRobotIds?.includes(playerRobot.id) && (
         <div
           data-testid={`robot-${playerRobot.id}`}
           className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
@@ -102,7 +111,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             transform: `translate(-50%, -50%) rotate(${
               robotVisualDegrees[playerRobot.id] || playerRobot.facing * 90
             }deg)`,
+            filter: [
+              playerRobot.shieldActive
+                ? "drop-shadow(0 0 6px rgba(103,232,249,0.95)) drop-shadow(0 0 14px rgba(34,211,238,0.7))"
+                : "",
+              playerRobot.drainedSlots ? "grayscale(1)" : "",
+            ].filter(Boolean).join(" ") || undefined,
+            opacity: playerRobot.drainedSlots ? 0.65 : undefined,
           }}
+          data-shield-glow={playerRobot.shieldActive || undefined}
+          data-drained={playerRobot.drainedSlots || undefined}
         >
           <span
             data-testid={`pos-robot-${playerRobot.id}`}
@@ -112,7 +130,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           <RobotPiece source={playerRobot} color={getColorHex(playerRobot.color)} symbol={getRobotSymbol(playerRobot)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
         </div>
       )}
-      {enemyRobot && (
+      {enemyRobot && magnetPullRobotId !== enemyRobot.id && !overlayRobotIds?.includes(enemyRobot.id) && (
         <div
           data-testid={`robot-${enemyRobot.id}`}
           className="absolute top-1/2 left-1/2 z-10 w-4/5 h-4/5 transition-all duration-300 ease-in-out"
@@ -120,7 +138,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             transform: `translate(-50%, -50%) rotate(${
               robotVisualDegrees[enemyRobot.id] || enemyRobot.facing * 90
             }deg)`,
+            filter: [
+              enemyRobot.shieldActive
+                ? "drop-shadow(0 0 6px rgba(103,232,249,0.95)) drop-shadow(0 0 14px rgba(34,211,238,0.7))"
+                : "",
+              enemyRobot.drainedSlots ? "grayscale(1)" : "",
+            ].filter(Boolean).join(" ") || undefined,
+            opacity: enemyRobot.drainedSlots ? 0.65 : undefined,
           }}
+          data-shield-glow={enemyRobot.shieldActive || undefined}
+          data-drained={enemyRobot.drainedSlots || undefined}
         >
           <span
             data-testid={`pos-robot-${enemyRobot.id}`}
@@ -131,20 +158,26 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
-      {((isPlayer && playerRobot.shieldActive) || enemyRobot?.shieldActive) && (
+      {((isPlayer && playerRobot.drainedSlots) || enemyRobot?.drainedSlots) ? (
         <div
-          data-testid="shield-ring"
+          data-testid="drained-badge"
           aria-hidden="true"
-          className="absolute inset-[4%] z-20 rounded-full border-2 border-cyan-300/90 shadow-[0_0_10px_rgba(103,232,249,0.8)] pointer-events-none animate-pulse"
-        />
-      )}
+          className="absolute bottom-[2%] left-[2%] z-20 rounded bg-slate-800 px-1 text-[8px] font-black leading-tight text-slate-200 border border-slate-500"
+        >
+          -1 slot
+        </div>
+      ) : null}
       {hasMine && (
         <div data-testid="mine" aria-hidden="true"
-          className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] animate-pulse" />
+          className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] motion-safe:animate-pulse" />
       )}
       {hasBullet && (
         <div data-testid="bullet-tile" aria-hidden="true"
-          className="absolute top-1/2 left-1/2 z-20 h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.95)]" />
+          className="absolute top-1/2 left-1/2 z-20 h-[52%] w-[30%] bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.95)]"
+          style={{
+            borderRadius: "999px 999px 18% 18% / 60% 60% 12% 12%",
+            transform: `translate(-50%, -50%) rotate(${(bulletDirection ?? 0) * 90}deg)`,
+          }} />
       )}
       {speechText && (
         <div aria-hidden="true" data-testid="bot-speech-bubble" className="absolute bottom-full left-1/2 z-[60] mb-1 w-40 -translate-x-1/2 pointer-events-none rounded-lg bg-white px-2 py-1 text-center text-[11px] font-bold leading-tight text-slate-900 shadow-lg motion-safe:animate-in motion-safe:fade-in">

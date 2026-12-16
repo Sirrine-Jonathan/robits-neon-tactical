@@ -28,7 +28,7 @@ export enum CommandType {
   LASER = "LASER",
 }
 
-/** Special moves; the host picks exactly two of the three per game. */
+/** Special moves; the host picks any count 0-5 per game. */
 export type SpecialMove =
   | CommandType.SHOOT
   | CommandType.SHIELD
@@ -40,7 +40,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET";
   robotId: string;
   from: Position;
   direction?: Direction;

@@ -168,11 +168,14 @@ describe("ship shapes", () => {
       expect(shape.clipPath).toContain("50% 0%");
       expect(isShipShapeId(shape.id)).toBe(true);
     }
-    // Bullet (stored as "arrow" for backward compatibility) has a
-    // rounded front, flared tail, and flat back; Bulwark's back is
-    // notched so facing reads.
+    // Bullet (stored as "arrow" for backward compatibility) is a
+    // capsule: semicircular nose, straight parallel sides at
+    // x=18%/82% (no bell flare), short tail flare, flat back.
+    // Bulwark's back is notched so facing reads.
     expect(getShipShape("arrow").label).toBe("Bullet");
     expect(getShipShape("bullet").id).toBe("arrow");
+    expect(getShipShape("arrow").clipPath).toContain("82% 32%, 82% 78%");
+    expect(getShipShape("arrow").clipPath).toContain("18% 78%, 18% 32%");
     expect(getShipShape("arrow").clipPath).toContain("100% 100%, 0% 100%");
     expect(getShipShape("arrow").clipPath).not.toContain("50% 84%");
     expect(getShipShape("bulwark").clipPath).toContain("50% 84%");

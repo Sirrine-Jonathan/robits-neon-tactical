@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { buildRoundEvents,selectBotSpeaker,buildBotSpeechPrompt,sanitizeBotLine,personalityForBot } from "./botSpeech";
+import { buildRoundEvents,selectBotSpeaker,buildBotSpeechPrompt,sanitizeBotLine,personalityForBot,botSpeechDurationMs } from "./botSpeech";
 const r=(id:string,name:string,coins:number,x=0,y=0)=>({id,name,coins,currentHp:3,position:{x,y}});
 describe("bot speech selection",()=>{
   it("picks exactly one bot with the most significant event",()=>{
@@ -14,5 +14,11 @@ describe("bot speech selection",()=>{
     const p=buildBotSpeechPrompt(ctx);
     expect(p.system).toContain("Jonathan"); expect(p.user).toContain("Standings");
     expect(sanitizeBotLine('"'+("x".repeat(200))+'"').length).toBeLessThanOrEqual(90);
+  });
+  it("bubble duration is at least 10s and scales with line length",()=>{
+    expect(botSpeechDurationMs("hi")).toBe(10000);
+    expect(botSpeechDurationMs("x".repeat(62))).toBe(10000);
+    expect(botSpeechDurationMs("x".repeat(90))).toBe(14400);
+    expect(botSpeechDurationMs("x".repeat(90))).toBeGreaterThan(botSpeechDurationMs("x".repeat(70)));
   });
 });

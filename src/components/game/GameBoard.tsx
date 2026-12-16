@@ -2,7 +2,9 @@ import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
-import { GRID_SIZE, isSamePos, COINS_TO_WIN } from "../../game/utils";
+import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
+import { getRobotSymbol } from "../../utils/gameUIUtils";
+import RobotPiece from "../../profile/RobotPiece";
 import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
 import { pushToDataLayer } from "../../utils/gtm";
@@ -133,12 +135,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
-                className="relative grid gap-0.5 w-[min(100%,54svh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
+                className="relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
                 }}
               >
-                <SpecialEffectOverlay battle={battle} gridSize={gridSize} />
+                <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
                 {Array.from({ length: gridSize }).map((_, y) => (
                   <div key={y} role="row" className="contents">
                     {Array.from({ length: gridSize }).map((__, x) => {
@@ -160,6 +162,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                           playerRobot={battle.playerRobot}
                           enemyRobot={enemyRobot}
                           speechText={botSpeech && enemyRobot && botSpeech.robotId===enemyRobot.id ? botSpeech.text : undefined}
+                          magnetPullRobotId={battle.activeEffect?.kind === "MAGNET" ? battle.activeEffect.robotId : null}
                           isWall={isWall}
                           isCoin={isCoin}
                           hazardsOnTile={hazardsOnTile}
@@ -169,6 +172,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                           coinEffects={coinEffects}
                           hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
                           hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
+                          bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
+                          overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
                           activeTile={activeTile}
                           onTileClick={onTileClick}
                           tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
@@ -287,52 +292,143 @@ export default GameBoard;
  * tile-by-tile jump. Blast pulses its 3x3 ring; shield is drawn as
  * a ring on the robot tile itself (BoardTile).
  */
-function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridSize: number }) {
+function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle: BattleState; gridSize: number; robotVisualDegrees: Record<string, number> }) {
   const effect: any = battle.activeEffect;
   const bulletRef = React.useRef<HTMLDivElement>(null);
+  const magnetRobotRef = React.useRef<HTMLDivElement>(null);
   const tilePct = 100 / gridSize;
+  // Magnet pull: slide the robot from its tile into the magnet
+  // tile over the snapshot's display time. The tile copy is
+  // hidden meanwhile (BoardTile magnetPullRobotId), so the robot
+  // never disappears/reappears. Reduced motion: no slide, the
+  // robot sits on the magnet tile with a static highlight ring.
+  React.useEffect(() => {
+    if (!effect || effect.kind !== "MAGNET" || !magnetRobotRef.current || !effect.to) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const deg = robotVisualDegrees[effect.robotId] ?? 0;
+    const anim = magnetRobotRef.current.animate(
+      [
+        { left: `${(effect.from.x + 0.5) * tilePct}%`, top: `${(effect.from.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg) scale(1)` },
+        { transform: `translate(-50%, -50%) rotate(${deg}deg) scale(0.92)`, offset: 0.55 },
+        { left: `${(effect.to.x + 0.5) * tilePct}%`, top: `${(effect.to.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg) scale(1)` },
+      ],
+      { duration: 700, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "forwards" }
+    );
+    return () => anim.cancel();
+  }, [effect?.snapshotIndex, effect?.kind]);
   React.useEffect(() => {
     if (!effect || (effect.kind !== "SHOOT" && effect.kind !== "BULLET") || !bulletRef.current) return;
     const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
-    const dx = (end.x - effect.from.x) * 100;
-    const dy = (end.y - effect.from.y) * 100;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    // Animate left/top in tile percentages, linearly. (The old
+    // translate(%) was relative to the bullet's own size, so it only
+    // travelled a fraction of a tile and appeared to jump.)
     const anim = bulletRef.current.animate(
       [
-        { transform: "translate(-50%, -50%) translate(0%, 0%)", opacity: 1 },
-        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 1, offset: 0.85 },
-        { transform: `translate(-50%, -50%) translate(${dx}%, ${dy}%)`, opacity: 0 },
+        { left: `${(effect.from.x + 0.5) * tilePct}%`, top: `${(effect.from.y + 0.5) * tilePct}%`, opacity: 1 },
+        { left: `${(end.x + 0.5) * tilePct}%`, top: `${(end.y + 0.5) * tilePct}%`, opacity: 1, offset: 0.9 },
+        { left: `${(end.x + 0.5) * tilePct}%`, top: `${(end.y + 0.5) * tilePct}%`, opacity: 0 },
       ],
       { duration: 750, easing: "linear", fill: "forwards" }
     );
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
-  if (effect.kind === "SHOOT" || effect.kind === "BULLET") {
+  if (effect.kind === "SHOOT" || effect.kind === "BULLET" || effect.kind === "MINE") {
+    const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
+    const hitRobots = [battle.playerRobot, ...battle.enemies].filter((r) => effect.hitIds?.includes(r.id));
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {effect.kind !== "MINE" && (
+          <div
+            ref={bulletRef}
+            data-testid="bullet"
+            className="absolute bg-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.95)]"
+            style={{
+              width: `${tilePct * 0.3}%`,
+              height: `${tilePct * 0.52}%`,
+              left: `${(end.x + 0.5) * tilePct}%`,
+              top: `${(end.y + 0.5) * tilePct}%`,
+              borderRadius: "999px 999px 18% 18% / 60% 60% 12% 12%",
+              transform: `translate(-50%, -50%) rotate(${(effect.direction ?? 0) * 90}deg)`,
+            }}
+          />
+        )}
+        {hitRobots.map((r) => (
+          <div
+            key={r.id}
+            data-testid="hit-flash"
+            className="absolute rounded-full border-4 border-red-500 bg-red-500/30 motion-safe:animate-ping"
+            style={{
+              width: `${tilePct}%`,
+              height: `${tilePct}%`,
+              left: `${r.position.x * tilePct}%`,
+              top: `${r.position.y * tilePct}%`,
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (effect.kind === "MAGNET" && effect.to) {
+    const robot = [battle.playerRobot, ...battle.enemies].find((r) => r.id === effect.robotId);
+    const deg = robot ? (robotVisualDegrees[robot.id] || robot.facing * 90) : 0;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {/* Magnet pulsing/pulling: expanding rings on the magnet tile */}
         <div
-          ref={bulletRef}
-          data-testid="bullet"
-          className="absolute rounded-full bg-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.95)]"
+          data-testid="magnet-pulse"
+          className="absolute rounded-full border-4 border-purple-400/90 bg-purple-500/20 motion-safe:animate-ping"
           style={{
-            width: `${tilePct * 0.45}%`,
-            height: `${tilePct * 0.45}%`,
-            left: `${(effect.from.x + 0.5) * tilePct}%`,
-            top: `${(effect.from.y + 0.5) * tilePct}%`,
-            transform: "translate(-50%, -50%)",
+            width: `${tilePct}%`,
+            height: `${tilePct}%`,
+            left: `${effect.to.x * tilePct}%`,
+            top: `${effect.to.y * tilePct}%`,
           }}
         />
+        <div
+          className="absolute rounded-full border-2 border-purple-300 shadow-[0_0_14px_rgba(192,132,252,0.95)] motion-safe:animate-pulse"
+          style={{
+            width: `${tilePct * 0.96}%`,
+            height: `${tilePct * 0.96}%`,
+            left: `${(effect.to.x + 0.02) * tilePct}%`,
+            top: `${(effect.to.y + 0.02) * tilePct}%`,
+          }}
+        />
+        {robot && (
+          <div
+            ref={magnetRobotRef}
+            data-testid="magnet-pull-robot"
+            className="absolute z-10"
+            style={{
+              width: `${tilePct * 0.8}%`,
+              height: `${tilePct * 0.8}%`,
+              left: `${(effect.to.x + 0.5) * tilePct}%`,
+              top: `${(effect.to.y + 0.5) * tilePct}%`,
+              transform: `translate(-50%, -50%) rotate(${deg}deg)`,
+            }}
+          >
+            <RobotPiece source={robot} color={getColorHex(robot.color)} symbol={getRobotSymbol(robot)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
+          </div>
+        )}
       </div>
     );
   }
   if (effect.kind === "LASER") {
     const end = effect.tiles[effect.tiles.length - 1] || effect.from;
     const horizontal = end.y === effect.from.y;
+    // Beam draws over tile effects but under the robots: tile copies
+    // of the shooter and everyone in line are hidden (BoardTile
+    // overlayRobotIds) and redrawn here above the beam, so it looks
+    // like it originates from the shooter.
+    const aboveIds = [effect.robotId, ...(effect.hitIds ?? []), ...(effect.blockedIds ?? [])];
+    const aboveRobots = [battle.playerRobot, ...battle.enemies].filter((r) => aboveIds.includes(r.id));
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
         <div
           data-testid="laser-beam"
-          className="absolute bg-fuchsia-400 shadow-[0_0_14px_rgba(232,121,249,0.95)] animate-pulse"
+          className="absolute rounded-full bg-fuchsia-400 shadow-[0_0_14px_rgba(232,121,249,0.95)] motion-safe:animate-pulse"
           style={horizontal ? {
             height: `${tilePct * 0.22}%`,
             top: `${(effect.from.y + 0.5) * tilePct}%`,
@@ -347,6 +443,23 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
             transform: "translateX(-50%)",
           }}
         />
+        {aboveRobots.map((r) => (
+          <div
+            key={r.id}
+            data-testid={`laser-robot-${r.id}`}
+            className="absolute z-10"
+            style={{
+              width: `${tilePct * 0.8}%`,
+              height: `${tilePct * 0.8}%`,
+              left: `${(r.position.x + 0.5) * tilePct}%`,
+              top: `${(r.position.y + 0.5) * tilePct}%`,
+              transform: `translate(-50%, -50%) rotate(${robotVisualDegrees[r.id] || r.facing * 90}deg)`,
+              filter: r.shieldActive ? "drop-shadow(0 0 6px rgba(103,232,249,0.95))" : undefined,
+            }}
+          >
+            <RobotPiece source={r} color={getColorHex(r.color)} symbol={getRobotSymbol(r)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -354,8 +467,8 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
         <div
-          data-testid="blast-ring"
-          className="absolute rounded-full border-4 border-orange-400/90 bg-orange-500/20 animate-ping"
+          data-testid="blast-square"
+          className="blast-square absolute rounded-[18%] border-4 border-orange-400/90 bg-orange-500/15"
           style={{
             width: `${tilePct * 3}%`,
             height: `${tilePct * 3}%`,
@@ -363,6 +476,29 @@ function SpecialEffectOverlay({ battle, gridSize }: { battle: BattleState; gridS
             top: `${(effect.from.y - 1) * tilePct}%`,
           }}
         />
+        {(effect.tiles ?? []).map((t: any) => {
+          const dx = t.x - effect.from.x;
+          const dy = t.y - effect.from.y;
+          return (
+            <div
+              key={`${t.x}-${t.y}`}
+              data-testid="blast-wave"
+              data-direction={`${dx},${dy}`}
+              className="absolute overflow-hidden rounded-sm"
+              style={{
+                width: `${tilePct}%`,
+                height: `${tilePct}%`,
+                left: `${t.x * tilePct}%`,
+                top: `${t.y * tilePct}%`,
+              }}
+            >
+              <div
+                className="blast-wave-fill h-full w-full bg-orange-400/50"
+                style={{ ["--blast-dx" as any]: dx, ["--blast-dy" as any]: dy }}
+              />
+            </div>
+          );
+        })}
       </div>
     );
   }

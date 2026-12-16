@@ -1,4 +1,5 @@
 import React from "react";
+import { normalizeSpecialMoves, specialMoveLabel } from "../game/specials";
 
 const DIRS = ["North", "East", "South", "West"];
 const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
@@ -20,8 +21,9 @@ export default function BoardSummary({ battle }: { battle: any }) {
         <p>
           {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
           First to {battle.coinsToWin} coins wins. Special moves this game:{" "}
-          {(battle.specialMoves?.length ? battle.specialMoves : ["SHOOT", "SHIELD"])
-            .map((m: string) => m.charAt(0) + m.slice(1).toLowerCase()).join(" and ")}.
+          {normalizeSpecialMoves(battle.specialMoves).length
+            ? normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" and ")
+            : "none"}.
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>
         <ul className="space-y-1">

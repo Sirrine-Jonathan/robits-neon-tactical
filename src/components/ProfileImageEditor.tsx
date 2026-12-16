@@ -257,7 +257,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
           {SHIP_SHAPES.map((shape) => (
             <label
               key={shape.id}
-              className="flex items-center gap-2 rounded-lg border border-slate-700 p-2 cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400"
+              className="flex flex-col items-center justify-center gap-2 rounded-lg border border-slate-700 p-2 text-center cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400"
             >
               <input
                 type="radio"

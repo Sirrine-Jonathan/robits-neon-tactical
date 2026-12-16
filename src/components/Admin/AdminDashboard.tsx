@@ -17,6 +17,7 @@ interface User {
 interface DefectReport {
   id: number;
   userId: string | null;
+  username?: string | null;
   description: string;
   stepsToReproduce: string | null;
   gameId: number | null;
@@ -27,10 +28,38 @@ interface DefectReport {
 interface Feedback {
   id: number;
   userId: string | null;
+  username?: string | null;
   rating: number;
   comment: string | null;
   surveyId: string;
   createdAt: string;
+}
+
+/** User cell like user management: avatar icon + name, user ID underneath. */
+function AdminUserCell({ username, userId }: { username?: string | null; userId: string | null }) {
+  if (!userId) {
+    return (
+      <div className="flex items-center gap-3">
+        <div className="h-10 w-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500 font-black" aria-hidden="true">?</div>
+        <div>
+          <div className="text-sm font-bold text-slate-400 uppercase tracking-wider">Anonymous</div>
+          <div className="text-[10px] font-mono text-slate-500">no user ID</div>
+        </div>
+      </div>
+    );
+  }
+  const name = username || "Unknown user";
+  return (
+    <div className="flex items-center gap-3">
+      <div className="h-10 w-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 font-black" aria-hidden="true">
+        {name[0].toUpperCase()}
+      </div>
+      <div>
+        <div className="text-sm font-bold text-slate-200 uppercase tracking-wider">{name}</div>
+        <div className="text-[10px] font-mono text-slate-500 truncate max-w-[180px]" title={userId}>{userId}</div>
+      </div>
+    </div>
+  );
 }
 
 const AdminDashboard: React.FC = () => {
@@ -265,8 +294,8 @@ const AdminDashboard: React.FC = () => {
                         <td className="p-4 max-w-xs truncate text-xs text-slate-400 italic" title={defect.stepsToReproduce || ''}>
                           {defect.stepsToReproduce || '-'}
                         </td>
-                        <td className="p-4 text-xs text-slate-400 font-mono">
-                          {defect.userId ? defect.userId.slice(0, 8) + '...' : 'Anonymous'}
+                        <td className="p-4">
+                          <AdminUserCell username={defect.username} userId={defect.userId} />
                         </td>
                         <td className="p-4 text-xs text-slate-500">
                           {formatDate(defect.createdAt)}
@@ -315,8 +344,8 @@ const AdminDashboard: React.FC = () => {
                             {item.surveyId}
                           </span>
                         </td>
-                        <td className="p-4 text-xs text-slate-400 font-mono">
-                          {item.userId ? item.userId.slice(0, 8) + '...' : 'Anonymous'}
+                        <td className="p-4">
+                          <AdminUserCell username={item.username} userId={item.userId} />
                         </td>
                         <td className="p-4 text-xs text-slate-500">
                           {formatDate(item.createdAt)}
