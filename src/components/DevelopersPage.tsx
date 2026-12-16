@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import WebMcpTester from "./WebMcpTester";
 import Nav from "./Nav";
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -54,6 +55,14 @@ robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
+        <p>
+          No <code>navigator.modelContext</code> invocation surface? Use the in-page
+          WebMCP tester below: sign in through the normal login page first, then pick a
+          tool, edit its JSON arguments, and invoke it through the same execute path
+          with your existing session. Sign-in/create-account are excluded there; never
+          type a password into it.
+        </p>
+        <WebMcpTester />
       </Section>
 
       <Section title="AUTHENTICATED HTTP API">
@@ -82,7 +91,8 @@ GET  /api/get-notifications    POST /api/create-rematch
 POST /api/rematch-opt-in       POST /api/leave-game
 GET  /api/get-profile-stats?username=<callsign>
 POST /api/change-username {username}
-GET|POST|DELETE /api/webhooks`}</Code>
+GET|POST|DELETE /api/webhooks
+GET|POST|DELETE /api/api-tokens  (session only, manage personal API tokens)`}</Code>
         <p>
           Create-game settings go in the JSON body and/or query string (query wins when both
           are supplied; any supplied invalid value is a 400, omitted values keep defaults):
