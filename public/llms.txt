@@ -57,6 +57,12 @@
 
 Robits registers WebMCP tools (navigator.modelContext) on every page.
 Tools act as the signed-in user; passwords/tokens are never returned.
+If your browser/agent has no navigator.modelContext invocation surface,
+use the in-page WebMCP tester on /developers: sign in through the normal
+login page first, then pick a tool, edit its JSON arguments, and invoke
+it there. It calls the same tool execute path with your existing session.
+Sign-in/create-account tools are excluded from the tester; never type a
+password into it.
 Rate limits are per tool per minute (auth tools stricter); server-side
 authentication and game rules always apply, and other players' programmed
 moves are never exposed before execution.
