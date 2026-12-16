@@ -43,14 +43,11 @@ describe("Arcade initialization settings", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Coins required to win" }), {
       target: { value: "17" },
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Turn sequencing" }), {
-      target: { value: "INTERLEAVED" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Hazard Protocols/ }));
-    const spawners = screen.getByRole("checkbox", { name: "Spawners (Required)" }) as HTMLInputElement;
+    // Hazard Protocols are open by default.
+    const spawners = screen.getByRole("checkbox", { name: /Spawners \(Required\)/ }) as HTMLInputElement;
     expect(spawners.checked).toBe(true);
     expect(spawners.disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Conveyors" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Conveyors:/ }));
     fireEvent.click(screen.getByRole("button", { name: "INITIALIZE ARCADE MODE" }));
 
     const [destination] = navigateMock.mock.calls[0];
@@ -70,7 +67,7 @@ describe("Arcade initialization settings", () => {
         <MainMenuUI isAuthenticated={false} />
       </MemoryRouter>
     );
-    expect(await screen.findByRole("heading", { name: /create a free account/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /create an account/i })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "CREATE ACCOUNT" }));
     expect(navigateMock).toHaveBeenCalledWith("/register");
   });
@@ -86,7 +83,7 @@ describe("Arcade initialization settings", () => {
       </MemoryRouter>
     );
     const continueButton = await screen.findByRole("button", { name: /continue your arcade game/i });
-    const pitchHeading = screen.getByRole("heading", { name: /create a free account/i });
+    const pitchHeading = screen.getByRole("heading", { name: /create an account/i });
     expect(continueButton.compareDocumentPosition(pitchHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

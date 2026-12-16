@@ -105,10 +105,10 @@ describe("TurnOrchestrator - Hazards", () => {
     const battleWithMagnet = {
       ...mockBattle,
       turnSequencing: "INTERLEAVED",
-      hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
+      hazards: [{ type: "MAGNET", pos: { x: 2, y: 1 } }],
     };
     // Robot starts adjacent to the magnet at (1,1) facing north and
-    // moves away; a per-command sweep would stick it onto (2,2)
+    // moves away; a per-command sweep would stick it onto (2,1)
     // before it could leave. End-of-turn only: it escapes to (1,0),
     // which is still diagonally adjacent, so the final sweep pulls
     // it in exactly once, at GLOBAL_TURN_END.
@@ -127,9 +127,9 @@ describe("TurnOrchestrator - Hazards", () => {
       kind: "MAGNET",
       robotId: "p1",
       from: { x: 1, y: 0 },
-      to: { x: 2, y: 2 },
+      to: { x: 2, y: 1 },
     });
-    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 2 });
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });
   });
 
   it("lets a robot pass adjacent to a magnet and leave during the turn", () => {
