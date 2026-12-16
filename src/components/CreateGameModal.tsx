@@ -155,11 +155,6 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     {showHazards && (
                         <HazardPicker value={enabledHazards} onChange={setEnabledHazards} />
                     )}
-                                    </div>
-                                </label>
-                            ))}
-                        </div>
-                    )}
                 </div>
 
                 <div className="pt-4 flex gap-3 sticky bottom-0 bg-slate-900 pb-2">
