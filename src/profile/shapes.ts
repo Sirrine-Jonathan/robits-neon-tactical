@@ -1,5 +1,5 @@
 /**
- * Ship/robot piece shapes. Every shape points up (north) at rest so
+ * Robot piece shapes. Every shape points up (north) at rest so
  * facing stays readable when the piece rotates on the board.
  */
 export interface ShipShape {
@@ -12,14 +12,14 @@ export interface ShipShape {
 export const SHIP_SHAPES: ShipShape[] = [
   {
     // Stored id stays "arrow" so existing selections keep working.
-    // Bullet capsule: semicircular nose, straight parallel sides
-    // (x=18%/82% all the way down the body, no bell flare), then a
-    // short Dart-like tail flare to a flat back.
+    // Actual bullet: ogive (pointed-rounded) nose curving into a
+    // cylindrical body with straight parallel sides, flat base,
+    // no tail flare or bell shape.
     id: "arrow",
     label: "Bullet",
     clipPath:
-      "polygon(50% 0%, 66% 4%, 78% 16%, 82% 32%, 82% 78%, 100% 100%, 0% 100%, 18% 78%, 18% 32%, 22% 16%, 34% 4%)",
-    borderRadius: "50% 50% 6% 6%",
+      "polygon(50% 0%, 57% 3%, 64% 8%, 70% 15%, 75% 24%, 78% 34%, 78% 100%, 22% 100%, 22% 34%, 25% 24%, 30% 15%, 36% 8%, 43% 3%)",
+    borderRadius: "50% 50% 2% 2%",
   },
   {
     id: "dart",

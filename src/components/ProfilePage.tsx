@@ -282,17 +282,16 @@ const ProfilePage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-1 space-y-6">
             <div className="aspect-square max-h-72 w-full bg-slate-900 border-2 border-slate-800 rounded-2xl flex items-center justify-center relative overflow-hidden group shadow-[0_0_30px_rgba(0,0,0,0.5)]">
-              {profileImages.avatarUrl ? (
+              <RobotPiece
+                source={profileImages}
+                className="h-3/4 w-3/4"
+                testId="active-operator-robot"
+              />
+              {profileImages.avatarUrl && (
                 <img
                   src={profileImages.avatarUrl}
                   alt={`${profileUsername || targetUsername || "Operator"}'s profile image`}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              ) : (
-                <RobotPiece
-                  source={profileImages}
-                  className="h-3/4 w-3/4"
-                  testId="active-operator-robot"
+                  className="absolute right-3 top-3 h-16 w-16 rounded-full border-2 border-slate-700 object-cover"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />

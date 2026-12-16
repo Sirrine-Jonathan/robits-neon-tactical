@@ -5,6 +5,7 @@ import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 import { MAX_PLAYERS } from "../game/utils";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
+import PlayerCard from "./PlayerCard";
 
 export interface GameCardPlayer {
   username: string;
@@ -192,30 +193,17 @@ const GameCard: React.FC<GameCardProps> = ({
             {isActive && submittedDonut}
             <ul className="flex flex-col gap-y-1.5 text-xs">
               {players.map((player, playerIndex) => (
-                <li
-                  key={`${player.username}-${playerIndex}`}
-                  className={`flex items-center gap-1.5 ${
-                    player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"
-                  }`}
-                >
-                  <UserAvatar username={player.username} avatarUrl={player.avatarUrl} patternPreset={player.patternPreset} robotShape={player.robotShape} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} sizeClass="h-6 w-6" />
-                  <span className="truncate max-w-[160px]">
-                    <ProfileLink username={player.username} />
-                    {player.isYou ? " (you)" : ""}
-                  </span>
-                  <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
-                    <Coins size={10} /> {player.coins}
-                  </span>
-                  {isActive &&
-                    (player.hasLockedMoves ? (
-                      <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]">
-                        <Lock size={10} /> Locked in
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-0.5 text-slate-500 font-bold uppercase text-[10px]">
-                        <Hourglass size={10} /> Programming
-                      </span>
-                    ))}
+                <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
+                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" nameSuffix={player.isYou ? " (you)" : ""}>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
+                      {isActive && (player.hasLockedMoves ? (
+                        <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]"><Lock size={10} /> Locked in</span>
+                      ) : (
+                        <span className="flex items-center gap-0.5 text-slate-500 font-bold uppercase text-[10px]"><Hourglass size={10} /> Programming</span>
+                      ))}
+                    </span>
+                  </PlayerCard>
                 </li>
               ))}
             </ul>
