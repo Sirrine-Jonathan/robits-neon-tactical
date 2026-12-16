@@ -24,17 +24,20 @@ const PlayerCard: React.FC<{
   className?: string;
   nameClassName?: string;
   children?: React.ReactNode;
-}> = ({ username, robotShape, patternPreset, patternScale, patternBg, patternFg, color, avatarSizeClass = "h-8 w-8", linkProfile = true, nameSuffix, className = "", nameClassName = "", children }) => (
+}> = ({ username, robotShape, patternPreset, patternScale, patternBg, patternFg, color, avatarSizeClass = "h-8 w-8", linkProfile = true, nameSuffix, className = "", nameClassName = "", children }) => {
+  const hasChildren = React.Children.count(children) > 0;
+  return (
   <div className={`flex items-start gap-2 min-w-0 ${className}`}>
     <UserAvatar username={username} robotShape={robotShape} patternPreset={patternPreset} patternScale={patternScale} patternBg={patternBg} patternFg={patternFg} color={color} sizeClass={avatarSizeClass} />
-    <div className="flex min-w-0 flex-1 flex-col">
-      <span className={`truncate font-bold ${nameClassName}`}>
+    <div className={`flex min-w-0 flex-1 flex-col ${hasChildren ? "" : "self-stretch justify-center"}`}>
+      <span className={`flex min-h-[24px] items-center truncate font-bold ${nameClassName}`}>
         {linkProfile ? <ProfileLink username={username} /> : username}
         {nameSuffix}
       </span>
       {children}
     </div>
   </div>
-);
+  );
+};
 
 export default PlayerCard;

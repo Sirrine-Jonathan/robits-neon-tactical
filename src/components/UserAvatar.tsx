@@ -33,7 +33,7 @@ const UserAvatar: React.FC<{
         patternFg: patternFg ?? bot?.patternFg,
       }}
       color={color ? getColorHex(color) : bot ? getColorHex(bot.color) : undefined}
-      className={`${sizeClass} self-center`}
+      className={`${sizeClass} self-start shrink-0`}
     />
   );
 };
