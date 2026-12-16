@@ -1,7 +1,9 @@
 import React from "react";
 import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
-import { BrickWall, Coins } from "lucide-react";
+import { BrickWall, ChevronLeft, ChevronRight, Coins } from "lucide-react";
+import ProfileLink from "../ProfileLink";
+import UserAvatar from "../UserAvatar";
 import HazardIcon from "../HazardIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
@@ -59,6 +61,8 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   bulletDirection,
 }) => {
   const { x, y } = pos;
+  const [calloutPage, setCalloutPage] = React.useState(0);
+  React.useEffect(() => { setCalloutPage(0); }, [activeTile?.x, activeTile?.y]);
 
   return (
     <div
@@ -127,7 +131,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             data-position={`[${playerRobot.position.x},${playerRobot.position.y}]`}
             className="hidden"
           />
-          <RobotPiece source={playerRobot} color={getColorHex(playerRobot.color)} symbol={getRobotSymbol(playerRobot)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
+          <RobotPiece source={playerRobot} color={getColorHex(playerRobot.color)} className="h-full w-full" />
         </div>
       )}
       {enemyRobot && magnetPullRobotId !== enemyRobot.id && !overlayRobotIds?.includes(enemyRobot.id) && (
@@ -154,7 +158,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             data-position={`[${enemyRobot.position.x},${enemyRobot.position.y}]`}
             className="hidden"
           />
-          <RobotPiece source={enemyRobot} color={getColorHex(enemyRobot.color)} symbol={getRobotSymbol(enemyRobot)} symbolClassName="text-white font-black font-orbitron text-[10px] sm:text-xs md:text-sm lg:text-lg" className="h-full w-full" />
+          <RobotPiece source={enemyRobot} color={getColorHex(enemyRobot.color)} className="h-full w-full" />
         </div>
       )}
 
@@ -204,22 +208,48 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         isSamePos(activeTile, pos) &&
         (() => {
           const { containerClass, arrowClass } = getTooltipPosition(x, y);
+          const person = isPlayer ? playerRobot : enemyRobot;
+          type Page = { label: string; body: React.ReactNode };
+          const pages: Page[] = [];
+          if (person) {
+            pages.push({
+              label: person.name,
+              body: (
+                <div className="flex flex-col items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-2">
+                    <UserAvatar username={person.name} avatarUrl={person.avatarUrl} patternPreset={person.patternPreset} robotShape={person.robotShape} patternScale={person.patternScale} patternBg={person.patternBg} patternFg={person.patternFg} color={person.color} sizeClass="h-7 w-7" />
+                    <ProfileLink username={person.name} className="font-black uppercase" />
+                  </div>
+                  <span className="flex items-center gap-1 font-bold text-yellow-300">
+                    <Coins size={12} aria-hidden="true" /> {person.coins} coins
+                  </span>
+                </div>
+              ),
+            });
+          }
+          if (hasBullet) pages.push({ label: "Bullet", body: "BULLET: Running into it costs 1 coin (shield blocks). It advances one tile each round." });
+          if (hasMine) pages.push({ label: "Mine", body: "MINE: Landing here costs 1 coin and spends the mine (shield blocks)." });
+          if (isWall) pages.push({ label: "Wall", body: "WALL: Blocks movement." });
+          for (const h of hazardsOnTile) {
+            pages.push({ label: h.type, body: getTileDescription(pos, false, false, h, turnSequencing, turnCount) });
+          }
+          if (isCoin && !isWall) pages.push({ label: "Coin", body: "COIN: Collect for points." });
+          if (pages.length === 0) pages.push({ label: "Clear", body: "CLEAR: Safe to move." });
+          const page = ((calloutPage % pages.length) + pages.length) % pages.length;
           return (
-            <div className={containerClass}>
-              {isWall && "WALL: Blocks movement."}
-              {hazardsOnTile
-                .map((h) =>
-                  getTileDescription(pos, false, false, h, turnSequencing, turnCount)
-                )
-                .join(" | ")}
-              {!isWall &&
-                hazardsOnTile.length === 0 &&
-                isCoin &&
-                "COIN: Collect for points."}
-              {!isWall &&
-                hazardsOnTile.length === 0 &&
-                !isCoin &&
-                "CLEAR: Safe to move."}
+            <div className={containerClass} role="group" aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}`}>
+              <div>{pages[page].body}</div>
+              {pages.length > 1 && (
+                <div className="mt-1 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" aria-label="Previous tile element" onClick={(e) => { e.stopPropagation(); setCalloutPage(page - 1); }} className="rounded p-1 hover:bg-slate-700">
+                    <ChevronLeft size={14} aria-hidden="true" />
+                  </button>
+                  <span aria-hidden="true" className="text-[10px] font-bold">{page + 1}/{pages.length}</span>
+                  <button type="button" aria-label="Next tile element" onClick={(e) => { e.stopPropagation(); setCalloutPage(page + 1); }} className="rounded p-1 hover:bg-slate-700">
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <div className={arrowClass} />
             </div>
           );

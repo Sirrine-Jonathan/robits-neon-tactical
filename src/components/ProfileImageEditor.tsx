@@ -8,15 +8,17 @@ import {
   resolveRobotBackground,
   robotBackgroundStyle,
 } from "../profile/patterns";
-import { setLocalPresetPattern, setLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPatternStyle, setLocalPatternStyle, setLocalPresetPattern, setLocalRobotShape } from "../profile/presetStorage";
 import { SHIP_SHAPES, getShipShape } from "../profile/shapes";
 import RobotPiece from "../profile/RobotPiece";
 
 export interface ProfileImages {
   avatarUrl: string | null;
-  patternUrl: string | null;
   patternPreset: string | null;
   robotShape?: string | null;
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
 }
 
 interface Props {
@@ -26,11 +28,11 @@ interface Props {
   onChange: (images: ProfileImages) => void;
 }
 
-type Kind = "avatar" | "pattern";
+type Kind = "avatar" | "pattern"; // "pattern" = preset/style saves, no uploads
 
 /**
- * Own-profile editor: profile image upload, robot pattern upload,
- * and the preset pattern picker. Files are validated (MIME type and
+ * Own-profile editor: preset pattern picker with scale/colors and
+ * ship shape. Upload-your-own-pattern was removed Dec 16. Files are validated (MIME type and
  * magic bytes), center-cropped square, and resized in the browser;
  * the server re-validates and stores them in S3.
  */
@@ -40,7 +42,6 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const [progress, setProgress] = useState<number | null>(null);
   const [busyKind, setBusyKind] = useState<Kind | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<Kind, string>>>({});
-  const patternInput = useRef<HTMLInputElement>(null);
 
   const post = (payload: Record<string, unknown>, kind: Kind): Promise<ProfileImages> =>
     new Promise((resolve, reject) => {
@@ -61,7 +62,9 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve({
             avatarUrl: data.avatarUrl ?? null,
-            patternUrl: data.patternUrl ?? null,
+            patternScale: data.patternScale ?? images.patternScale ?? null,
+            patternBg: data.patternBg ?? images.patternBg ?? null,
+            patternFg: data.patternFg ?? images.patternFg ?? null,
             patternPreset: data.patternPreset ?? null,
             robotShape: data.robotShape ?? images.robotShape ?? null,
           });
@@ -101,16 +104,20 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       return;
     }
     setPreviews((p) => ({ ...p, [kind]: prepared.previewUrl }));
-    if (kind === "pattern") setLocalPresetPattern(username, null);
     const dataBase64 = await blobToBase64(prepared.blob);
     await run(
       kind,
       () => post({ kind, contentType: prepared.contentType, dataBase64 }, kind),
-      kind === "avatar" ? "Profile image updated." : "Robot pattern updated."
+      "Profile image updated."
     );
   };
 
-  const selectedPreset = images.patternUrl ? "uploaded" : images.patternPreset ?? "none";
+  const selectedPreset = images.patternPreset ?? "none";
+  const localStyle = getLocalPatternStyle(username);
+  const patternScale = images.patternScale ?? localStyle.patternScale ?? 0;
+  const selectedPresetDef = getPresetPattern(images.patternPreset);
+  const patternBg = images.patternBg ?? localStyle.patternBg ?? selectedPresetDef?.background ?? "#06b6d4";
+  const patternFg = images.patternFg ?? localStyle.patternFg ?? selectedPresetDef?.foreground ?? "#0f172a";
 
   // Live preview of the robot piece exactly as it renders in game:
   // same fallback chain (uploaded pattern, preset, profile image,
@@ -118,8 +125,10 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   // A just-chosen upload previews from its local object URL before
   // the server round-trip finishes.
   const previewSource = {
-    patternUrl: previews.pattern ?? images.patternUrl,
     patternPreset: images.patternPreset,
+    patternScale,
+    patternBg,
+    patternFg,
     avatarUrl: previews.avatar ?? images.avatarUrl,
     robotShape: images.robotShape,
   };
@@ -127,11 +136,9 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const previewLabel =
     previewBackground.kind === "preset"
       ? `${getPresetPattern(previewBackground.presetId)?.label ?? previewBackground.label} preset pattern`
-      : previewBackground.kind === "pattern-image"
-        ? "your uploaded pattern"
-        : previewBackground.kind === "avatar-image"
-          ? "your profile image"
-          : "your initial, no pattern";
+      : previewBackground.kind === "avatar-image"
+        ? "your profile image"
+        : "solid color, no pattern";
   const robotPreview = (
     <figure
       role="img"
@@ -140,12 +147,12 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     >
       <div aria-hidden="true" className="flex flex-col items-center gap-1">
         <div className="flex h-24 w-24 items-center justify-center rounded bg-slate-800/80">
-          <RobotPiece testId="robot-piece-preview" source={previewSource} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-xl font-black text-slate-950" className="h-4/5 w-4/5" />
+          <RobotPiece testId="robot-piece-preview" source={previewSource} className="h-4/5 w-4/5" />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">On the board</span>
       </div>
       <div aria-hidden="true" className="flex flex-col items-center gap-1 pb-5">
-        <RobotPiece testId="robot-avatar-preview" source={previewSource} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-[10px] font-black text-slate-950" className="h-6 w-6" />
+        <RobotPiece testId="robot-avatar-preview" source={previewSource} className="h-6 w-6" />
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Score bar</span>
       </div>
       <figcaption aria-hidden="true" className="pb-5 text-xs text-slate-400">
@@ -161,7 +168,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const choosePreset = async (presetId: string | null, label: string) => {
     setError(null);
     setLocalPresetPattern(username, presetId);
-    onChange({ ...images, patternUrl: null, patternPreset: presetId });
+    onChange({ ...images, patternPreset: presetId });
     setStatus(
       presetId
         ? `${label} pattern selected for your robot. Saved on this device.`
@@ -172,7 +179,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
         "pattern"
       );
-      onChange({ ...images, ...next, patternUrl: null, patternPreset: next.patternPreset ?? presetId, robotShape: next.robotShape ?? images.robotShape });
+      onChange({ ...images, ...next, patternPreset: next.patternPreset ?? presetId, robotShape: next.robotShape ?? images.robotShape });
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -193,7 +200,6 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         ...images,
         ...next,
         avatarUrl: next.avatarUrl ?? images.avatarUrl,
-        patternUrl: next.patternUrl ?? images.patternUrl,
         patternPreset: next.patternPreset ?? images.patternPreset,
         robotShape: next.robotShape ?? shapeId,
       });
@@ -202,6 +208,14 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     } finally {
       setProgress(null);
     }
+  };
+
+  const updateStyle = (patch: Partial<ProfileImages>) => {
+    const next = { ...images, patternScale, patternBg, patternFg, ...patch };
+    setLocalPatternStyle(username, next);
+    onChange(next);
+    // Best-effort server sync; device-local copy stands pre-migration.
+    void post({ kind: "patternStyle", patternScale: next.patternScale, patternBg: next.patternBg, patternFg: next.patternFg }, "pattern").catch(() => {});
   };
 
   const fileField = (kind: Kind, label: string, hint: string, ref: React.RefObject<HTMLInputElement | null>) => (
@@ -268,38 +282,19 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
                 onChange={() => chooseShape(shape.id, shape.label)}
                 className="sr-only"
               />
-              <RobotPiece source={{ ...previewSource, robotShape: shape.id }} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-sm font-black text-slate-950" className="h-10 w-10" />
+              <RobotPiece source={{ ...previewSource, robotShape: shape.id }} className="h-10 w-10" />
               <span className="text-xs font-bold text-slate-200">{shape.label}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      {fileField("pattern", "Upload your own robot pattern", "Used as your robot's background in games. PNG, JPEG, or WebP, cropped square.", patternInput)}
-      {images.patternUrl && (
-        <div className="flex items-center gap-3">
-          <img
-            src={images.patternUrl}
-            alt={`${username}'s uploaded robot pattern`}
-            className="h-12 w-12 rounded border border-slate-700 object-cover"
-          />
-          <button
-            type="button"
-            disabled={busyKind !== null}
-            onClick={() => run("pattern", () => post({ kind: "pattern", clear: true }, "pattern"), "Robot pattern removed. Your profile image will be used instead.")}
-            className="text-xs font-bold text-rose-400 hover:text-rose-300 uppercase tracking-wider disabled:opacity-50"
-          >
-            Remove uploaded pattern
-          </button>
-        </div>
-      )}
-
       <fieldset>
         <legend className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-          Or choose a preset robot pattern
+          Choose a preset robot pattern
         </legend>
         <p className="mt-1 text-xs text-slate-400">
-          Preset patterns are saved on this device right away and sync to your account when available. Solid uses your robot color with your initial.
+          Preset patterns are saved on this device right away and sync to your account when available. Solid uses your background color.
         </p>
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-2 cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400">
@@ -312,7 +307,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
               onChange={() => choosePreset(null, "Solid")}
               className="sr-only"
             />
-            <RobotPiece source={{ robotShape: images.robotShape }} symbol={username.charAt(0).toUpperCase()} symbolClassName="font-orbitron text-sm font-black text-slate-950" className="h-10 w-10" />
+            <RobotPiece source={{ robotShape: images.robotShape, patternBg, patternFg }} className="h-10 w-10" />
             <span className="text-xs font-bold text-slate-200">Solid</span>
           </label>
           {PRESET_PATTERNS.map((preset) => (
@@ -329,12 +324,48 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
                 onChange={() => choosePreset(preset.id, preset.label)}
                 className="sr-only"
               />
-              <RobotPiece source={{ patternPreset: preset.id, robotShape: images.robotShape }} className="h-10 w-10" />
+              <RobotPiece source={{ patternPreset: preset.id, robotShape: images.robotShape, patternScale, patternBg, patternFg }} className="h-10 w-10" />
               <span className="text-xs font-bold text-slate-200">{preset.label}</span>
             </label>
           ))}
         </div>
       </fieldset>
+
+
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="pattern-scale" className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+            Pattern scale
+          </label>
+          <div className="mt-1 flex items-center gap-3">
+            <span className="text-[11px] font-bold uppercase text-slate-400">Zoom out</span>
+            <input
+              id="pattern-scale"
+              type="range"
+              min={-50}
+              max={50}
+              step={1}
+              value={patternScale}
+              aria-valuetext={patternScale === 0 ? "Default scale" : patternScale > 0 ? `Zoomed in ${patternScale}` : `Zoomed out ${-patternScale}`}
+              onChange={(e) => updateStyle({ patternScale: Number(e.target.value) })}
+              className="min-h-[44px] flex-1 accent-cyan-400"
+            />
+            <span className="text-[11px] font-bold uppercase text-slate-400">Zoom in</span>
+          </div>
+          <p className="text-xs text-slate-400">Middle is the default scale. Up makes pattern elements bigger, down shows more of the pattern. Solid is unaffected.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="pattern-bg" className="block text-xs font-bold text-slate-300 uppercase tracking-wider">Background color</label>
+            <input id="pattern-bg" type="color" value={patternBg} onChange={(e) => updateStyle({ patternBg: e.target.value })} className="mt-1 h-11 w-full cursor-pointer rounded border border-slate-700 bg-slate-900" />
+          </div>
+          <div>
+            <label htmlFor="pattern-fg" className="block text-xs font-bold text-slate-300 uppercase tracking-wider">Foreground color</label>
+            <input id="pattern-fg" type="color" value={patternFg} onChange={(e) => updateStyle({ patternFg: e.target.value })} className="mt-1 h-11 w-full cursor-pointer rounded border border-slate-700 bg-slate-900" />
+          </div>
+        </div>
+        <p className="text-xs text-slate-400">Background is the solid color and pattern backdrop; foreground is the pattern elements. Both apply to every pattern, including Solid.</p>
+      </div>
 
       {progress !== null && (
         <div>

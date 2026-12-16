@@ -24,6 +24,7 @@ interface ScoreDisplayProps {
   programmedMoves?: Record<string, Command[]>;
   currentCommandIndex?: number;
   completedPlayerIds?: string[];
+  executedMoveCounts?: Record<string, number>;
   linkProfiles?: boolean;
 }
 
@@ -34,20 +35,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   programmedMoves,
   currentCommandIndex = -1,
   completedPlayerIds = [],
+  executedMoveCounts = {},
   linkProfiles = false,
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
     return playerLockStatus?.find((s) => s.playerId === robotId);
-  };
-
-  const getRobotSymbol = (name: string) => {
-    const n = name.toUpperCase();
-    if (n === "SIGMA") return "Σ";
-    if (n === "OMEGA") return "Ω";
-    if (n === "DELTA") return "Δ";
-    if (n === "ALPHA") return "α";
-    return name.charAt(0).toUpperCase();
   };
 
   // Pattern/avatar swatch replaces the initial when the player has
@@ -56,9 +49,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     <RobotPiece
       source={robot}
       color={getColorHex(robot.color)}
-      symbol={getRobotSymbol(robot.name)}
-      symbolClassName="font-orbitron text-[9px] md:text-[10px] font-black leading-none text-slate-950"
-      className="h-4 w-4 md:h-5 md:w-5 align-middle"
+      className="h-4 w-4 md:h-5 md:w-5 self-center"
     />
   );
 
@@ -122,7 +113,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     return (
       <div className="mt-1.5 pb-1 w-full">
         {/* Desktop: Full move list */}
-        <div className="hidden md:flex justify-center flex-wrap gap-0.5 max-w-full px-0.5">
+        {!isActiveRobot && (
+          <div className="hidden md:block text-center text-[9px] font-black text-slate-400 uppercase tracking-wider" aria-label={`Next move: move ${(executedMoveCounts[robotId] ?? 0) + 1}`}>
+            Move {(executedMoveCounts[robotId] ?? 0) + 1}
+          </div>
+        )}
+        <div className={`${isActiveRobot ? "hidden md:flex" : "hidden"} justify-center flex-wrap gap-0.5 max-w-full px-0.5`}>
           {moves.map((move, idx) => {
             let state: "executed" | "executing" | "pending" = "pending";
             if (isCompleted) state = "executed";
@@ -175,15 +171,9 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
                 )}
               </div>
             </>
-          ) : isCompleted ? (
-            <div className="text-[8px] font-black text-slate-600 uppercase tracking-tighter opacity-50">
-              COMPLETE
-            </div>
           ) : (
-            <div className="flex gap-0.5 opacity-20">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="w-1 h-1 rounded-full bg-slate-500 animate-pulse" style={{ animationDelay: `${i * 200}ms` }} />
-              ))}
+            <div className="text-[9px] font-black text-slate-400 uppercase tracking-wider" aria-label={`Next move: move ${(executedMoveCounts[robotId] ?? 0) + 1}`}>
+              Move {(executedMoveCounts[robotId] ?? 0) + 1}
             </div>
           )}
         </div>

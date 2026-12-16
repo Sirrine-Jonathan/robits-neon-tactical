@@ -57,6 +57,8 @@ export const PRESET_PATTERNS: PresetPattern[] = [
     motif: tile(`<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="13" fill="#450a0a"/><circle cx="24" cy="24" r="6"/>`) },
   { id: "circuit-lines", label: "Circuit lines", background: "#020617", foreground: "#009E73", accent: "#F0E442",
     motif: tile(`<path d="M4 4 h20 v16 h20" fill="none" stroke-width="3"/><path d="M44 44 h-20 v-16 h-20" fill="none" stroke-width="3"/><circle cx="4" cy="4" r="4"/><circle cx="44" cy="44" r="4"/>`) },
+  { id: "moons", label: "Moons", background: "#111827", foreground: "#F0E442", accent: "#56B4E9",
+    motif: tile(`<path d="M30 4 a10 10 0 1 0 8 16 a12 12 0 1 1 -8-16 Z"/><path d="M14 28 a8 8 0 1 0 6 13 a10 10 0 1 1 -6-13 Z"/>`) },
   { id: "sunburst", label: "Sunburst", background: "#451a03", foreground: "#E69F00", accent: "#D55E00",
     motif: tile(`<path d="M24 24 L24 0 L32 0 Z"/><path d="M24 24 L48 12 L48 20 Z"/><path d="M24 24 L40 48 L32 48 Z"/><path d="M24 24 L0 36 L0 28 Z"/><path d="M24 24 L8 0 L16 0 Z"/><path d="M24 24 L48 36 L48 44 Z"/>`) },
 ];
@@ -69,56 +71,81 @@ export const isPresetPatternId = (id: unknown): id is string =>
 export const getPresetPattern = (id: string | null | undefined) =>
   id ? byId.get(id) ?? null : null;
 
-/** Inline SVG data URI for a preset, sized to tile. */
-export function presetPatternSvgUrl(id: string): string | null {
+export interface PatternStyle {
+  /** Slider value -50..50; 0 is the default scale. */
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export const validPatternColor = (c: unknown): c is string =>
+  typeof c === "string" && HEX.test(c);
+export const clampPatternScale = (v: unknown): number => {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? Math.max(-50, Math.min(50, Math.round(n))) : 0;
+};
+
+/** Inline SVG data URI for a preset, with optional custom colors. */
+export function presetPatternSvgUrl(
+  id: string,
+  colors?: { background?: string | null; foreground?: string | null }
+): string | null {
   const p = getPresetPattern(id);
   if (!p) return null;
+  const background = validPatternColor(colors?.background) ? colors!.background! : p.background;
+  const foreground = validPatternColor(colors?.foreground) ? colors!.foreground! : p.foreground;
+  // Some motifs hardcode the background for cut-outs; recolor those too.
+  const motif = p.motif.split(p.background).join(background);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">` +
-    `<rect width="48" height="48" fill="${p.background}"/>` +
-    `<g fill="${p.foreground}" stroke="${p.foreground}">${p.motif}</g></svg>`;
+    `<rect width="48" height="48" fill="${background}"/>` +
+    `<g fill="${foreground}" stroke="${foreground}">${motif}</g></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export interface RobotBackgroundSource {
+export interface RobotBackgroundSource extends PatternStyle {
   patternPreset?: string | null;
-  patternUrl?: string | null;
   avatarUrl?: string | null;
 }
 
 export type RobotBackground =
   | { kind: "preset"; presetId: string; label: string }
-  | { kind: "pattern-image"; url: string }
   | { kind: "avatar-image"; url: string }
-  | { kind: "initials" };
+  | { kind: "solid" };
 
 /**
- * Fallback chain for a robot's background: chosen pattern (uploaded
- * image first, then preset), then the profile image, then initials.
+ * Fallback chain for a robot's background: chosen preset pattern,
+ * then the profile image, then solid background color.
  */
 export function resolveRobotBackground(
   source: RobotBackgroundSource | null | undefined
 ): RobotBackground {
-  if (source?.patternUrl) return { kind: "pattern-image", url: source.patternUrl };
   const preset = getPresetPattern(source?.patternPreset);
   if (preset) return { kind: "preset", presetId: preset.id, label: preset.label };
   if (source?.avatarUrl) return { kind: "avatar-image", url: source.avatarUrl };
-  return { kind: "initials" };
+  return { kind: "solid" };
 }
 
-/** CSS background style for a resolved robot background (initials: none). */
+/** CSS background style for a resolved robot background (solid: none). */
 export function robotBackgroundStyle(
   source: RobotBackgroundSource | null | undefined
-): { backgroundImage: string; backgroundSize: string; backgroundPosition: string } | undefined {
+): { backgroundImage: string; backgroundSize: string; backgroundPosition: string; backgroundRepeat: string } | undefined {
   const bg = resolveRobotBackground(source);
   if (bg.kind === "preset") {
-    const url = presetPatternSvgUrl(bg.presetId);
-    // Scale the whole 48px tile to the element: a fixed 48px tile
-    // center-crops on small robots/avatars (one dot of Circuit dots).
-    if (url) return { backgroundImage: `url("${url}")`, backgroundSize: "100% 100%", backgroundPosition: "center" };
+    const url = presetPatternSvgUrl(bg.presetId, {
+      background: source?.patternBg,
+      foreground: source?.patternFg,
+    });
+    // Default (scale 0) fits the whole 48px tile to the element.
+    // Slider up zooms in (elements bigger, cropped), down zooms
+    // out (tile repeats, more of the pattern shows).
+    const scale = clampPatternScale(source?.patternScale);
+    const size = Math.round(100 * Math.pow(2, scale / 50));
+    if (url) return { backgroundImage: `url("${url}")`, backgroundSize: `${size}% ${size}%`, backgroundPosition: "center", backgroundRepeat: "repeat" };
   }
-  if (bg.kind === "pattern-image" || bg.kind === "avatar-image") {
-    return { backgroundImage: `url("${bg.url}")`, backgroundSize: "cover", backgroundPosition: "center" };
+  if (bg.kind === "avatar-image") {
+    return { backgroundImage: `url("${bg.url}")`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" };
   }
   return undefined;
 }

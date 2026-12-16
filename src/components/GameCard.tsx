@@ -4,9 +4,16 @@ import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
 import ProfileLink from "./ProfileLink";
+import UserAvatar from "./UserAvatar";
 
 export interface GameCardPlayer {
   username: string;
+  avatarUrl?: string | null;
+  patternPreset?: string | null;
+  robotShape?: string | null;
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
   coins: number;
   hasLockedMoves: boolean;
   isYou?: boolean;
@@ -136,7 +143,7 @@ const GameCard: React.FC<GameCardProps> = ({
         {game.hostName && (
           <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
             <User size={10} aria-hidden="true" />
-            <ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" />
+            <span className="inline-flex items-center gap-1.5"><UserAvatar username={game.hostName} sizeClass="h-5 w-5" /><ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
           </div>
         )}
 
@@ -183,7 +190,7 @@ const GameCard: React.FC<GameCardProps> = ({
         {players.length > 0 && (
           <div className="flex items-center gap-3 pt-1">
             {isActive && submittedDonut}
-            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            <ul className="flex flex-col gap-y-1.5 text-xs">
               {players.map((player, playerIndex) => (
                 <li
                   key={`${player.username}-${playerIndex}`}
@@ -191,7 +198,8 @@ const GameCard: React.FC<GameCardProps> = ({
                     player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"
                   }`}
                 >
-                  <span className="truncate max-w-[110px]">
+                  <UserAvatar username={player.username} avatarUrl={player.avatarUrl} patternPreset={player.patternPreset} robotShape={player.robotShape} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} sizeClass="h-6 w-6" />
+                  <span className="truncate max-w-[160px]">
                     <ProfileLink username={player.username} />
                     {player.isYou ? " (you)" : ""}
                   </span>

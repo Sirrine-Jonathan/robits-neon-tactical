@@ -27,6 +27,7 @@ import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
+import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import AdminDashboard from "./components/Admin/AdminDashboard";
@@ -63,6 +64,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          <Route path="/bots/:name" element={<BotProfilePage />} />
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
+import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
 import {
   generateBoardElements,
@@ -84,10 +85,11 @@ const GameArena: React.FC = () => {
         maxHp: 100,
         color: config.color,
         skipCommandFlag: false,
-        // Bots vary ship shape but stay Solid (no pattern).
-        robotShape: ["dart", "bulwark", "arrow"][i % 3],
-        patternPreset: null,
-        patternUrl: null,
+        robotShape: BOT_PROFILES[i % BOT_PROFILES.length].robotShape,
+        patternPreset: BOT_PROFILES[i % BOT_PROFILES.length].patternPreset,
+        patternBg: BOT_PROFILES[i % BOT_PROFILES.length].patternBg,
+        patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
+        patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
     }));
 

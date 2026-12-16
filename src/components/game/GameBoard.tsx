@@ -186,7 +186,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 ))}
               </div>
             </TransformComponent>
-            <div className="flex flex-row justify-center gap-2 pt-1 pb-1 shrink-0">
+            <div data-testid="board-toolbar" className="absolute left-1/2 top-1 z-[45] -translate-x-1/2">
               <div className="flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
                 <button
                   onClick={() => utils.zoomIn()}
@@ -409,7 +409,7 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
               transform: `translate(-50%, -50%) rotate(${deg}deg)`,
             }}
           >
-            <RobotPiece source={robot} color={getColorHex(robot.color)} symbol={getRobotSymbol(robot)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
+            <RobotPiece source={robot} color={getColorHex(robot.color)} className="h-full w-full" />
           </div>
         )}
       </div>
@@ -457,7 +457,7 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
               filter: r.shieldActive ? "drop-shadow(0 0 6px rgba(103,232,249,0.95))" : undefined,
             }}
           >
-            <RobotPiece source={r} color={getColorHex(r.color)} symbol={getRobotSymbol(r)} symbolClassName="text-slate-950 font-black font-orbitron text-xs sm:text-sm md:text-lg lg:text-xl" className="h-full w-full" />
+            <RobotPiece source={r} color={getColorHex(r.color)} className="h-full w-full" />
           </div>
         ))}
       </div>

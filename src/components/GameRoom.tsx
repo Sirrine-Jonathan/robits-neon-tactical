@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
 import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
+import UserAvatar from './UserAvatar';
 import CopyShareLinkButton from './CopyShareLinkButton';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 import { specialMovesLabel } from '../game/specials';
@@ -424,7 +425,7 @@ const GameRoom: React.FC = () => {
                 {infoPlayers.map((pl: any, i: number) => (
                   <li key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(pl.color) }}></div>
-                    <span className="font-bold">{pl.username}</span>
+                    <span className="inline-flex items-center gap-2"><UserAvatar username={pl.username} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold" /></span>
                     {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
                   </li>
                 ))}
@@ -452,7 +453,7 @@ const GameRoom: React.FC = () => {
                     <ol className="flex flex-col space-y-1" aria-label="Standings">
                         {infoPlayers.map((pl: any, i: number) => (
                             <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
-                                <span className="font-bold text-slate-200">{i + 1}. {pl.username}</span>
+                                <span className="inline-flex items-center gap-2"><span>{i + 1}.</span><UserAvatar username={pl.username} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span>
                                 <span className="text-cyan-300 font-bold">{pl.coins ?? 0} coins</span>
                             </li>
                         ))}
@@ -526,7 +527,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <ProfileLink username={p.name} className="font-bold" />
+                <span className="inline-flex items-center gap-2"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><ProfileLink username={p.name} className="font-bold" /></span>
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -780,7 +781,7 @@ function MatchRoomGameInfo({
           <ul className="flex flex-col space-y-1">
             {players.map((username, i) => (
               <li key={i} className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-100">{username}</span>
+                <span className="inline-flex items-center gap-2"><UserAvatar username={username} sizeClass="h-6 w-6" /><ProfileLink username={username} className="font-bold text-slate-100" /></span>
                 {i === 0 && <span className="text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
               </li>
             ))}

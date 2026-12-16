@@ -18,8 +18,9 @@ import {
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import RobotPiece from "../profile/RobotPiece";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPresetPattern, getLocalRobotShape, getLocalPatternStyle } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
 import BotSpeechSettings from "./BotSpeechSettings";
@@ -73,7 +74,7 @@ const ProfilePage: React.FC = () => {
     () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
   );
   const [profileImages, setProfileImages] = useState<ProfileImages>({
-    avatarUrl: null, patternUrl: null, patternPreset: null, robotShape: null,
+    avatarUrl: null, patternPreset: null, robotShape: null, patternScale: null, patternBg: null, patternFg: null,
   });
 
   useEffect(() => {
@@ -127,7 +128,9 @@ const ProfilePage: React.FC = () => {
           : null;
         setProfileImages({
           avatarUrl: statsData.avatarUrl ?? null,
-          patternUrl: statsData.patternUrl ?? null,
+          patternScale: statsData.patternScale ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternScale : null),
+          patternBg: statsData.patternBg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternBg : null),
+          patternFg: statsData.patternFg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternFg : null),
           // Device-local preset applies until the DB column exists;
           // once it does, a server value wins and a local-only pick
           // is synced up below.
@@ -136,7 +139,7 @@ const ProfilePage: React.FC = () => {
         });
         if (
           isOwnProfile && localPreset && !statsData.patternPreset &&
-          !statsData.patternUrl && statsData.profileImageColumnsAvailable
+          statsData.profileImageColumnsAvailable
         ) {
           fetch(`${API_BASE_URL}/upload-profile-image`, {
             method: "POST",
@@ -285,10 +288,10 @@ const ProfilePage: React.FC = () => {
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : (
-                <User
-                  size={120}
-                  className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-                  aria-hidden="true"
+                <RobotPiece
+                  source={profileImages}
+                  className="h-3/4 w-3/4"
+                  testId="active-operator-robot"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />

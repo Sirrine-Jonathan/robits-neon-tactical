@@ -74,7 +74,9 @@ export interface RobotIdentity {
   // Profile images for the robot background (pattern, else avatar,
   // else initials). URLs are short-lived presigned S3 GETs.
   avatarUrl?: string | null;
-  patternUrl?: string | null;
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
   patternPreset?: string | null;
   robotShape?: string | null;
 }

@@ -34,7 +34,8 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
@@ -161,25 +162,26 @@ const BattleArena: React.FC<{
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
   const localShape = getLocalRobotShape(user?.username);
+  const localStyle = getLocalPatternStyle(user?.username);
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
         // Arcade bots vary ship shape but stay Solid (no pattern).
-        enemies: battle.enemies.map((enemy, i) =>
-          enemy.id.startsWith("bot-")
-            ? {
-                ...enemy,
-                robotShape: enemy.robotShape ?? ["dart", "bulwark", "arrow"][i % 3],
-                patternPreset: null,
-                patternUrl: null,
-              }
-            : enemy
-        ),
+        enemies: battle.enemies.map((enemy) => {
+          const bot = enemy.id.startsWith("bot-") ? getBotProfile(enemy.name) : null;
+          return bot
+            ? { ...enemy, robotShape: bot.robotShape, patternPreset: bot.patternPreset, patternBg: bot.patternBg, patternFg: bot.patternFg, patternScale: bot.patternScale }
+            : enemy;
+        }),
         playerRobot: {
           ...battle.playerRobot,
-          ...(localPreset && !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
+          ...(localPreset && !battle.playerRobot.patternPreset
             ? { patternPreset: localPreset }
             : {}),
+          // Device-local pattern style wins for your own robot.
+          patternScale: localStyle.patternScale,
+          patternBg: localStyle.patternBg ?? battle.playerRobot.patternBg,
+          patternFg: localStyle.patternFg ?? battle.playerRobot.patternFg,
           ...(!battle.playerRobot.robotShape && localShape
             ? { robotShape: localShape }
             : {}),
@@ -249,6 +251,7 @@ const BattleArena: React.FC<{
     activeReplayId,
     currentCommandIndex,
     completedPlayerIds,
+    executedMoveCounts,
     playTurnExecution,
   } = useGamePlayback({
     currentViewTurn,
@@ -539,7 +542,7 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay linkProfiles={isMultiplayer} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           
           <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
@@ -556,10 +559,26 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
+            {isAlwaysSkip ? (
+              (battle.phase === "PROGRAMMING" || isReplaying) && (
+                <span className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+                  Auto skip enabled
+                </span>
+              )
+            ) : isReplaying && !isSkipping ? (
+              <button
+                type="button"
+                onClick={() => setIsSkipping(true)}
+                aria-label="Skip playback"
+                className="ml-auto shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+              >
+                Skip
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onQuit}
-              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
+              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700`}
             >
               Exit
             </button>
@@ -592,14 +611,6 @@ const BattleArena: React.FC<{
                 className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
                 Hazard Intel
-              </button>
-              <button
-                onClick={() => setIsSkipping(true)}
-                disabled={!isReplaying || isSkipping || isAlwaysSkip}
-                aria-label="Skip playback"
-                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
-              >
-                {isSkipping ? "Processing..." : "Skip"}
               </button>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input

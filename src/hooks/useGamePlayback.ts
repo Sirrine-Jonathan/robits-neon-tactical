@@ -22,6 +22,10 @@ export const useGamePlayback = (options: PlaybackOptions) => {
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
   const [currentCommandIndex, setCurrentCommandIndex] = useState<number>(-1);
   const [completedPlayerIds, setCompletedPlayerIds] = useState<string[]>([]);
+  // Moves each player has finished executing this playback, for the
+  // score bar "Move N" next-move labels (all Move 1 at the start,
+  // incrementing only after that player's move executes).
+  const [executedMoveCounts, setExecutedMoveCounts] = useState<Record<string, number>>({});
 
   const playTurnExecution = async (
     log: any[],
@@ -40,6 +44,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
 
     setBattle((prev: any) => ({ ...prev!, phase: "EXECUTION" }));
     setCompletedPlayerIds([]);
+    setExecutedMoveCounts({});
 
     for (let i = 0; i < log.length; i++) {
       const snapshot = log[i];
@@ -124,6 +129,16 @@ export const useGamePlayback = (options: PlaybackOptions) => {
           setTimeout(r, options.isTest ? 100 : MOVE_ANIMATION_DELAY)
         );
       }
+      // This snapshot's move has now executed for its player.
+      if (snapshot.activePlayerId && snapshot.commandIndex !== undefined) {
+        setExecutedMoveCounts((prev) => ({
+          ...prev,
+          [snapshot.activePlayerId]: Math.max(
+            prev[snapshot.activePlayerId] ?? 0,
+            snapshot.commandIndex + 1
+          ),
+        }));
+      }
     }
 
     setIsReplaying(false);
@@ -148,6 +163,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     activeReplayId,
     currentCommandIndex,
     completedPlayerIds,
+    executedMoveCounts,
     playTurnExecution,
   };
 };
