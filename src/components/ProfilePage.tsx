@@ -47,6 +47,13 @@ interface HistoryGame {
 interface Stats {
   totalGames: number;
   gamesWon: number;
+  totalCoins?: number;
+  coinsPerGame?: number;
+  coinsPerTurn?: number;
+  totalTurns?: number;
+  turnsPlayed?: number;
+  commandsQueued?: number;
+  specials?: { id: string; uses: number; hits: number }[];
   activeGamesCount: number;
 }
 
@@ -349,37 +356,27 @@ const ProfilePage: React.FC = () => {
           </div>
 
           <div className="md:col-span-2 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-fuchsia-500/50 transition-colors">
-                <Target className="text-fuchsia-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.totalGames || 0}
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Played
-                </span>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-yellow-500/50 transition-colors">
-                <Trophy className="text-yellow-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.gamesWon || 0}
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Won
-                </span>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-green-500/50 transition-colors">
-                <Award className="text-green-500" size={20} />
-                <span className="text-xl font-black font-orbitron text-slate-100 tracking-tighter">
-                  {stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">
-                  Win Rate
-                </span>
-              </div>
-            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+<div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalGames || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Played</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.gamesWon || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Won</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{`${stats?.totalGames ? Math.round((stats.gamesWon / stats.totalGames) * 100) : 0}%`}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Win Rate</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalCoins || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.coinsPerGame ?? 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins/game</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.coinsPerTurn ?? 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Coins/turn</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.totalTurns || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Turns</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.turnsPlayed || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Turns played</div></div>
+<div className="rounded-lg bg-slate-950/60 px-2 py-1.5 text-center"><div className="text-base font-black text-slate-100">{stats?.commandsQueued || 0}</div><div className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Commands</div></div>
+</div>
+{stats?.specials && (
+  <div className="mt-2 overflow-x-auto">
+    <table className="w-full text-left text-[11px]">
+      <thead><tr className="text-slate-500 uppercase tracking-widest"><th className="py-1 pr-2">Special</th><th className="py-1 pr-2">Uses</th><th className="py-1">Hits</th></tr></thead>
+      <tbody>{stats.specials.map((sp) => (<tr key={sp.id} className="border-t border-slate-800"><td className="py-1 pr-2 font-bold capitalize">{sp.id.toLowerCase()}</td><td className="py-1 pr-2">{sp.uses}</td><td className="py-1">{sp.hits}</td></tr>))}</tbody>
+    </table>
+  </div>
+)}
+</div>
           {isOwnProfile && (
             <div className="md:col-span-2">
               <ProfileImageEditor
