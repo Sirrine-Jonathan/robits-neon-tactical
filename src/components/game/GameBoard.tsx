@@ -238,8 +238,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       location: "mobile_modal",
                     });
                   }}
-                  aria-label="Hazard Intel"
-                  title="Hazard Intel"
+                  aria-label="Intel"
+                  title="Intel"
                   className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                 >
                   <Info size={16} />

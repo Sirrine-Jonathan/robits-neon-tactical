@@ -611,7 +611,7 @@ const BattleArena: React.FC<{
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
                 className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
-                Hazard Intel
+                Intel
               </button>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -654,7 +654,7 @@ const BattleArena: React.FC<{
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
           <BoardSummary battle={battle} />
-          <Accordion title="Hazard Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} /></Accordion>
+          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
@@ -752,11 +752,11 @@ const BattleArena: React.FC<{
       <Modal
         isOpen={showMobileIntel}
         onClose={() => setShowMobileIntel(false)}
-        title="Hazard Intel"
+        title="Intel"
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} />
         </div>
       </Modal>
     </div>
