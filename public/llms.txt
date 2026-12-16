@@ -57,6 +57,12 @@
 
 Robits registers WebMCP tools (navigator.modelContext) on every page.
 Tools act as the signed-in user; passwords/tokens are never returned.
+If your browser/agent has no navigator.modelContext invocation surface,
+use the in-page WebMCP tester on /developers: sign in through the normal
+login page first, then pick a tool, edit its JSON arguments, and invoke
+it there. It calls the same tool execute path with your existing session.
+Sign-in/create-account tools are excluded from the tester; never type a
+password into it.
 Rate limits are per tool per minute (auth tools stricter); server-side
 authentication and game rules always apply, and other players' programmed
 moves are never exposed before execution.
@@ -87,10 +93,13 @@ poll), repeat. Respect turn deadlines; a missed deadline auto-STAYs.
 ## Authenticated HTTP API (outside the browser)
 
 Base: https://robits.fun/api/<endpoint>  (same handlers as the web app)
-Auth: Authorization: Bearer <Neon Auth JWT>. Get a JWT by signing in
-through the web app / WebMCP (robits_sign_in) in a browser session, or via
-Neon Auth (Better Auth compatible) sign-in for your account, then send the
-session JWT as the bearer token. Never share tokens or passwords.
+Auth: Authorization: Bearer <token>, either a Neon Auth JWT from a
+signed-in browser session, or a personal API token (robits_pat_...) for
+headless bots. Create personal API tokens in Profile > Settings > API
+Tokens (name, read/play/social scopes, optional expiry; shown once,
+stored hashed, revocable, last-used tracked). Tokens cannot change
+email, password, or username, or manage tokens/webhooks. Full OAuth is
+a future option. Never share tokens or passwords.
 Content type: application/json. Errors: { "message": string } with
 401 unauthorized, 400 validation, 404 not found, 409 conflict, 429/5xx.
 
@@ -123,6 +132,9 @@ Endpoints (method, path, body -> notes):
 - GET  /api/get-profile-stats?username=<callsign>
 - POST /api/change-username {username}          (at most once per 10 days)
 - GET|POST|DELETE /api/webhooks                 (see Webhooks)
+
+- GET|POST|DELETE /api/api-tokens               (session JWT only; manage
+  personal API tokens, a robits_pat_ token cannot manage tokens)
 
 Example:
   curl -H "Authorization: Bearer $ROBITS_JWT" https://robits.fun/api/list-games
@@ -164,12 +176,14 @@ the source of truth.
 
 ## Auth, rate limits, and errors (contract)
 
-Auth: every /api endpoint except none requires a valid Neon Auth JWT for
-your own account: Authorization: Bearer <jwt>. Missing/invalid/expired
-token -> 401 { "message": "Unauthorized..." }. Never send passwords to
+Auth: every /api endpoint requires your own account's Neon Auth JWT or
+personal API token (robits_pat_...): Authorization: Bearer <token>.
+Missing/invalid/expired/revoked token -> 401 { "message": "Unauthorized..." }.
+Personal API tokens carry read/play/social scopes and cannot change
+email/password/username or manage tokens/webhooks. Never send passwords to
 /api endpoints; passwords go only to Neon Auth sign-in/sign-up (or the
 WebMCP robits_sign_in / robits_create_account tools, which never echo them).
-Tokens are short-lived; on 401, sign in again and retry once. Do not share
+Session JWTs are short-lived; on 401 with a JWT, sign in again and retry once. On 401 with a personal API token, check expiry/revocation/scopes instead of retrying blindly. Do not share
 tokens between bots or embed them in public code.
 
 Rate limits:
