@@ -102,7 +102,11 @@ export function ProgramCommands({
             >
               Clear Buffer
             </button>
-          ) : <span aria-hidden="true" />}
+          ) : (
+            <span className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-slate-500" role="status">
+              Buffer empty
+            </span>
+          )}
           {isLocked && (
             <span className="text-[10px] font-black text-fuchsia-500 animate-pulse uppercase tracking-[0.2em] text-center">
               {isPending ? "LOCKING PROGRAM..." : `PROGRAM LOCKED — WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}

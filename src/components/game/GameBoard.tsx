@@ -186,7 +186,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 ))}
               </div>
             </TransformComponent>
-            <div data-testid="board-toolbar" className="absolute left-1/2 top-1 z-[45] -translate-x-1/2">
+            <div data-testid="board-toolbar" className="absolute right-1 top-1 z-[45] max-w-[calc(100%-9rem)]">
               <div className="flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
                 <button
                   onClick={() => utils.zoomIn()}
