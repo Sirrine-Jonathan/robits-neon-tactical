@@ -76,7 +76,7 @@ const ProfilePage: React.FC = () => {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [isChangingUsername, setIsChangingUsername] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() => new URLSearchParams(window.location.search).get('settings') === '1');
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme());
   const [alwaysSkip, setAlwaysSkip] = useState<boolean>(
     () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
