@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -53,4 +54,37 @@ describe("themes", () => {
       document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
     ).toBe("#16120d");
   });
+});
+
+describe("theme contrast (WCAG AA)", () => {
+  // Parse the palette blocks out of index.css and check every
+  // 300-500 accent shade (the shades used as text) against both
+  // panel backgrounds. This is the audit that caught Daylight
+  // Circuit's near-white text; keep it green.
+  const css = readFileSync("src/index.css", "utf8");
+  const lum = (hex: string) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+
+  it.each(["forge", "void", "daylight", "blueprint", "solar"])(
+    "%s text shades meet AA on panel backgrounds",
+    (theme) => {
+      const block = css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
+      const vars = Object.fromEntries(
+        [...block.matchAll(/(--color-[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
+      );
+      const panels = [vars["--color-slate-900"], vars["--color-slate-950"]];
+      const failures = Object.entries(vars)
+        .filter(([k]) => ["300", "400", "500"].includes(k.split("-").pop()!))
+        .filter(([, v]) => Math.min(...panels.map((bg) => ratio(v, bg))) < 4.5)
+        .map(([k, v]) => `${k}=${v}`);
+      expect(failures).toEqual([]);
+    }
+  );
 });

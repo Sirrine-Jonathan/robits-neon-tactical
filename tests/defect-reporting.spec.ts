@@ -29,7 +29,9 @@ test.describe("Defect Reporting Flow", () => {
             });
             return { ok: response.ok, status: response.status };
         });
-        if (!reportCleanup.ok) console.error("Defect cleanup failed:", reportCleanup);
+        // Cleanup is part of the contract: a silent failure here is
+        // how E2E reports accumulated in the admin dashboard.
+        expect(reportCleanup.ok, `Defect cleanup failed: ${JSON.stringify(reportCleanup)}`).toBe(true);
 
         // Cleanup User
         const userCleanup = await page.evaluate(async () => {
@@ -42,10 +44,13 @@ test.describe("Defect Reporting Flow", () => {
             });
             return { ok: response.ok, status: response.status };
         });
-        if (!userCleanup.ok) console.error("User cleanup failed:", userCleanup);
+        expect(userCleanup.ok, `User cleanup failed: ${JSON.stringify(userCleanup)}`).toBe(true);
 
       } catch (e) {
-        console.warn("Cleanup login failed or timed out, user might not exist or credentials wrong.", e);
+        // If the account was created, cleanup must succeed; only a
+        // never-created account may skip it, and that still fails
+        // loudly so leftovers never accumulate unnoticed.
+        throw new Error(`E2E cleanup failed for ${createdUserEmail}: ${e}`);
       }
     }
   });

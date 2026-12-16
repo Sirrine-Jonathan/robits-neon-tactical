@@ -11,14 +11,15 @@ export interface ShipShape {
 
 export const SHIP_SHAPES: ShipShape[] = [
   {
-    // Stored id stays "arrow" so existing selections keep working;
-    // the shape is the original pre-shapes robot (rounded front,
-    // Dart-like flared tail) with a flat back, now called Bullet.
+    // Stored id stays "arrow" so existing selections keep working.
+    // Bullet capsule: semicircular nose, straight parallel sides
+    // (x=18%/82% all the way down the body, no bell flare), then a
+    // short Dart-like tail flare to a flat back.
     id: "arrow",
     label: "Bullet",
     clipPath:
-      "polygon(50% 0%, 63% 7%, 74% 22%, 82% 44%, 100% 100%, 0% 100%, 18% 44%, 26% 22%, 37% 7%)",
-    borderRadius: "50% 50% 8% 8%",
+      "polygon(50% 0%, 66% 4%, 78% 16%, 82% 32%, 82% 78%, 100% 100%, 0% 100%, 18% 78%, 18% 32%, 22% 16%, 34% 4%)",
+    borderRadius: "50% 50% 6% 6%",
   },
   {
     id: "dart",

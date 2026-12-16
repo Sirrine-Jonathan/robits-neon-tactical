@@ -6,21 +6,25 @@ import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { getS3Config, putRobitsImage, profileImageUrls } from "./utils/s3";
 import { validateImageUpload, MAX_IMAGE_BYTES } from "../../src/profile/imageValidation";
-import { isPresetPatternId } from "../../src/profile/patterns";
+import { clampPatternScale, isPresetPatternId, validPatternColor } from "../../src/profile/patterns";
 import { isShipShapeId } from "../../src/profile/shapes";
 import {
   fetchProfileImageColumns,
   fetchRobotShapes,
   updateProfileImageColumns,
   updateRobotShape,
+  fetchPatternStyles,
+  updatePatternStyle,
   type ProfileImageColumns,
 } from "./utils/profileImagesDb";
 
 /**
  * POST profile image changes for the signed-in user:
- *   { kind: "avatar" | "pattern", contentType, dataBase64 }  upload
+ *   { kind: "avatar", contentType, dataBase64 }              upload
  *   { kind: "pattern", presetId }                            pick preset
+ *   { kind: "patternStyle", patternScale, patternBg, patternFg }
  *   { kind: "avatar" | "pattern", clear: true }              remove
+ * Upload-your-own-pattern was removed Dec 16; pattern uploads 400.
  *
  * Uploads are validated by declared MIME type, size (<= 2 MB), and
  * magic bytes, then written server-side to the private bucket under
@@ -39,8 +43,11 @@ export const handler: Handler = async (event) => {
     return json(400, { message: "Invalid request body." });
   }
   const kind = body.kind;
-  if (kind !== "avatar" && kind !== "pattern" && kind !== "shape") {
-    return json(400, { message: "kind must be \"avatar\", \"pattern\", or \"shape\"." });
+  if (kind !== "avatar" && kind !== "pattern" && kind !== "shape" && kind !== "patternStyle") {
+    return json(400, { message: "kind must be \"avatar\", \"pattern\", \"shape\", or \"patternStyle\"." });
+  }
+  if (kind === "pattern" && typeof body.dataBase64 === "string") {
+    return json(400, { message: "Uploading your own pattern is no longer supported. Choose a preset pattern." });
   }
 
   try {
@@ -62,6 +69,17 @@ export const handler: Handler = async (event) => {
       shapeStored = await updateRobotShape(db, userId, robotShape);
       const urls = await profileImageUrls(current);
       return json(200, { kind, ...urls, robotShape, stored: shapeStored ? "database" : "device" });
+    }
+
+    if (kind === "patternStyle") {
+      const style = {
+        patternScale: clampPatternScale(body.patternScale),
+        patternBg: validPatternColor(body.patternBg) ? body.patternBg : null,
+        patternFg: validPatternColor(body.patternFg) ? body.patternFg : null,
+      };
+      const storedStyle = await updatePatternStyle(db, userId, style);
+      const urls = await profileImageUrls(current);
+      return json(200, { kind, ...urls, robotShape, ...style, stored: storedStyle ? "database" : "device" });
     }
 
     if (body.clear === true) {
@@ -114,7 +132,8 @@ export const handler: Handler = async (event) => {
     const urls = await profileImageUrls(merged);
     // Pre-migration, preset/clear choices succeed as device-local:
     // the client keeps them in localStorage and re-syncs later.
-    return json(200, { kind, ...urls, robotShape, stored: stored ? "database" : "device" });
+    const style = (await fetchPatternStyles(db, [userId])).get(userId) ?? { patternScale: null, patternBg: null, patternFg: null };
+    return json(200, { kind, ...urls, robotShape, ...style, stored: stored ? "database" : "device" });
   } catch (error: any) {
     console.error("Upload profile image error:", error);
     return json(500, { message: "Internal Server Error saving profile image." });

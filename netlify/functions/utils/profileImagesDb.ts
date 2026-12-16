@@ -130,3 +130,56 @@ export async function updateRobotShape(
     throw error;
   }
 }
+
+/** Pattern style columns (users.pattern_scale/bg/fg, migration
+ * 0006_pattern-style.sql). Separate tolerant queries like robot_shape. */
+export interface PatternStyleColumns {
+  patternScale: number | null;
+  patternBg: string | null;
+  patternFg: string | null;
+}
+const STYLE_EMPTY: PatternStyleColumns = { patternScale: null, patternBg: null, patternFg: null };
+const isStyleMissing = (error: any) => {
+  const code = error?.code ?? error?.cause?.code;
+  const message = String(error?.message ?? error?.cause?.message ?? "");
+  return code === "42703" || /pattern_scale|pattern_bg|pattern_fg/.test(message);
+};
+export async function fetchPatternStyles(
+  db: any, userIds: string[]
+): Promise<Map<string, PatternStyleColumns>> {
+  const byUser = new Map<string, PatternStyleColumns>();
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return byUser;
+  try {
+    const result: any = await db.execute(sql`
+      select user_id, pattern_scale, pattern_bg, pattern_fg from users
+      where user_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+    `);
+    const rows: any[] = Array.isArray(result) ? result : result?.rows ?? [];
+    for (const row of rows) byUser.set(row.user_id, {
+      patternScale: row.pattern_scale ?? null,
+      patternBg: row.pattern_bg ?? null,
+      patternFg: row.pattern_fg ?? null,
+    });
+  } catch (error: any) {
+    if (!isStyleMissing(error)) throw error;
+  }
+  return byUser;
+}
+export async function updatePatternStyle(
+  db: any, userId: string, style: PatternStyleColumns
+): Promise<boolean> {
+  try {
+    await db.execute(sql`
+      update users set pattern_scale = ${style.patternScale},
+        pattern_bg = ${style.patternBg}, pattern_fg = ${style.patternFg},
+        updated_at = now()
+      where user_id = ${userId}
+    `);
+    return true;
+  } catch (error: any) {
+    if (isStyleMissing(error)) return false;
+    throw error;
+  }
+}
+export { STYLE_EMPTY as EMPTY_PATTERN_STYLE };

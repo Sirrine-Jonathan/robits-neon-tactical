@@ -121,6 +121,14 @@ describe("TurnOrchestrator - Hazards", () => {
     const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
     expect(pulls).toHaveLength(1);
     expect(pulls[0]?.phase).toBe("GLOBAL_TURN_END");
+    // Playback animation data: slide from the robot's tile into
+    // the magnet tile instead of teleporting.
+    expect(pulls[0]?.effect).toMatchObject({
+      kind: "MAGNET",
+      robotId: "p1",
+      from: { x: 1, y: 0 },
+      to: { x: 2, y: 2 },
+    });
     expect(finalState.playerRobot.position).toEqual({ x: 2, y: 2 });
   });
 

@@ -13,18 +13,8 @@ interface CreateGameModalProps {
     isLoading: boolean;
 }
 
-export const HAZARD_OPTIONS = [
-    { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
-    { id: "ROTATOR", label: "Rotators", desc: "Rotates robots 90°" },
-    { id: "INSTANT_ROTATOR", label: "Fast Rotators", desc: "Rotate mid-move" },
-    { id: "PUSHER", label: "Pushers", desc: "Pushes robots off-tile" },
-    { id: "SLICK", label: "Oil Slicks", desc: "Doubles move distance" },
-    { id: "SHOCK", label: "System Shock", desc: "Skips next command" },
-    { id: "SCRAMBLER", label: "Scramblers", desc: "Randomizes facing" },
-    { id: "MAGNET", label: "Magnets", desc: "Pulls robots closer" },
-    { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
-    { id: "COIN_SPAWNER", label: "Spawners (Required)", desc: "Generates new coins" },
-];
+export { HAZARD_OPTIONS } from "./HazardPicker";
+import { HazardPicker } from "./HazardPicker";
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
     const [gridSize, setGridSize] = useState(GAME_DEFAULTS.gridSize);
@@ -32,20 +22,13 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [maxPlayers, setMaxPlayers] = useState(GAME_DEFAULTS.maxPlayers);
     const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
-    const [showHazards, setShowHazards] = useState(false);
+    const [showHazards, setShowHazards] = useState(true);
     const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves });
         onClose();
-    };
-
-    const toggleHazard = (id: string) => {
-        if (id === "COIN_SPAWNER") return;
-        setEnabledHazards(prev => 
-            prev.includes(id) ? prev.filter(h => h !== id) : [...prev, id]
-        );
     };
 
     return (
@@ -170,38 +153,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     </button>
 
                     {showHazards && (
-                        <div className="grid grid-cols-1 gap-2 animate-in slide-in-from-top-2 duration-200">
-                            {HAZARD_OPTIONS.map(h => (
-                                <label 
-                                    key={h.id} 
-                                    className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-all ${
-                                        enabledHazards.includes(h.id) 
-                                            ? "bg-cyan-900/20 border-cyan-500/30 text-cyan-100" 
-                                            : "bg-slate-900/40 border-slate-800 text-slate-500"
-                                    }`}
-                                >
-                                    <div className="flex flex-col">
-                                        <span className="text-[10px] font-bold uppercase">{h.label}</span>
-                                        <span className="text-[8px] opacity-60">{h.desc}</span>
-                                    </div>
-                                    <input
-                                        type="checkbox"
-                                        checked={enabledHazards.includes(h.id)}
-                                        disabled={h.id === "COIN_SPAWNER"}
-                                        title={h.id === "COIN_SPAWNER" ? "Required for coin spawning" : undefined}
-                                        onChange={() => toggleHazard(h.id)}
-                                        className="sr-only"
-                                    />
-                                    <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                        enabledHazards.includes(h.id) ? "bg-cyan-500 border-cyan-400" : "border-slate-700"
-                                    }`}>
-                                        {enabledHazards.includes(h.id) && (
-                                            <div className="w-1.5 h-1.5 bg-slate-950 rounded-full" />
-                                        )}
-                                    </div>
-                                </label>
-                            ))}
-                        </div>
+                        <HazardPicker value={enabledHazards} onChange={setEnabledHazards} />
                     )}
                 </div>
 

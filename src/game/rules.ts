@@ -55,7 +55,8 @@ export type SnapshotCallback = (
   reason: string,
   activePlayerId?: string,
   commandType?: string,
-  phase?: ExecutionPhase
+  phase?: ExecutionPhase,
+  effect?: SpecialEffect
 ) => void;
 
 /**
@@ -386,8 +387,19 @@ export function resolveMagnets(
           !allRobots.some((r) => isSamePos(r.position, magnet.pos)) &&
           !walls.some((w) => isSamePos(w, magnet.pos))
         ) {
+          const from = { ...robot.position };
           robot.position = { ...magnet.pos };
-          onSnapshot(`Magnet Pull`, robot.id, "MAGNET", phase);
+          // Carry from/to so playback can slide the robot into the
+          // magnet (with a pulse) instead of teleporting it there.
+          onSnapshot(`Magnet Pull`, robot.id, "MAGNET", phase, {
+            kind: "MAGNET",
+            robotId: robot.id,
+            from,
+            to: { ...magnet.pos },
+            tiles: [from, { ...magnet.pos }],
+            hitIds: [robot.id],
+            blockedIds: [],
+          });
           collectForRobot(robot);
         }
       }
@@ -645,8 +657,8 @@ export function executeTurn(
         gridSize: currentGridSize,
         coinsToWin: currentCoinsToWin,
       },
-      (reason, activeId, type, eventPhase) =>
-        pushSnapshot(reason, activeId, type, undefined, eventPhase || phase),
+      (reason, activeId, type, eventPhase, effect) =>
+        pushSnapshot(reason, activeId, type, undefined, eventPhase || phase, effect),
       phase
     );
 

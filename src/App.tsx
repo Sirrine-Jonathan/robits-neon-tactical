@@ -27,6 +27,7 @@ import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
+import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import AdminDashboard from "./components/Admin/AdminDashboard";
@@ -38,7 +39,7 @@ const AppRoutesContent: React.FC = () => {
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className="min-h-screen flex flex-col"
+      className="min-h-[100dvh] flex flex-col"
     >
       <a
         href="#main-content"
@@ -46,7 +47,7 @@ const AppRoutesContent: React.FC = () => {
       >
         Skip to main content
       </a>
-      <main id="main-content" className="flex flex-col flex-grow">
+      <main id="main-content" className="flex min-h-0 flex-col flex-grow">
       {isLoading ? (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
@@ -63,6 +64,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          <Route path="/bots/:name" element={<BotProfilePage />} />
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>

@@ -1,4 +1,4 @@
-import { isPresetPatternId } from "./patterns";
+import { clampPatternScale, isPresetPatternId, validPatternColor, type PatternStyle } from "./patterns";
 import { isShipShapeId } from "./shapes";
 
 /**
@@ -64,6 +64,41 @@ export function setLocalRobotShape(
     } else {
       localStorage.removeItem(shapeKeyFor(username));
     }
+  } catch {
+    // Storage unavailable: server copy is the fallback.
+  }
+}
+
+/** Device-local pattern style (scale + background/foreground colors). */
+const styleKeyFor = (username: string | null | undefined) =>
+  `robits_pattern_style:${(username || "operator").toLowerCase()}`;
+
+export function getLocalPatternStyle(
+  username: string | null | undefined
+): Required<PatternStyle> {
+  try {
+    const raw = localStorage.getItem(styleKeyFor(username));
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      patternScale: clampPatternScale(parsed.patternScale),
+      patternBg: validPatternColor(parsed.patternBg) ? parsed.patternBg : null,
+      patternFg: validPatternColor(parsed.patternFg) ? parsed.patternFg : null,
+    };
+  } catch {
+    return { patternScale: 0, patternBg: null, patternFg: null };
+  }
+}
+
+export function setLocalPatternStyle(
+  username: string | null | undefined,
+  style: PatternStyle
+): void {
+  try {
+    localStorage.setItem(styleKeyFor(username), JSON.stringify({
+      patternScale: clampPatternScale(style.patternScale),
+      patternBg: validPatternColor(style.patternBg) ? style.patternBg : null,
+      patternFg: validPatternColor(style.patternFg) ? style.patternFg : null,
+    }));
   } catch {
     // Storage unavailable: server copy is the fallback.
   }

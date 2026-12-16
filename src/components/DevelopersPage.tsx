@@ -45,7 +45,7 @@ robits_sign_out {}
 robits_list_games {}
 robits_create_game {maxPlayers? (2-10), coinsToWin? (1-50),
   turnDeadlineHours? (1|6|12|24|48|72|168),
-  specials? (exactly 2 of SHOOT, SHIELD, BLAST, MINE, LASER)}
+  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER)}
 robits_join_game {gameId}
 robits_start_game {gameId}
 robits_get_game_state {gameId}
@@ -85,7 +85,7 @@ GET|POST|DELETE /api/webhooks`}</Code>
           <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-50,
           <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
           <code> gridSize</code> 4-24, and <code>specials</code>/<code>specialMoves</code>{" "}
-          exactly 2 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default SHOOT + SHIELD).
+          any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default SHOOT + SHIELD; empty array = no specials).
           Unknown <code>/api/*</code> paths return 404 JSON, not this app.
         </p>
       </Section>

@@ -18,11 +18,12 @@ import {
 import { API_BASE_URL } from "../../constants";
 import { useNavigate, useParams } from "react-router-dom";
 import GameCard, { GameCardData } from "./GameCard";
+import RobotPiece from "../profile/RobotPiece";
 import ProfileImageEditor, { ProfileImages } from "./ProfileImageEditor";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPresetPattern, getLocalRobotShape, getLocalPatternStyle } from "../profile/presetStorage";
 import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
-import { isBotSpeechEnabled, setBotSpeechEnabled, removeBotSpeechModel } from "../services/botSpeechModel";
+import BotSpeechSettings from "./BotSpeechSettings";
 import FriendsPanel from "./FriendsPanel";
 import PushNotificationSettings from "./PushNotificationSettings";
 import Modal from "./common/Modal";
@@ -73,7 +74,7 @@ const ProfilePage: React.FC = () => {
     () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
   );
   const [profileImages, setProfileImages] = useState<ProfileImages>({
-    avatarUrl: null, patternUrl: null, patternPreset: null, robotShape: null,
+    avatarUrl: null, patternPreset: null, robotShape: null, patternScale: null, patternBg: null, patternFg: null,
   });
 
   useEffect(() => {
@@ -127,7 +128,9 @@ const ProfilePage: React.FC = () => {
           : null;
         setProfileImages({
           avatarUrl: statsData.avatarUrl ?? null,
-          patternUrl: statsData.patternUrl ?? null,
+          patternScale: statsData.patternScale ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternScale : null),
+          patternBg: statsData.patternBg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternBg : null),
+          patternFg: statsData.patternFg ?? (isOwnProfile ? getLocalPatternStyle(statsData.username || targetUsername).patternFg : null),
           // Device-local preset applies until the DB column exists;
           // once it does, a server value wins and a local-only pick
           // is synced up below.
@@ -136,7 +139,7 @@ const ProfilePage: React.FC = () => {
         });
         if (
           isOwnProfile && localPreset && !statsData.patternPreset &&
-          !statsData.patternUrl && statsData.profileImageColumnsAvailable
+          statsData.profileImageColumnsAvailable
         ) {
           fetch(`${API_BASE_URL}/upload-profile-image`, {
             method: "POST",
@@ -285,10 +288,10 @@ const ProfilePage: React.FC = () => {
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : (
-                <User
-                  size={120}
-                  className="text-slate-800 group-hover:text-cyan-500/20 transition-colors"
-                  aria-hidden="true"
+                <RobotPiece
+                  source={profileImages}
+                  className="h-3/4 w-3/4"
+                  testId="active-operator-robot"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent opacity-60" />
@@ -548,25 +551,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               </section>
               <PushNotificationSettings token={token} />
-              <section aria-labelledby="bot-speech-heading" className="space-y-3">
-                <h2 id="bot-speech-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest">Bot Speech</h2>
-                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
-                  <div className="space-y-1">
-                    <p className="text-sm font-bold text-slate-200">Bot Speech Bubbles</p>
-                    <p className="text-xs text-slate-400">Opt-in. Downloads a small on-device model (transformers.js, WebGPU/WASM, roughly 100 MB) only after you turn this on. One bot comments after each arcade round. Cached on this device.</p>
-                    <button type="button" className="text-[11px] font-bold text-cyan-400 hover:underline"
-                      onClick={async () => { await removeBotSpeechModel(); setStats(prev => ({...prev!})); }}>
-                      Turn off and remove downloaded model
-                    </button>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input type="checkbox" aria-label="Bot speech bubbles" className="sr-only peer"
-                      checked={isBotSpeechEnabled()}
-                      onChange={(e) => { setBotSpeechEnabled(e.target.checked); setStats(prev => ({...prev!})); }} />
-                    <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>
-                  </label>
-                </div>
-              </section>
+              <BotSpeechSettings />
               <WebhookSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />
               <form

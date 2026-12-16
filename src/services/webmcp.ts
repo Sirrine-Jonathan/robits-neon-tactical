@@ -50,11 +50,11 @@ function validateSpecials(specials: unknown): string[] | undefined {
     ? specials.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""))
     : [];
   if (
-    list.length !== 2 ||
-    new Set(list).size !== 2 ||
+    list.length > 5 ||
+    new Set(list).size !== list.length ||
     list.some((v) => !(SPECIAL_MOVES as readonly string[]).includes(v))
   ) {
-    throw new Error(`specials must be exactly 2 distinct values from ${SPECIAL_MOVES.join(", ")}.`);
+    throw new Error(`specials must be 0-5 distinct values from ${SPECIAL_MOVES.join(", ")}.`);
   }
   return list;
 }
@@ -131,8 +131,8 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10), coinsToWin (1-50), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168), specials (choose exactly 2 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). The game name and grid size are not settable here. Returns the new game; share its invite link from the waiting room.",
-    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 2, maxItems: 2, uniqueItems: true } } },
+    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10), coinsToWin (1-50), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD). The game name and grid size are not settable here. Returns the new game; share its invite link from the waiting room.",
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168] }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true } } },
     execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); return post("create-game", { maxPlayers: a?.maxPlayers, coinsToWin: a?.coinsToWin, turnDeadlineHours: a?.turnDeadlineHours, specialMoves: specials }); },
   },
   {

@@ -34,7 +34,8 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import { getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
+import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
 import { ProgramCommands } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
@@ -43,14 +44,14 @@ import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
-import { normalizeSpecialMoves, commandLimitFor, specialMoveLabel } from "../game/specials";
+import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
 import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
-import { buildRoundEvents, selectBotSpeaker, personalityForBot } from "../game/botSpeech";
+import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 
 const getContrastingTextColor = (hexcolor: string) => {
@@ -161,25 +162,26 @@ const BattleArena: React.FC<{
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
   const localShape = getLocalRobotShape(user?.username);
+  const localStyle = getLocalPatternStyle(user?.username);
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
         // Arcade bots vary ship shape but stay Solid (no pattern).
-        enemies: battle.enemies.map((enemy, i) =>
-          enemy.id.startsWith("bot-")
-            ? {
-                ...enemy,
-                robotShape: enemy.robotShape ?? ["dart", "bulwark", "arrow"][i % 3],
-                patternPreset: null,
-                patternUrl: null,
-              }
-            : enemy
-        ),
+        enemies: battle.enemies.map((enemy) => {
+          const bot = enemy.id.startsWith("bot-") ? getBotProfile(enemy.name) : null;
+          return bot
+            ? { ...enemy, robotShape: bot.robotShape, patternPreset: bot.patternPreset, patternBg: bot.patternBg, patternFg: bot.patternFg, patternScale: bot.patternScale }
+            : enemy;
+        }),
         playerRobot: {
           ...battle.playerRobot,
-          ...(localPreset && !battle.playerRobot.patternUrl && !battle.playerRobot.patternPreset
+          ...(localPreset && !battle.playerRobot.patternPreset
             ? { patternPreset: localPreset }
             : {}),
+          // Device-local pattern style wins for your own robot.
+          patternScale: localStyle.patternScale,
+          patternBg: localStyle.patternBg ?? battle.playerRobot.patternBg,
+          patternFg: localStyle.patternFg ?? battle.playerRobot.patternFg,
           ...(!battle.playerRobot.robotShape && localShape
             ? { robotShape: localShape }
             : {}),
@@ -230,7 +232,7 @@ const BattleArena: React.FC<{
     generateBotLine(ctx).then(line => {
       if (speechTokenRef.current !== token || !line) return;
       setBotSpeech({ robotId: pick.bot.id, name: pick.bot.name, text: line });
-      setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, 6000);
+      setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, botSpeechDurationMs(line));
     }).catch(() => {});
   }, [isMultiplayer, user?.username]);
   const triggerCoinAnimation = (pos: Position) => {
@@ -249,6 +251,7 @@ const BattleArena: React.FC<{
     activeReplayId,
     currentCommandIndex,
     completedPlayerIds,
+    executedMoveCounts,
     playTurnExecution,
   } = useGamePlayback({
     currentViewTurn,
@@ -521,7 +524,7 @@ const BattleArena: React.FC<{
   };
 
   return (
-    <div className="h-screen h-[100svh] w-screen bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div className="h-[100dvh] w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -539,7 +542,7 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay linkProfiles={isMultiplayer} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} />
+          <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           
           <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
@@ -556,10 +559,26 @@ const BattleArena: React.FC<{
                         : "Playback"}
               </span>
             </div>
+            {isAlwaysSkip ? (
+              (battle.phase === "PROGRAMMING" || isReplaying) && (
+                <span className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+                  Auto skip enabled
+                </span>
+              )
+            ) : isReplaying && !isSkipping ? (
+              <button
+                type="button"
+                onClick={() => setIsSkipping(true)}
+                aria-label="Skip playback"
+                className="ml-auto shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+              >
+                Skip
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onQuit}
-              className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
+              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700`}
             >
               Exit
             </button>
@@ -581,18 +600,17 @@ const BattleArena: React.FC<{
             >
               <button
                 type="button"
+                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+              >
+                Game Info
+              </button>
+              <button
+                type="button"
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
                 className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
                 Hazard Intel
-              </button>
-              <button
-                onClick={() => setIsSkipping(true)}
-                disabled={!isReplaying || isSkipping || isAlwaysSkip}
-                aria-label="Skip playback"
-                className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${!isReplaying || isSkipping || isAlwaysSkip ? "bg-slate-800 text-slate-600" : "bg-cyan-500 text-slate-950"}`}
-              >
-                {isSkipping ? "Processing..." : "Skip"}
               </button>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -605,13 +623,6 @@ const BattleArena: React.FC<{
                 <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
                 <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
               </label>
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-              >
-                Game Info
-              </button>
             </div>
           </div>
 
@@ -701,7 +712,7 @@ const BattleArena: React.FC<{
             <dt className="font-bold text-slate-400">Coins to win</dt>
             <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
             <dt className="font-bold text-slate-400">Special moves</dt>
-            <dd>{normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" + ")}</dd>
+            <dd>{specialMovesLabel(battle.specialMoves)}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
             <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>
@@ -719,7 +730,7 @@ const BattleArena: React.FC<{
           </div>
           <div>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
-            <ul className="space-y-1">
+            <ul className="flex flex-col space-y-1">
               {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
                 const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
                 return (

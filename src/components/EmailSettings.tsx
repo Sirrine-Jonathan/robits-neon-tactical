@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Mail } from "lucide-react";
+import PasswordInput from "./common/PasswordInput";
 import { API_BASE_URL } from "../../constants";
 import {
   getEmailStatus,
@@ -237,9 +238,9 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
         </div>
         <div>
           <label htmlFor="current-password" className={labelClass}>Current password</label>
-          <input
+          <PasswordInput
             id="current-password"
-            type="password"
+            toggleLabel="current password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

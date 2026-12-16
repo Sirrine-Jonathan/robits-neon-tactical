@@ -9,7 +9,7 @@ import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
-import { fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
@@ -190,8 +190,8 @@ export const handler: Handler = async (event) => {
     let gameSettings: any = {};
     try { gameSettings = JSON.parse(game.settings || "{}"); } catch { gameSettings = {}; }
     
-    // Profile images for robot backgrounds (pattern, else avatar,
-    // else initials on the client). One lookup for all human players.
+    // Profile images for robot backgrounds (preset pattern, else
+    // avatar, else solid on the client). One lookup for all human players.
     const humanIds = [...new Set(gamePlayers.map(p => p.userId).filter(Boolean))] as string[];
     const imageCols = await fetchProfileImageColumns(db, humanIds);
     const imageUrlsByUser = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
@@ -199,6 +199,7 @@ export const handler: Handler = async (event) => {
         imageUrlsByUser.set(id, await profileImageUrls(imageCols.byUser.get(id)));
     }));
     const robotShapesByUser = await fetchRobotShapes(db, humanIds);
+    const patternStylesByUser = await fetchPatternStyles(db, humanIds);
 
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
@@ -212,6 +213,7 @@ export const handler: Handler = async (event) => {
             role: p.team,
             ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
             robotShape: p.userId ? robotShapesByUser.get(p.userId) ?? null : null,
+            ...(p.userId ? patternStylesByUser.get(p.userId) : undefined),
         };
     });
 

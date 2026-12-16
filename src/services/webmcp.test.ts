@@ -61,7 +61,7 @@ describe("webmcp tool set", () => {
     expect(schema.properties.maxPlayers).toMatchObject({ minimum: 2, maximum: 10 });
     expect(schema.properties.coinsToWin).toMatchObject({ minimum: 1, maximum: 50 });
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
-    expect(schema.properties.specials).toMatchObject({ minItems: 2, maxItems: 2, uniqueItems: true });
+    expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
       "SHIELD",
@@ -94,9 +94,8 @@ describe("webmcp tool set", () => {
     await expect(tool("robits_create_game").execute({ maxPlayers: 11 })).rejects.toThrow(/maxPlayers/);
     await expect(tool("robits_create_game").execute({ coinsToWin: 51 })).rejects.toThrow(/coinsToWin/);
     await expect(tool("robits_create_game").execute({ turnDeadlineHours: 3 })).rejects.toThrow(/turnDeadlineHours/);
-    await expect(tool("robits_create_game").execute({ specials: ["SHOOT"] })).rejects.toThrow(/exactly 2/);
-    await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "SHOOT"] })).rejects.toThrow(/exactly 2/);
-    await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "NOPE"] })).rejects.toThrow(/exactly 2/);
+    await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "SHOOT"] })).rejects.toThrow(/0-5/);
+    await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "NOPE"] })).rejects.toThrow(/0-5/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
