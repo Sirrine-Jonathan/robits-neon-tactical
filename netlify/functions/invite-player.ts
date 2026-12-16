@@ -140,7 +140,17 @@ export const handler: Handler = async (event) => {
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ message: "Invite sent successfully." }),
+      body: JSON.stringify({
+        message: "Invite sent successfully.",
+        inviteStatus: "sent",
+        gameId,
+        targetUserId,
+        recipient: { userId: targetUserId, username: targetUser.username },
+        invitedUser: { userId: targetUserId, username: targetUser.username },
+        game: { gameId, name: game.name, publicId: game.publicId, status: game.status },
+        gameUrl: `/game/${game.publicId || gameId}`,
+        shareLink: `/game/${game.publicId || gameId}`,
+      }),
       headers: { "Content-Type": "application/json", ...rl.headers },
     };
 

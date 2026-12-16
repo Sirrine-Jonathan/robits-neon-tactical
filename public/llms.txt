@@ -71,9 +71,11 @@ moves are never exposed before execution.
 - robits_sign_in {email, password}
 - robits_sign_out {}
 - robits_list_games {}
-- robits_create_game {maxPlayers? (2-10), coinsToWin? (1-50),
-  turnDeadlineHours? (1|6|12|24|48|72|168), specials? (any 0-5 distinct of
-  SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+- robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50,
+  default 10), gridSize? (4-24, default 12),
+  turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
+  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+  -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
 - robits_get_game_state {gameId}       (public state only)
@@ -81,7 +83,7 @@ moves are never exposed before execution.
 - robits_add_friend {username}
 - robits_list_friends {}
 - robits_search_users {query}
-- robits_invite_player {gameId, targetUserId}
+- robits_invite_player {gameId, targetUserId} -> echoes recipient, game, inviteStatus
 - robits_notifications {}
 - robits_create_rematch {gameId}
 

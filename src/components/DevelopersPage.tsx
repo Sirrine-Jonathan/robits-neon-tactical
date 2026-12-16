@@ -44,9 +44,10 @@ const DevelopersPage: React.FC = () => (
 robits_sign_in {email, password}
 robits_sign_out {}
 robits_list_games {}
-robits_create_game {maxPlayers? (2-10), coinsToWin? (1-50),
-  turnDeadlineHours? (1|6|12|24|48|72|168),
-  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER)}
+robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50, default 10),
+  gridSize? (4-24, default 12), turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
+  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+  -> echoes appliedSettings plus gameUrl/shareLink
 robits_join_game {gameId}
 robits_start_game {gameId}
 robits_get_game_state {gameId}
