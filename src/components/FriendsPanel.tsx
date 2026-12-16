@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
 import PlayerSearch from "./PlayerSearch";
+import { usePolling } from "../hooks/usePolling";
 
 type Person = { userId: string; username: string; avatarUrl?: string | null };
 
@@ -20,6 +21,7 @@ export default function FriendsPanel() {
     try {
       const res = await fetch(`${API_BASE_URL}/friends`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -28,13 +30,21 @@ export default function FriendsPanel() {
     } catch { /* panel is best-effort */ }
   };
   useEffect(() => { load(); }, [token]);
+  // Keep friends/recent opponents current without a manual refresh
+  // (someone adding you, new recent opponents after a match).
+  usePolling(load, 15000, !!token);
 
-  const remove = async (friendId: string) => {
-    await fetch(`${API_BASE_URL}/friends`, {
+  const remove = async (friend: Person) => {
+    // Optimistic: list updates immediately, toast confirms, reload
+    // reconciles with the server (and restores on failure).
+    setFriends((prev) => prev.filter((f) => f.userId !== friend.userId));
+    const res = await fetch(`${API_BASE_URL}/friends`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ friendId }),
-    }).catch(() => {});
+      body: JSON.stringify({ friendId: friend.userId }),
+    }).catch(() => null);
+    if (res?.ok) toast.success(`${friend.username} removed from friends.`);
+    else toast.error(`Could not remove ${friend.username}.`);
     load();
   };
 
@@ -45,7 +55,16 @@ export default function FriendsPanel() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ username }),
     }).catch(() => null);
-    if (res?.ok) { toast.success(`${username} added to friends.`); load(); } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }
+    if (res?.ok) {
+      // The POST returns the added friend; put them in the list right
+      // away instead of waiting on a reload that may come back cached.
+      const data = await res.json().catch(() => ({}));
+      if (data.friend) {
+        setFriends((prev) => prev.some((f) => f.userId === data.friend.userId) ? prev : [...prev, data.friend]);
+      }
+      toast.success(`${username} added to friends.`);
+      load();
+    } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }
   };
 
   return (
@@ -69,7 +88,7 @@ export default function FriendsPanel() {
             <li key={f.userId} className="flex items-center gap-2 text-sm">
               <UserAvatar username={f.username} avatarUrl={f.avatarUrl} sizeClass="h-7 w-7" />
               <ProfileLink username={f.username} className="font-bold text-slate-200" />
-              <button onClick={() => remove(f.userId)} aria-label={`Remove ${f.username} from friends`}
+              <button onClick={() => remove(f)} aria-label={`Remove ${f.username} from friends`}
                 className="ml-auto text-[10px] text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider">Remove</button>
             </li>
           ))}

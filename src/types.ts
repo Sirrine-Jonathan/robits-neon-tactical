@@ -28,7 +28,7 @@ export enum CommandType {
   LASER = "LASER",
 }
 
-/** Special moves; the host picks exactly two of the three per game. */
+/** Special moves; the host picks any count 0-5 per game. */
 export type SpecialMove =
   | CommandType.SHOOT
   | CommandType.SHIELD
@@ -40,7 +40,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET";
   robotId: string;
   from: Position;
   direction?: Direction;
@@ -74,7 +74,9 @@ export interface RobotIdentity {
   // Profile images for the robot background (pattern, else avatar,
   // else initials). URLs are short-lived presigned S3 GETs.
   avatarUrl?: string | null;
-  patternUrl?: string | null;
+  patternScale?: number | null;
+  patternBg?: string | null;
+  patternFg?: string | null;
   patternPreset?: string | null;
   robotShape?: string | null;
 }

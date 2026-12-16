@@ -1,10 +1,11 @@
 import { CommandType, SpecialMove } from "../types";
 
 /**
- * Special moves: five exist, the host picks exactly two per game
- * (setup UI), so every game has six actions: forward, left, right,
- * stay, plus the two chosen specials. Legacy games without the
- * setting default to Shoot + Shield everywhere this is read.
+ * Special moves: five exist, the host picks any count from none to
+ * all five per game (setup UI), so a game has four to nine actions:
+ * forward, left, right, stay, plus the chosen specials. Legacy games
+ * without the setting default to Shoot + Shield everywhere this is
+ * read; an explicitly empty selection means no specials.
  */
 export const SPECIAL_MOVE_OPTIONS: {
   id: SpecialMove;
@@ -45,16 +46,27 @@ export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [
 
 const VALID = new Set<string>(SPECIAL_MOVE_OPTIONS.map((o) => o.id));
 
-/** Exactly two distinct valid specials, else the default pair. */
+/**
+ * Any count (0-5) of distinct valid specials. Missing input
+ * (undefined/null, i.e. a legacy game or no query param) defaults to
+ * Shoot + Shield; an explicit empty array or empty string is a host
+ * who chose no specials and stays empty.
+ */
 export function normalizeSpecialMoves(input: unknown): SpecialMove[] {
+  if (input === undefined || input === null) return [...DEFAULT_SPECIAL_MOVES];
   const list = Array.isArray(input)
     ? input
     : typeof input === "string"
       ? input.split(",")
       : [];
-  const picked = [...new Set(list.map((v) => String(v).trim().toUpperCase()))]
+  return [...new Set(list.map((v) => String(v).trim().toUpperCase()))]
     .filter((v) => VALID.has(v)) as SpecialMove[];
-  return picked.length === 2 ? picked : [...DEFAULT_SPECIAL_MOVES];
+}
+
+/** Display form: "Shoot + Shield", or "None" for no specials. */
+export function specialMovesLabel(input: unknown): string {
+  const moves = normalizeSpecialMoves(input);
+  return moves.length ? moves.map(specialMoveLabel).join(" + ") : "None";
 }
 
 export function specialMoveLabel(move: string): string {

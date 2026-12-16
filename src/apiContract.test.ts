@@ -55,11 +55,8 @@ describe("create-game settings validation", () => {
       [{ turnDeadlineHours: "3" }, {}],
       [{ gridSize: "3" }, {}],
       [{ gridSize: "25" }, {}],
-      [{}, { specials: ["SHOOT"] }],
-      [{}, { specials: ["SHOOT", "SHIELD", "MINE"] }],
       [{}, { specials: ["SHOOT", "SHOOT"] }],
       [{}, { specialMoves: ["SHOOT", "NOPE"] }],
-      [{ specialMoves: "SHOOT" }, {}],
       // An invalid body value is rejected even when the query is valid.
       [{ coinsToWin: "5" }, { coinsToWin: 999 }],
     ];

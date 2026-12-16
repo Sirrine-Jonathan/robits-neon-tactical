@@ -5,6 +5,8 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { turnDeadlineAt } from "./utils/turnDeadline";
+import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { profileImageUrls } from "./utils/s3";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -142,6 +144,15 @@ export const handler: Handler = async (event) => {
       .leftJoin(schema.users, eq(schema.gamePlayers.userId, schema.users.userId))
       .where(inArray(schema.gamePlayers.gameId, gameIds)) : [];
 
+    const appearanceIds = [...new Set(playerRows.map(p => p.userId).filter(Boolean))] as string[];
+    const appearanceCols = await fetchProfileImageColumns(db, appearanceIds);
+    const appearanceShapes = await fetchRobotShapes(db, appearanceIds);
+    const appearanceStyles = await fetchPatternStyles(db, appearanceIds);
+    const appearanceUrls = new Map<string, Awaited<ReturnType<typeof profileImageUrls>>>();
+    await Promise.all(appearanceIds.map(async (id) => {
+      appearanceUrls.set(id, await profileImageUrls(appearanceCols.byUser.get(id)));
+    }));
+
     const currentTurns = [...new Set(gamesWithPlayers.map(g => g.currentTurn))];
     const moveRows = gameIds.length ? await db
       .select({
@@ -176,6 +187,10 @@ export const handler: Handler = async (event) => {
           } catch(e) {}
           return {
             username: p.username || robotName || "Unknown Operator",
+            avatarUrl: p.userId ? appearanceUrls.get(p.userId)?.avatarUrl ?? null : null,
+            patternPreset: p.userId ? appearanceUrls.get(p.userId)?.patternPreset ?? null : null,
+            robotShape: p.userId ? appearanceShapes.get(p.userId) ?? null : null,
+            ...(p.userId ? appearanceStyles.get(p.userId) : undefined),
             coins,
             hasLockedMoves: lockedPlayerIds.has(p.playerId),
             isYou: p.userId === userId,

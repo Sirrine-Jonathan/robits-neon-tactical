@@ -84,8 +84,8 @@ const AboutPage: React.FC = () => {
                 </div>
               </div>
               <p className="text-slate-400 text-sm md:text-base">
-                Plus two special moves chosen by the host at setup, from
-                five: <span className="font-bold text-white">Shoot</span> fires
+                Plus any special moves the host chose at setup, from none
+                to all five: <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
                 each following round until it hits a robit (loses 1 coin),
                 a wall, or the edge. <span className="font-bold text-white">Laser</span>{" "}

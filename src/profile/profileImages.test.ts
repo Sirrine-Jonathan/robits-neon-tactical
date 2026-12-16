@@ -74,9 +74,9 @@ describe("validateImageUpload", () => {
 });
 
 describe("preset patterns", () => {
-  it("ships 20 distinct presets with labels", () => {
-    expect(PRESET_PATTERNS).toHaveLength(20);
-    expect(new Set(PRESET_PATTERNS.map((p) => p.id)).size).toBe(20);
+  it("ships 21 distinct presets (plus Solid = 22 options, even grid columns) with labels", () => {
+    expect(PRESET_PATTERNS).toHaveLength(21);
+    expect(new Set(PRESET_PATTERNS.map((p) => p.id)).size).toBe(21);
     for (const p of PRESET_PATTERNS) {
       expect(p.label.length).toBeGreaterThan(0);
       expect(isPresetPatternId(p.id)).toBe(true);
@@ -97,11 +97,6 @@ describe("preset patterns", () => {
 });
 
 describe("resolveRobotBackground fallback chain", () => {
-  it("uploaded pattern beats preset and avatar", () => {
-    expect(resolveRobotBackground({
-      patternUrl: "https://x/pattern", patternPreset: "grid", avatarUrl: "https://x/a",
-    })).toEqual({ kind: "pattern-image", url: "https://x/pattern" });
-  });
   it("preset beats avatar", () => {
     expect(resolveRobotBackground({ patternPreset: "grid", avatarUrl: "https://x/a" }))
       .toMatchObject({ kind: "preset", presetId: "grid" });
@@ -110,18 +105,25 @@ describe("resolveRobotBackground fallback chain", () => {
     expect(resolveRobotBackground({ avatarUrl: "https://x/a" }))
       .toEqual({ kind: "avatar-image", url: "https://x/a" });
   });
-  it("initials when nothing is chosen or preset is unknown", () => {
-    expect(resolveRobotBackground({})).toEqual({ kind: "initials" });
-    expect(resolveRobotBackground(null)).toEqual({ kind: "initials" });
-    expect(resolveRobotBackground({ patternPreset: "bogus" })).toEqual({ kind: "initials" });
+  it("solid when nothing is chosen or preset is unknown", () => {
+    expect(resolveRobotBackground({})).toEqual({ kind: "solid" });
+    expect(resolveRobotBackground(null)).toEqual({ kind: "solid" });
+    expect(resolveRobotBackground({ patternPreset: "bogus" })).toEqual({ kind: "solid" });
   });
-  it("style is undefined for initials and a background otherwise", () => {
+  it("style is undefined for solid and a background otherwise", () => {
     expect(robotBackgroundStyle({})).toBeUndefined();
     expect(robotBackgroundStyle({ patternPreset: "grid" })?.backgroundImage)
       .toContain("data:image/svg+xml");
     expect(robotBackgroundStyle({ avatarUrl: "https://x/a" })?.backgroundSize).toBe("cover");
     // Whole preset tile scales to the robot, no center-crop to one dot.
     expect(robotBackgroundStyle({ patternPreset: "circuit-dots" })?.backgroundSize).toBe("100% 100%");
+    // Scale slider: middle is default, up zooms in, down zooms out.
+    expect(robotBackgroundStyle({ patternPreset: "grid", patternScale: 50 })?.backgroundSize).toBe("200% 200%");
+    expect(robotBackgroundStyle({ patternPreset: "grid", patternScale: -50 })?.backgroundSize).toBe("50% 50%");
+    // Custom colors recolor the preset SVG.
+    const custom = robotBackgroundStyle({ patternPreset: "grid", patternBg: "#112233", patternFg: "#aabbcc" });
+    expect(decodeURIComponent(custom!.backgroundImage)).toContain("#112233");
+    expect(decodeURIComponent(custom!.backgroundImage)).toContain("#aabbcc");
   });
 });
 
@@ -168,11 +170,14 @@ describe("ship shapes", () => {
       expect(shape.clipPath).toContain("50% 0%");
       expect(isShipShapeId(shape.id)).toBe(true);
     }
-    // Bullet (stored as "arrow" for backward compatibility) has a
-    // rounded front, flared tail, and flat back; Bulwark's back is
-    // notched so facing reads.
+    // Bullet (stored as "arrow" for backward compatibility) is a
+    // capsule: semicircular nose, straight parallel sides at
+    // x=18%/82% (no bell flare), short tail flare, flat back.
+    // Bulwark's back is notched so facing reads.
     expect(getShipShape("arrow").label).toBe("Bullet");
     expect(getShipShape("bullet").id).toBe("arrow");
+    expect(getShipShape("arrow").clipPath).toContain("82% 32%, 82% 78%");
+    expect(getShipShape("arrow").clipPath).toContain("18% 78%, 18% 32%");
     expect(getShipShape("arrow").clipPath).toContain("100% 100%, 0% 100%");
     expect(getShipShape("arrow").clipPath).not.toContain("50% 84%");
     expect(getShipShape("bulwark").clipPath).toContain("50% 84%");

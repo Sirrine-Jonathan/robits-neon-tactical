@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { resetPasswordWithToken } from "../../services/authService";
+import PasswordInput from "../common/PasswordInput";
 
 const ResetPasswordForm: React.FC = () => {
   const navigate = useNavigate();
@@ -49,14 +50,14 @@ const ResetPasswordForm: React.FC = () => {
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label htmlFor="new-password" className="block text-sm font-medium text-slate-300">New password</label>
-            <input id="new-password" type="password" autoComplete="new-password" required value={password}
+            <PasswordInput id="new-password" toggleLabel="new password" autoComplete="new-password" required value={password}
               onChange={(e) => setPassword(e.target.value)}
               aria-invalid={!!error} aria-describedby={error ? "reset-error" : undefined}
               className="mt-1 block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 sm:text-sm" />
           </div>
           <div>
             <label htmlFor="confirm-password" className="block text-sm font-medium text-slate-300">Confirm new password</label>
-            <input id="confirm-password" type="password" autoComplete="new-password" required value={confirm}
+            <PasswordInput id="confirm-password" toggleLabel="confirm new password" autoComplete="new-password" required value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               aria-invalid={!!error} aria-describedby={error ? "reset-error" : undefined}
               className="mt-1 block w-full p-2 border border-slate-700 rounded-md bg-slate-800 text-slate-100 sm:text-sm" />

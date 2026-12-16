@@ -8,6 +8,10 @@ export interface BotSpeechContext {
   events:RoundPlayerEvent[]; headline:string;
 }
 export const BOT_SPEECH_MAX_CHARS = 90;
+/** Bubble stays at least 10s, longer for longer lines (~160ms/char, capped). */
+export function botSpeechDurationMs(text:string):number{
+  return Math.min(20000, Math.max(10000, Math.round((text?.length ?? 0) * 160)));
+}
 export function personalityForBot(index:number):BotPersonality{
   return (["offensive hunter","defensive guardian","balanced tactician"] as const)[Math.abs(index)%3];
 }

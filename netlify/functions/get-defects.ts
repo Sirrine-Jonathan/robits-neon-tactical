@@ -57,8 +57,20 @@ export const handler: Handler = async (event) => {
       };
     }
 
-    // Fetch defects
-    const defects = await db.select().from(schema.defectReports).orderBy(desc(schema.defectReports.createdAt));
+    // Fetch defects with the reporter's username for the admin list.
+    const defects = await db.select({
+        id: schema.defectReports.id,
+        userId: schema.defectReports.userId,
+        username: schema.users.username,
+        description: schema.defectReports.description,
+        stepsToReproduce: schema.defectReports.stepsToReproduce,
+        gameId: schema.defectReports.gameId,
+        createdAt: schema.defectReports.createdAt,
+        status: schema.defectReports.status,
+      })
+      .from(schema.defectReports)
+      .leftJoin(schema.users, eq(schema.defectReports.userId, schema.users.userId))
+      .orderBy(desc(schema.defectReports.createdAt));
 
     return {
       statusCode: 200,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
@@ -60,7 +60,7 @@ export function ProgramCommands({
                 : cmd.type === CommandType.LASER ? `Laser ${DIRECTION_NAMES[facing]}` : "Stay";
               return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
             });
-            return `${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+            return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
           })()}
         </div>
       {/* Mobile summary bar: queued count, expand toggle, Lock. */}
@@ -93,27 +93,29 @@ export function ProgramCommands({
         id="program-commands-sheet"
         className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:block lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:relative`}
       >
-        <div className="flex justify-between items-center mb-2 px-1">
-          <div className="text-[10px] font-black text-cyan-400 uppercase tracking-[0.2em] flex items-center gap-2">
-            {isLocked ? (
-              <span className="text-fuchsia-500 animate-pulse">
-                {isPending
-                  ? "LOCKING PROGRAM..."
-                  : `PROGRAM LOCKED — WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}
-              </span>
-            ) : (
-              <>Tactical Planning: Turn {battle.turnCount}</>
-            )}
-          </div>
-          {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
+        <div className="flex justify-between items-center mb-2 px-1 gap-2">
+          {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" ? (
             <button
+              type="button"
               onClick={() => setCommandQueue([])}
-              className="text-[9px] font-black text-rose-500 hover:text-rose-400 transition-colors uppercase tracking-widest flex items-center gap-1 group"
+              className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-rose-500 group-hover:animate-ping" />
               Clear Buffer
             </button>
+          ) : <span aria-hidden="true" />}
+          {isLocked && (
+            <span className="text-[10px] font-black text-fuchsia-500 animate-pulse uppercase tracking-[0.2em] text-center">
+              {isPending ? "LOCKING PROGRAM..." : `PROGRAM LOCKED — WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}
+            </span>
           )}
+          <button
+            type="button"
+            onClick={() => setSheetExpanded(false)}
+            aria-label="Close programming panel"
+            className="lg:hidden shrink-0 rounded p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
 
         {drained > 0 && (
@@ -143,9 +145,6 @@ export function ProgramCommands({
                 </span>
               );
             })}
-            <span className="text-slate-500">
-              Facing {DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}
-            </span>
           </div>
         )}
 
@@ -222,7 +221,15 @@ export function ProgramCommands({
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-2 relative lg:flex-row">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 flex-grow">
+            <div
+              className={`grid gap-1 flex-grow ${
+                4 + specialMoves.length <= 4
+                  ? "grid-cols-4"
+                  : 4 + specialMoves.length <= 6
+                    ? "grid-cols-3 sm:grid-cols-6"
+                    : "grid-cols-5 sm:grid-cols-9"
+              }`}
+            >
               <button
                 disabled={
                   isLocked ||

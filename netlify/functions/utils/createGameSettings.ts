@@ -59,15 +59,15 @@ function parseSpecials(value: unknown): SpecialMove[] | null {
   const list = Array.isArray(value)
     ? value
     : typeof value === "string"
-      ? value.split(",")
+      ? (value.trim() === "" ? [] : value.split(","))
       : null;
   if (!list) return null;
   const picked = list.map((v) =>
     typeof v === "string" ? v.trim().toUpperCase() : ""
   );
   if (
-    picked.length !== 2 ||
-    new Set(picked).size !== 2 ||
+    picked.length > 5 ||
+    new Set(picked).size !== picked.length ||
     picked.some((v) => !VALID_SPECIALS.includes(v))
   ) {
     return null;
@@ -117,7 +117,7 @@ export function parseCreateGameSettings(
     if (!parsed) {
       return {
         ok: false,
-        message: `specials must be exactly 2 distinct values from ${VALID_SPECIALS.join(", ")}.`,
+        message: `specials must be 0-5 distinct values from ${VALID_SPECIALS.join(", ")}.`,
       };
     }
     specialMoves = parsed;
