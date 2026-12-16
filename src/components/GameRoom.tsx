@@ -33,6 +33,7 @@ const GameRoom: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [outstandingInvites, setOutstandingInvites] = useState<string[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<string[]>([]);
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
   const [maxPlayers, setMaxPlayers] = useState<number>(MAX_PLAYERS);
   const [rematch, setRematch] = useState<any>(null);
@@ -139,7 +140,7 @@ const GameRoom: React.FC = () => {
       setHasLockedMoves(data.hasLockedMoves || false);
       setLockedMoves(data.lockedMoves || null);
       setPlayerLockStatus(data.playerLockStatus || []);
-      setOutstandingInvites(data.outstandingInvites || []);
+      setOutstandingInvites(prev => [...new Set([...(data.outstandingInvites || []), ...prev.filter(n => !opponentNames.includes(n))])]);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
       setRematch(data.rematch || null);
       hasLoadedRef.current = true;
@@ -311,6 +312,7 @@ const GameRoom: React.FC = () => {
   };
 
   const handleInvite = async (user: UserSearchResult) => {
+    setPendingInvites(prev => prev.includes(user.username) ? prev : [...prev, user.username]);
     try {
       const response = await fetch(`${API_BASE_URL}/invite-player`, {
         method: 'POST',
@@ -318,7 +320,7 @@ const GameRoom: React.FC = () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ gameId, targetUserId: user.userId })
+        body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!), targetUserId: user.userId })
       });
       if (response.ok) {
           toast.success(`Invite sent to ${user.username}`);
@@ -336,6 +338,8 @@ const GameRoom: React.FC = () => {
     } catch (error) {
        console.error("Invite error", error);
        toast.error("An unexpected error occurred.");
+    } finally {
+       setPendingInvites(prev => prev.filter(n => n !== user.username));
     }
   };
 
@@ -425,7 +429,7 @@ const GameRoom: React.FC = () => {
                 {infoPlayers.map((pl: any, i: number) => (
                   <li key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(pl.color) }}></div>
-                    <span className="inline-flex items-center gap-2"><UserAvatar username={pl.username} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold" /></span>
+                    <span className="inline-flex items-center gap-2"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold" /></span>
                     {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
                   </li>
                 ))}
@@ -453,7 +457,7 @@ const GameRoom: React.FC = () => {
                     <ol className="flex flex-col space-y-1" aria-label="Standings">
                         {infoPlayers.map((pl: any, i: number) => (
                             <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
-                                <span className="inline-flex items-center gap-2"><span>{i + 1}.</span><UserAvatar username={pl.username} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span>
+                                <span className="inline-flex items-center gap-2"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span>
                                 <span className="text-cyan-300 font-bold">{pl.coins ?? 0} coins</span>
                             </li>
                         ))}
@@ -562,9 +566,9 @@ const GameRoom: React.FC = () => {
                   <li key={f.userId} className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800/50">
                     <span className="font-bold text-sm">{f.username}</span>
                     <span className="text-[10px] text-slate-500 uppercase">{f.kind}</span>
-                    <button onClick={() => handleInvite(f)} disabled={outstandingInvites.includes(f.username)}
+                    <button onClick={() => handleInvite(f)} disabled={outstandingInvites.includes(f.username) || pendingInvites.includes(f.username)}
                       className="ml-auto text-[10px] bg-cyan-900/50 hover:bg-cyan-800 disabled:opacity-50 text-cyan-400 px-2 py-1 rounded border border-cyan-500/30 font-bold uppercase tracking-wider">
-                      {outstandingInvites.includes(f.username) ? "SENT" : "INVITE"}
+                      {outstandingInvites.includes(f.username) ? "SENT" : pendingInvites.includes(f.username) ? "PENDING" : "INVITE"}
                     </button>
                   </li>
                 ))}
@@ -580,6 +584,7 @@ const GameRoom: React.FC = () => {
                     const isAlreadyJoined = allPlayers.some(p => p.name === user.username);
                     if (isAlreadyJoined) return <span className="text-[10px] text-emerald-500 font-bold">JOINED</span>;
                     if (isAlreadyInvited) return <span className="text-[10px] text-slate-500 font-bold">SENT</span>;
+                    if (pendingInvites.includes(user.username)) return <span className="text-[10px] text-slate-500 font-bold">PENDING</span>;
                     return (
                     <button
                         onClick={() => handleInvite(user)}

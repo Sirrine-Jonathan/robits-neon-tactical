@@ -217,7 +217,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         patternBg={robot.patternBg}
         patternFg={robot.patternFg}
         color={robot.color}
-        avatarSizeClass="h-5 w-5 md:h-6 md:w-6"
+        avatarSizeClass="h-6 w-6"
         linkProfile={linkProfiles}
         nameClassName="text-[10px] md:text-[12px] tracking-tighter uppercase leading-none text-slate-100"
       >

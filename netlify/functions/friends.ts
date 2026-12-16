@@ -5,7 +5,7 @@ import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
-import { fetchProfileImageColumns } from "./utils/profileImagesDb";
+import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { dispatchWebhook } from "./utils/webhookDispatch";
 import { sendPushToUsers } from "./utils/push";
 
@@ -54,7 +54,9 @@ export const handler: Handler = async (event) => {
       }
       await dispatchWebhook(db, friend.userId, "friend_added", { friendId: userId });
       const cols = await fetchProfileImageColumns(db, [friend.userId]);
-      return json(200, { friend: { userId: friend.userId, username: friend.username, ...(await profileImageUrls(cols.byUser.get(friend.userId))) } });
+      const shapes = await fetchRobotShapes(db, [friend.userId]);
+      const styles = await fetchPatternStyles(db, [friend.userId]);
+      return json(200, { friend: { userId: friend.userId, username: friend.username, robotShape: shapes.get(friend.userId) ?? null, ...(styles.get(friend.userId) ?? {}), ...(await profileImageUrls(cols.byUser.get(friend.userId))) } });
     }
     if (event.httpMethod === "DELETE") {
       const { friendId } = JSON.parse(event.body || "{}");
@@ -102,8 +104,13 @@ export const handler: Handler = async (event) => {
       ...friendUsers.map((u) => u.userId),
       ...opponentUsers.map((u) => u.userId),
     ]);
+    const allIds = [...friendUsers.map((u) => u.userId), ...opponentUsers.map((u) => u.userId)];
+    const shapes = await fetchRobotShapes(db, allIds);
+    const styles = await fetchPatternStyles(db, allIds);
     const withImages = async (u: any) => ({
       userId: u.userId, username: u.username,
+      robotShape: shapes.get(u.userId) ?? null,
+      ...(styles.get(u.userId) ?? {}),
       ...(await profileImageUrls(imageCols.byUser.get(u.userId))),
     });
     return json(200, {

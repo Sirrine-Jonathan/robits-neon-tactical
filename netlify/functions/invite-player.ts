@@ -46,7 +46,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
-    const { gameId, targetUserId } = JSON.parse(event.body || "{}");
+    const { gameId: rawGameId, targetUserId } = JSON.parse(event.body || "{}");
+    const gameId = Number(rawGameId);
 
     if (!gameId || !targetUserId) {
         return {

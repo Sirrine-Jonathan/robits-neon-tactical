@@ -1,6 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and, like, inArray } from "drizzle-orm";
+import { eq, and, or, like, inArray } from "drizzle-orm";
 import { BattleState, RobotState, Team } from "../../src/types"; 
 import { processTurnExecution } from "./gameEngine";
 import { verifyNeonToken } from "./utils/auth";
@@ -276,7 +276,7 @@ export const handler: Handler = async (event) => {
             .leftJoin(schema.users, eq(schema.notifications.userId, schema.users.userId))
             .where(and(
                 eq(schema.notifications.type, "invite"),
-                like(schema.notifications.payload, `%"gameId":${gameId}%`)
+                or(like(schema.notifications.payload, `%"gameId":${gameId}%`), like(schema.notifications.payload, `%"gameId":"${gameId}"%`))
             ));
 
             // Filter out users who have already joined
