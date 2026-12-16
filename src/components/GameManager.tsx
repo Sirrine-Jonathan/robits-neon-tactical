@@ -9,6 +9,8 @@ import { HazardPicker } from "./HazardPicker";
 import { SpecialMove } from "../types";
 import { normalizeSpecialMoves } from "../game/specials";
 import { SpecialMovePicker } from "./SpecialMovePicker";
+import GameCard, { GameCardData } from "./GameCard";
+import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -34,6 +36,32 @@ export const MainMenuUI: React.FC<{
   const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
+  const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
+  React.useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    fetch(`${API_BASE_URL}/list-games`, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setMyGames(d.myGames || []); })
+      .catch(() => {});
+  }, [isAuthenticated, token]);
+  // Dashboard order: actionable in-progress multiplayer (your move,
+  // not locked) first by soonest deadline, then other in-progress,
+  // then locked/waiting (greyed) by soonest deadline. Arcade is
+  // separate below this list.
+  const sortedGames = [...myGames].sort((a, b) => {
+    const rank = (g: GameCardData) => {
+      const you = g.players?.find((pl) => pl.isYou);
+      if (g.status === "active" && you && !you.hasLockedMoves) return 0;
+      if (g.status === "active") return 1;
+      return 2;
+    };
+    const deadline = (g: GameCardData) => g.turnDeadlineAt ? new Date(g.turnDeadlineAt).getTime() : Number.POSITIVE_INFINITY;
+    return rank(a) - rank(b) || deadline(a) - deadline(b);
+  });
+  const isGreyed = (g: GameCardData) => {
+    const you = g.players?.find((pl) => pl.isYou);
+    return g.status !== "active" || !!you?.hasLockedMoves;
+  };
 
   const fetchArcadeStatus = async () => {
     const storageKey = isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : "guest_arcade_state";
@@ -313,6 +341,52 @@ export const MainMenuUI: React.FC<{
     </p>
   );
 
+  const doneTutorial = tutorialDone();
+  const tutorialLink = (
+    <p className="text-center mb-8">
+      <a href={tutorialUrl()} className={doneTutorial
+        ? "text-cyan-400 hover:text-cyan-300 underline underline-offset-4 font-bold uppercase tracking-widest text-sm"
+        : "inline-block rounded bg-fuchsia-500 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-slate-950 hover:bg-fuchsia-400"}>
+        {doneTutorial ? "Replay the tutorial" : "New here? Play the tutorial"}
+      </a>
+    </p>
+  );
+  const dashboardCards: { label: string; desc: string; href: string }[] = [
+    { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
+    { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
+    { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs 2 bots", href: tutorialUrl() },
+    { label: "How to play", desc: "Instructions and Intel", href: "/about" },
+    { label: "Create match", desc: "Start a multiplayer game", href: "/lobby" },
+    { label: "Friends", desc: "Friends and invites", href: "/lobby" },
+    { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
+    { label: "Arcade", desc: "Play against bots", href: "/arcade" },
+  ];
+  const dashboard = (
+    <div className="w-full space-y-8">
+      {sortedGames.length > 0 && (
+        <section aria-label="Your multiplayer games" className="space-y-3">
+          <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide">Your games</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sortedGames.map((game) => (
+              <div key={game.gameId} className={isGreyed(game) ? "opacity-60 saturate-50" : ""}>
+                <GameCard game={game} isJoined onAction={() => navigate(`/game/${game.gameId}`)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <section aria-label="Arcade" className="flex justify-center">{callToAction}</section>
+      <nav aria-label="Dashboard" className="grid grid-cols-2 gap-3 pb-8 md:grid-cols-4">
+        {dashboardCards.map((c) => (
+          <a key={c.label} href={c.href} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 hover:border-cyan-500/50">
+            <span className="block font-orbitron font-black uppercase tracking-wide text-cyan-300">{c.label}</span>
+            <span className="mt-1 block text-xs text-slate-400">{c.desc}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+
   // Landing order: the game title is always at the top, then an
   // active arcade game, or login/create account when logged out
   // with no arcade game.
@@ -320,15 +394,16 @@ export const MainMenuUI: React.FC<{
     <div className="flex flex-col items-center py-8 w-full max-w-4xl mx-auto relative overflow-hidden">
       <div className="scanline" />
       {hero}
-      {arcadeStatus?.exists ? (
+      {tutorialLink}
+      {isAuthenticated ? (
+        dashboard
+      ) : arcadeStatus?.exists ? (
         <>{callToAction}{learnLink}</>
-      ) : !isAuthenticated ? (
+      ) : (
         <>
           <div className="w-full flex justify-center mb-12">{accountPitch(false)}</div>
           {callToAction}{learnLink}
         </>
-      ) : (
-        <>{callToAction}{learnLink}</>
       )}
     </div>
   );
