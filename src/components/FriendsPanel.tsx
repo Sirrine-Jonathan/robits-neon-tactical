@@ -85,7 +85,7 @@ export default function FriendsPanel() {
         <ul className="space-y-1">
           {friends.map((f) => (
             <li key={f.userId} className="text-sm">
-              <PlayerCard username={f.username} avatarSizeClass="h-7 w-7" nameClassName="text-slate-200">
+              <PlayerCard username={f.username} robotShape={f.robotShape} patternPreset={f.patternPreset} patternScale={f.patternScale} patternBg={f.patternBg} patternFg={f.patternFg} avatarSizeClass="h-7 w-7" nameClassName="text-slate-200">
                 <span className="flex justify-end"><button onClick={() => remove(f)} aria-label={`Remove ${f.username} from friends`} className="text-[10px] text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider">Remove</button></span>
               </PlayerCard>
             </li>
@@ -98,7 +98,7 @@ export default function FriendsPanel() {
           <ul className="space-y-1">
             {recent.filter((r) => !friends.some((f) => f.userId === r.userId)).map((r) => (
               <li key={r.userId} className="text-sm">
-                <PlayerCard username={r.username} avatarSizeClass="h-7 w-7" nameClassName="text-slate-300">
+                <PlayerCard username={r.username} robotShape={r.robotShape} patternPreset={r.patternPreset} patternScale={r.patternScale} patternBg={r.patternBg} patternFg={r.patternFg} avatarSizeClass="h-7 w-7" nameClassName="text-slate-300">
                   <span className="flex justify-end"><button onClick={() => addById(r.username)} aria-label={`Add ${r.username} as friend`} className="text-[10px] text-cyan-400 hover:text-cyan-300 font-bold uppercase tracking-wider">Add friend</button></span>
                 </PlayerCard>
               </li>

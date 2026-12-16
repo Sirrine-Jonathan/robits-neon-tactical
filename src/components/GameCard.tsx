@@ -144,7 +144,7 @@ const GameCard: React.FC<GameCardProps> = ({
         {game.hostName && (
           <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
             <User size={10} aria-hidden="true" />
-            <span className="inline-flex items-center gap-1.5"><UserAvatar username={game.hostName} sizeClass="h-5 w-5" /><ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
+            <span className="inline-flex items-center gap-1.5">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
           </div>
         )}
 
