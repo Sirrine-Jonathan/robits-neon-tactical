@@ -1,5 +1,5 @@
 import React from "react";
-import { Check } from "lucide-react";
+import HazardIcon from "./HazardIcon";
 
 export const HAZARD_OPTIONS = [
   { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
@@ -17,8 +17,8 @@ export const HAZARD_OPTIONS = [
 /**
  * Hazard protocol selection as a tappable card list, same pattern as
  * the special-move picker: the whole card toggles, the selected
- * state is unmistakable (border, tint, check badge, "On"/"Off"
- * text), and every card is at least a 44px touch target.
+ * state is unmistakable (border, tint, checkbox) with the
+ * animated board hazard icon at the far right, and every card is at least a 44px touch target.
  */
 export function HazardPicker({
   value,
@@ -59,14 +59,8 @@ export function HazardPicker({
               <span className="text-[11px] font-black uppercase tracking-wider">{h.label}</span>
               <span className="text-[10px] opacity-75">{h.desc}</span>
             </span>
-            <span
-              aria-hidden="true"
-              className={`flex items-center gap-1 rounded px-2 py-1 text-[9px] font-black uppercase tracking-widest ${
-                checked ? "bg-cyan-500 text-slate-950" : "bg-slate-800 text-slate-400"
-              }`}
-            >
-              {checked && <Check size={11} strokeWidth={3.5} />}
-              {checked ? "On" : "Off"}
+            <span aria-hidden="true" className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-950/60">
+              <HazardIcon type={(h.id === "INSTANT_ROTATOR" ? "INSTANT_ROTATOR_CW" : h.id) as any} dir={0 as any} size="70%" />
             </span>
           </label>
         );
