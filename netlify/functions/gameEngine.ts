@@ -14,6 +14,7 @@ import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import { sendPushToUsers } from "./utils/push";
+import { withoutPresentViewers } from "./utils/presence";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -286,7 +287,7 @@ export async function processTurnExecution(
     // Exactly one of these per executed turn (the claim above is the
     // gate): game over, or the next program is ready. Individual
     // lock-ins never push.
-    const humanIds = allPlayers.filter((p: any) => p.userId).map((p: any) => p.userId);
+    const humanIds = await withoutPresentViewers(db, gameId, allPlayers.filter((p: any) => p.userId).map((p: any) => p.userId));
     const gameLabel = latestGame.name || `Game #${gameId}`;
     const gameUrl = `/game/${latestGame.publicId || gameId}`;
     if (gameStatus === "completed") {

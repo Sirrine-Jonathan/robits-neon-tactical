@@ -5,6 +5,7 @@ import { eq, and, like } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { inReminderWindow, turnDeadlineAt } from "./utils/turnDeadline";
 import { sendPushToUsers } from "./utils/push";
+import { withoutPresentViewers } from "./utils/presence";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
@@ -100,7 +101,7 @@ export const handler = schedule("@hourly", async (event) => {
                         message: `About 1 hour left to submit your move for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                         payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
                     });
-                    await sendPushToUsers(db, [player.userId], "deadline", {
+                    await sendPushToUsers(db, await withoutPresentViewers(db, game.gameId, [player.userId]), "deadline", {
                         title: "1 hour left to submit your move",
                         body: `${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}: about 1 hour until the deadline.`,
                         url: `/game/${game.publicId || game.gameId}`,

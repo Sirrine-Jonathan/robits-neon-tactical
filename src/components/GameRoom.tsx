@@ -186,6 +186,25 @@ const GameRoom: React.FC = () => {
   // Faster while waiting in the match room, slower during a battle,
   // off once the game is over. Pauses in background tabs and
   // refetches on focus (see usePolling).
+  // Presence heartbeat (rework of PR #65): while this game room is
+  // visible, renew a lease so turn-ready pushes skip players who
+  // are already looking at the game. Best-effort; failures ignored.
+  useEffect(() => {
+    if (!gameId || !token) return;
+    const beat = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetch(`${API_BASE_URL}/update-presence`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ gameId }),
+      }).catch(() => {});
+    };
+    beat();
+    const id = setInterval(beat, 30000);
+    document.addEventListener('visibilitychange', beat);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', beat); };
+  }, [gameId, token]);
+
   const pollInterval =
     gameStatus === 'waiting'
       ? POLL_INTERVALS.matchRoom
