@@ -40,8 +40,10 @@
     mine is spent; shield blocks it and consumes the mine. Mines persist
     across turns; you never trigger your own.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
-  Magnets pull adjacent robots only once, at the end of the turn, never
-  after individual commands. Conveyor belts come in chains of 3 or 4.
+  Magnets pull adjacent robots immediately after each command, but each
+  robot can be pulled at most once per turn. Oil slicks slide a robot in
+  the direction of its momentum (including a conveyor push), not its
+  facing. Conveyor belts come in chains of 3 or 4.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
   mixes). Bots use only public board state, never your programmed moves.

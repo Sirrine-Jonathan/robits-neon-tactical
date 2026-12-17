@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu, Target, Grid, Info, ShieldAlert } from "lucide-react";
+import { Cpu, Target, Grid, Info, ShieldAlert, Play, RotateCcw } from "lucide-react";
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
@@ -344,10 +344,14 @@ export const MainMenuUI: React.FC<{
   const doneTutorial = tutorialDone();
   const tutorialLink = (
     <p className="text-center mb-8">
-      <a href={tutorialUrl()} className={doneTutorial
-        ? "text-cyan-400 hover:text-cyan-300 underline underline-offset-4 font-bold uppercase tracking-widest text-sm"
-        : "inline-block rounded bg-fuchsia-500 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-slate-950 hover:bg-fuchsia-400"}>
-        {doneTutorial ? "Replay the tutorial" : "New here? Play the tutorial"}
+      <a
+        href={tutorialUrl()}
+        className={doneTutorial
+          ? "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-cyan-400 bg-cyan-400/10 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.25)] transition hover:bg-cyan-400/20 hover:text-cyan-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+          : "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-fuchsia-300 bg-fuchsia-500 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-slate-950 shadow-[0_0_22px_rgba(217,70,239,0.45)] transition hover:bg-fuchsia-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"}
+      >
+        {doneTutorial ? <RotateCcw size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+        {doneTutorial ? "Replay tutorial" : "Start tutorial: learn in one game"}
       </a>
     </p>
   );

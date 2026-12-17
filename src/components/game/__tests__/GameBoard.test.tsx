@@ -99,6 +99,30 @@ describe("GameBoard", () => {
     expect(onQuit).toHaveBeenCalledOnce();
   });
 
+  it("toggles desktop toolbar orientation and offers a drag handle", () => {
+    render(<GameBoard {...defaultProps} />);
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("horizontal");
+    expect(screen.getByRole("button", { name: "Drag toolbar" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make toolbar vertical" }));
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("vertical");
+    fireEvent.click(screen.getByRole("button", { name: "Make toolbar horizontal" }));
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("horizontal");
+  });
+
+  it("keeps grab handle at the far end with toggle beside it", () => {
+    render(<GameBoard {...defaultProps} />);
+    const labels = () =>
+      [...screen.getByTestId("board-toolbar").querySelectorAll("button")].map(
+        (b) => b.getAttribute("aria-label")
+      );
+    // Horizontal: grab far right, toggle just left of it, hr before both.
+    expect(labels().slice(-2)).toEqual(["Make toolbar vertical", "Drag toolbar"]);
+    expect(screen.getByTestId("board-toolbar").querySelector("hr")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make toolbar vertical" }));
+    // Vertical: grab at top, toggle just below it.
+    expect(labels().slice(0, 2)).toEqual(["Drag toolbar", "Make toolbar horizontal"]);
+  });
+
   it("opens mobile intel from the board toolbar", () => {
     const setShowMobileIntel = vi.fn();
     render(

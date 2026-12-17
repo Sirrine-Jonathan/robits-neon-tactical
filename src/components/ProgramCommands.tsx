@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
@@ -15,22 +15,40 @@ export function ProgramCommands({
   battle,
   isGameOver,
   lockedMoves,
+  lastProgrammedMoves,
   isMultiplayer,
   isPending,
 }) {
-  const [sheetExpanded, setSheetExpanded] = useState(false);
+  // Open by default so the programming controls are visible right
+  // away; the player can collapse it with the summary bar.
+  const [sheetExpanded, setSheetExpanded] = useState(true);
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
   const drained = PLAYER_MAX_COMMANDS - maxCommands;
-  const displayQueue = lockedMoves || commandQueue;
-  const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
+  const isLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
+  // A locked program stays on display while waiting and during
+  // playback: server locked moves first, then the program this
+  // device locked (the queue itself is cleared on lock-in).
+  const displayQueue = lockedMoves?.length
+    ? lockedMoves
+    : isLocked && lastProgrammedMoves?.length
+      ? lastProgrammedMoves
+      : commandQueue;
+  // Locking reopens the panel so the locked program is visible,
+  // even if it was locked from the collapsed summary bar.
+  const wasLockedRef = useRef(isLocked);
+  useEffect(() => {
+    if (isLocked && !wasLockedRef.current) setSheetExpanded(true);
+    wasLockedRef.current = isLocked;
+  }, [isLocked]);
 
   // Mobile: only the slim summary bar is in flow, at a constant
   // height in every phase, so the board never resizes between
   // programming and playback (the #73 grid-stability invariant).
   // The full controls expand as an overlay sheet above the bar,
   // covering the board temporarily instead of reflowing it.
-  // Desktop (lg) always shows the full panel in flow, as before.
+  // Desktop (lg) follows the same pattern in flow: one summary
+  // bar on top, collapsible controls below it, open by default.
   const lockLabel = isPending ? "LOCKING..." : isLocked ? "LOCKED" : "LOCK PROGRAM";
   const lockDisabled =
     isLocked || commandQueue.length === 0 || battle.phase !== "PROGRAMMING" || isGameOver;
@@ -63,27 +81,41 @@ export function ProgramCommands({
             return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
           })()}
         </div>
-      {/* Mobile summary bar: queued count, expand toggle, Lock. */}
-      <div className="flex lg:hidden items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5">
+      {/* Summary bar (mobile pattern, both breakpoints): expand
+          toggle, program status, Clear Buffer, Lock on mobile. */}
+      <div className="flex items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5 lg:rounded-t-xl lg:border-x">
         <button
           type="button"
           onClick={() => setSheetExpanded((v) => !v)}
           aria-expanded={sheetExpanded}
           aria-controls="program-commands-sheet"
-          aria-label={sheetExpanded ? "Collapse programming panel" : "Expand programming panel"}
+          aria-label={sheetExpanded ? "Program: collapse programming panel" : "Program: expand programming panel"}
           className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
         >
           {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
           Program
         </button>
-        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" aria-hidden="true">
-          {displayQueue.length}/{maxCommands} queued{drained ? ` (blast drain -${drained})` : ""} · Turn {battle.turnCount}
-          {isLocked ? " · Locked" : ""}
+        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" role="status">
+          {isLocked
+            ? "Program locked"
+            : displayQueue.length === 0
+              ? "Buffer empty"
+              : `${displayQueue.length}/${maxCommands} queued${drained ? ` (blast drain -${drained})` : ""}`}{" "}
+          · Turn {battle.turnCount}
         </span>
+        {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
+          <button
+            type="button"
+            onClick={() => setCommandQueue([])}
+            className="shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
+          >
+            Clear Buffer
+          </button>
+        )}
         <button
           onClick={executeTurn}
           disabled={lockDisabled}
-          className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
+          className="lg:hidden bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
         >
           {lockLabel}
         </button>
@@ -91,37 +123,8 @@ export function ProgramCommands({
 
       <div
         id="program-commands-sheet"
-        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:block lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:relative`}
+        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl lg:rounded-t-none shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none lg:relative`}
       >
-        <div className="flex justify-between items-center mb-2 px-1 gap-2">
-          {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" ? (
-            <button
-              type="button"
-              onClick={() => setCommandQueue([])}
-              className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
-            >
-              Clear Buffer
-            </button>
-          ) : (
-            <span className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-slate-500" role="status">
-              {isLocked ? "Program locked" : "Buffer empty"}
-            </span>
-          )}
-          {isLocked && (
-            <span className="text-[10px] font-black text-fuchsia-500 animate-pulse uppercase tracking-[0.2em] text-center">
-              {isPending ? "LOCKING PROGRAM..." : `PROGRAM LOCKED — WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setSheetExpanded(false)}
-            aria-label="Close programming panel"
-            className="lg:hidden shrink-0 rounded p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
         {drained > 0 && (
           <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-amber-400" role="status">
             Blast drain: {drained} fewer programmable slot{drained > 1 ? "s" : ""} this turn ({maxCommands} of {PLAYER_MAX_COMMANDS})
@@ -153,10 +156,10 @@ export function ProgramCommands({
         )}
 
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+        <div className="grid grid-cols-1 gap-3 items-stretch">
           {/* Current Queue */}
-          <div className="lg:col-span-2 relative">
-            <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px] ${isLocked ? "opacity-80" : ""}`}>
+          <div className="relative">
+            <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]`}>
               {displayQueue.map((cmd, cmdIdx) => {
                 // Facing when this command runs, given earlier turns in
                 // the queue, so MOVE arrows point where the robit will
@@ -193,7 +196,7 @@ export function ProgramCommands({
                   onClick={() =>
                     !isLocked && setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
                   }
-                  className={`flex-1 min-h-full flex-shrink-0 border rounded-md flex items-center justify-center text-white transition-all transform ${isLocked ? "bg-slate-900 border-slate-800 cursor-default" : "bg-slate-800 hover:bg-rose-900/50 border-slate-700 hover:border-rose-500 active:scale-90"}`}
+                  className={`flex-1 min-h-full flex-shrink-0 border rounded-md flex items-center justify-center text-white transition-all transform ${isLocked ? "bg-slate-800 border-fuchsia-700/70 cursor-default" : "bg-slate-800 hover:bg-rose-900/50 border-slate-700 hover:border-rose-500 active:scale-90"}`}
                 >
                   {cmd.type === CommandType.MOVE_FORWARD && (
                     <ArrowUp size={20} style={{ transform: `rotate(${facingAtCmd * 90}deg)` }} />
@@ -218,13 +221,10 @@ export function ProgramCommands({
                 />
               ))}
             </div>
-            {isLocked && (
-               <div className="absolute inset-0 pointer-events-none z-20 bg-[#2a0f0f]/50 rounded-lg overflow-hidden" />
-            )}
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-2 relative lg:flex-row">
+          <div className="flex flex-col gap-2 relative">
             <div
               className={`grid gap-1 flex-grow ${
                 4 + specialMoves.length <= 4
@@ -303,7 +303,7 @@ export function ProgramCommands({
             <button
               onClick={executeTurn}
               disabled={lockDisabled}
-              className="hidden lg:block w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
+              className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"
             >
               {lockLabel}
             </button>

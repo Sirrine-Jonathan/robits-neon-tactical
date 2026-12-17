@@ -84,7 +84,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       {isCoin && (
         <Coins
           size="50%"
-          className="text-yellow-400 animate-pulse drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
+          className="text-yellow-400 hazard-anim-coin drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
         />
       )}
       {hazardsOnTile.length > 0 && (

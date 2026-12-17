@@ -50,17 +50,40 @@ describe("HazardIcon", () => {
     );
   });
 
-  it("renders a counterclockwise legacy rotator from the hazard", () => {
-    const { container } = render(
+  it("renders nothing for removed legacy hazard types", () => {
+    for (const type of ["ROTATOR", "ROTATOR_CW", "ROTATOR_CCW", "PUSHER", "SCRAMBLER"]) {
+      const { container } = render(<HazardIcon type={type as any} dir={1 as any} />);
+      expect(container.firstChild).toBeNull();
+    }
+  });
+
+  it("animates every remaining hazard type", () => {
+    const cases: Array<[string, string]> = [
+      ["WARP", ".hazard-anim-warp"],
+      ["SLICK", ".hazard-anim-slick"],
+      ["SHOCK", ".hazard-anim-shock"],
+      ["MAGNET", ".hazard-anim-magnet"],
+    ];
+    for (const [type, selector] of cases) {
+      const { container } = render(<HazardIcon type={type as any} />);
+      expect(container.querySelector(selector)).toBeTruthy();
+    }
+    for (const type of ["INSTANT_ROTATOR_CW", "INSTANT_ROTATOR_CCW"]) {
+      const { container } = render(
+        <HazardIcon type={type as any} isOccupied={true} />
+      );
+      expect(container.querySelector("svg")?.getAttribute("class")).toContain(
+        "animate-[spin_6s_linear_infinite"
+      );
+    }
+    const { container, getByTestId } = render(
       <HazardIcon
-        hazard={{
-          type: "ROTATOR",
-          pos: { x: 0, y: 0 },
-          clockwise: false,
-        }}
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 5, nextSpawnTurn: 3 }}
+        turnCount={1}
       />
     );
-    expect(container.querySelector("svg.lucide-refresh-ccw")).toBeTruthy();
+    expect(getByTestId("spawner-pulse")).toBeTruthy();
+    expect(container.querySelector(".hazard-anim-spawner")).toBeTruthy();
   });
 
   it("renders an oil slick with a black fill and white outline", () => {
@@ -69,12 +92,6 @@ describe("HazardIcon", () => {
 
     expect(svg?.classList.contains("fill-black")).toBe(true);
     expect(svg?.classList.contains("stroke-white")).toBe(true);
-  });
-
-  it("renders a pusher with rotation", () => {
-    const { container } = render(<HazardIcon type="PUSHER" dir={1} />);
-    const svg = container.querySelector("svg");
-    expect(svg?.style.transform).toContain("rotate(0deg)"); // 1*90 - 90
   });
 
   it("returns null for unknown hazard type", () => {

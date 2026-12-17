@@ -9,7 +9,7 @@ export const markTutorialDone = () => {
 };
 export const tutorialUrl = () =>
   "/arcade?tutorial=1&forceNew=true&botCount=2&gridSize=12&coinsToWin=10&turnSequencing=INTERLEAVED" +
-  "&enabledHazards=CONVEYOR,ROTATOR,INSTANT_ROTATOR,PUSHER,SLICK,SHOCK,SCRAMBLER,MAGNET,WARP,COIN_SPAWNER" +
+  "&enabledHazards=CONVEYOR,INSTANT_ROTATOR,SLICK,SHOCK,MAGNET,WARP,COIN_SPAWNER" +
   "&specialMoves=SHOOT,SHIELD,MINE,LASER,BLAST";
 
 const STEPS: { title: string; body: string }[] = [
@@ -18,7 +18,7 @@ const STEPS: { title: string; body: string }[] = [
   { title: "Coins and winning", body: "Drive over coins to collect them. First robot to reach the coin target (10 here) wins. Coin spawners make new coins on a schedule; tap one to see its countdown." },
   { title: "Programming buffer", body: "Each turn you queue commands in the buffer: forward, turn left, turn right, stay, plus specials. You are planning blind, so picture where every robot will end up. Clear Buffer empties the queue." },
   { title: "Specials", body: "Shoot fires a bullet that advances each round. Shield blocks one hit. Mine waits on your tile. Laser hits everyone in a line instantly. Blast shocks all 8 tiles around you and drains a slot. Hits cost coins." },
-  { title: "Hazards", body: "Conveyors and pushers move you, rotators turn you, oil slicks double a move, shock skips a command, scramblers randomize facing, magnets pull you in, and warps teleport. Open Intel in the menu for the full list." },
+  { title: "Hazards", body: "Conveyors move you, instant rotators turn you, oil slicks slide you with your momentum, shock skips a command, magnets pull you in once per turn, and warps teleport. Open Intel in the menu for the full list." },
   { title: "Lock program", body: "When your buffer looks right, press Lock Program. In multiplayer everyone programs at the same time, so nobody sees your plan until it runs." },
   { title: "Playback", body: "Execution is interleaved: everyone's first move runs, then everyone's second, and so on. Watch collisions, hazards, and specials resolve step by step, then program the next turn." },
   { title: "You are ready", body: "Collect coins, dodge hazards, and out-predict the bots. Finish to start playing this tutorial game, or exit any time from the board toolbar." },

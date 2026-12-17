@@ -224,51 +224,41 @@ describe('Hazard Logic Unit Tests', () => {
     });
 
     describe('applyEndOfTurnRules', () => {
-        it('should rotate robot clockwise on CW rotator', () => {
+        it('has no global turn-end hazards and clears leftover shock', () => {
             const robot = createBaseRobot({ x: 1, y: 1 });
-            robot.facing = Direction.NORTH; // 0
-            const hazards: Hazard[] = [{ type: 'ROTATOR', pos: { x: 1, y: 1 }, clockwise: true }];
-            
+            robot.facing = Direction.NORTH;
+            robot.skipCommandFlag = true;
+            // Legacy saved-board hazards are inert here (executeTurn
+            // also drops them from the board entirely).
+            const hazards = [
+                { type: 'ROTATOR', pos: { x: 1, y: 1 }, clockwise: true },
+                { type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST },
+                { type: 'SCRAMBLER', pos: { x: 1, y: 1 } },
+            ] as unknown as Hazard[];
+
             applyEndOfTurnRules([robot], {
                 walls: [], hazards, turnCount: 1, coins: [], isTest: true
-            }, mockSnapshot);
-
-            expect(robot.facing).toBe(Direction.EAST); // 1
-        });
-
-        it('should push robot on end-of-turn pusher', () => {
-            const robot = createBaseRobot({ x: 1, y: 1 });
-            const hazards: Hazard[] = [{ type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST }];
-            
-            applyEndOfTurnRules([robot], {
-                walls: [], hazards, turnCount: 1, coins: [], isTest: true
-            }, mockSnapshot);
-
-            expect(robot.position).toEqual({ x: 2, y: 1 });
-        });
-
-        it('should not push robot into a wall', () => {
-            const robot = createBaseRobot({ x: 1, y: 1 });
-            const hazards: Hazard[] = [{ type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST }];
-            const walls: Position[] = [{ x: 2, y: 1 }];
-            
-            applyEndOfTurnRules([robot], {
-                walls, hazards, turnCount: 1, coins: [], isTest: true
             }, mockSnapshot);
 
             expect(robot.position).toEqual({ x: 1, y: 1 });
+            expect(robot.facing).toBe(Direction.NORTH);
+            expect(robot.skipCommandFlag).toBe(false);
         });
+    });
 
-        it('should not push robot into another robot', () => {
+    describe('resolveMagnets once-per-turn tracking', () => {
+        it('pulls each robot at most once when given the pulled set', () => {
             const robot = createBaseRobot({ x: 1, y: 1 });
-            const robot2 = createBaseRobot({ x: 2, y: 1 });
-            robot2.id = 'robot2';
-            const hazards: Hazard[] = [{ type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST }];
-            
-            applyEndOfTurnRules([robot, robot2], {
-                walls: [], hazards, turnCount: 1, coins: [], isTest: true
-            }, mockSnapshot);
-
+            const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 1, y: 2 } }];
+            const pulled = new Set<string>();
+            const state = {
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            };
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            expect(robot.position).toEqual({ x: 1, y: 2 });
+            // Robot steps back adjacent; a second sweep must not pull.
+            robot.position = { x: 1, y: 1 };
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
             expect(robot.position).toEqual({ x: 1, y: 1 });
         });
     });

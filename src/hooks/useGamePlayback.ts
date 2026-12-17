@@ -91,9 +91,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
           "SLICK",
           "WARP",
           "ROTATOR",
-          "PUSHER",
           "MAGNET",
-          "SCRAMBLER",
         ].includes(snapshot.commandType)
       ) {
         options.onHazardEncounter(snapshot.commandType, snapshot.activePlayerId);

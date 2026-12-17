@@ -11,7 +11,7 @@ test.describe("Mechanics V2 Verification", () => {
     });
   };
 
-  test("should verify magnet execution timing after a robot sequence", async ({ page }) => {
+  test("should verify immediate magnet pull after a command", async ({ page }) => {
     await setupScenario(page, "magnet-sequence");
 
     // Verify Start Position

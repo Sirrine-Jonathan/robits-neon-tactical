@@ -93,6 +93,7 @@ const BattleArena: React.FC<{
   playerLockStatus?: any[];
   gameName?: string | null;
   shareId?: string | null;
+  numericGameId?: number | null;
   onReset?: () => void;
   onTerminate?: () => void;
 }> = ({
@@ -110,6 +111,7 @@ const BattleArena: React.FC<{
   playerLockStatus,
   gameName,
   shareId,
+  numericGameId,
   onReset,
   onTerminate,
 }) => {
@@ -119,6 +121,19 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
+  // Desktop puts turn/phase/auto-skip in the sidebar instead of a
+  // header bar above the board; render each control in one place.
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches
+  );
+  React.useEffect(() => {
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    if (!mq) return;
+    const onChange = () => setIsDesktop(mq.matches);
+    onChange();
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
   const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
   // Close the mobile playback-controls menu on Escape or outside tap.
@@ -400,6 +415,7 @@ const BattleArena: React.FC<{
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
   const [lockError, setLockError] = useState<string | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
   // and when the turn advances (stale key simply never restores).
@@ -448,7 +464,7 @@ const BattleArena: React.FC<{
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: parseInt(gameId!), turnNumber: battle.turnCount, moves: completedMoves }),
+          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json().catch(() => ({}));
@@ -462,6 +478,9 @@ const BattleArena: React.FC<{
           return;
         }
         setLockError(null);
+        // Remember the locked program so it stays visible while
+        // waiting/playback, even before the server echoes it back.
+        setLastProgrammedMoves((prev) => ({ ...prev, [battle.playerRobot.id]: completedMoves }));
         if (data.deadlinePassed) toast.info(data.message || "Turn deadline passed; your robit auto-STAYed.");
         else toast.success("Program locked in.");
         setCommandQueue([]);
@@ -525,6 +544,47 @@ const BattleArena: React.FC<{
     if (onReset) onReset();
   };
 
+  const turnPhaseText = `Turn ${battle.turnCount} · ${isSkipping
+    ? "Calculating..."
+    : isReplaying
+      ? "Replay Active"
+      : battle.phase === "WAITING"
+        ? "Waiting for other operators"
+        : gameStatus === "completed"
+          ? "Match completed"
+          : battle.phase === "PROGRAMMING"
+            ? "Programming phase"
+            : "Playback"}`;
+  const autoSkipToggle = (
+    <label className="flex items-center gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        aria-label="Auto-skip playback"
+        className="sr-only peer"
+        checked={isAlwaysSkip}
+        onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
+      />
+      <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
+      <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
+    </label>
+  );
+  const skipOrAuto = isAlwaysSkip ? (
+    (battle.phase === "PROGRAMMING" || isReplaying) && (
+      <span className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+        Auto skip enabled
+      </span>
+    )
+  ) : isReplaying && !isSkipping ? (
+    <button
+      type="button"
+      onClick={() => setIsSkipping(true)}
+      aria-label="Skip playback"
+      className="shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+    >
+      Skip
+    </button>
+  ) : null;
+
   return (
     <div className="h-[100dvh] w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
@@ -546,41 +606,17 @@ const BattleArena: React.FC<{
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           
-          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
+          {!isDesktop && (
+          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">
-                Turn {battle.turnCount} · {isSkipping
-                  ? "Calculating..."
-                  : isReplaying
-                    ? "Replay Active"
-                    : battle.phase === "WAITING"
-                      ? "Waiting for other operators"
-                      : battle.phase === "PROGRAMMING"
-                        ? "Programming phase"
-                        : "Playback"}
-              </span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">{turnPhaseText}</span>
             </div>
-            {isAlwaysSkip ? (
-              (battle.phase === "PROGRAMMING" || isReplaying) && (
-                <span className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
-                  Auto skip enabled
-                </span>
-              )
-            ) : isReplaying && !isSkipping ? (
-              <button
-                type="button"
-                onClick={() => setIsSkipping(true)}
-                aria-label="Skip playback"
-                className="ml-auto shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
-              >
-                Skip
-              </button>
-            ) : null}
+            <span className="ml-auto flex">{skipOrAuto}</span>
             <button
               type="button"
               onClick={onQuit}
-              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700`}
+              className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
             >
               Exit
             </button>
@@ -591,14 +627,14 @@ const BattleArena: React.FC<{
               aria-expanded={showMobileControls}
               aria-controls="arena-secondary-controls"
               aria-label="Playback controls"
-              className="lg:hidden p-2 rounded text-cyan-400 hover:bg-slate-700"
+              className="p-2 rounded text-cyan-400 hover:bg-slate-700"
             >
               <Menu size={16} aria-hidden="true" />
             </button>
             <div
               ref={mobileControlsMenuRef}
               id="arena-secondary-controls"
-              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
             >
               <button
                 type="button"
@@ -613,24 +649,15 @@ const BattleArena: React.FC<{
               <button
                 type="button"
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
-                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
                 Intel
               </button>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label="Auto-skip playback"
-                  className="sr-only peer"
-                  checked={isAlwaysSkip}
-                  onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
-                />
-                <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
-                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
-              </label>
+              {autoSkipToggle}
             </div>
           </div>
-
+          )}
+          <BoardSummary battle={battle} visuallyHidden />
           <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
           <GameBoard
             botSpeech={botSpeech}
@@ -652,12 +679,68 @@ const BattleArena: React.FC<{
             onReset={handleReset}
           />
         </div>
-        <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
+        <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <div className="flex items-center gap-2">
+               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
+               {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
+               <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
+             </div>
+             <div className="flex items-center justify-between gap-2">
+               {isDesktop ? autoSkipToggle : <span />}
+               {shareId && isDesktop && (
+                 <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
+               )}
+             </div>
+             <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <BoardSummary battle={battle} />
+          <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
+              <dt className="font-bold text-slate-400">Game</dt>
+              <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+              <dt className="font-bold text-slate-400">Status</dt>
+              <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
+              <dt className="font-bold text-slate-400">Turn</dt>
+              <dd>{battle.turnCount}</dd>
+              <dt className="font-bold text-slate-400">Phase</dt>
+              <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
+              <dt className="font-bold text-slate-400">Grid</dt>
+              <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
+              <dt className="font-bold text-slate-400">Coins to win</dt>
+              <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+              <dt className="font-bold text-slate-400">Special moves</dt>
+              <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+              <dt className="font-bold text-slate-400">Turn order</dt>
+              <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+              <dt className="font-bold text-slate-400">Hazards</dt>
+              <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
+            </dl>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+            </ul>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
+            <ul className="flex flex-col space-y-1">
+              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
+                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
+                return (
+                  <li key={robot.id}>
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+                      </span>
+                    </PlayerCard>
+                  </li>
+                );
+              })}
+            </ul>
+          </Accordion>
           <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
@@ -669,21 +752,25 @@ const BattleArena: React.FC<{
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
           <button
+            disabled={rematchBusy}
             onClick={async () => {
+              if (rematchBusy) return;
+              setRematchBusy(true);
               try {
                 const res = await fetch(`${API_BASE_URL}/create-rematch`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                  body: JSON.stringify({ gameId: parseInt(gameId) }),
+                  body: JSON.stringify({ gameId: numericGameId ?? gameId }),
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.message || "Rematch failed");
-                navigate(`/game/${data.gameId}`);
-              } catch (e: any) { alert(e.message); }
+                toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+                navigate(`/game/${data.publicId || data.gameId}`);
+              } catch (e: any) { toast.error(e.message || "Rematch failed"); setRematchBusy(false); }
             }}
-            className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
+            className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
           >
-            Rematch
+            {rematchBusy ? "Opening rematch..." : "Rematch"}
           </button>
           <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
         </div>
@@ -693,7 +780,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -740,7 +827,7 @@ const BattleArena: React.FC<{
                 const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
                 return (
                   <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" nameClassName="text-slate-100">
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
                       <span className="flex items-center justify-between gap-2">
                         <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
                         {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}

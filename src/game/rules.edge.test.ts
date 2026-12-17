@@ -121,31 +121,20 @@ describe('rules.ts - Comprehensive Logic Tests', () => {
     expect(robot.facing).toBe(Direction.WEST);
   });
 
-  it('applyEndOfTurnRules - PUSHER into another hazard', () => {
+  it('applyEndOfTurnRules - legacy turn-end hazards are inert', () => {
     const robot = createRobot('p1', 1, 1, Direction.NORTH);
-    const hazards: Hazard[] = [
+    const hazards = [
       { type: 'PUSHER', pos: { x: 1, y: 1 }, dir: Direction.EAST },
-      { type: 'ROTATOR_CW', pos: { x: 2, y: 1 } }
-    ];
-    
-    applyEndOfTurnRules([robot], {
-      walls: [], hazards, turnCount: 1, coins: []
-    }, mockSnapshot);
-    
-    expect(robot.position).toEqual({ x: 2, y: 1 });
-    // Note: applyEndOfTurnRules resolves instant hazards for the new pos, but ROTATOR is not instant
-    // so it won't trigger the ROTATOR on the new pos in the same phase.
-  });
+      { type: 'ROTATOR_CW', pos: { x: 1, y: 1 } },
+      { type: 'SCRAMBLER', pos: { x: 1, y: 1 } },
+    ] as unknown as Hazard[];
 
-  it('applyEndOfTurnRules - SCRAMBLER', () => {
-    const robot = createRobot('p1', 1, 1, Direction.NORTH);
-    const hazards: Hazard[] = [{ type: 'SCRAMBLER', pos: { x: 1, y: 1 } }];
-    
     applyEndOfTurnRules([robot], {
       walls: [], hazards, turnCount: 1, coins: [], isTest: true
     }, mockSnapshot);
-    
-    expect(robot.facing).toBe(Direction.EAST); // isTest increments by 1
+
+    expect(robot.position).toEqual({ x: 1, y: 1 });
+    expect(robot.facing).toBe(Direction.NORTH);
   });
 
   it('resolveMagnets - collects coin when pulled', () => {

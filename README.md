@@ -11,7 +11,7 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
 ## Game Features
 
 - **Tactical Programming:** Plan 7 moves ahead using a visual queue of commands (Move, Turn, Stay).
-- **Arena Hazards:** Navigate dynamic threats like Conveyor Belts, Rotators, Pushers, and Instant-Kill Pits.
+- **Arena Hazards:** Navigate dynamic threats like Conveyor Belts, Instant Rotators, Magnets, and Oil Slicks.
 - **Game Modes:**
   - **Arcade:** Test your skills against advanced AI bots in a persistent solo campaign.
   - **Multiplayer:** Challenge friends or random opponents in real-time turn-based duels.
