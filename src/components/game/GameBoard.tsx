@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, LogOut, Cpu, Zap, LocateFixed } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, LogOut, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
@@ -56,6 +56,22 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const [focusedTile, setFocusedTile] = React.useState<Position>(
     battle.playerRobot.position
   );
+  // Desktop board toolbar: orientation + drag offset. It starts in
+  // a reserved strip above the grid (lg:pt-12 on the container) so
+  // it never covers tiles until the player drags it somewhere.
+  const [toolbarVertical, setToolbarVertical] = React.useState(false);
+  const [toolbarOffset, setToolbarOffset] = React.useState({ x: 0, y: 0 });
+  const toolbarDragRef = React.useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  const onToolbarDragStart = (e: React.PointerEvent) => {
+    toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onToolbarDragMove = (e: React.PointerEvent) => {
+    const drag = toolbarDragRef.current;
+    if (!drag) return;
+    setToolbarOffset({ x: drag.baseX + e.clientX - drag.startX, y: drag.baseY + e.clientY - drag.startY });
+  };
+  const onToolbarDragEnd = () => { toolbarDragRef.current = null; };
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
     const moves: Record<string, Position> = {
       ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
@@ -112,7 +128,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   }, [battle, currentCoinsToWin]);
 
   return (
-    <div className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -186,8 +202,20 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 ))}
               </div>
             </TransformComponent>
-            <div data-testid="board-toolbar" className="absolute left-1/2 top-1 z-[45] -translate-x-1/2">
-              <div className="flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm">
+            <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] -translate-x-1/2" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+              <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
+                <button
+                  type="button"
+                  aria-label="Drag toolbar"
+                  title="Drag toolbar"
+                  onPointerDown={onToolbarDragStart}
+                  onPointerMove={onToolbarDragMove}
+                  onPointerUp={onToolbarDragEnd}
+                  onPointerCancel={onToolbarDragEnd}
+                  className="hidden lg:block cursor-grab touch-none p-2 hover:bg-slate-700 rounded text-slate-400 active:cursor-grabbing"
+                >
+                  <GripVertical size={16} aria-hidden="true" />
+                </button>
                 <button
                   onClick={() => utils.zoomIn()}
                   aria-label="Zoom in"
@@ -244,11 +272,21 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 >
                   <Info size={16} />
                 </button>
-                <div className="bg-slate-700/50 w-px self-stretch mx-0.5" />
+                <div className={`bg-slate-700/50 self-stretch mx-0.5 ${toolbarVertical ? "lg:h-px lg:w-auto" : "w-px"}`} />
+                <button
+                  type="button"
+                  onClick={() => setToolbarVertical((v) => !v)}
+                  aria-label={toolbarVertical ? "Make toolbar horizontal" : "Make toolbar vertical"}
+                  aria-pressed={toolbarVertical}
+                  title={toolbarVertical ? "Make toolbar horizontal" : "Make toolbar vertical"}
+                  className="hidden lg:block p-2 hover:bg-slate-700 rounded text-cyan-400"
+                >
+                  {toolbarVertical ? <Rows3 size={16} aria-hidden="true" /> : <Columns3 size={16} aria-hidden="true" />}
+                </button>
                 <button
                   onClick={onQuit}
                   aria-label="Quit"
-                  className="p-2 hover:bg-red-900/50 rounded text-red-400"
+                  className="p-2 hover:bg-red-900/50 rounded text-red-400 lg:hidden"
                 >
                   <LogOut size={16} />
                 </button>

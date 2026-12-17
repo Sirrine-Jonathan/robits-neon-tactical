@@ -585,7 +585,7 @@ const BattleArena: React.FC<{
             <button
               type="button"
               onClick={onQuit}
-              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700`}
+              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700 lg:hidden`}
             >
               Exit
             </button>
@@ -608,7 +608,7 @@ const BattleArena: React.FC<{
               <button
                 type="button"
                 onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400 lg:hidden"
               >
                 Game Info
               </button>
@@ -659,10 +659,59 @@ const BattleArena: React.FC<{
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <BoardSummary battle={battle} />
+          <section aria-label="Game info" className="bg-slate-900 border border-slate-800 rounded-lg p-3 shadow-lg flex-shrink-0">
+            <h2 className="text-xs font-black text-cyan-400 uppercase tracking-widest mb-2">Game Info</h2>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
+              <dt className="font-bold text-slate-400">Game</dt>
+              <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+              <dt className="font-bold text-slate-400">Status</dt>
+              <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
+              <dt className="font-bold text-slate-400">Turn</dt>
+              <dd>{battle.turnCount}</dd>
+              <dt className="font-bold text-slate-400">Phase</dt>
+              <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
+              <dt className="font-bold text-slate-400">Grid</dt>
+              <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
+              <dt className="font-bold text-slate-400">Coins to win</dt>
+              <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+              <dt className="font-bold text-slate-400">Special moves</dt>
+              <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+              <dt className="font-bold text-slate-400">Turn order</dt>
+              <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+              <dt className="font-bold text-slate-400">Hazards</dt>
+              <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
+            </dl>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+            </ul>
+            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
+            <ul className="flex flex-col space-y-1">
+              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
+                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
+                return (
+                  <li key={robot.id}>
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+                      </span>
+                    </PlayerCard>
+                  </li>
+                );
+              })}
+            </ul>
+            {/* Board summary text stays inside Game Info for blind
+                playability, collapsed by default. */}
+            <div className="mt-3"><BoardSummary battle={battle} /></div>
+          </section>
           <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
@@ -749,7 +798,7 @@ const BattleArena: React.FC<{
                 const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
                 return (
                   <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" nameClassName="text-slate-100">
+                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
                       <span className="flex items-center justify-between gap-2">
                         <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
                         {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
