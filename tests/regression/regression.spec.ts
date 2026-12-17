@@ -369,6 +369,53 @@ test.describe("friends + rematch", () => {
     expect(state.calls).not.toContain("start-game");
   });
 
+  test("completed game shows standings and rematch only, no programming UI", async ({ page }) => {
+    const state = makeState({ gameStatus: "completed", playerCoins: 10, enemyCoins: 8, turnCount: 11 });
+    await mockApi(page, state);
+    await page.goto("/game/AbC123xYz9Qq");
+    await expect(page.getByRole("heading", { name: "MATCH COMPLETED" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("MockRobot wins")).toBeVisible();
+    await expect(page.getByLabel("Final standings")).toContainText("10 coins");
+    await expect(page.getByLabel("Final standings")).toContainText("8 coins");
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "MOVE", exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Programming phase/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
+  });
+
+  test("rematch click from completed share link opens waiting lobby opted in", async ({ page }) => {
+    const state = makeState({ gameStatus: "completed", playerCoins: 10, enemyCoins: 8, turnCount: 11 });
+    await mockApi(page, state);
+    await page.goto("/game/AbC123xYz9Qq");
+    await page.getByRole("button", { name: "Rematch", exact: true }).click();
+    await expect(page).toHaveURL(/\/game\/RematchPubId1/, { timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("OPTED IN", { exact: true })).toBeVisible();
+    await expect(page.getByText("NOT IN YET", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
+    expect(state.calls).toContain("create-rematch");
+  });
+
+  test("rematch invite notification opts in and lands in waiting lobby", async ({ page }) => {
+    const state = makeState({
+      gameStatus: "waiting",
+      rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user", "guest-user"] },
+      notifications: [{
+        id: 7, type: "rematch_invite", title: "Rematch?",
+        message: "HostBot wants a rematch. Opt in to play.",
+        payload: JSON.stringify({ gameId: 42, rematchOf: 41 }),
+        createdAt: new Date().toISOString(),
+      }],
+    });
+    await mockApi(page, state);
+    await page.goto("/lobby");
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await expect(page).toHaveURL(/\/game\/42/, { timeout: 15000 });
+    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    expect(state.calls).toContain("rematch-opt-in");
+  });
+
   test("host can start a waiting game from the match room", async ({ page }) => {
     const state = makeState({ gameStatus: "waiting", playerIsHost: true });
     await mockApi(page, state);

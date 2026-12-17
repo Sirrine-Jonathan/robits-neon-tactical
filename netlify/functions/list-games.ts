@@ -199,8 +199,20 @@ export const handler: Handler = async (event) => {
           };
         })
         .sort((a, b) => b.coins - a.coins);
+      let rematchOf: number | null = null;
+      let rematchOptInCount = 0;
+      try {
+        const parsed = JSON.parse(game.settings || "{}");
+        if (parsed.rematchOf) {
+          rematchOf = parsed.rematchOf;
+          rematchOptInCount = (parsed.rematchOptIns || []).length;
+        }
+      } catch(e) {}
       return {
         ...game,
+        isRematch: rematchOf != null,
+        rematchOf,
+        rematchOptInCount,
         players,
         lockedCount: players.filter(p => p.hasLockedMoves).length,
         turnDeadlineAt: game.status === 'active' && game.lastTurnAt
