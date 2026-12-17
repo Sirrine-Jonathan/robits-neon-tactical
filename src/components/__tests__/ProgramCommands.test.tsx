@@ -21,6 +21,10 @@ describe("ProgramCommands", () => {
       isPending: false,
     };
     render(<ProgramCommands {...props} />);
+    // Programming panel is open by default.
+    expect(
+      screen.getByRole("button", { name: "Collapse programming panel" })
+    ).toHaveProperty("ariaExpanded", "true");
     expect(screen.queryByText(/preview/i)).toBeNull();
     expect(screen.queryByText(/projected/i)).toBeNull();
   });

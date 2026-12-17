@@ -244,11 +244,8 @@ test.describe("lock program and grid stability", () => {
       await page.keyboard.press("Escape");
     }
 
-    // Programming panel starts collapsed to a summary bar on mobile;
-    // expanding overlays the board without resizing the grid.
-    const expand = page.getByRole("button", { name: "Expand programming panel" });
-    await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expand.click();
+    // Programming panel is open by default on mobile; it overlays
+    // the board without resizing the grid.
     await expect(
       page.getByRole("button", { name: "Collapse programming panel" })
     ).toHaveAttribute("aria-expanded", "true");
