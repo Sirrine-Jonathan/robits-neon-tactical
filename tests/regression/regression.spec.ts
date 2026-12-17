@@ -204,6 +204,23 @@ test.describe("lock program and grid stability", () => {
     expect(programmingBox).not.toBeNull();
     // Full-bleed mobile board: grid uses nearly the whole 390px width.
     expect(programmingBox!.width).toBeGreaterThan(360);
+    // Zoom toolbar stays centered over the board on mobile (the
+    // desktop draggable toolbar must not pull it off center).
+    const toolbarBox = await page.getByTestId("board-toolbar").boundingBox();
+    expect(toolbarBox).not.toBeNull();
+    expect(Math.abs(toolbarBox!.x + toolbarBox!.width / 2 - 195)).toBeLessThan(2);
+    expect(toolbarBox!.x).toBeGreaterThanOrEqual(0);
+    // Mobile programming sheet keeps its own header with an X to
+    // close, as before the desktop rework.
+    await expect(page.getByRole("button", { name: "Close programming panel" })).toBeVisible();
+    // Player names/coins collapse upward on mobile, giving the
+    // board the space; the bar stays to expand them again.
+    const playersToggle = page.getByRole("button", { name: "Players: collapse player list" });
+    await expect(playersToggle).toHaveAttribute("aria-expanded", "true");
+    await playersToggle.tap();
+    await expect(page.getByTestId("score-display")).toBeHidden();
+    await page.getByRole("button", { name: "Players: expand player list" }).tap();
+    await expect(page.getByTestId("score-display")).toBeVisible();
     // Slim single-row mobile header.
     const headerBox = await page.getByTestId("arena-header").boundingBox();
     expect(headerBox).not.toBeNull();

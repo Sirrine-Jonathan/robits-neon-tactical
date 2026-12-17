@@ -148,13 +148,12 @@ describe("ProgramCommands", () => {
     expect(move.className).not.toContain("opacity");
     expect(screen.getByRole("button", { name: /Stay \(locked\)/ })).toBeTruthy();
     expect(container.innerHTML).not.toContain("opacity-80");
-    // One header only: the mobile-style summary bar, no inner
-    // Clear/X header row inside the sheet.
-    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
-    expect(screen.getAllByText(/Program locked/).length).toBe(1);
+    // Mobile sheet keeps its pre-desktop header with an X to close.
+    expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
+    expect(screen.getAllByText(/Program locked/).length).toBeGreaterThanOrEqual(1);
   });
 
-  it("puts Clear Buffer in the summary bar while programming", () => {
+  it("offers Clear Buffer while programming (summary bar on desktop, sheet header on mobile)", () => {
     const props = {
       commandQueue: [{ id: "m1", type: CommandType.STAY }],
       setCommandQueue: vi.fn(),
@@ -171,8 +170,8 @@ describe("ProgramCommands", () => {
       isPending: false,
     };
     render(<ProgramCommands {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Clear Buffer" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear Buffer" })[0]);
     expect(props.setCommandQueue).toHaveBeenCalledWith([]);
-    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
   });
 });
