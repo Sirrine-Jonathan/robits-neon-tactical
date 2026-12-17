@@ -64,19 +64,84 @@ body {
 }
 
 /* Every hazard (and coins/spawners) animates; walls do not.
-   The reduced-motion block below stills all of these. */
-@keyframes hazard-coin { 0%, 100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.14) rotate(6deg); } }
-.hazard-anim-coin { animation: hazard-coin 1.6s ease-in-out infinite; }
-@keyframes hazard-spawner { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.1); opacity: 1; } }
+   The reduced-motion block below stills all of these, as does the
+   Profile > Settings "Hazard animations" toggle (data attribute on <html>). */
+/* Coins: two coins oscillate up/down past one another; the foreground
+   (z-index) swaps at the extremes, when they are separated. */
+@keyframes hazard-coin-a {
+    0% { transform: translateY(-24%); z-index: 2; }
+    49% { z-index: 2; }
+    50% { transform: translateY(24%); z-index: 1; }
+    99% { z-index: 1; }
+    100% { transform: translateY(-24%); z-index: 2; }
+}
+@keyframes hazard-coin-b {
+    0% { transform: translateY(24%); z-index: 1; }
+    49% { z-index: 1; }
+    50% { transform: translateY(-24%); z-index: 2; }
+    99% { z-index: 2; }
+    100% { transform: translateY(24%); z-index: 1; }
+}
+.hazard-anim-coin-a { animation: hazard-coin-a 1.8s ease-in-out infinite; }
+.hazard-anim-coin-b { animation: hazard-coin-b 1.8s ease-in-out infinite; }
+/* Spawner: pulse travels inward, not outward. */
+@keyframes hazard-spawner { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(0.94); opacity: 1; } }
 .hazard-anim-spawner { animation: hazard-spawner 1.8s ease-in-out infinite; }
-@keyframes hazard-warp { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.12); } 100% { transform: rotate(360deg) scale(1); } }
-.hazard-anim-warp { animation: hazard-warp 5s linear infinite; }
-@keyframes hazard-slick { 0%, 100% { transform: translate(-4%, 3%) scale(1); } 50% { transform: translate(4%, -3%) scale(1.08); } }
-.hazard-anim-slick { animation: hazard-slick 2.2s ease-in-out infinite; }
-@keyframes hazard-shock { 0%, 100% { transform: scale(1); opacity: 0.8; } 12% { transform: scale(1.18) rotate(-5deg); opacity: 1; } 24% { transform: scale(0.94) rotate(5deg); } 36% { transform: scale(1.1); opacity: 1; } }
+@keyframes hazard-spawner-ring {
+    0% { transform: scale(1.3); opacity: 0; }
+    35% { opacity: 0.8; }
+    100% { transform: scale(0.62); opacity: 0; }
+}
+.hazard-anim-spawner-ring { animation: hazard-spawner-ring 1.8s ease-in infinite; }
+/* Warp: no rotation; each node pulses in succession, a wave over the line. */
+@keyframes hazard-warp-node { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.65); } 36% { transform: scale(1); } }
+.hazard-anim-warp .warp-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hazard-warp-node 2s ease-in-out infinite;
+}
+/* Oil slick: the icon itself never changes size. A drip falls from the top,
+   pauses midway (over the stationary icon), then continues downward while a
+   follow-up drip starts from the top. */
+@keyframes hazard-slick-drip {
+    0% { transform: translateY(-42%); opacity: 0; }
+    14% { opacity: 1; }
+    38% { transform: translateY(0); opacity: 1; }
+    58% { transform: translateY(0); opacity: 1; }
+    86% { transform: translateY(46%); opacity: 1; }
+    100% { transform: translateY(58%); opacity: 0; }
+}
+.hazard-anim-slick .slick-drip { animation: hazard-slick-drip 2.4s ease-in-out infinite; }
+.hazard-anim-slick .slick-drip-follow { animation-delay: 1.2s; }
+/* System shock: the bolt stretches slightly, then returns to shape. */
+@keyframes hazard-shock {
+    0%, 100% { transform: scale(1, 1); opacity: 0.85; }
+    30% { transform: scale(0.92, 1.2); opacity: 1; }
+    55% { transform: scale(1.04, 0.94); }
+    75% { transform: scale(1, 1.06); opacity: 1; }
+}
 .hazard-anim-shock { animation: hazard-shock 1.4s ease-in-out infinite; }
-@keyframes hazard-magnet { 0%, 100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
+/* Magnet: keeps its tilt/grow, and its lines blur while larger and tilted. */
+@keyframes hazard-magnet {
+    0%, 100% { transform: rotate(-7deg) scale(1); filter: blur(0); }
+    35%, 65% { filter: blur(0.35px); }
+    50% { transform: rotate(7deg) scale(1.1); filter: blur(0.7px); }
+}
 .hazard-anim-magnet { animation: hazard-magnet 1.8s ease-in-out infinite; }
+
+/* Settings toggle off: still every hazard/coin/spawner animation. */
+html[data-hazard-animations="off"] .hazard-anim-coin-a,
+html[data-hazard-animations="off"] .hazard-anim-coin-b,
+html[data-hazard-animations="off"] .hazard-anim-spawner,
+html[data-hazard-animations="off"] .hazard-anim-spawner-ring,
+html[data-hazard-animations="off"] .hazard-anim-warp .warp-node,
+html[data-hazard-animations="off"] .hazard-anim-slick .slick-drip,
+html[data-hazard-animations="off"] .hazard-anim-shock,
+html[data-hazard-animations="off"] .hazard-anim-magnet,
+html[data-hazard-animations="off"] .hazard-anim-rotator,
+html[data-hazard-animations="off"] .animate-conveyor-scroll {
+    animation: none !important;
+}
 
 
 /* Custom Scrollbar */

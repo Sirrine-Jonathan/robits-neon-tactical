@@ -1,35 +1,31 @@
 import React from "react";
-import {
-  BrickWall,
-  Circle,
-  Droplets,
-  Magnet,
-  RefreshCcw,
-  RefreshCw,
-  Triangle,
-  Waypoints,
-  Zap,
-} from "lucide-react";
+import { BrickWall, Circle, Triangle } from "lucide-react";
+import HazardIcon from "./HazardIcon";
 import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
 import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
 import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
 
+// Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
-  COIN_SPAWNER: <Circle size={14} className="hazard-anim-spawner" />,
+  COIN_SPAWNER: (
+    <span className="relative block h-[18px] w-[18px]">
+      <HazardIcon type="COIN_SPAWNER" size={18} />
+    </span>
+  ),
   CONVEYOR: (
     <div className="flex flex-col items-center">
       <Triangle size={14} className="fill-current" />
       <Triangle size={14} className="fill-current -mt-1" />
     </div>
   ),
-  SLICK: <Droplets size={14} className="fill-black stroke-white hazard-anim-slick" />,
-  WARP: <Waypoints size={14} className="hazard-anim-warp" />,
-  SHOCK: <Zap size={14} className="hazard-anim-shock" />,
-  INSTANT_ROTATOR_CW: <RefreshCw size={14} className="motion-safe:animate-[spin_6s_linear_infinite]" />,
-  INSTANT_ROTATOR_CCW: <RefreshCcw size={14} className="motion-safe:animate-[spin_6s_linear_infinite_reverse]" />,
-  MAGNET: <Magnet size={14} className="hazard-anim-magnet" />,
+  SLICK: <HazardIcon type="SLICK" size={16} />,
+  WARP: <HazardIcon type="WARP" size={16} />,
+  SHOCK: <HazardIcon type="SHOCK" size={16} />,
+  INSTANT_ROTATOR_CW: <HazardIcon type="INSTANT_ROTATOR_CW" size={16} />,
+  INSTANT_ROTATOR_CCW: <HazardIcon type="INSTANT_ROTATOR_CCW" size={16} />,
+  MAGNET: <HazardIcon type="MAGNET" size={16} />,
 };
 
 const colors: Partial<Record<HazardType, string>> = {

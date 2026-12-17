@@ -25,6 +25,8 @@ interface ScoreDisplayProps {
   completedPlayerIds?: string[];
   executedMoveCounts?: Record<string, number>;
   linkProfiles?: boolean;
+  /** "stacked" puts one full-width card per row (desktop sidebar). */
+  variant?: "rows" | "stacked";
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
@@ -36,6 +38,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   completedPlayerIds = [],
   executedMoveCounts = {},
   linkProfiles = false,
+  variant = "rows",
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
@@ -174,7 +177,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   // Balanced rows, at most 4 per row, every row full width with equal
   // shares: 5 players render 2 over 3 (50% then 33% each), never 4 + 1.
-  const rowCount = Math.max(1, Math.ceil(robots.length / 4));
+  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 4));
   const baseRowSize = Math.floor(robots.length / rowCount);
   const largerRows = robots.length % rowCount;
   const rows: (typeof robots)[] = [];
@@ -232,7 +235,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   );
 
   return (
-    <div className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
+    <div data-testid={variant === "stacked" ? "score-display-stacked" : "score-display"} className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}

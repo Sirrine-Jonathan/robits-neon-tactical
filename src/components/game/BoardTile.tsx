@@ -5,6 +5,7 @@ import { BrickWall, ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import ProfileLink from "../ProfileLink";
 import UserAvatar from "../UserAvatar";
 import HazardIcon from "../HazardIcon";
+import CoinIcon from "../CoinIcon";
 import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
 
@@ -82,10 +83,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         />
       )}
       {isCoin && (
-        <Coins
-          size="50%"
-          className="text-yellow-400 hazard-anim-coin drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
-        />
+        <div
+          data-testid="tile-coin"
+          className={`absolute left-1/2 top-1/2 z-[5] -translate-x-1/2 -translate-y-1/2 ${
+            hazardsOnTile.some((h) => h.type === "COIN_SPAWNER")
+              ? "h-[42%] w-[42%]"
+              : "h-[56%] w-[56%]"
+          }`}
+        >
+          <CoinIcon />
+        </div>
       )}
       {hazardsOnTile.length > 0 && (
         <div className="opacity-70 flex items-center justify-center w-full h-full relative">

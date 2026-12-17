@@ -72,6 +72,38 @@ const GameBoard: React.FC<GameBoardProps> = ({
     setToolbarOffset({ x: drag.baseX + e.clientX - drag.startX, y: drag.baseY + e.clientY - drag.startY });
   };
   const onToolbarDragEnd = () => { toolbarDragRef.current = null; };
+  // A pan/drag (or pinch) across the board must not open the tile
+  // callout on release: track pointer travel and swallow the click
+  // that follows a drag past the threshold. Taps and keyboard
+  // Enter/Space selection are unaffected.
+  const boardPointerRef = React.useRef<{ id: number; x: number; y: number; dragged: boolean } | null>(null);
+  const suppressTileClickRef = React.useRef(0);
+  const onBoardPointerDown = (e: React.PointerEvent) => {
+    if (boardPointerRef.current) {
+      // Second finger: pinch zoom, never a tile tap.
+      boardPointerRef.current.dragged = true;
+      return;
+    }
+    boardPointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
+  };
+  const onBoardPointerMove = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) start.dragged = true;
+  };
+  const onBoardPointerEnd = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (start.dragged) suppressTileClickRef.current = Date.now();
+    boardPointerRef.current = null;
+  };
+  const onBoardClickCapture = (e: React.MouseEvent) => {
+    if (Date.now() - suppressTileClickRef.current < 500) {
+      suppressTileClickRef.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
     const moves: Record<string, Position> = {
       ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
@@ -152,6 +184,11 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
+                onPointerDownCapture={onBoardPointerDown}
+                onPointerMoveCapture={onBoardPointerMove}
+                onPointerUpCapture={onBoardPointerEnd}
+                onPointerCancelCapture={onBoardPointerEnd}
+                onClickCapture={onBoardClickCapture}
                 className="relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,

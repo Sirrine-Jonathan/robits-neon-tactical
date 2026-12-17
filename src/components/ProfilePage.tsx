@@ -29,6 +29,7 @@ import PushNotificationSettings from "./PushNotificationSettings";
 import ApiTokenSettings from "./ApiTokenSettings";
 import Modal from "./common/Modal";
 import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
+import { hazardAnimationsEnabled, setHazardAnimationsEnabled } from "../hazardAnimations";
 
 interface PlayerRanking {
   username: string;
@@ -80,6 +81,9 @@ const ProfilePage: React.FC = () => {
   const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme());
   const [alwaysSkip, setAlwaysSkip] = useState<boolean>(
     () => typeof localStorage !== "undefined" && localStorage.getItem("always_skip_playback") === "true"
+  );
+  const [hazardAnimations, setHazardAnimations] = useState<boolean>(
+    () => hazardAnimationsEnabled()
   );
   const [profileImages, setProfileImages] = useState<ProfileImages>({
     avatarUrl: null, patternPreset: null, robotShape: null, patternScale: null, patternBg: null, patternFg: null,
@@ -541,6 +545,30 @@ const ProfilePage: React.FC = () => {
                         setAlwaysSkip(e.target.checked);
                         localStorage.setItem("always_skip_playback", String(e.target.checked));
                         window.dispatchEvent(new Event("storage"));
+                      }}
+                    />
+                    <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>
+                  </label>
+                </div>
+              </section>
+              <section aria-labelledby="motion-settings-heading" className="space-y-3">
+                <h2 id="motion-settings-heading" className="text-sm font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                  <Shield size={14} className="text-cyan-500" aria-hidden="true" /> Motion
+                </h2>
+                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/50 border border-slate-800 rounded-lg">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-200">Hazard Animations</p>
+                    <p className="text-xs text-slate-400">Animate hazards, coins, and coin spawners on the board. Turn off for a still board; saved on this device. Your system reduced-motion setting is always respected.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label="Hazard animations"
+                      className="sr-only peer"
+                      checked={hazardAnimations}
+                      onChange={(e) => {
+                        setHazardAnimations(e.target.checked);
+                        setHazardAnimationsEnabled(e.target.checked);
                       }}
                     />
                     <span className="w-11 h-6 bg-slate-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></span>

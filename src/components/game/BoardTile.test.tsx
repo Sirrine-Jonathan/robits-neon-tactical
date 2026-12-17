@@ -47,8 +47,26 @@ describe("BoardTile", () => {
   });
 
   it("renders a coin", () => {
-    const { container } = render(<BoardTile {...defaultProps} isCoin={true} />);
-    expect(container.querySelector(".text-yellow-400.hazard-anim-coin")).toBeTruthy();
+    const { container, getByTestId } = render(<BoardTile {...defaultProps} isCoin={true} />);
+    expect(container.querySelector(".hazard-anim-coin")).toBeTruthy();
+    expect(container.querySelector(".hazard-anim-coin-a")).toBeTruthy();
+    expect(container.querySelector(".hazard-anim-coin-b")).toBeTruthy();
+    expect(getByTestId("tile-coin").className).toContain("-translate-x-1/2");
+    expect(getByTestId("tile-coin").className).toContain("-translate-y-1/2");
+  });
+
+  it("centers coins inside a spawner circle, smaller than the ring", () => {
+    const { getByTestId } = render(
+      <BoardTile
+        {...defaultProps}
+        isCoin={true}
+        hazardsOnTile={[{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 5, nextSpawnTurn: 3 } as any]}
+      />
+    );
+    const coin = getByTestId("tile-coin");
+    expect(coin.className).toContain("left-1/2");
+    expect(coin.className).toContain("top-1/2");
+    expect(coin.className).toContain("h-[42%]");
   });
 
   it("renders hazards with the shared hazard icon", () => {
