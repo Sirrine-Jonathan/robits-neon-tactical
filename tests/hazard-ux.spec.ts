@@ -87,10 +87,7 @@ test.describe("Hazard and coin UX", () => {
       await expect(page.getByText("Tactical Planning: Turn 2")).toBeVisible({
         timeout: 60000,
       });
-      const phase =
-        sequencing === "INTERLEAVED"
-          ? "After robot command"
-          : "After robot sequence";
+      const phase = "After robot command";
       const pullEvent = page.getByText(
         new RegExp(`${phase}: GUEST_OP: Magnet Pull`)
       );
@@ -109,9 +106,9 @@ test.describe("Hazard and coin UX", () => {
     await page.getByRole("button", { name: "Intel" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Hazard Intel")).toBeVisible();
-    await expect(dialog.getByText(/After each robot command:/)).toBeVisible();
+    await expect(dialog.getByText(/After each command:/)).toBeVisible();
     await expect(
-      dialog.getByText(/change a robot's position between its commands/i)
+      dialog.getByText(/at most once per turn/i)
     ).toBeVisible();
   });
 });

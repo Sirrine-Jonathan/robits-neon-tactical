@@ -100,26 +100,29 @@ export interface RobotState extends RobotIdentity {
 
 export type HazardType =
   | "CONVEYOR"
-  | "ROTATOR"
-  | "ROTATOR_CW"
-  | "ROTATOR_CCW"
   | "INSTANT_ROTATOR_CW"
   | "INSTANT_ROTATOR_CCW"
   | "WARP"
-  | "PUSHER"
   | "SLICK"
-  | "SCRAMBLER"
   | "MAGNET"
   | "COIN_SPAWNER"
   | "SHOCK";
 
+/** Hazard types removed from the game; stored boards may still carry them. */
+export const REMOVED_HAZARD_TYPES = new Set<string>([
+  "ROTATOR",
+  "ROTATOR_CW",
+  "ROTATOR_CCW",
+  "PUSHER",
+  "SCRAMBLER",
+]);
+
 export interface Hazard {
   type: HazardType;
   pos: Position;
-  dir?: Direction; // For CONVEYOR, PUSHER
+  dir?: Direction; // For CONVEYOR
   targetPos?: Position; // For WARP
   interval?: number; // For COIN_SPAWNER
-  clockwise?: boolean; // For ROTATOR
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic

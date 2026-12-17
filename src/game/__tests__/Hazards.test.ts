@@ -48,30 +48,38 @@ describe("TurnOrchestrator - Hazards", () => {
     ).toBe("ON_MOVE");
   });
 
-  it("resolves a rotator hazard", () => {
-    const battleWithRotator = {
+  it("ignores and drops legacy turn-end hazards from saved boards", () => {
+    const battleWithLegacy = {
       ...mockBattle,
       hazards: [
-        { type: "ROTATOR_CW", pos: { x: 1, y: 1 } }
+        { type: "ROTATOR_CW", pos: { x: 1, y: 1 } },
+        { type: "PUSHER", pos: { x: 1, y: 1 }, dir: Direction.EAST },
+        { type: "SCRAMBLER", pos: { x: 1, y: 1 } },
       ],
     };
-
-    const moves = {
-      p1: [{ id: "c1", type: CommandType.STAY }],
-    };
-
     const { finalState, snapshots } = executeTurn(
-      battleWithRotator as any,
-      moves,
+      battleWithLegacy as any,
+      { p1: [{ id: "c1", type: CommandType.STAY }] },
       true
     );
+    expect(finalState.playerRobot.position).toEqual({ x: 1, y: 1 });
+    expect(finalState.playerRobot.facing).toBe(Direction.NORTH);
+    expect(finalState.hazards).toEqual([]);
+    expect(snapshots.some((snapshot) => snapshot.phase === "GLOBAL_TURN_END")).toBe(false);
+  });
 
-    // Initial NORTH (0) -> ROTATOR_CW at end of turn -> EAST (1)
+  it("still resolves instant rotators on move", () => {
+    const battleWithRotator = {
+      ...mockBattle,
+      hazards: [{ type: "INSTANT_ROTATOR_CW", pos: { x: 1, y: 0 } }],
+    };
+    const { finalState } = executeTurn(
+      battleWithRotator as any,
+      { p1: [{ id: "c1", type: CommandType.MOVE_FORWARD }] },
+      true
+    );
+    expect(finalState.playerRobot.position).toEqual({ x: 1, y: 0 });
     expect(finalState.playerRobot.facing).toBe(Direction.EAST);
-    expect(
-      snapshots.find((snapshot) => snapshot.reason === "Environment: ROTATOR")
-        ?.phase
-    ).toBe("GLOBAL_TURN_END");
   });
 
   it("records the execution-opening spawner tick and its coin location", () => {
@@ -101,47 +109,50 @@ describe("TurnOrchestrator - Hazards", () => {
     expect(finalState.coins).toContainEqual({ x: 4, y: 4 });
   });
 
-  it("sweeps magnets once at the end of the turn, not after each command", () => {
+  it("pulls immediately after a command, at most once per turn", () => {
     const battleWithMagnet = {
       ...mockBattle,
-      turnSequencing: "INTERLEAVED",
       hazards: [{ type: "MAGNET", pos: { x: 2, y: 1 } }],
     };
-    // Robot starts adjacent to the magnet at (1,1) facing north and
-    // moves away; a per-command sweep would stick it onto (2,1)
-    // before it could leave. End-of-turn only: it escapes to (1,0),
-    // which is still diagonally adjacent, so the final sweep pulls
-    // it in exactly once, at GLOBAL_TURN_END.
+    // Starts adjacent facing north: the first MOVE leaves to (1,0),
+    // still diagonally adjacent, so the magnet pulls immediately
+    // after that command. The robot then walks north twice; the
+    // first step is still adjacent to the magnet but the once-per-
+    // turn pull is spent, so it escapes instead of sticking.
     const { finalState, snapshots } = executeTurn(
       battleWithMagnet as any,
-      { p1: [{ id: "move", type: CommandType.MOVE_FORWARD }] },
+      {
+        p1: Array.from({ length: 3 }, (_, i) => ({
+          id: `m${i}`,
+          type: CommandType.MOVE_FORWARD,
+        })),
+      },
       true
     );
-
     const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
     expect(pulls).toHaveLength(1);
-    expect(pulls[0]?.phase).toBe("GLOBAL_TURN_END");
-    // Playback animation data: slide from the robot's tile into
-    // the magnet tile instead of teleporting.
+    expect(pulls[0]?.phase).toBe("AFTER_ROBOT_COMMAND");
+    expect(pulls[0]?.commandIndex).toBe(0);
     expect(pulls[0]?.effect).toMatchObject({
       kind: "MAGNET",
       robotId: "p1",
       from: { x: 1, y: 0 },
       to: { x: 2, y: 1 },
     });
-    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });
+    // Pull to (2,1), then north to (2,0), then blocked at the edge
+    // facing north from (2,0) stays put. No second pull.
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 0 });
   });
 
-  it("lets a robot pass adjacent to a magnet and leave during the turn", () => {
+  it("pulls a robot that becomes adjacent mid-turn, then lets it leave", () => {
     const battleWithMagnet = {
       ...mockBattle,
-      turnSequencing: "INTERLEAVED",
       playerRobot: { ...mockBattle.playerRobot, position: { x: 1, y: 5 }, facing: Direction.NORTH },
       hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
     };
-    // (1,5) north x5 passes diagonally/adjacent to the magnet at
-    // (2,2) mid-turn and ends at (1,0), out of its reach. A
-    // per-command sweep would have stuck it onto (2,2).
+    // (1,5) north: (1,4), (1,3) diagonally adjacent -> pulled to
+    // (2,2) immediately; remaining moves north escape to (2,0)
+    // and the spent pull does not drag it back.
     const { finalState, snapshots } = executeTurn(
       battleWithMagnet as any,
       {
@@ -152,7 +163,44 @@ describe("TurnOrchestrator - Hazards", () => {
       },
       true
     );
-    expect(snapshots.some((snapshot) => snapshot.reason === "Magnet Pull")).toBe(false);
-    expect(finalState.playerRobot.position).toEqual({ x: 1, y: 0 });
+    const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0]?.commandIndex).toBe(1);
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 0 });
+  });
+
+  it("does not spend the once-per-turn pull while the magnet tile is occupied", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      enemies: [
+        {
+          id: "p2",
+          name: "Beta",
+          team: Team.ENEMY,
+          position: { x: 2, y: 1 },
+          facing: Direction.NORTH,
+          coins: 0,
+          color: "red",
+        },
+      ],
+      hazards: [{ type: "MAGNET", pos: { x: 2, y: 1 } }],
+    };
+    // p1 stays adjacent while p2 occupies the magnet, p2 moves
+    // north off it, then p1's next command lets the magnet pull.
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      {
+        p1: [
+          { id: "s1", type: CommandType.STAY },
+          { id: "s2", type: CommandType.STAY },
+        ],
+        p2: [{ id: "m1", type: CommandType.MOVE_FORWARD }],
+      },
+      true
+    );
+    const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0]?.activePlayerId).toBe("p1");
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });
   });
 });

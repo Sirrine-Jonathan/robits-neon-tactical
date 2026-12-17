@@ -3,13 +3,14 @@ import { HazardType, TurnSequencingMode } from "../types";
 export type HazardTiming =
   | "Execution opening"
   | "On move"
-  | "Global turn-end";
+  | "After each command"
+  | "Removed";
 
 export interface HazardInfo {
   title: string;
   timing: HazardTiming;
   description: string;
-  group: "static" | "onMove" | "global";
+  group: "static" | "onMove";
 }
 
 const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
@@ -31,7 +32,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Oil Slick",
     timing: "On move",
     description:
-      "After a robot moves onto this tile, it slides one tile using its movement direction (or facing if it arrived by another effect), if the path is clear.",
+      "After a robot moves onto this tile, it slides one tile in the direction of its momentum, if the path is clear. That is the direction it was travelling, including a conveyor push, not necessarily the way it is facing. With no momentum, it does not slide.",
     group: "onMove",
   },
   WARP: {
@@ -45,7 +46,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "System Shock",
     timing: "On move",
     description:
-      "After move-triggered effects resolve, a robot here skips its next command in this turn's sequence. Any remaining shock flag clears at global turn-end.",
+      "After move-triggered effects resolve, a robot here skips its next command in this turn's sequence. Any remaining shock flag clears at the end of the turn.",
     group: "onMove",
   },
   INSTANT_ROTATOR_CW: {
@@ -62,55 +63,24 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
   MAGNET: {
     title: "Magnet",
-    timing: "Global turn-end",
+    timing: "After each command",
     description:
-      "Once, at the end of the turn, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Passing next to a magnet mid-turn does nothing, so it never sticks a robot in place between commands.",
-    group: "global",
-  },
-  PUSHER: {
-    title: "Pusher",
-    timing: "Global turn-end",
-    description:
-      "After the end-of-turn magnet sweep, pushes a robot here one tile in the arrow direction if the destination is clear.",
-    group: "global",
-  },
-  ROTATOR: {
-    title: "Rotator",
-    timing: "Global turn-end",
-    description:
-      "After the end-of-turn magnet sweep, turns a robot here 90° in the indicated direction.",
-    group: "global",
-  },
-  ROTATOR_CW: {
-    title: "Rotator (Clockwise)",
-    timing: "Global turn-end",
-    description: "At global turn-end, turns a robot here 90° clockwise.",
-    group: "global",
-  },
-  ROTATOR_CCW: {
-    title: "Rotator (Counter-clockwise)",
-    timing: "Global turn-end",
-    description: "At global turn-end, turns a robot here 90° counter-clockwise.",
-    group: "global",
-  },
-  SCRAMBLER: {
-    title: "Scrambler",
-    timing: "Global turn-end",
-    description:
-      "After pushers and rotators, randomizes the facing direction of a robot here.",
-    group: "global",
+      "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Each robot can be pulled at most once per turn, so after a pull it can move away without being stuck again that turn.",
+    group: "onMove",
   },
 };
 
 export const getHazardInfo = (
-  type: HazardType,
+  type: HazardType | string,
   _turnSequencing?: TurnSequencingMode
 ): HazardInfo => {
   return (
-    hazardInfo[type] ?? {
-      title: type,
-      timing: "On move",
-      description: "Hazard effect occurs when triggered.",
+    hazardInfo[type as HazardType] ?? {
+      // Boards saved before a hazard type was removed can still
+      // carry it; it is inert and drops out after the next turn.
+      title: "Removed hazard",
+      timing: "Removed",
+      description: "This hazard is no longer in the game and has no effect.",
       group: "onMove",
     }
   );
@@ -132,11 +102,7 @@ export const HAZARD_INFO_GROUPS: Array<{
       "SHOCK",
       "INSTANT_ROTATOR_CW",
       "INSTANT_ROTATOR_CCW",
+      "MAGNET",
     ],
-  },
-  {
-    id: "global",
-    title: "Global Turn-end",
-    items: ["MAGNET", "PUSHER", "ROTATOR", "ROTATOR_CW", "ROTATOR_CCW", "SCRAMBLER"],
   },
 ];

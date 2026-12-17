@@ -83,16 +83,12 @@ export function Log({ battle, executionLog, history }: LogProps) {
                         (event.commandType === "SPAWN"
                           ? phaseNames.EXECUTION_OPENING
                           : event.commandType === "MAGNET"
-                            ? phaseNames.AFTER_ROBOT_SEQUENCE
-                            : event.reason?.startsWith("Environment:")
-                              ? phaseNames.GLOBAL_TURN_END
-                              : ["CONVEYOR", "SLICK", "WARP", "SHOCK"].includes(
+                            ? phaseNames.AFTER_ROBOT_COMMAND
+                            : ["CONVEYOR", "SLICK", "WARP", "SHOCK"].includes(
                                     event.commandType
                                   ) || event.reason?.startsWith("Instant Rotate")
                                 ? phaseNames.ON_MOVE
-                                : ["PUSHER", "SCRAMBLER"].includes(event.commandType)
-                              ? phaseNames.GLOBAL_TURN_END
-                              : "Simulation");
+                                : "Simulation");
                       const coinLocations =
                         event.commandType === "SPAWN" && event.coins?.length
                           ? ` Coins now at ${event.coins

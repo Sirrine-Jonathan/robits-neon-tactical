@@ -89,7 +89,7 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     ).toHaveAttribute("data-position", "[0,2]");
   });
 
-  test("should execute end-of-turn magnet pull correctly", async ({ page }) => {
+  test("should execute immediate magnet pull correctly", async ({ page }) => {
     await setupScenario(page, "magnet-pull");
 
     for (let i = 0; i < 7; i++)

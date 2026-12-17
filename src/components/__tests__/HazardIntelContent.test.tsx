@@ -9,16 +9,16 @@ describe("HazardIntelContent", () => {
 
     expect(screen.getByText(/Execution opening:/)).toBeTruthy();
     expect(screen.getByText("On Move")).toBeTruthy();
-    expect(screen.getByText("Global Turn-end")).toBeTruthy();
+    expect(screen.queryByText("Global Turn-end")).toBeNull();
     expect(screen.getByText(/Instant Rotator \(Clockwise\)/)).toBeTruthy();
-    expect(screen.getByText(/end of the turn/i)).toBeTruthy();
+    expect(screen.queryByText(/Pusher|Scrambler/)).toBeNull();
   });
 
-  it("describes magnets as end-of-turn only", () => {
+  it("describes magnets as immediate but once per turn", () => {
     render(<HazardIntelContent turnSequencing="INTERLEAVED" />);
 
-    expect(screen.getByText(/never sticks a robot in place/i)).toBeTruthy();
-    expect(screen.queryByText(/After each robot command/i)).toBeNull();
+    expect(screen.getByText(/After each command:/)).toBeTruthy();
+    expect(screen.getByText(/at most once per turn/i)).toBeTruthy();
   });
 
   it("shows the oil slick with a black fill and white outline", () => {

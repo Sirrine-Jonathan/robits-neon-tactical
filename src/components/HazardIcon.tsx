@@ -1,14 +1,12 @@
 import React from "react";
 import {
   Waypoints,
-  MoveRight,
   RefreshCw,
   RefreshCcw,
   Triangle,
   Zap,
   Droplets,
   Circle,
-  Shuffle,
   Magnet,
 } from "lucide-react";
 import { Hazard, Direction, Position } from "../types";
@@ -33,7 +31,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
   extra,
   turnCount,
   hasCoin,
-  isOccupied,
+  isOccupied: _isOccupied,
   pos,
   size = "60%",
 }) => {
@@ -103,11 +101,18 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           title={scheduleDescription}
           aria-label={scheduleDescription}
         >
+          <span
+            aria-hidden="true"
+            data-testid="spawner-pulse"
+            className={`absolute h-[72%] w-[72%] rounded-full border-2 motion-safe:animate-ping ${
+              waitingForClear ? "border-red-500/50" : "border-yellow-500/50"
+            }`}
+          />
           <Circle
             size="75%"
-            className={
+            className={`hazard-anim-spawner ${
               waitingForClear ? "text-red-500/50" : "text-yellow-600/50"
-            }
+            }`}
           />
           {!hasCoin && interval !== undefined && label !== undefined && (
             <span
@@ -121,49 +126,28 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           )}
         </div>
       );
-    case "ROTATOR":
-    case "ROTATOR_CW":
-      if (effectiveType === "ROTATOR" && details?.clockwise === false)
-        return <RefreshCcw size={size} className="text-fuchsia-500" />;
-      return <RefreshCw size={size} className="text-fuchsia-500" />;
-    case "ROTATOR_CCW":
-      return <RefreshCcw size={size} className="text-fuchsia-500" />;
     case "INSTANT_ROTATOR_CW":
       return (
         <RefreshCw
           size={size}
-          className={`text-cyan-400 ${
-            isOccupied ? "" : "animate-[spin_6s_linear_infinite]"
-          }`}
+          className="text-cyan-400 motion-safe:animate-[spin_6s_linear_infinite]"
         />
       );
     case "INSTANT_ROTATOR_CCW":
       return (
         <RefreshCcw
           size={size}
-          className={`text-cyan-400 ${
-            isOccupied ? "" : "animate-[spin_6s_linear_infinite_reverse]"
-          }`}
-        />
-      );
-    case "PUSHER":
-      return (
-        <MoveRight
-          size={size}
-          className="text-rose-500"
-          style={{ transform: `rotate(${effectiveDir! * 90 - 90}deg)` }}
+          className="text-cyan-400 motion-safe:animate-[spin_6s_linear_infinite_reverse]"
         />
       );
     case "WARP":
-      return <Waypoints size={size} className="text-indigo-500" />;
+      return <Waypoints size={size} className="text-indigo-500 hazard-anim-warp" />;
     case "SLICK":
-      return <Droplets size={size} className="fill-black stroke-white" />;
-    case "SCRAMBLER":
-      return <Shuffle size={size} className="text-orange-400" />;
+      return <Droplets size={size} className="fill-black stroke-white hazard-anim-slick" />;
     case "SHOCK":
-      return <Zap size={size} className="text-yellow-300" />;
+      return <Zap size={size} className="text-yellow-300 hazard-anim-shock" />;
     case "MAGNET":
-      return <Magnet size={size} className="text-purple-400" />;
+      return <Magnet size={size} className="text-purple-400 hazard-anim-magnet" />;
     default:
       return null;
   }

@@ -19,12 +19,9 @@ export const GAME_DEFAULTS = {
   turnDeadlineHours: 24,
   enabledHazards: [
     "CONVEYOR",
-    "ROTATOR",
     "INSTANT_ROTATOR",
-    "PUSHER",
     "SLICK",
     "SHOCK",
-    "SCRAMBLER",
     "MAGNET",
     "WARP",
     "COIN_SPAWNER",
