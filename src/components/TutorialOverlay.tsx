@@ -88,10 +88,13 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const [step, setStep] = React.useState(0);
   const [completed, setCompleted] = React.useState<ReadonlySet<number>>(new Set());
   const [rect, setRect] = React.useState<DOMRect | null>(null);
+  const [targetVisible, setTargetVisible] = React.useState(true);
   const [hint, setHint] = React.useState("");
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const current = STEPS[step];
-  const gated = Boolean(current.action) && !completed.has(step);
+  // Never trap the player: if the highlighted element is not on
+  // screen (collapsed panel, layout change), Next stays enabled.
+  const gated = Boolean(current.action) && !completed.has(step) && targetVisible;
 
   const finish = () => { markTutorialDone(); onClose(); };
 
@@ -102,11 +105,23 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
   }, [step]);
 
   // Spotlight tracking: follow the target through scroll/resize/layout.
+  // Only the spotlight ring moves; nothing here scrolls the page or
+  // shifts layout, and state only changes when the rect actually does.
   React.useEffect(() => {
-    if (!current.target) { setRect(null); return; }
+    if (!current.target) { setRect(null); setTargetVisible(true); return; }
     const update = () => {
       const el = visibleTarget(current.target!);
-      setRect(el ? el.getBoundingClientRect() : null);
+      setTargetVisible(Boolean(el));
+      const next = el ? el.getBoundingClientRect() : null;
+      setRect((prev) =>
+        prev && next &&
+        Math.abs(prev.left - next.left) < 1 &&
+        Math.abs(prev.top - next.top) < 1 &&
+        Math.abs(prev.width - next.width) < 1 &&
+        Math.abs(prev.height - next.height) < 1
+          ? prev
+          : next
+      );
     };
     update();
     const id = window.setInterval(update, 250);
@@ -124,7 +139,8 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
   React.useEffect(() => {
     const el = current.target ? visibleTarget(current.target) : null;
     if (el && current.action && el.tagName === "BUTTON") {
-      el.scrollIntoView?.({ block: "nearest" });
+      // No scrollIntoView: the tutorial must not move the page or
+      // any UI element the player is looking at.
       el.focus({ preventScroll: true });
     } else {
       headingRef.current?.focus({ preventScroll: true });
@@ -183,9 +199,14 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
       )}
       <div
         className={`fixed inset-x-0 z-[80] flex justify-center p-3 pointer-events-none ${
-          // Keep the card opposite the spotlight so it never covers
-          // the element the player has to act on.
-          rect && rect.top + rect.height / 2 > window.innerHeight / 2 ? "top-0" : "bottom-0"
+          // Fixed placement per step, decided by where the target
+          // lives (program controls are at the bottom, so their
+          // steps put the card on top). The card never flips sides
+          // mid-step as layout shifts under it.
+          current.target &&
+          ["cmd-move", "cmd-left", "special-shield", "lock-program"].includes(current.target)
+            ? "top-0"
+            : "bottom-0"
         }`}
       >
         <section
@@ -193,7 +214,10 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
           aria-modal="false"
           aria-labelledby="tutorial-title"
           aria-describedby="tutorial-body"
-          className="pointer-events-auto w-full max-w-lg rounded-2xl border border-cyan-500/50 bg-slate-950/95 p-4 shadow-2xl backdrop-blur"
+          // Clicks pass through the card body (only its buttons take
+          // clicks), so the card can never cover or block the
+          // highlighted element the player has to act on.
+          className="pointer-events-none w-full max-w-lg rounded-2xl border border-cyan-500/50 bg-slate-950/95 p-4 shadow-2xl backdrop-blur [&_button]:pointer-events-auto"
         >
           <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
             Tutorial {step + 1} of {STEPS.length}
@@ -211,7 +235,11 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </p>
           {current.action && (
             <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
-              {gated ? `Your move: ${current.action}` : "Done. Press Next to continue."}
+              {gated
+                ? `Your move: ${current.action}`
+                : completed.has(step)
+                  ? "Done. Press Next to continue."
+                  : "Press Next to continue."}
             </p>
           )}
           {hint && (

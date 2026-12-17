@@ -62,6 +62,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const [toolbarVertical, setToolbarVertical] = React.useState(false);
   const [toolbarOffset, setToolbarOffset] = React.useState({ x: 0, y: 0 });
   const toolbarDragRef = React.useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  // The toolbar renders outside the zoom wrapper (so it centers on
+  // the board container, not the shrink-wrapped transform box);
+  // it reaches the zoom controls through this ref.
+  const zoomUtilsRef = React.useRef<any>(null);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -171,8 +175,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
         limitToBounds={false}
         centerOnInit
       >
-        {(utils) => (
-          <>
+        {(utils) => {
+          zoomUtilsRef.current = utils;
+          return (
             <TransformComponent
               wrapperClass="w-full flex-1 min-h-0"
               wrapperStyle={{ width: "100%", flex: "1 1 auto", minHeight: 0 }}
@@ -241,7 +246,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 ))}
               </div>
             </TransformComponent>
-            <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] -translate-x-1/2" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+          );
+        }}
+      </TransformWrapper>
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45]" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>
@@ -271,21 +279,21 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
                 <button
-                  onClick={() => utils.zoomIn()}
+                  onClick={() => zoomUtilsRef.current?.zoomIn()}
                   aria-label="Zoom in"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomIn size={16} />
                 </button>
                 <button
-                  onClick={() => utils.zoomOut()}
+                  onClick={() => zoomUtilsRef.current?.zoomOut()}
                   aria-label="Zoom out"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  onClick={() => utils.centerView(DEFAULT_BOARD_SCALE, 300)}
+                  onClick={() => zoomUtilsRef.current?.centerView(DEFAULT_BOARD_SCALE, 300)}
                   aria-label="Show whole board"
                   title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
@@ -301,10 +309,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       `[data-testid="tile-${pos.x}-${pos.y}"]`
                     );
                     const currentScale =
-                      (utils as any).instance?.transformState?.scale ??
-                      (utils as any).state?.scale;
-                    if (tile) utils.zoomToElement(tile, currentScale, 300);
-                    else utils.centerView(currentScale, 300);
+                      zoomUtilsRef.current?.instance?.transformState?.scale ??
+                      zoomUtilsRef.current?.state?.scale;
+                    if (tile) zoomUtilsRef.current?.zoomToElement(tile, currentScale, 300);
+                    else zoomUtilsRef.current?.centerView(currentScale, 300);
                   }}
                   aria-label="Center on my player"
                   title="Center on my player"
@@ -361,9 +369,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
               </div>
-            </div>          </>
-        )}
-      </TransformWrapper>
+      </div>
       {isGameOver && winningRobot && (
         <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm p-6 text-center transition:all duration-300">
           <h2 className="text-4xl font-orbitron font-black text-white mb-4 px-4 py-2 uppercase tracking-widest">

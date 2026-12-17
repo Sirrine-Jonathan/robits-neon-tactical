@@ -30,6 +30,8 @@ import {
   Logs,
   LogOut,
   Menu,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -121,6 +123,7 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
+  const [playersExpanded, setPlayersExpanded] = useState(true);
   // Desktop puts turn/phase/auto-skip in the sidebar instead of a
   // header bar above the board; render each control in one place.
   const [isDesktop, setIsDesktop] = useState(
@@ -605,7 +608,22 @@ const BattleArena: React.FC<{
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           {!isDesktop && (
-          <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+          <div className="flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setPlayersExpanded((v) => !v)}
+              aria-expanded={playersExpanded}
+              aria-controls="mobile-players-panel"
+              aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
+              className="flex w-full items-center justify-center gap-1 bg-slate-900 border-b border-slate-800 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-cyan-400"
+            >
+              {playersExpanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+              Players
+            </button>
+            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
+              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+            </div>
+          </div>
           )}
           
           {!isDesktop && (
