@@ -89,7 +89,7 @@ export function ProgramCommands({
           onClick={() => setSheetExpanded((v) => !v)}
           aria-expanded={sheetExpanded}
           aria-controls="program-commands-sheet"
-          aria-label={sheetExpanded ? "Collapse programming panel" : "Expand programming panel"}
+          aria-label={sheetExpanded ? "Program: collapse programming panel" : "Program: expand programming panel"}
           className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
         >
           {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
