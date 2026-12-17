@@ -99,6 +99,16 @@ describe("GameBoard", () => {
     expect(onQuit).toHaveBeenCalledOnce();
   });
 
+  it("toggles desktop toolbar orientation and offers a drag handle", () => {
+    render(<GameBoard {...defaultProps} />);
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("horizontal");
+    expect(screen.getByRole("button", { name: "Drag toolbar" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make toolbar vertical" }));
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("vertical");
+    fireEvent.click(screen.getByRole("button", { name: "Make toolbar horizontal" }));
+    expect(screen.getByTestId("board-toolbar").dataset.orientation).toBe("horizontal");
+  });
+
   it("opens mobile intel from the board toolbar", () => {
     const setShowMobileIntel = vi.fn();
     render(

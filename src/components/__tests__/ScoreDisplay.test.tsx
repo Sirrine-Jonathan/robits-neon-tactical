@@ -33,7 +33,7 @@ describe("ScoreDisplay", () => {
     expect(screen.getByText("6/7")).toBeTruthy();
   });
 
-  it("stretches player cards across the full width in equal shares", () => {
+  it("centers compact player cards on desktop, equal shares on mobile", () => {
     render(
       <ScoreDisplay
         battle={{
@@ -56,7 +56,7 @@ describe("ScoreDisplay", () => {
     for (const card of [playerCard, enemyCard]) {
       expect(card?.className).toContain("flex-1");
       expect(card?.className).toContain("basis-0");
-      expect(card?.className).not.toContain("max-w-");
+      expect(card?.className).toContain("lg:max-w-44");
     }
   });
 

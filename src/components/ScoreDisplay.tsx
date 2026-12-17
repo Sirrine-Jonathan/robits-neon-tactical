@@ -88,7 +88,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     // Always reserve the moves-row height, even outside playback:
     // rendering it only during EXECUTION grew the score bar and
     // shrank the board grid below it between play states.
-    const reserved = <div className="mt-1.5 pb-1 w-full h-6 md:h-5" aria-hidden="true" />;
+    const reserved = <div className="mt-1.5 pb-1 w-full h-6 lg:h-4" aria-hidden="true" />;
     if (battle.phase !== "EXECUTION" || !programmedMoves) return reserved;
 
     const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
@@ -189,7 +189,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-2 py-1.5 md:px-3 md:py-2 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-2 py-1.5 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 lg:flex-none lg:basis-44 lg:max-w-44 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -217,11 +217,11 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         patternBg={robot.patternBg}
         patternFg={robot.patternFg}
         color={robot.color}
-        avatarSizeClass="h-6 w-6"
+        avatarSizeClass="h-6 w-6 lg:h-5 lg:w-5"
         linkProfile={linkProfiles}
-        nameClassName="text-[10px] md:text-[12px] tracking-tighter uppercase leading-none text-slate-100"
+        nameClassName="text-[10px] lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100 justify-center text-center"
       >
-        <span className="flex items-center justify-between gap-1 text-xs md:text-base font-bold leading-none">
+        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-xs lg:text-sm font-bold leading-none">
           <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
           {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
         </span>
@@ -235,7 +235,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
-          className="flex w-full items-end justify-between gap-0.5 md:gap-1"
+          className="flex w-full items-end justify-between lg:justify-center gap-0.5 md:gap-1"
         >
           {row.map(renderRobot)}
         </div>

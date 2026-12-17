@@ -155,9 +155,9 @@ export function ProgramCommands({
         )}
 
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+        <div className="grid grid-cols-1 gap-3 items-stretch">
           {/* Current Queue */}
-          <div className="lg:col-span-2 relative">
+          <div className="relative">
             <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px] ${isLocked ? "opacity-80" : ""}`}>
               {displayQueue.map((cmd, cmdIdx) => {
                 // Facing when this command runs, given earlier turns in
@@ -226,7 +226,7 @@ export function ProgramCommands({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-2 relative lg:flex-row">
+          <div className="flex flex-col gap-2 relative">
             <div
               className={`grid gap-1 flex-grow ${
                 4 + specialMoves.length <= 4
