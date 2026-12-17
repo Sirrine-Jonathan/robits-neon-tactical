@@ -235,7 +235,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   );
 
   return (
-    <div data-testid={variant === "stacked" ? "score-display-stacked" : "score-display"} className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
+    <div data-tutorial-target="players" data-testid={variant === "stacked" ? "score-display-stacked" : "score-display"} className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
