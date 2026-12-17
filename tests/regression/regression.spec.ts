@@ -488,11 +488,11 @@ test.describe("blind playability", () => {
     await page.goto("/game/42");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
 
-    // Perceive the board as text.
-    await page.getByText("Board summary (text)").click();
-    await expect(page.getByText(/12 by 12 arena\. Turn 1/)).toBeVisible();
-    await expect(page.getByText(/Your robit: column 2, row 2, facing North, 0 coins/)).toBeVisible();
-    await expect(page.getByText(/HostBot: column 4, row 4/)).toBeVisible();
+    // Perceive the board as text (screen-reader board summary; the
+    // visible sidebar block is the Game Info accordion).
+    await expect(page.getByText(/12 by 12 arena\. Turn 1/)).toBeAttached();
+    await expect(page.getByText(/Your robit: column 2, row 2, facing North, 0 coins/)).toBeAttached();
+    await expect(page.getByText(/HostBot: column 4, row 4/)).toBeAttached();
 
     // Program by keyboard: focus MOVE, activate with Enter twice, turn right.
     await page.getByRole("button", { name: "MOVE", exact: true }).focus();

@@ -121,6 +121,19 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
+  // Desktop puts turn/phase/auto-skip in the sidebar instead of a
+  // header bar above the board; render each control in one place.
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches
+  );
+  React.useEffect(() => {
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    if (!mq) return;
+    const onChange = () => setIsDesktop(mq.matches);
+    onChange();
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
   const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
   // Close the mobile playback-controls menu on Escape or outside tap.
@@ -528,6 +541,47 @@ const BattleArena: React.FC<{
     if (onReset) onReset();
   };
 
+  const turnPhaseText = `Turn ${battle.turnCount} · ${isSkipping
+    ? "Calculating..."
+    : isReplaying
+      ? "Replay Active"
+      : battle.phase === "WAITING"
+        ? "Waiting for other operators"
+        : gameStatus === "completed"
+          ? "Match completed"
+          : battle.phase === "PROGRAMMING"
+            ? "Programming phase"
+            : "Playback"}`;
+  const autoSkipToggle = (
+    <label className="flex items-center gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        aria-label="Auto-skip playback"
+        className="sr-only peer"
+        checked={isAlwaysSkip}
+        onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
+      />
+      <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
+      <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
+    </label>
+  );
+  const skipOrAuto = isAlwaysSkip ? (
+    (battle.phase === "PROGRAMMING" || isReplaying) && (
+      <span className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+        Auto skip enabled
+      </span>
+    )
+  ) : isReplaying && !isSkipping ? (
+    <button
+      type="button"
+      onClick={() => setIsSkipping(true)}
+      aria-label="Skip playback"
+      className="shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+    >
+      Skip
+    </button>
+  ) : null;
+
   return (
     <div className="h-[100dvh] w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
@@ -549,43 +603,17 @@ const BattleArena: React.FC<{
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           
-          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 lg:p-2 rounded-none lg:rounded border-y lg:border border-slate-800 backdrop-blur-sm">
+          {!isDesktop && (
+          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
             <div className="flex items-center gap-2">
               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">
-                Turn {battle.turnCount} · {isSkipping
-                  ? "Calculating..."
-                  : isReplaying
-                    ? "Replay Active"
-                    : battle.phase === "WAITING"
-                      ? "Waiting for other operators"
-                      : gameStatus === "completed"
-                        ? "Match completed"
-                        : battle.phase === "PROGRAMMING"
-                          ? "Programming phase"
-                        : "Playback"}
-              </span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">{turnPhaseText}</span>
             </div>
-            {isAlwaysSkip ? (
-              (battle.phase === "PROGRAMMING" || isReplaying) && (
-                <span className="ml-auto shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
-                  Auto skip enabled
-                </span>
-              )
-            ) : isReplaying && !isSkipping ? (
-              <button
-                type="button"
-                onClick={() => setIsSkipping(true)}
-                aria-label="Skip playback"
-                className="ml-auto shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
-              >
-                Skip
-              </button>
-            ) : null}
+            <span className="ml-auto flex">{skipOrAuto}</span>
             <button
               type="button"
               onClick={onQuit}
-              className={`${isAlwaysSkip || (isReplaying && !isSkipping) ? "" : "ml-auto"} shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700 lg:hidden`}
+              className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
             >
               Exit
             </button>
@@ -596,19 +624,19 @@ const BattleArena: React.FC<{
               aria-expanded={showMobileControls}
               aria-controls="arena-secondary-controls"
               aria-label="Playback controls"
-              className="lg:hidden p-2 rounded text-cyan-400 hover:bg-slate-700"
+              className="p-2 rounded text-cyan-400 hover:bg-slate-700"
             >
               <Menu size={16} aria-hidden="true" />
             </button>
             <div
               ref={mobileControlsMenuRef}
               id="arena-secondary-controls"
-              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl lg:static lg:mt-0 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
             >
               <button
                 type="button"
                 onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400 lg:hidden"
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
                 Game Info
               </button>
@@ -618,24 +646,15 @@ const BattleArena: React.FC<{
               <button
                 type="button"
                 onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
-                className="lg:hidden px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
               >
                 Intel
               </button>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label="Auto-skip playback"
-                  className="sr-only peer"
-                  checked={isAlwaysSkip}
-                  onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
-                />
-                <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
-                <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
-              </label>
+              {autoSkipToggle}
             </div>
           </div>
-
+          )}
+          <BoardSummary battle={battle} visuallyHidden />
           <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
           <GameBoard
             botSpeech={botSpeech}
@@ -659,11 +678,21 @@ const BattleArena: React.FC<{
         </div>
         <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <button onClick={onQuit} className="flex items-center gap-3 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
+             <div className="flex items-center gap-2">
+               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
+               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>
+               <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
+             </div>
+             <div className="flex items-center justify-between gap-2">
+               {isDesktop ? autoSkipToggle : <span />}
+               {shareId && isDesktop && (
+                 <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
+               )}
+             </div>
+             <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          <section aria-label="Game info" className="bg-slate-900 border border-slate-800 rounded-lg p-3 shadow-lg flex-shrink-0">
-            <h2 className="text-xs font-black text-cyan-400 uppercase tracking-widest mb-2">Game Info</h2>
+          <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
               <dt className="font-bold text-slate-400">Game</dt>
               <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
@@ -708,10 +737,7 @@ const BattleArena: React.FC<{
                 );
               })}
             </ul>
-            {/* Board summary text stays inside Game Info for blind
-                playability, collapsed by default. */}
-            <div className="mt-3"><BoardSummary battle={battle} /></div>
-          </section>
+          </Accordion>
           <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>

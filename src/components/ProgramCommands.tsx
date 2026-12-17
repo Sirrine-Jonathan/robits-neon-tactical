@@ -25,7 +25,7 @@ export function ProgramCommands({
   const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
   const drained = PLAYER_MAX_COMMANDS - maxCommands;
   const displayQueue = lockedMoves || commandQueue;
-  const isLocked = (isMultiplayer && (!!lockedMoves || battle.phase === "ENVIRONMENT")) || isPending;
+  const isLocked = isPending || !!lockedMoves || battle.phase !== "PROGRAMMING";
 
   // Mobile: only the slim summary bar is in flow, at a constant
   // height in every phase, so the board never resizes between
@@ -66,7 +66,7 @@ export function ProgramCommands({
           })()}
         </div>
       {/* Mobile summary bar: queued count, expand toggle, Lock. */}
-      <div className="flex lg:hidden items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5">
+      <div className="flex items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5 lg:rounded-t-xl lg:border-x">
         <button
           type="button"
           onClick={() => setSheetExpanded((v) => !v)}
@@ -79,13 +79,12 @@ export function ProgramCommands({
           Program
         </button>
         <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" aria-hidden="true">
-          {displayQueue.length}/{maxCommands} queued{drained ? ` (blast drain -${drained})` : ""} · Turn {battle.turnCount}
-          {isLocked ? " · Locked" : ""}
+          {isLocked ? "Program locked" : `${displayQueue.length}/${maxCommands} queued${drained ? ` (blast drain -${drained})` : ""}`} · Turn {battle.turnCount}
         </span>
         <button
           onClick={executeTurn}
           disabled={lockDisabled}
-          className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
+          className="lg:hidden bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
         >
           {lockLabel}
         </button>
@@ -93,7 +92,7 @@ export function ProgramCommands({
 
       <div
         id="program-commands-sheet"
-        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:block lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:relative`}
+        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl lg:rounded-t-none shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none lg:relative`}
       >
         <div className="flex justify-between items-center mb-2 px-1 gap-2">
           {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" ? (
@@ -118,7 +117,7 @@ export function ProgramCommands({
             type="button"
             onClick={() => setSheetExpanded(false)}
             aria-label="Close programming panel"
-            className="lg:hidden shrink-0 rounded p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -305,7 +304,7 @@ export function ProgramCommands({
             <button
               onClick={executeTurn}
               disabled={lockDisabled}
-              className="hidden lg:block w-full lg:w-auto bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-all transform hover:scale-105 active:scale-95 neon-glow-magenta"
+              className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"
             >
               {lockLabel}
             </button>

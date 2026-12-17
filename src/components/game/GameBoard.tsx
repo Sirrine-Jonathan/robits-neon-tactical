@@ -137,6 +137,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         maxScale={4}
         wheel={{ step: 0.1 }}
         limitToBounds={false}
+        centerOnInit
       >
         {(utils) => (
           <>
@@ -204,6 +205,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
             </TransformComponent>
             <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] -translate-x-1/2" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
+                {toolbarVertical && (
+                  <>
                 <button
                   type="button"
                   aria-label="Drag toolbar"
@@ -216,6 +219,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 >
                   <GripVertical size={16} aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setToolbarVertical((v) => !v)}
+                  aria-label={toolbarVertical ? "Make toolbar horizontal" : "Make toolbar vertical"}
+                  aria-pressed={toolbarVertical}
+                  title={toolbarVertical ? "Make toolbar horizontal" : "Make toolbar vertical"}
+                  className="hidden lg:block p-2 hover:bg-slate-700 rounded text-cyan-400"
+                >
+                  {toolbarVertical ? <Rows3 size={16} aria-hidden="true" /> : <Columns3 size={16} aria-hidden="true" />}
+                </button>
+                <hr aria-hidden="true" className={`hidden lg:block border-0 bg-slate-700/50 self-stretch ${toolbarVertical ? "h-px w-auto my-0.5" : "w-px h-auto mx-0.5"}`} />
+                  </>
+                )}
                 <button
                   onClick={() => utils.zoomIn()}
                   aria-label="Zoom in"
@@ -231,7 +247,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  onClick={() => utils.resetTransform()}
+                  onClick={() => utils.centerView(DEFAULT_BOARD_SCALE, 300)}
                   aria-label="Show whole board"
                   title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
@@ -272,7 +288,16 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 >
                   <Info size={16} />
                 </button>
-                <div className={`bg-slate-700/50 self-stretch mx-0.5 ${toolbarVertical ? "lg:h-px lg:w-auto" : "w-px"}`} />
+                <button
+                  onClick={onQuit}
+                  aria-label="Quit"
+                  className="p-2 hover:bg-red-900/50 rounded text-red-400 lg:hidden"
+                >
+                  <LogOut size={16} />
+                </button>
+                {!toolbarVertical && (
+                  <>
+                <hr aria-hidden="true" className={`hidden lg:block border-0 bg-slate-700/50 self-stretch ${toolbarVertical ? "h-px w-auto my-0.5" : "w-px h-auto mx-0.5"}`} />
                 <button
                   type="button"
                   onClick={() => setToolbarVertical((v) => !v)}
@@ -284,12 +309,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   {toolbarVertical ? <Rows3 size={16} aria-hidden="true" /> : <Columns3 size={16} aria-hidden="true" />}
                 </button>
                 <button
-                  onClick={onQuit}
-                  aria-label="Quit"
-                  className="p-2 hover:bg-red-900/50 rounded text-red-400 lg:hidden"
+                  type="button"
+                  aria-label="Drag toolbar"
+                  title="Drag toolbar"
+                  onPointerDown={onToolbarDragStart}
+                  onPointerMove={onToolbarDragMove}
+                  onPointerUp={onToolbarDragEnd}
+                  onPointerCancel={onToolbarDragEnd}
+                  className="hidden lg:block cursor-grab touch-none p-2 hover:bg-slate-700 rounded text-slate-400 active:cursor-grabbing"
                 >
-                  <LogOut size={16} />
+                  <GripVertical size={16} aria-hidden="true" />
                 </button>
+                  </>
+                )}
               </div>
             </div>          </>
         )}

@@ -94,4 +94,30 @@ describe("ProgramCommands", () => {
     expect(screen.getByTestId("queued-readout").textContent).toContain("Shoot East");
     expect(screen.getByTestId("queued-readout").textContent).toContain("6 of 7");
   });
+
+  it("says Program locked (not Buffer empty) once locked, and collapses", () => {
+    const props = {
+      commandQueue: [],
+      setCommandQueue: vi.fn(),
+      addToQueue: vi.fn(),
+      executeTurn: vi.fn(),
+      battle: {
+        phase: "EXECUTION",
+        turnCount: 2,
+        playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+        enemies: [],
+      },
+      isGameOver: false,
+      isMultiplayer: false,
+      isPending: false,
+      lockedMoves: [{ id: "m1", type: CommandType.STAY }],
+    };
+    render(<ProgramCommands {...props} />);
+    expect(screen.getAllByText(/Program locked/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Buffer empty")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse programming panel" }));
+    expect(document.getElementById("program-commands-sheet")?.className).toContain("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Expand programming panel" }));
+    expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
+  });
 });
