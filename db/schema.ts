@@ -7,6 +7,7 @@ import {
   timestamp,
   unique,
   integer,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -182,4 +183,15 @@ export const friendships = pgTable(
   (table) => ({
     uniqueFriendship: unique("unique_friendship").on(table.userId, table.friendId),
   })
+);
+
+/** Presence lease: user is visibly viewing this game (migration 0008). */
+export const gamePresence = pgTable(
+  "game_presence",
+  {
+    userId: text("user_id").notNull(),
+    gameId: integer("game_id").notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({ pk: primaryKey({ columns: [table.userId, table.gameId] }) })
 );
