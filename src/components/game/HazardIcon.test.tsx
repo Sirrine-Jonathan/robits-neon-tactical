@@ -92,9 +92,8 @@ describe("HazardIcon", () => {
 
     expect(svg?.classList.contains("fill-black")).toBe(true);
     expect(svg?.classList.contains("stroke-white")).toBe(true);
-    // Two drips: one falling/pausing/continuing, one follow-up from the top.
-    expect(container.querySelectorAll(".slick-drip")).toHaveLength(2);
-    expect(container.querySelector(".slick-drip-follow")).toBeTruthy();
+    // One small drip falling straight down, on repeat.
+    expect(container.querySelectorAll(".slick-drip")).toHaveLength(1);
   });
 
   it("pulses warp nodes in succession instead of rotating", () => {

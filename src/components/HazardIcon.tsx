@@ -97,6 +97,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
         <div
           className="flex items-center justify-center relative w-full h-full"
           title={scheduleDescription}
+          role="img"
           aria-label={scheduleDescription}
         >
           <span
@@ -161,7 +162,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
               className="warp-node"
               cx={x}
               cy={y}
-              r={2.1}
+              r={1.7}
               fill="currentColor"
               style={{ animationDelay: `${i * 0.28}s` }}
             />
@@ -170,8 +171,8 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       );
     }
     case "SLICK":
-      // The stationary icon never changes size; drips fall from the top,
-      // pause midway over it, then continue down as the next drip starts.
+      // The stationary icon never changes size; one small drip simply
+      // falls from the top to the bottom, on repeat.
       return (
         <span
           aria-hidden="true"
@@ -192,20 +193,17 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" />
             <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.2 2.18 4.06 3.91 5.47 1.05.84 1.64 2.05 1.64 3.43a6.98 6.98 0 0 1-11.91 4.97" />
           </svg>
-          {[false, true].map((follow) => (
-            <svg
-              key={String(follow)}
-              viewBox="0 0 24 24"
-              fill="black"
-              stroke="white"
-              strokeWidth={2}
-              aria-hidden="true"
-              className={`slick-drip${follow ? " slick-drip-follow" : ""} absolute left-1/2 top-1/2 h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2 opacity-0`}
-              style={{ marginLeft: "-21%", marginTop: "-21%" }}
-            >
-              <path d="M12 3.5c.8 2.6 4.5 5.6 4.5 9a4.5 4.5 0 1 1-9 0c0-3.4 3.7-6.4 4.5-9z" />
-            </svg>
-          ))}
+          <svg
+            viewBox="0 0 24 24"
+            fill="black"
+            stroke="white"
+            strokeWidth={2}
+            aria-hidden="true"
+            className="slick-drip absolute left-1/2 top-1/2 h-[30%] w-[30%] opacity-0"
+            style={{ marginLeft: "-15%", marginTop: "-15%" }}
+          >
+            <path d="M12 3.5c.8 2.6 4.5 5.6 4.5 9a4.5 4.5 0 1 1-9 0c0-3.4 3.7-6.4 4.5-9z" />
+          </svg>
         </span>
       );
     case "SHOCK":
