@@ -92,6 +92,28 @@ describe("HazardIcon", () => {
 
     expect(svg?.classList.contains("fill-black")).toBe(true);
     expect(svg?.classList.contains("stroke-white")).toBe(true);
+    // Two drips: one falling/pausing/continuing, one follow-up from the top.
+    expect(container.querySelectorAll(".slick-drip")).toHaveLength(2);
+    expect(container.querySelector(".slick-drip-follow")).toBeTruthy();
+  });
+
+  it("pulses warp nodes in succession instead of rotating", () => {
+    const { container } = render(<HazardIcon type="WARP" />);
+    const nodes = container.querySelectorAll(".hazard-anim-warp .warp-node");
+    expect(nodes.length).toBeGreaterThan(2);
+    const delays = Array.from(nodes).map((n) => (n as HTMLElement).style.animationDelay);
+    expect(new Set(delays).size).toBe(nodes.length);
+  });
+
+  it("pulses the spawner ring inward", () => {
+    const { getByTestId } = render(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 5, nextSpawnTurn: 3 }}
+        turnCount={1}
+      />
+    );
+    expect(getByTestId("spawner-pulse").className).toContain("hazard-anim-spawner-ring");
+    expect(getByTestId("spawner-pulse").className).not.toContain("animate-ping");
   });
 
   it("returns null for unknown hazard type", () => {

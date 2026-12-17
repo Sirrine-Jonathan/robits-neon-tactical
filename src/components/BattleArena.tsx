@@ -604,7 +604,9 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
+          {!isDesktop && (
           <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+          )}
           
           {!isDesktop && (
           <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
@@ -695,6 +697,11 @@ const BattleArena: React.FC<{
              <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
+          {isDesktop && (
+          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true}>
+            <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+          </Accordion>
+          )}
           <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
               <dt className="font-bold text-slate-400">Game</dt>

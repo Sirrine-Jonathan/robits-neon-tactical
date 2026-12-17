@@ -1,11 +1,9 @@
 import React from "react";
 import {
-  Waypoints,
   RefreshCw,
   RefreshCcw,
   Triangle,
   Zap,
-  Droplets,
   Circle,
   Magnet,
 } from "lucide-react";
@@ -104,7 +102,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           <span
             aria-hidden="true"
             data-testid="spawner-pulse"
-            className={`absolute h-[72%] w-[72%] rounded-full border-2 motion-safe:animate-ping ${
+            className={`absolute h-[72%] w-[72%] rounded-full border-2 hazard-anim-spawner-ring ${
               waitingForClear ? "border-red-500/50" : "border-yellow-500/50"
             }`}
           />
@@ -130,20 +128,86 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       return (
         <RefreshCw
           size={size}
-          className="text-cyan-400 motion-safe:animate-[spin_6s_linear_infinite]"
+          className="text-cyan-400 hazard-anim-rotator motion-safe:animate-[spin_6s_linear_infinite]"
         />
       );
     case "INSTANT_ROTATOR_CCW":
       return (
         <RefreshCcw
           size={size}
-          className="text-cyan-400 motion-safe:animate-[spin_6s_linear_infinite_reverse]"
+          className="text-cyan-400 hazard-anim-rotator motion-safe:animate-[spin_6s_linear_infinite_reverse]"
         />
       );
-    case "WARP":
-      return <Waypoints size={size} className="text-indigo-500 hazard-anim-warp" />;
+    case "WARP": {
+      // No rotation: nodes pulse in succession, sending a wave over the line.
+      const nodes: Array<[number, number]> = [[4, 17], [8.5, 8], [13, 16], [17.5, 8], [20.5, 13]];
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="text-indigo-500 hazard-anim-warp"
+        >
+          <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
+          {nodes.map(([x, y], i) => (
+            <circle
+              key={i}
+              className="warp-node"
+              cx={x}
+              cy={y}
+              r={2.1}
+              fill="currentColor"
+              style={{ animationDelay: `${i * 0.28}s` }}
+            />
+          ))}
+        </svg>
+      );
+    }
     case "SLICK":
-      return <Droplets size={size} className="fill-black stroke-white hazard-anim-slick" />;
+      // The stationary icon never changes size; drips fall from the top,
+      // pause midway over it, then continue down as the next drip starts.
+      return (
+        <span
+          aria-hidden="true"
+          className="hazard-anim-slick relative inline-flex items-center justify-center overflow-visible"
+          style={{ width: size, height: size }}
+        >
+          <svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 24 24"
+            fill="black"
+            stroke="white"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="fill-black stroke-white"
+          >
+            <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" />
+            <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.2 2.18 4.06 3.91 5.47 1.05.84 1.64 2.05 1.64 3.43a6.98 6.98 0 0 1-11.91 4.97" />
+          </svg>
+          {[false, true].map((follow) => (
+            <svg
+              key={String(follow)}
+              viewBox="0 0 24 24"
+              fill="black"
+              stroke="white"
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`slick-drip${follow ? " slick-drip-follow" : ""} absolute left-1/2 top-1/2 h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2 opacity-0`}
+              style={{ marginLeft: "-21%", marginTop: "-21%" }}
+            >
+              <path d="M12 3.5c.8 2.6 4.5 5.6 4.5 9a4.5 4.5 0 1 1-9 0c0-3.4 3.7-6.4 4.5-9z" />
+            </svg>
+          ))}
+        </span>
+      );
     case "SHOCK":
       return <Zap size={size} className="text-yellow-300 hazard-anim-shock" />;
     case "MAGNET":
