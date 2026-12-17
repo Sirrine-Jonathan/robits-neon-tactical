@@ -478,6 +478,9 @@ const BattleArena: React.FC<{
           return;
         }
         setLockError(null);
+        // Remember the locked program so it stays visible while
+        // waiting/playback, even before the server echoes it back.
+        setLastProgrammedMoves((prev) => ({ ...prev, [battle.playerRobot.id]: completedMoves }));
         if (data.deadlinePassed) toast.info(data.message || "Turn deadline passed; your robit auto-STAYed.");
         else toast.success("Program locked in.");
         setCommandQueue([]);
@@ -676,7 +679,7 @@ const BattleArena: React.FC<{
             onReset={handleReset}
           />
         </div>
-        <div className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto pr-1">
+        <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
              <div className="flex items-center gap-2">
                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
@@ -777,7 +780,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} isMultiplayer={isMultiplayer} isPending={isPending} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
