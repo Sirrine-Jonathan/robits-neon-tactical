@@ -181,6 +181,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
             >
               <div
                 data-testid="game-grid"
+                data-tutorial-target="board"
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}

@@ -113,6 +113,7 @@ export function ProgramCommands({
           </button>
         )}
         <button
+          data-tutorial-target="lock-program"
           onClick={executeTurn}
           disabled={lockDisabled}
           className="lg:hidden bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
@@ -240,6 +241,7 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
+                data-tutorial-target="cmd-left"
                 onClick={() => addToQueue(CommandType.TURN_LEFT)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
@@ -252,6 +254,7 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
+                data-tutorial-target="cmd-move"
                 onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
@@ -289,6 +292,7 @@ export function ProgramCommands({
                   <button
                     key={special}
                     disabled={isLocked || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
+                    data-tutorial-target={`special-${special.toLowerCase()}`}
                     onClick={() => addToQueue(special)}
                     aria-label={`${opt.label}: ${opt.desc}`}
                     title={opt.desc}
@@ -301,6 +305,7 @@ export function ProgramCommands({
               })}
             </div>
             <button
+              data-tutorial-target="lock-program"
               onClick={executeTurn}
               disabled={lockDisabled}
               className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"
