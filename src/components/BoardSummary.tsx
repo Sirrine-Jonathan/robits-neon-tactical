@@ -10,14 +10,10 @@ const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
  * hazards, walls, scores. Visible to everyone (useful on small
  * screens too), not hidden from sighted users.
  */
-export default function BoardSummary({ battle }: { battle: any }) {
+export default function BoardSummary({ battle, visuallyHidden = false }: { battle: any; visuallyHidden?: boolean }) {
   const robots = [battle.playerRobot, ...(battle.enemies ?? [])].filter(Boolean);
-  return (
-    <details className="bg-slate-900 border border-slate-800 rounded-lg p-3">
-      <summary className="cursor-pointer text-xs font-black text-cyan-400 uppercase tracking-widest">
-        Board summary (text)
-      </summary>
-      <div className="mt-2 space-y-2 text-sm text-slate-300">
+  const content = (
+      <div className={visuallyHidden ? undefined : "mt-2 space-y-2 text-sm text-slate-300"}>
         <p>
           {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
           First to {battle.coinsToWin} coins wins. Special moves this game:{" "}
@@ -62,6 +58,21 @@ export default function BoardSummary({ battle }: { battle: any }) {
           </>
         )}
       </div>
+  );
+  if (visuallyHidden) {
+    return (
+      <section className="sr-only" aria-label="Board summary">
+        <h2>Board summary</h2>
+        {content}
+      </section>
+    );
+  }
+  return (
+    <details className="bg-slate-900 border border-slate-800 rounded-lg p-3">
+      <summary className="cursor-pointer text-xs font-black text-cyan-400 uppercase tracking-widest">
+        Board summary (text)
+      </summary>
+      {content}
     </details>
   );
 }
