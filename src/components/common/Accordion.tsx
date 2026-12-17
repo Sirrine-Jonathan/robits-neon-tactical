@@ -38,9 +38,9 @@ export const Accordion: React.FC<AccordionProps> = ({
         </span>
         {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>
+      {/* No inner scroll region: the sidebar itself scrolls, so open
+          accordions grow to full height and titles never clip. */}
       {isOpen && (
-        {/* No inner scroll region: the sidebar itself scrolls, so open
-            accordions grow to full height and titles never clip. */}
         <div role="region" aria-label={title} className="p-2 border-t border-slate-800/50">
           {children}
         </div>
