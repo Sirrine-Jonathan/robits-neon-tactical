@@ -164,6 +164,34 @@ const NotificationDropdown: React.FC = () => {
     }
   };
 
+  // Rematch invitees already have a slot; accepting = opting in
+  // (join-game would reject them as already joined). Auto-starts
+  // server-side when this was the last operator.
+  const acceptRematch = async (e: React.MouseEvent, n: Notification) => {
+    e.stopPropagation();
+    let gameId: number | null = null;
+    try { gameId = n.payload ? JSON.parse(n.payload).gameId : null; } catch { gameId = null; }
+    if (!gameId || joiningGameId !== null) return;
+    setJoiningGameId(gameId);
+    try {
+      const res = await fetch(`${API_BASE_URL}/rematch-opt-in`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ gameId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Opt-in failed");
+      toast.success(data.started ? "Everyone is in. Battle started!" : "You are in for the rematch.");
+      const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
+      dismissNotification(syntheticEvent, n.id);
+      setIsOpen(false);
+      navigate(`/game/${gameId}`);
+    } catch (err: any) {
+      toast.error(err.message || "Opt-in failed");
+      fetchNotifications();
+    } finally { setJoiningGameId(null); }
+  };
+
   const handleNotificationClick = (n: Notification) => {
     // Dismiss the notification upon interacting with it
     const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
@@ -174,7 +202,7 @@ const NotificationDropdown: React.FC = () => {
         const data = JSON.parse(n.payload);
         // Handle navigation for invite, game_start, and turn_execution
         if (
-          ["invite", "game_start", "turn_execution", "move_reminder"].includes(
+          ["invite", "rematch_invite", "game_start", "turn_execution", "move_reminder"].includes(
             n.type
           ) &&
           data.gameId
@@ -276,7 +304,19 @@ const NotificationDropdown: React.FC = () => {
                       </span>
                     </div>
                   )}
-                  {["game_start", "turn_execution", "move_reminder"].includes(
+                  {n.type === "rematch_invite" && (
+                    <div className="mt-2">
+                      <button
+                        onClick={(e) => acceptRematch(e, n)}
+                        disabled={joiningGameId !== null}
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-white text-[10px] font-black uppercase rounded border border-fuchsia-400 transition-colors"
+                      >
+                        <ExternalLink size={10} />
+                        {joiningGameId !== null ? "Opting in..." : "Opt in to rematch"}
+                      </button>
+                    </div>
+                  )}
+                  {["rematch_invite", "game_start", "turn_execution", "move_reminder"].includes(
                     n.type
                   ) && (
                     <div className="mt-2">
