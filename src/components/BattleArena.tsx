@@ -683,7 +683,7 @@ const BattleArena: React.FC<{
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
              <div className="flex items-center gap-2">
                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>
+               {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
                <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
              </div>
              <div className="flex items-center justify-between gap-2">

@@ -23,7 +23,7 @@ describe("ProgramCommands", () => {
     render(<ProgramCommands {...props} />);
     // Programming panel is open by default.
     expect(
-      screen.getByRole("button", { name: "Collapse programming panel" })
+      screen.getByRole("button", { name: "Program: collapse programming panel" })
     ).toHaveProperty("ariaExpanded", "true");
     expect(screen.queryByText(/preview/i)).toBeNull();
     expect(screen.queryByText(/projected/i)).toBeNull();
@@ -115,9 +115,9 @@ describe("ProgramCommands", () => {
     render(<ProgramCommands {...props} />);
     expect(screen.getAllByText(/Program locked/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Buffer empty")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse programming panel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Program: collapse programming panel" }));
     expect(document.getElementById("program-commands-sheet")?.className).toContain("hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Expand programming panel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Program: expand programming panel" }));
     expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
   });
 
