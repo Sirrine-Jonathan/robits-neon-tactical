@@ -65,6 +65,23 @@ describe("getBotStartPositions", () => {
     )).toBe(false);
   });
 
+  it("never generates removed turn-end hazards, even when requested", () => {
+    const { hazards } = generateBoardElements(false, 12, [
+      "ROTATOR", "PUSHER", "SCRAMBLER", "MAGNET",
+    ]);
+    const types = new Set(hazards.map((h) => h.type));
+    expect(types.has("ROTATOR" as never)).toBe(false);
+    expect(types.has("PUSHER" as never)).toBe(false);
+    expect(types.has("SCRAMBLER" as never)).toBe(false);
+    expect(types.has("MAGNET")).toBe(true);
+    const testBoard = generateBoardElements(true, 12);
+    expect(
+      testBoard.hazards.some((h) =>
+        ["ROTATOR", "ROTATOR_CW", "ROTATOR_CCW", "PUSHER", "SCRAMBLER"].includes(h.type)
+      )
+    ).toBe(false);
+  });
+
   it("distributes hazards evenly among enabled types and always includes spawners", () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0.314159);
     try {

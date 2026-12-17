@@ -15,6 +15,7 @@ import {
   Mine,
 } from "../types";
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
+import { REMOVED_HAZARD_TYPES } from "../types";
 
 export const GRID_SIZE = 12;
 export const PLAYER_MAX_COMMANDS = 7;
@@ -211,9 +212,11 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
 function handleSlick(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
   const originalPos = { ...robot.position };
-  // Use momentum if available, otherwise fallback to facing
-  const slideDir =
-    context.momentum !== undefined ? context.momentum : robot.facing;
+  // Oil always follows momentum: the direction the robot was
+  // travelling (its move, a conveyor push, or a previous slide),
+  // never its facing. No momentum means no slide.
+  if (context.momentum === undefined) return;
+  const slideDir = context.momentum;
   const delta = DIRECTIONS[slideDir];
   const sTarget = {
     x: robot.position.x + delta.dx,
@@ -356,8 +359,11 @@ export function resolveInstantHazards(
 }
 
 /**
- * Resolves Magnet hazards.
- * Called at the configured turn-sequencing boundary.
+ * Resolves Magnet hazards immediately after a command. A robot
+ * that has already been pulled this turn (tracked in
+ * `pulledRobotIds`, owned by executeTurn) is never pulled again
+ * until the next turn; a pull blocked by an occupied or walled
+ * magnet tile does not consume that robot's one pull.
  */
 export function resolveMagnets(
   gameState: {
@@ -371,7 +377,8 @@ export function resolveMagnets(
     coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback,
-  phase: ExecutionPhase = "AFTER_ROBOT_SEQUENCE"
+  phase: ExecutionPhase = "AFTER_ROBOT_COMMAND",
+  pulledRobotIds?: Set<string>
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
   const magnets = hazards.filter((h) => h.type === "MAGNET");
@@ -380,6 +387,7 @@ export function resolveMagnets(
 
   magnets.forEach((magnet) => {
     allRobots.forEach((robot) => {
+      if (pulledRobotIds?.has(robot.id)) return;
       const dx = magnet.pos.x - robot.position.x;
       const dy = magnet.pos.y - robot.position.y;
       if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
@@ -389,6 +397,7 @@ export function resolveMagnets(
         ) {
           const from = { ...robot.position };
           robot.position = { ...magnet.pos };
+          pulledRobotIds?.add(robot.id);
           // Carry from/to so playback can slide the robot into the
           // magnet (with a pulse) instead of teleporting it there.
           onSnapshot(`Magnet Pull`, robot.id, "MAGNET", phase, {
@@ -408,11 +417,15 @@ export function resolveMagnets(
 }
 
 /**
- * Handles end-of-turn global and positional hazards.
+ * End-of-turn cleanup. There are no global turn-end hazards any
+ * more (rotators, pushers, and scramblers were removed; magnets
+ * act immediately after each command), so this only clears any
+ * leftover shock flag. Kept as an exported step so callers and
+ * legacy boards have one obvious place for turn-end cleanup.
  */
 export function applyEndOfTurnRules(
   robots: RobotState[],
-  gameState: {
+  _gameState: {
     walls: Position[];
     hazards: Hazard[];
     turnCount: number;
@@ -421,83 +434,11 @@ export function applyEndOfTurnRules(
     gridSize?: number;
     coinsToWin?: number;
   },
-  onSnapshot: SnapshotCallback
+  _onSnapshot: SnapshotCallback
 ) {
-  const { walls, hazards, turnCount, coins, isTest } = gameState;
-
-  // 0. Reset ephemeral status flags (e.g. Shock)
   for (const robot of robots) {
     if (robot.skipCommandFlag) {
       robot.skipCommandFlag = false;
-    }
-  }
-
-  const collectForRobot = (robot: RobotState) => collectCoin(robot, coins, hazards, onSnapshot, "GLOBAL_TURN_END");
-
-  // 1. Pushers
-  for (const robot of robots) {
-    const h = hazards.find(
-      (h) => isSamePos(h.pos, robot.position) && h.type === "PUSHER"
-    );
-    if (h) {
-      const delta = DIRECTIONS[h.dir!];
-      const pTarget = {
-        x: robot.position.x + delta.dx,
-        y: robot.position.y + delta.dy,
-      };
-      const { gridSize } = gameState;
-      const currentGridSize = gridSize || GRID_SIZE;
-      if (
-        pTarget.x >= 0 &&
-        pTarget.x < currentGridSize &&
-        pTarget.y >= 0 &&
-        pTarget.y < currentGridSize &&
-        !walls.some((w) => isSamePos(w, pTarget)) &&
-        !robots.some((r) => isSamePos(r.position, pTarget))
-      ) {
-        robot.position = pTarget;
-        onSnapshot(`Environment: PUSHER`, robot.id, "PUSHER", "GLOBAL_TURN_END");
-        collectForRobot(robot);
-        resolveInstantHazards(
-          robot,
-          { ...gameState, allRobots: robots },
-          onSnapshot,
-          h.dir, // Pass pusher direction
-          "GLOBAL_TURN_END"
-        );
-      }
-    }
-  }
-
-  // 2. Rotators
-  for (const robot of robots) {
-    const h = hazards.find(
-      (h) =>
-        isSamePos(h.pos, robot.position) &&
-        (h.type === "ROTATOR" ||
-          h.type === "ROTATOR_CW" ||
-          h.type === "ROTATOR_CCW")
-    );
-    if (h) {
-      if (h.type === "ROTATOR_CW" || (h.type === "ROTATOR" && h.clockwise)) {
-        robot.facing = (robot.facing + 1) % 4;
-      } else {
-        robot.facing = (robot.facing + 3) % 4;
-      }
-      onSnapshot(`Environment: ROTATOR`, robot.id, "ROTATOR", "GLOBAL_TURN_END");
-    }
-  }
-
-  // 3. Scramblers
-  for (const robot of robots) {
-    const h = hazards.find(
-      (h) => isSamePos(h.pos, robot.position) && h.type === "SCRAMBLER"
-    );
-    if (h) {
-      robot.facing = isTest
-        ? (((robot.facing + 1) % 4) as Direction)
-        : (Math.floor(Math.random() * 4) as Direction);
-      onSnapshot(`Environment: SCRAMBLER`, robot.id, "SCRAMBLER", "GLOBAL_TURN_END");
     }
   }
 }
@@ -594,7 +535,11 @@ export function executeTurn(
   let pRobot = { ...battle.playerRobot };
   let enemies = battle.enemies.map((e) => ({ ...e }));
   let currentCoins = [...battle.coins];
-  let currentHazards = battle.hazards.map((h) => ({ ...h }));
+  // Drop hazard types that are no longer in the game so boards
+  // saved with them stay playable and clean themselves up.
+  let currentHazards = battle.hazards
+    .filter((h) => !REMOVED_HAZARD_TYPES.has(h.type))
+    .map((h) => ({ ...h }));
   const allRobots = [pRobot, ...enemies];
   let currentBullets: Bullet[] = (battle.bullets ?? []).map((b) => ({ ...b, pos: { ...b.pos } }));
   let currentMines: Mine[] = (battle.mines ?? []).map((m) => ({ ...m, pos: { ...m.pos } }));
@@ -645,7 +590,8 @@ export function executeTurn(
     (reason, activeId, type, phase) => pushSnapshot(reason, activeId, type, undefined, phase)
   );
 
-  const resolveRobotMagnets = (phase: ExecutionPhase) =>
+  const magnetPulledRobotIds = new Set<string>();
+  const resolveRobotMagnets = (commandIndex: number) =>
     resolveMagnets(
       {
         walls: battle.walls,
@@ -658,8 +604,16 @@ export function executeTurn(
         coinsToWin: currentCoinsToWin,
       },
       (reason, activeId, type, eventPhase, effect) =>
-        pushSnapshot(reason, activeId, type, undefined, eventPhase || phase, effect),
-      phase
+        pushSnapshot(
+          reason,
+          activeId,
+          type,
+          commandIndex,
+          eventPhase || "AFTER_ROBOT_COMMAND",
+          effect
+        ),
+      "AFTER_ROBOT_COMMAND",
+      magnetPulledRobotIds
     );
 
   // Occupying a coin collects it, as the help text promises. This
@@ -719,9 +673,9 @@ export function executeTurn(
 
   // Timing semantics (also in Game Info / How to play):
   // - Turns are always interleaved: slot 1 for every robit in player
-  //   order, then slot 2, and so on. Magnets sweep once, at the end
-  //   of the turn, so passing adjacent to one mid-turn never sticks
-  //   a robit in place.
+  //   order, then slot 2, and so on. Magnets act immediately after
+  //   each command, but each robit can be pulled at most once per
+  //   turn, so a pull never sticks it in place for the whole turn.
   // - Shield: up from when it resolves until end of turn, blocks
   //   exactly one hit (bullet, laser, blast, or mine), then drops.
   // - Shoot: temporal bullet. It enters the next tile immediately,
@@ -798,7 +752,7 @@ export function executeTurn(
   };
 
   // After any command, robits may have landed on mines or bullets
-  // (movement, conveyors, magnets, warps, pushers all count).
+  // (movement, conveyors, magnets, and warps all count).
   const resolveLandings = (commandIndex?: number) => {
     for (const robot of allRobots) {
       const mineIdx = currentMines.findIndex(
@@ -975,18 +929,15 @@ export function executeTurn(
       const cmd = allMoves[robot.id]?.[commandIndex];
       if (!cmd) continue;
       executeCommand(robot, cmd, commandIndex);
+      if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
+        resolveRobotMagnets(commandIndex);
+      }
       resolveLandings(commandIndex);
     }
   }
 
-  // 4. Magnets sweep once at the end of the turn (never after
-  // individual commands), then the other end-of-turn rules.
-  if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
-    resolveRobotMagnets("GLOBAL_TURN_END");
-    resolveLandings(undefined);
-  }
-
-  // 5. Apply End-of-Turn Rules
+  // 4. End-of-turn cleanup (no global turn-end hazards remain).
+  // Apply End-of-Turn Rules
   if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
     applyEndOfTurnRules(
       allRobots,

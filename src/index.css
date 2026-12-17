@@ -63,6 +63,22 @@ body {
     animation: conveyor-scroll 1s linear infinite;
 }
 
+/* Every hazard (and coins/spawners) animates; walls do not.
+   The reduced-motion block below stills all of these. */
+@keyframes hazard-coin { 0%, 100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.14) rotate(6deg); } }
+.hazard-anim-coin { animation: hazard-coin 1.6s ease-in-out infinite; }
+@keyframes hazard-spawner { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.1); opacity: 1; } }
+.hazard-anim-spawner { animation: hazard-spawner 1.8s ease-in-out infinite; }
+@keyframes hazard-warp { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.12); } 100% { transform: rotate(360deg) scale(1); } }
+.hazard-anim-warp { animation: hazard-warp 5s linear infinite; }
+@keyframes hazard-slick { 0%, 100% { transform: translate(-4%, 3%) scale(1); } 50% { transform: translate(4%, -3%) scale(1.08); } }
+.hazard-anim-slick { animation: hazard-slick 2.2s ease-in-out infinite; }
+@keyframes hazard-shock { 0%, 100% { transform: scale(1); opacity: 0.8; } 12% { transform: scale(1.18) rotate(-5deg); opacity: 1; } 24% { transform: scale(0.94) rotate(5deg); } 36% { transform: scale(1.1); opacity: 1; } }
+.hazard-anim-shock { animation: hazard-shock 1.4s ease-in-out infinite; }
+@keyframes hazard-magnet { 0%, 100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
+.hazard-anim-magnet { animation: hazard-magnet 1.8s ease-in-out infinite; }
+
+
 /* Custom Scrollbar */
 .no-scrollbar::-webkit-scrollbar {
     display: none;

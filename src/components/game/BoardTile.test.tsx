@@ -37,15 +37,18 @@ describe("BoardTile", () => {
     expect(container.firstChild).toBeTruthy();
   });
 
-  it("renders a wall", () => {
+  it("renders a wall without animation", () => {
     const { container } = render(<BoardTile {...defaultProps} isWall={true} />);
-    // BrickWall icon from lucide-react
-    expect(container.querySelector("svg")).toBeTruthy();
+    // BrickWall icon from lucide-react; walls stay unanimated.
+    const svg = container.querySelector("svg");
+    expect(svg).toBeTruthy();
+    expect(svg?.getAttribute("class") ?? "").not.toContain("anim");
+    expect(svg?.getAttribute("class") ?? "").not.toContain("animate");
   });
 
   it("renders a coin", () => {
     const { container } = render(<BoardTile {...defaultProps} isCoin={true} />);
-    expect(container.querySelector(".text-yellow-400")).toBeTruthy();
+    expect(container.querySelector(".text-yellow-400.hazard-anim-coin")).toBeTruthy();
   });
 
   it("renders hazards with the shared hazard icon", () => {

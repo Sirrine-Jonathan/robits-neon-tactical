@@ -49,7 +49,6 @@ export const generateBoardElements = (
         if (type === "COIN_SPAWNER") return true;
         if (!enabledHazards) return true;
         // Handle special cases where multiple internal types map to one UI toggle
-        if (type === "ROTATOR_CW" || type === "ROTATOR_CCW") return enabledHazards.includes("ROTATOR");
         if (type === "INSTANT_ROTATOR_CW" || type === "INSTANT_ROTATOR_CCW") return enabledHazards.includes("INSTANT_ROTATOR");
         return enabledHazards.includes(type);
     };
@@ -84,9 +83,9 @@ export const generateBoardElements = (
             // ROW 4: System Shock
             hazards.push({ type: "SHOCK", pos: { x: 4, y: 4 } });
 
-            // ROW 5: Rotators (Isolated at y=5)
-            hazards.push({ type: "ROTATOR", pos: { x: 6, y: 5 }, clockwise: true });
-            hazards.push({ type: "ROTATOR", pos: { x: 7, y: 5 }, clockwise: false });
+            // ROW 5: Instant rotators (Isolated at y=5)
+            hazards.push({ type: "INSTANT_ROTATOR_CW", pos: { x: 6, y: 5 } });
+            hazards.push({ type: "INSTANT_ROTATOR_CCW", pos: { x: 7, y: 5 } });
 
             // ROW 9: Magnets (Isolated at y=9)
             hazards.push({ type: "MAGNET", pos: { x: 5, y: 8 } });
@@ -94,9 +93,6 @@ export const generateBoardElements = (
             // ROW 8: Standard Conveyor Chain
             hazards.push({ type: "CONVEYOR", pos: { x: 0, y: 8 }, dir: Direction.EAST });
             hazards.push({ type: "CONVEYOR", pos: { x: 1, y: 8 }, dir: Direction.EAST });
-
-            // ROW 9: Scrambler
-            hazards.push({ type: "SCRAMBLER", pos: { x: 1, y: 9 } });
 
             // Static Elements
             walls.push({ x: 11, y: 11 }); // One far-away wall
@@ -145,15 +141,12 @@ export const generateBoardElements = (
             return { type: "COIN_SPAWNER", pos, interval, spawnOffset: Math.floor(Math.random() * interval) };
         },
         CONVEYOR: (pos) => ({ type: "CONVEYOR", pos, dir: Math.floor(Math.random() * 4) as Direction }),
-        ROTATOR: (pos) => ({ type: "ROTATOR", pos, clockwise: Math.random() > 0.5 }),
         INSTANT_ROTATOR: (pos) => ({
             type: Math.random() > 0.5 ? "INSTANT_ROTATOR_CW" : "INSTANT_ROTATOR_CCW",
             pos,
         }),
-        PUSHER: (pos) => ({ type: "PUSHER", pos, dir: Math.floor(Math.random() * 4) as Direction }),
         SLICK: (pos) => ({ type: "SLICK", pos }),
         SHOCK: (pos) => ({ type: "SHOCK", pos }),
-        SCRAMBLER: (pos) => ({ type: "SCRAMBLER", pos }),
         MAGNET: (pos) => ({ type: "MAGNET", pos }),
         WARP: (pos) => ({ type: "WARP", pos }),
     };
