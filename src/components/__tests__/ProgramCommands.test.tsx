@@ -120,4 +120,59 @@ describe("ProgramCommands", () => {
     fireEvent.click(screen.getByRole("button", { name: "Expand programming panel" }));
     expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
   });
+
+  it("keeps the locked program fully visible during playback, no overlay or dimming", () => {
+    const props = {
+      commandQueue: [],
+      setCommandQueue: vi.fn(),
+      addToQueue: vi.fn(),
+      executeTurn: vi.fn(),
+      battle: {
+        phase: "EXECUTION",
+        turnCount: 2,
+        playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+        enemies: [],
+      },
+      isGameOver: false,
+      isMultiplayer: false,
+      isPending: false,
+      // Queue was cleared on lock-in; the locked program is the
+      // fallback so players can still see what they programmed.
+      lastProgrammedMoves: [
+        { id: "m1", type: CommandType.MOVE_FORWARD },
+        { id: "m2", type: CommandType.STAY },
+      ],
+    };
+    const { container } = render(<ProgramCommands {...props} />);
+    const move = screen.getByRole("button", { name: /Move North \(locked\)/ });
+    expect(move.className).not.toContain("opacity");
+    expect(screen.getByRole("button", { name: /Stay \(locked\)/ })).toBeTruthy();
+    expect(container.innerHTML).not.toContain("opacity-80");
+    // One header only: the mobile-style summary bar, no inner
+    // Clear/X header row inside the sheet.
+    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
+    expect(screen.getAllByText(/Program locked/).length).toBe(1);
+  });
+
+  it("puts Clear Buffer in the summary bar while programming", () => {
+    const props = {
+      commandQueue: [{ id: "m1", type: CommandType.STAY }],
+      setCommandQueue: vi.fn(),
+      addToQueue: vi.fn(),
+      executeTurn: vi.fn(),
+      battle: {
+        phase: "PROGRAMMING",
+        turnCount: 1,
+        playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+        enemies: [],
+      },
+      isGameOver: false,
+      isMultiplayer: false,
+      isPending: false,
+    };
+    render(<ProgramCommands {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear Buffer" }));
+    expect(props.setCommandQueue).toHaveBeenCalledWith([]);
+    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
+  });
 });
