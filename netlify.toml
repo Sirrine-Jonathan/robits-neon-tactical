@@ -98,6 +98,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/account-unlock"
+  to = "/.netlify/functions/account-unlock"
+  status = 200
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api-not-found"
   status = 200

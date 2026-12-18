@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Home, Users, User, LogOut, Cpu, ShieldAlert } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
+import { isAccountLocked } from "../services/accountUnlock";
 
 const Nav: React.FC = () => {
   const { isAuthenticated, logout, user } = useAuth();
@@ -21,8 +22,8 @@ const Nav: React.FC = () => {
       alwaysShow: true,
     },
     {
-      path: "/lobby",
-      label: "LOBBY",
+      path: isAccountLocked(user) ? "/unlock" : "/lobby",
+      label: isAccountLocked(user) ? "UNLOCK" : "LOBBY",
       icon: <Users size={18} />,
       alwaysShow: false,
     },

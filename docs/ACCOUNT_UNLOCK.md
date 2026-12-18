@@ -1,0 +1,116 @@
+# Account unlock ($1.99 one-time, Stripe)
+
+Arcade mode and the tutorial are free for everyone. When the gate is
+enabled, a newly created account can log in and play arcade, but
+multiplayer, friends, and profile customization stay locked until the
+account is unlocked by:
+
+- a one-time **$1.99** Stripe hosted Checkout payment (not a
+  subscription), confirmed by webhook, or
+- a unique, single-use friend invite code. Each unlocked account can
+  issue 5 codes total; invite links (`/register?invite=ROBIT-...`)
+  auto-apply on register/login. There is no shared/static code.
+
+Accounts that existed before the gate are grandfathered. API/WebMCP
+created accounts land in the same locked state (they sync through
+`auth-sync` like everyone else). A refund or dispute revokes a paid
+unlock. Copy everywhere says one-time, arcade free, and what unlocks;
+no ads or free-account claims.
+
+## How it works
+
+- Entitlement lives on `users` (`account_unlocked`, `unlock_source` in
+  `grandfathered|stripe|invite|revoked`, Stripe ids) plus
+  `account_invite_codes` (SHA-256 hashes only) and
+  `stripe_unlock_events` (webhook idempotency). Migration:
+  `drizzle/0009_account-unlock.sql`; it grandfathers existing rows.
+  Columns are read via raw SQL (`netlify/functions/utils/entitlement.ts`)
+  so the app works before the migration runs.
+- Server guards (`lockedResponseIfLocked`, 403 `account_locked`) cover
+  create/join/start game, submit-moves (multiplayer only),
+  invite-player, friends, search-users, create-rematch, rematch-opt-in,
+  change-username, and upload-profile-image. Arcade/tutorial endpoints
+  are never guarded. Personal API tokens are denied on
+  `account-unlock` itself.
+- `POST /.netlify/functions/account-unlock` actions: `checkout`
+  (returns hosted Checkout URL), `redeem`, `issue-invites`.
+  `GET` returns status + invite summary.
+- `POST /.netlify/functions/stripe-webhook` verifies the Stripe
+  signature against the raw body and is the source of truth:
+  `checkout.session.completed` / `async_payment_succeeded` with
+  `payment_status=paid` grants; `charge.refunded` and
+  `charge.dispute.created` revoke. The success redirect only polls.
+- Stripe is called over its REST API (`utils/stripeUnlock.ts`); no SDK
+  dependency and no secret in the repo. Test-mode product
+  "Robits Account Unlock (one-time)" exists
+  (`prod_VphVCByCtDXVjm`, price `price_1Uo26AApiliKVL0onOcs0RRb`,
+  $1.99); that test price is the fallback only when a test-mode key
+  (`sk_test_` or restricted `rk_test_`) is configured. Live mode must set its own price id.
+
+## Configuration (Netlify env, server-side only)
+
+| Variable | Value |
+| --- | --- |
+| `ACCOUNT_UNLOCK_ENABLED` | `true` turns the server gate on |
+| `VITE_ACCOUNT_UNLOCK_ENABLED` | `true` turns the client gate on (build-time) |
+| `STRIPE_SECRET_KEY` | test key on preview (restricted `rk_test_...` with Checkout Sessions Write is enough), live key in production later |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook endpoint below |
+| `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $1.99 one-time price (required live) |
+| `APP_URL` | optional origin override for Checkout return URLs |
+
+Webhook endpoint: `https://<deploy>/.netlify/functions/stripe-webhook`
+with events `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `charge.refunded`,
+`charge.dispute.created`.
+
+## Rollout order (do not skip)
+
+1. Run migration `0009` against the target database (grandfathers
+   existing accounts). Until it runs, the gate fails open and checkout
+   returns 503, so a misordered deploy cannot lock existing players.
+2. Set Stripe test keys + webhook secret + price on the preview deploy;
+   set both gate flags `true` there. Manual-test (checklist below).
+3. Before production: live product/price, live keys, live webhook,
+   and a short paid-unlock + refund section in terms/privacy. Only then
+   set the production gate flags. Production stays ungated until then.
+
+## Manual test checklist (preview, Stripe test mode)
+
+- [x] New account, no pay: arcade + tutorial work; lobby/game routes
+      land on `/unlock`; friends/profile customization locked; API
+      calls return 403 `account_locked`.
+- [x] Stripe test checkout (card `4242 4242 4242 4242`): entitlement
+      flips after the webhook, multiplayer unlocks; success redirect
+      alone does not unlock before the webhook.
+- [ ] Friend invite: unlocked account issues codes on `/unlock`, invite
+      link auto-applies at register, account unlocks free, same code
+      cannot be reused, own code cannot self-redeem.
+- [ ] Existing (grandfathered) account: fully unlocked, can issue codes.
+- [ ] API/WebMCP-created account: locked until paid or code; API token
+      cannot call `account-unlock`.
+- [ ] Refund the test payment in Stripe: entitlement revoked, arcade
+      still free. Dispute in test mode likewise revokes.
+- [ ] Gate flags off: everything behaves exactly as before this change.
+
+## PR #163 preview status (2026-12-18)
+
+Migration `0009` has run and grandfathered existing accounts. The
+deploy-preview context has both gate flags, the test price id, preview
+`APP_URL`, the Stripe test webhook secret, and a secret
+deploy-preview-only test `STRIPE_SECRET_KEY` configured; the preview
+origin is a Neon Auth trusted domain. Production remains ungated.
+
+Manual browser test passed on the deploy preview on 2026-12-18: a
+fresh account started locked to arcade/tutorial with multiplayer,
+friends, and customization behind `/unlock`; Stripe test checkout
+with the 4242 card completed and the webhook flipped the entitlement
+to unlocked (`unlock_source=stripe`), after which lobby/friends
+access worked. The throwaway browser test account was deleted from
+both the public users table and Neon Auth afterward, leaving the
+13 grandfathered accounts, all unlocked, with no locked rows.
+
+Still open before any production enablement: refund/dispute revoke
+check in test mode, gate-flags-off regression check, live
+product/price/keys/webhook, and the paid-unlock/refund terms and
+privacy section. Do not merge or enable the production gate until
+those are done and explicitly approved.

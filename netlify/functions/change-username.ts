@@ -5,6 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 import { validateUsername, nextUsernameChangeAt } from "./utils/username";
 import { apiRateLimit } from "./utils/rateLimit";
 
@@ -49,6 +50,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const locked = await lockedResponseIfLocked(db, userId);
+    if (locked) return locked;
     const me = (await db.select().from(schema.users).where(eq(schema.users.userId, userId)).limit(1))[0];
     if (!me) return json(404, { message: "User not found." });
 

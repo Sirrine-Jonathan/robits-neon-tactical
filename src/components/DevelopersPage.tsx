@@ -93,7 +93,8 @@ POST /api/rematch-opt-in       POST /api/leave-game
 GET  /api/get-profile-stats?username=<callsign>
 POST /api/change-username {username}
 GET|POST|DELETE /api/webhooks
-GET|POST|DELETE /api/api-tokens  (session only, manage personal API tokens)`}</Code>
+GET|POST|DELETE /api/api-tokens  (session only, manage personal API tokens)
+GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invites)`}</Code>
         <p>
           Create-game settings go in the JSON body and/or query string (query wins when both
           are supplied; any supplied invalid value is a 400, omitted values keep defaults):
@@ -102,6 +103,19 @@ GET|POST|DELETE /api/api-tokens  (session only, manage personal API tokens)`}</C
           <code> gridSize</code> 4-24, and <code>specials</code>/<code>specialMoves</code>{" "}
           any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default SHOOT + SHIELD; empty array = no specials).
           Unknown <code>/api/*</code> paths return 404 JSON, not this app.
+        </p>
+      </Section>
+
+      <Section title="ACCOUNT UNLOCK">
+        <p>
+          Arcade mode and the tutorial are free. When the unlock gate is enabled, a newly
+          created account (including WebMCP/API-created accounts) starts locked: multiplayer,
+          friends, and profile customization return 403 with
+          <code> code: "account_locked"</code> until the account is unlocked by the one-time
+          $1.99 Stripe Checkout (not a subscription) or a single-use friend invite code.
+          Accounts that predate the gate are grandfathered. A refund or dispute revokes a
+          paid unlock. API tokens cannot check out, redeem, or issue invite codes; use a
+          signed-in session at <Link className="text-cyan-400 underline" to="/unlock">/unlock</Link>.
         </p>
       </Section>
 

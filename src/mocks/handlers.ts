@@ -56,6 +56,13 @@ export interface MockApiState {
   emailUpdatesEnabled: boolean;
   /** "device" simulates the pre-migration fallback. */
   emailSettingsStored: "server" | "device";
+  /** Account unlock gate/entitlement for the mocked user. */
+  unlockGateEnabled: boolean;
+  accountUnlocked: boolean;
+  unlockCheckoutConfigured: boolean;
+  /** Invite codes the mock has issued (plaintext, test-only). */
+  issuedInviteCodes: string[];
+  redeemedInviteCodes: string[];
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -90,6 +97,11 @@ export const createMockState = (
   profileImageDbAvailable: true,
   emailUpdatesEnabled: false,
   emailSettingsStored: "server",
+  unlockGateEnabled: false,
+  accountUnlocked: true,
+  unlockCheckoutConfigured: true,
+  issuedInviteCodes: [],
+  redeemedInviteCodes: [],
   calls: [],
   ...overrides,
 });
@@ -142,6 +154,8 @@ export function createHandlers(state: MockApiState) {
           username: "MockRobot",
           email: "mock@robits.test",
           isPremiumUser: false,
+          accountUnlocked: state.accountUnlocked,
+          unlockGateEnabled: state.unlockGateEnabled,
         },
       });
     }),
@@ -467,6 +481,76 @@ export function createHandlers(state: MockApiState) {
         return HttpResponse.json({ ok: true, email: "new@example.com", emailVerified: true });
       }
       return HttpResponse.json({ ok: true, message: "Code sent." });
+    }),
+
+    http.get(`${FN}/account-unlock`, () => {
+      track("account-unlock-status");
+      return HttpResponse.json({
+        gateEnabled: state.unlockGateEnabled,
+        schemaAvailable: true,
+        unlocked: !state.unlockGateEnabled || state.accountUnlocked,
+        source: state.accountUnlocked ? "grandfathered" : null,
+        priceLabel: "$1.99",
+        checkoutConfigured: state.unlockCheckoutConfigured,
+        testMode: true,
+        invites: state.accountUnlocked
+          ? {
+              issued: state.issuedInviteCodes.length,
+              poolSize: 5,
+              codes: state.issuedInviteCodes.map((c) => ({
+                last4: c.slice(-4),
+                createdAt: new Date().toISOString(),
+                redeemedAt: state.redeemedInviteCodes.includes(c)
+                  ? new Date().toISOString()
+                  : null,
+              })),
+            }
+          : null,
+      });
+    }),
+
+    http.post(`${FN}/account-unlock`, async ({ request }) => {
+      const body: any = await request.json().catch(() => ({}));
+      if (body?.action === "checkout") {
+        track("account-unlock-checkout");
+        if (state.accountUnlocked) return HttpResponse.json({ alreadyUnlocked: true });
+        if (!state.unlockCheckoutConfigured) {
+          return HttpResponse.json(
+            { message: "Checkout is not configured yet.", code: "checkout_not_configured" },
+            { status: 503 }
+          );
+        }
+        return HttpResponse.json({ url: "https://checkout.stripe.test/session", testMode: true });
+      }
+      if (body?.action === "redeem") {
+        track("account-unlock-redeem");
+        const code = String(body?.code || "");
+        if (!/^ROBIT-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code) || state.redeemedInviteCodes.includes(code)) {
+          return HttpResponse.json(
+            { message: "That invite code is not available. It may already have been used.", code: "invite_unavailable" },
+            { status: 400 }
+          );
+        }
+        state.redeemedInviteCodes = [...state.redeemedInviteCodes, code];
+        state.accountUnlocked = true;
+        return HttpResponse.json({ unlocked: true, alreadyUnlocked: false });
+      }
+      if (body?.action === "issue-invites") {
+        track("account-unlock-issue-invites");
+        if (!state.accountUnlocked) {
+          return HttpResponse.json({ message: "Locked.", code: "account_locked" }, { status: 403 });
+        }
+        const fresh: string[] = [];
+        while (state.issuedInviteCodes.length + fresh.length < 5) {
+          fresh.push(`ROBIT-MOCK-${"ABCDE"[state.issuedInviteCodes.length + fresh.length].repeat(4)}-CODE`);
+        }
+        state.issuedInviteCodes = [...state.issuedInviteCodes, ...fresh];
+        return HttpResponse.json({
+          codes: fresh,
+          invites: { issued: state.issuedInviteCodes.length, poolSize: 5, codes: [] },
+        });
+      }
+      return HttpResponse.json({ message: "Unknown action." }, { status: 400 });
     }),
 
     // Anything else fails loudly instead of silently reaching a real
