@@ -332,8 +332,15 @@ export const generateBoardElements = (
                 if (!placed) {
                     // Cramped board fallback: single belts whose
                     // direction never points head-on at a neighbour.
-                    for (let i = 0; i < len && nextTile < openTiles.length; i++) {
-                        const pos = openTiles[nextTile++];
+                    let fallbackPlaced = 0;
+                    let fallbackAttempts = 0;
+                    while (
+                        fallbackPlaced < len &&
+                        nextTile < openTiles.length &&
+                        fallbackAttempts < openTiles.length - nextTile + len
+                    ) {
+                        fallbackAttempts++;
+                        const pos = openTiles[nextTile];
                         const safeDirs = ([0, 1, 2, 3] as Direction[]).filter(
                             (candidate) => {
                                 const d = DIRECTIONS[candidate];
@@ -348,8 +355,15 @@ export const generateBoardElements = (
                             }
                         );
                         // No safe direction: skip the belt rather
-                        // than place one that traps a robot.
-                        if (!safeDirs.length) continue;
+                        // than place one that traps a robot, and
+                        // rotate the tile to the back of the pool
+                        // so later hazard types can still use it.
+                        if (!safeDirs.length) {
+                            openTiles.push(openTiles.splice(nextTile, 1)[0]);
+                            continue;
+                        }
+                        nextTile++;
+                        fallbackPlaced++;
                         const dir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
                         hazards.push({ type: "CONVEYOR", pos, dir });
                     }
