@@ -253,12 +253,11 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           isSamePos(effect.pos, pos) && (
             <div
               key={effect.id}
-              className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center animate-out fade-out slide-out-to-top-8 duration-1000 fill-mode-forwards"
+              data-testid="coin-collect-effect"
+              aria-hidden="true"
+              className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
             >
-              <Coins
-                size="80%"
-                className="text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
-              />
+              <CoinIcon still />
             </div>
           )
       )}

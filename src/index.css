@@ -62,12 +62,23 @@ body {
 .animate-conveyor-scroll {
     animation: conveyor-scroll 1s linear infinite;
 }
-/* SINGLE C8 panels scroll one panel period (40 SVG units) per loop. */
+/* SINGLE C8 panel fills the whole tile and scrolls one full
+   panel period (100 SVG units) per loop, matching neighbours. */
 @keyframes conveyor-panels-scroll {
     from { transform: translateX(0); }
-    to { transform: translateX(40px); }
+    to { transform: translateX(100px); }
 }
-.conveyor-panels-scroll { animation: conveyor-panels-scroll 1.5s linear infinite; }
+.conveyor-panels-scroll { animation: conveyor-panels-scroll 2.2s linear infinite; }
+/* Coin collect: a single coin appears, rises north, and fades
+   to 0 opacity only in the last 10% of the rise. */
+@keyframes coin-collect-rise {
+    0% { transform: translate(-50%, -50%); opacity: 1; }
+    90% { transform: translate(-50%, -140%); opacity: 1; }
+    100% { transform: translate(-50%, -150%); opacity: 0; }
+}
+.coin-collect-effect {
+    animation: coin-collect-rise 1s ease-out forwards;
+}
 
 /* Every hazard (and coins/spawners) animates; walls do not.
    The reduced-motion block below stills all of these, as does the

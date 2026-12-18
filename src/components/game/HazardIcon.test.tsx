@@ -10,15 +10,15 @@ describe("HazardIcon", () => {
       <HazardIcon type="CONVEYOR" dir={0} pos={{ x: 0, y: 0 }} />
     );
     expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
-    // SINGLE C8: C8-8 belt/panels/rivets/rails with one arrow per
-    // panel at the same small size as one twin arrow, in
-    // tile-relative SVG units so it scales with tile and zoom.
+    // SINGLE C8 scaled to the whole tile: one square riveted
+    // panel fills the tile, one arrow per panel, tile-relative
+    // SVG units so it scales with tile and zoom.
     const belt = container.querySelector('[data-testid="conveyor-belt"]');
     expect(belt?.getAttribute("viewBox")).toBe("0 0 100 100");
     const panels = container.querySelectorAll('[data-testid="conveyor-panel"]');
-    expect(panels.length).toBe(4);
+    expect(panels.length).toBe(3);
     const arrows = container.querySelectorAll('[data-testid="conveyor-arrow"]');
-    expect(arrows.length).toBe(4);
+    expect(arrows.length).toBe(3);
     expect(arrows[0].getAttribute("fill")).toBe("#ffd34d");
   });
 
@@ -102,8 +102,8 @@ describe("HazardIcon", () => {
     const small = getByTestId("slick-drop-small");
     expect(large.classList.contains("fill-black")).toBe(true);
     expect(large.classList.contains("stroke-white")).toBe(true);
-    expect((large as HTMLElement).style.width).toBe("26%");
-    expect((small as HTMLElement).style.width).toBe("13%");
+    expect((large as HTMLElement).style.width).toBe("52%");
+    expect((small as HTMLElement).style.width).toBe("26%");
     expect((large as HTMLElement).style.animationDelay).not.toBe(
       (small as HTMLElement).style.animationDelay
     );
@@ -119,8 +119,8 @@ describe("HazardIcon", () => {
     expect(new Set(delays).size).toBe(nodes.length);
   });
 
-  it("SP15S spawner: centered wall-color progress ring, coin state has no countdown", () => {
-    const { getByTestId, queryByTestId, rerender } = render(
+  it("SP15S spawner: segmented progress, one segment per reload turn", () => {
+    const { getByTestId, getAllByTestId, rerender } = render(
       <HazardIcon
         hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 3 }}
         turnCount={1}
@@ -129,10 +129,13 @@ describe("HazardIcon", () => {
     const ring = getByTestId("spawner-ring");
     expect(ring.getAttribute("class")).toContain("-translate-x-1/2");
     expect(ring.getAttribute("class")).toContain("-translate-y-1/2");
-    // Rounded-square arc, wall color, half elapsed (2 of 4 turns).
-    expect(getByTestId("spawner-progress").getAttribute("class")).toContain("stroke-slate-400");
-    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("50 100");
-    // Coin present is the coin state: full ring, no number. A due
+    // 4 segments, 2 filled (2 elapsed), 2 unfilled = 2 turns left.
+    const segments = getAllByTestId("spawner-progress-segment");
+    expect(segments).toHaveLength(4);
+    expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
+    expect(segments[0].getAttribute("class")).toContain("stroke-slate-400");
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
+    // Coin present is the coin state: every segment filled. A due
     // spawn (0 turns) looks exactly the same.
     rerender(
       <HazardIcon
@@ -141,14 +144,14 @@ describe("HazardIcon", () => {
         hasCoin
       />
     );
-    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("100 100");
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("4");
     rerender(
       <HazardIcon
         hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 1 }}
         turnCount={1}
       />
     );
-    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("100 100");
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("4");
   });
 
   it("returns null for unknown hazard type", () => {

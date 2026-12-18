@@ -45,7 +45,7 @@
   Magnets pull adjacent robots immediately after each command, but each
   robot can be pulled at most once per turn. Oil slicks slide a robot in
   the direction of its momentum (including a conveyor push), not its
-  facing. Conveyor belts come in chains of 3 or 4.
+  facing. Conveyor belts come in larger chains of 5-8 that often turn, never pointing head-on at one another. Coin spawners are dense and reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
   mixes). Bots use only public board state, never your programmed moves.

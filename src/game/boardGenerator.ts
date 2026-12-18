@@ -146,7 +146,7 @@ export const generateBoardElements = (
     // 3. Distribute a fixed share of the map evenly across enabled hazard types.
     const hazardFactories: Record<string, (pos: Position) => Hazard> = {
         COIN_SPAWNER: (pos) => {
-            const interval = Math.random() > 0.5 ? 5 : 7;
+            const interval = 3 + Math.floor(Math.random() * 5); // reload 3-7 turns
             return { type: "COIN_SPAWNER", pos, interval, spawnOffset: Math.floor(Math.random() * interval) };
         },
         CONVEYOR: (pos) => ({ type: "CONVEYOR", pos, dir: Math.floor(Math.random() * 4) as Direction }),
@@ -166,8 +166,21 @@ export const generateBoardElements = (
     const formerCoinTiles = Math.min(12, Math.floor(availableForObjects * 0.2));
     const availableHazardTiles = totalTiles - robotStarts.length - walls.length - formerCoinTiles;
     const hazardBudget = Math.floor(availableHazardTiles * HAZARD_COVERAGE);
-    const hazardCounts = hazardTypes.map(() => Math.floor(hazardBudget / hazardTypes.length));
-    for (let i = 0; i < hazardBudget % hazardTypes.length; i++) hazardCounts[i]++;
+    // Spawners carry the whole coin economy, so they get double
+    // density; conveyors get a modest boost so chains can be long.
+    const hazardWeights: Record<string, number> = { COIN_SPAWNER: 2, CONVEYOR: 1.25 };
+    const totalWeight = hazardTypes.reduce((sum, t) => sum + (hazardWeights[t] ?? 1), 0);
+    const exactCounts = hazardTypes.map(
+        (t) => (hazardBudget * (hazardWeights[t] ?? 1)) / totalWeight
+    );
+    const hazardCounts = exactCounts.map((c) => Math.floor(c));
+    let unassigned = hazardBudget - hazardCounts.reduce((a, b) => a + b, 0);
+    const byRemainder = exactCounts
+        .map((c, i) => ({ i, remainder: c - Math.floor(c) }))
+        .sort((a, b) => b.remainder - a.remainder);
+    for (let k = 0; unassigned > 0 && byRemainder.length > 0; k++, unassigned--) {
+        hazardCounts[byRemainder[k % byRemainder.length].i]++;
+    }
 
     const openTiles: Position[] = [];
     for (let x = 0; x < gridSize; x++) {
@@ -198,52 +211,110 @@ export const generateBoardElements = (
         }
 
         if (type === "CONVEYOR") {
-            // Conveyors come in chains of 3 or 4 chained belts, each
-            // pointing at the next, never as lone random tiles. The
-            // tile count rounds up to the nearest 3/4 combination.
-            // Every count from 6 up splits into 3s and 4s; 5 rounds to 6.
-            const target = requestedCount <= 3 ? 3 : requestedCount === 5 ? 6 : requestedCount;
+            // Conveyors come in larger chains of 5-8 belts that
+            // often turn: each tile points at the next tile in the
+            // chain, so a turn is a tile pointing perpendicular to
+            // the tile before it. Two belts never point directly
+            // at one another (head-on), within a chain or against
+            // belts already placed.
             const chainLengths: number[] = [];
-            let remaining = target;
+            let remaining = requestedCount;
             while (remaining > 0) {
-                const len = remaining % 3 === 0 ? 3 : 4;
-                chainLengths.push(Math.min(len, remaining));
-                remaining -= chainLengths[chainLengths.length - 1];
+                if (remaining <= 8) {
+                    chainLengths.push(remaining);
+                    remaining = 0;
+                } else {
+                    const len = 5 + Math.floor(Math.random() * 3); // 5-7
+                    chainLengths.push(len);
+                    remaining -= len;
+                }
             }
+            const inBounds = (t: Position) =>
+                t.x >= 0 && t.x < gridSize && t.y >= 0 && t.y < gridSize;
+            const pointsAt = (from: Position, dir: Direction, to: Position) => {
+                const d = DIRECTIONS[dir];
+                return from.x + d.dx === to.x && from.y + d.dy === to.y;
+            };
+            const headOn = (tiles: { pos: Position; dir: Direction }[]) => {
+                const all = [
+                    ...hazards.filter((h) => h.type === "CONVEYOR" && h.dir !== undefined)
+                        .map((h) => ({ pos: h.pos, dir: h.dir as Direction })),
+                    ...tiles,
+                ];
+                return tiles.some((a) =>
+                    all.some((b) =>
+                        a !== b &&
+                        pointsAt(a.pos, a.dir, b.pos) &&
+                        pointsAt(b.pos, b.dir, a.pos)
+                    )
+                );
+            };
             for (const len of chainLengths) {
                 let placed = false;
-                for (let attempt = 0; attempt < 300 && !placed; attempt++) {
-                    const dir = Math.floor(Math.random() * 4) as Direction;
-                    const delta = DIRECTIONS[dir];
-                    const start = {
+                for (let attempt = 0; attempt < 600 && !placed; attempt++) {
+                    let dir = Math.floor(Math.random() * 4) as Direction;
+                    const startPos = {
                         x: Math.floor(Math.random() * gridSize),
                         y: Math.floor(Math.random() * gridSize),
                     };
-                    const tiles = Array.from({ length: len }, (_, i) => ({
-                        x: start.x + delta.dx * i,
-                        y: start.y + delta.dy * i,
-                    }));
-                    const exit = {
-                        x: start.x + delta.dx * len,
-                        y: start.y + delta.dy * len,
-                    };
-                    const inBounds = (t: Position) =>
-                        t.x >= 0 && t.x < gridSize && t.y >= 0 && t.y < gridSize;
-                    if (!tiles.every(inBounds) || !inBounds(exit)) continue;
+                    const path: Position[] = [startPos];
+                    const dirs: Direction[] = [];
+                    let turns = 0;
+                    // Force at least one turn in longer chains, and
+                    // turn often (45%) at other steps.
+                    const forcedTurnStep = len >= 5 ? 1 + Math.floor(Math.random() * (len - 2)) : -1;
+                    let ok = inBounds(startPos);
+                    for (let step = 0; ok && step < len - 1; step++) {
+                        if (step === forcedTurnStep || Math.random() < 0.45) {
+                            dir = ((dir + (Math.random() < 0.5 ? 1 : 3)) % 4) as Direction;
+                            turns++;
+                        }
+                        const d = DIRECTIONS[dir];
+                        const next = { x: path[step].x + d.dx, y: path[step].y + d.dy };
+                        if (!inBounds(next) || path.some((p) => isSamePos(p, next))) {
+                            ok = false;
+                            break;
+                        }
+                        dirs.push(dir);
+                        path.push(next);
+                    }
+                    if (!ok || path.length !== len) continue;
+                    if (len >= 5 && turns === 0) continue;
+                    // Last tile keeps travelling (or turns) off the
+                    // chain onto a safe exit tile.
+                    if (Math.random() < 0.35) {
+                        dir = ((dir + (Math.random() < 0.5 ? 1 : 3)) % 4) as Direction;
+                    }
+                    dirs.push(dir);
+                    const d = DIRECTIONS[dir];
+                    const exit = { x: path[len - 1].x + d.dx, y: path[len - 1].y + d.dy };
+                    if (!inBounds(exit)) continue;
                     if (walls.some((w) => isSamePos(w, exit))) continue;
                     if (robotStarts.some((rs) => isSamePos(rs, exit))) continue;
-                    const indexes = tiles.map((tile) =>
+                    const indexes = path.map((tile) =>
                         openTiles.findIndex((t, idx) => idx >= nextTile && isSamePos(t, tile))
                     );
                     if (indexes.some((idx) => idx === -1)) continue;
+                    const tiles = path.map((pos, i) => ({ pos, dir: dirs[i] }));
+                    if (headOn(tiles)) continue;
                     indexes.sort((a, b) => b - a).forEach((idx) => openTiles.splice(idx, 1));
-                    tiles.forEach((pos) => hazards.push({ type: "CONVEYOR", pos, dir }));
+                    tiles.forEach(({ pos, dir: tileDir }) =>
+                        hazards.push({ type: "CONVEYOR", pos, dir: tileDir })
+                    );
                     placed = true;
                 }
                 if (!placed) {
-                    // Cramped board fallback: keep the tile count.
+                    // Cramped board fallback: single belts whose
+                    // direction never points head-on at a neighbour.
                     for (let i = 0; i < len && nextTile < openTiles.length; i++) {
-                        hazards.push(hazardFactories[type](openTiles[nextTile++]));
+                        const pos = openTiles[nextTile++];
+                        const safeDirs = ([0, 1, 2, 3] as Direction[]).filter(
+                            (candidate) => !headOn([{ pos, dir: candidate }])
+                        );
+                        const dir = safeDirs.length
+                            ? safeDirs[Math.floor(Math.random() * safeDirs.length)]
+                            : (0 as Direction);
+                        hazards.push({ type: "CONVEYOR", pos, dir });
                     }
                 }
             }

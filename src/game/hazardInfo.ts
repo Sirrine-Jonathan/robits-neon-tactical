@@ -18,7 +18,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Credit Spawner",
     timing: "Execution opening",
     description:
-      "All coins come from spawners. The square arc fills as the turns until its next coin count down; a full square with a coin centered on it is ready to collect. At execution opening, a due coin appears here or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
+      "All coins come from spawners. The segmented square fills one segment per elapsed turn, so the unfilled segments are the turns left (reloads take 3-7 turns); a full square with a coin centered on it is ready to collect. At execution opening, a due coin appears here or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
     group: "static",
   },
   CONVEYOR: {

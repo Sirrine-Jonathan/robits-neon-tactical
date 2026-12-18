@@ -39,12 +39,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
 
   switch (effectiveType) {
     case "CONVEYOR": {
-      // SINGLE C8: the C8-8 belt, panels, rivets, and rails, with
-      // just one arrow per panel at the same small size as one of
-      // the twin arrows. Everything is in tile-relative SVG units,
-      // so it scales with tile size and zoom. Panels scroll one
-      // panel period (40 units) per loop, seamless.
-      const panelXs = [-38, 2, 42, 82];
+      // SINGLE C8 scaled to the whole tile: one square riveted
+      // panel fills the tile edge to edge (no space above or
+      // below), scrolling one full panel period (100 units) per
+      // loop so it matches up with adjacent conveyor tiles. One
+      // arrow per panel, tile-relative units, scales with zoom.
+      const panelXs = [-100, 0, 100];
       return (
         <svg
           viewBox="0 0 100 100"
@@ -55,41 +55,42 @@ const HazardIcon: React.FC<HazardIconProps> = ({
         >
           <defs>
             <clipPath id={`belt-clip-${clipId}`}>
-              <rect x="6" y="26" width="88" height="48" rx="8" />
+              <rect x="0" y="0" width="100" height="100" />
             </clipPath>
           </defs>
-          <rect x="6" y="26" width="88" height="48" rx="8" fill="#1c2742" stroke="#3b4c74" strokeWidth="2" />
+          <rect x="0" y="0" width="100" height="100" fill="#1c2742" />
           <g clipPath={`url(#belt-clip-${clipId})`}>
             <g
               className="conveyor-panels-scroll"
-              style={{ animationDelay: `-${stableRandom * 0.375}s` }}
+              style={{ animationDelay: `-${stableRandom * 0.55}s` }}
             >
               {panelXs.map((x) => (
                 <g key={x} data-testid="conveyor-panel">
-                  <rect x={x} y="32" width="36" height="36" rx="4" fill="#26355c" stroke="#4a6196" strokeWidth="2" />
+                  <rect x={x} y="0" width="100" height="100" fill="#26355c" stroke="#4a6196" strokeWidth="2" />
                   {[
-                    [x + 6, 38],
-                    [x + 30, 38],
-                    [x + 6, 62],
-                    [x + 30, 62],
+                    [x + 10, 10],
+                    [x + 90, 10],
+                    [x + 10, 90],
+                    [x + 90, 90],
                   ].map(([cx, cy]) => (
-                    <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.2" fill="#9fc6ff" />
+                    <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3.4" fill="#9fc6ff" />
                   ))}
                   <path
                     data-testid="conveyor-arrow"
                     fill="#ffd34d"
-                    d={`M${x + 18 - 7.2} ${50 - 7.92} L${x + 18 + 7.92} 50 L${x + 18 - 7.2} ${50 + 7.92} L${x + 18 - 2.16} 50 Z`}
+                    d={`M${x + 50 - 13} ${50 - 14.3} L${x + 50 + 14.3} 50 L${x + 50 - 13} ${50 + 14.3} L${x + 50 - 3.9} 50 Z`}
                   />
                 </g>
               ))}
             </g>
           </g>
-          <path d="M10 30h80M10 70h80" fill="none" stroke="#38c8f0" strokeWidth="2.5" strokeLinecap="round" opacity="0.85" />
+          <path d="M0 3h100M0 97h100" fill="none" stroke="#38c8f0" strokeWidth="3" opacity="0.85" />
         </svg>
       );
     }
     case "COIN_SPAWNER": {
-      // SP15S (simplified): the rounded-square arc on its own over
+      // SP15S segmented: the rounded-square arc split into one
+      // segment per reload turn (3-7), over
       // a faint track, wall-tile color, sweeping clockwise from
       // top center as turns elapse. No glow, no ghost slot, center
       // empty except a centered motionless coin when one is ready.
@@ -121,10 +122,11 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             ? `Next coin spawns in ${countdown} at execution opening. A robot occupying this tile when the coin is due collects it automatically.`
             : "Coin spawner schedule unavailable.";
       const coinReady = Boolean(hasCoin) || turnsUntilSpawn === 0;
-      const progress =
-        coinReady || waitingForClear || interval === undefined || turnsUntilSpawn === undefined
-          ? 1
-          : Math.min(1, Math.max(0, 1 - turnsUntilSpawn / interval));
+      const segmentCount = interval && interval > 0 ? interval : 1;
+      const filledSegments =
+        coinReady || waitingForClear || turnsUntilSpawn === undefined
+          ? segmentCount
+          : Math.min(segmentCount, Math.max(0, segmentCount - turnsUntilSpawn));
       const squarePath =
         "M50 12 H79 Q88 12 88 21 V79 Q88 88 79 88 H21 Q12 88 12 79 V21 Q12 12 21 12 Z";
       return (
@@ -147,16 +149,31 @@ const HazardIcon: React.FC<HazardIconProps> = ({
               className="stroke-slate-400"
               opacity="0.18"
             />
-            <path
-              data-testid="spawner-progress"
-              d={squarePath}
-              fill="none"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-              pathLength={100}
-              strokeDasharray={`${progress * 100} 100`}
-              className="stroke-slate-400"
-            />
+            {/* Segmented progress: one segment per reload turn.
+                Filled segments are turns already elapsed; the
+                unfilled segments are exactly the turns left. */}
+            <g data-testid="spawner-progress" data-filled-segments={filledSegments} data-segment-count={segmentCount}>
+              {Array.from({ length: segmentCount }, (_, i) => {
+                const segmentLength = 100 / segmentCount;
+                const gap = Math.min(3, segmentLength * 0.22);
+                return (
+                  <path
+                    key={i}
+                    data-testid="spawner-progress-segment"
+                    data-filled={i < filledSegments}
+                    d={squarePath}
+                    fill="none"
+                    strokeWidth="4.5"
+                    strokeLinecap="butt"
+                    pathLength={100}
+                    strokeDasharray={`${Math.max(0, segmentLength - gap)} ${100 - Math.max(0, segmentLength - gap)}`}
+                    strokeDashoffset={-i * segmentLength}
+                    className="stroke-slate-400"
+                    opacity={i < filledSegments ? 1 : 0.18}
+                  />
+                );
+              })}
+            </g>
             {waitingForClear && (
               <g data-testid="spawner-blocked-badge">
                 <circle cx="82" cy="18" r="11" fill="#e5484d" />
@@ -226,8 +243,8 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       const dropPath =
         "M12 2.5c.8 3.4 5.6 7.2 5.6 11.4a5.6 5.6 0 1 1-11.2 0C6.4 9.7 11.2 5.9 12 2.5z";
       const drops = [
-        { testId: "slick-drop-large", left: "42%", width: "26%", land: "68%", delay: "0s" },
-        { testId: "slick-drop-small", left: "58%", width: "13%", land: "235%", delay: "-0.28s" },
+        { testId: "slick-drop-large", left: "38%", width: "52%", land: "27%", delay: "0s" },
+        { testId: "slick-drop-small", left: "70%", width: "26%", land: "154%", delay: "-0.28s" },
       ];
       return (
         <span
