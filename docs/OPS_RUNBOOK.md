@@ -26,14 +26,15 @@ strings. Env var values live only in Netlify; names are listed in
 
 In repo now:
 
-- `.github/workflows/production-watchdog.yml` (free on this public repo):
-  homepage check every 30 minutes, health-check (database) every 6 hours,
-  plus manual `workflow_dispatch`. A failure fails the run, which emails
-  the repo owner via GitHub Actions notifications. Scheduled workflows
-  only run from the default branch, so this activates when it reaches
-  `main` in a release. The health check is deliberately infrequent: it
-  wakes the Neon compute, and frequent polling would burn compute hours
-  and defeat autosuspend.
+- Production watchdog workflow (prepared, pending the owner adding it:
+  workflow files need owner-level GitHub permission, so it cannot land
+  through the usual agent PR flow). Design: homepage check every 30
+  minutes, health-check (database) every 6 hours, plus manual dispatch;
+  a failed run emails the repo owner via GitHub Actions notifications.
+  Free on this public repo. Scheduled workflows only run from the
+  default branch, so it activates once it is on `main`. The health check
+  is deliberately infrequent: it wakes the Neon compute, and frequent
+  polling would burn compute hours and defeat autosuspend.
 - Netlify function logs (site > Logs) and deploy notifications.
 - Stripe Dashboard > Developers > Webhooks shows delivery failures.
 
@@ -193,8 +194,8 @@ kept out of this public repo on purpose.
 
 ## Launch ops checklist
 
-- [ ] Watchdog workflow live on `main`; one manual run green; failure
-      email confirmed received.
+- [ ] Watchdog workflow added by owner, live on `main`; one manual run
+      green; failure email confirmed received.
 - [ ] UptimeRobot (or chosen monitor) on homepage + health-check, alert
       test done.
 - [ ] Neon history window decision made (raise window or scheduled dumps)
