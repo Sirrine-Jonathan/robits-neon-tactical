@@ -38,6 +38,7 @@ describe("rollout stages", () => {
     expect(resolveRolloutFeature(config, "multiplayer", "enabled").enabled).toBe(false);
     expect(resolveRolloutFeature(config, "paidUnlock", "enabled").enabled).toBe(false);
     expect(resolveRolloutFeature(config, "promotion", "enabled").enabled).toBe(false);
+    expect(resolveRolloutFeature({ ...config, killPromotion: false }, "promotion", "enabled").enabled).toBe(false);
     expect(resolveRolloutFeature(config, "arcade", "disabled").enabled).toBe(true);
   });
 

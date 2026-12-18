@@ -82,7 +82,7 @@ export function resolveRolloutFeature(
   const killed =
     (feature === "multiplayer" && config.killMultiplayer) ||
     (feature === "paidUnlock" && (config.killPaidUnlock || config.killMultiplayer)) ||
-    (feature === "promotion" && config.killPromotion);
+    (feature === "promotion" && (config.killPromotion || config.killMultiplayer));
   if (killed) return { feature, enabled: false, stage: config.stage, reason: "kill-switch" };
   if (config.stage < REQUIRED_STAGE[feature]) {
     return { feature, enabled: false, stage: config.stage, reason: "below-stage" };

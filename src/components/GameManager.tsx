@@ -13,7 +13,7 @@ import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
-import { isRolloutFeatureEnabled } from "../services/rollout";
+import { useRolloutFeature } from "../services/rollout";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -360,8 +360,8 @@ export const MainMenuUI: React.FC<{
     </p>
   );
   const locked = isAccountLocked(user);
-  const multiplayerOpen = isRolloutFeatureEnabled("multiplayer");
-  const paidUnlockOpen = isRolloutFeatureEnabled("paidUnlock");
+  const multiplayerOpen = useRolloutFeature("multiplayer");
+  const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const dashboardCards: { label: string; desc: string; href: string }[] = [
     { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },

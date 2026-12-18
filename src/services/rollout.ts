@@ -6,6 +6,7 @@ import {
   type FlagState,
   type RolloutFeature,
 } from "../rollout";
+import { useEffect, useState } from "react";
 import { track } from "../analytics";
 
 const env = (import.meta as any).env ?? {};
@@ -33,10 +34,6 @@ let flagPromise: Promise<void> | null = null;
 export function posthogFlagState(feature: RolloutFeature): FlagState {
   if (feature === "arcade") return "enabled";
   const flag = ROLLOUT_POSTHOG_FLAGS[feature];
-  try {
-    const local = JSON.parse(localStorage.getItem("robits_flags") ?? "{}");
-    if (flag in local) return local[flag] ? "enabled" : "disabled";
-  } catch {}
   if (env.VITE_ANALYTICS_PROVIDER !== "posthog" || !env.VITE_POSTHOG_KEY || !consentGranted()) {
     return "unknown";
   }
@@ -54,8 +51,8 @@ export function posthogFlagState(feature: RolloutFeature): FlagState {
       body: JSON.stringify({ api_key: env.VITE_POSTHOG_KEY, distinct_id: distinctId }),
     })
       .then((r) => r.json())
-      .then((d) => { flagCache = d.featureFlags ?? {}; })
-      .catch(() => { flagCache = {}; });
+      .then((d) => { flagCache = d.featureFlags ?? {}; window.dispatchEvent(new Event("robits:rollout-flags")); })
+      .catch(() => { flagCache = {}; window.dispatchEvent(new Event("robits:rollout-flags")); });
   }
   return "unknown";
 }
@@ -72,4 +69,16 @@ export function trackRolloutGateBlocked(feature: RolloutFeature): void {
       stage: clientRolloutConfig.stage,
     });
   } catch {}
+}
+
+/** Re-renders when the consent-gated PostHog decide response lands. */
+export function useRolloutFeature(feature: RolloutFeature): boolean {
+  const [enabled, setEnabled] = useState(() => isRolloutFeatureEnabled(feature));
+  useEffect(() => {
+    const update = () => setEnabled(isRolloutFeatureEnabled(feature));
+    update();
+    window.addEventListener("robits:rollout-flags", update);
+    return () => window.removeEventListener("robits:rollout-flags", update);
+  }, [feature]);
+  return enabled;
 }
