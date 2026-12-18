@@ -91,3 +91,13 @@ with events `checkout.session.completed`,
 - [ ] Refund the test payment in Stripe: entitlement revoked, arcade
       still free. Dispute in test mode likewise revokes.
 - [ ] Gate flags off: everything behaves exactly as before this change.
+
+## PR #163 preview status (2026-12-18)
+
+Migration `0009` has run and grandfathered existing accounts. The
+deploy-preview context has both gate flags, the test price id, preview
+`APP_URL`, and the Stripe test webhook secret configured; the preview
+origin is a Neon Auth trusted domain. Production remains ungated.
+Checkout still needs the Stripe test secret key set as a secret
+deploy-preview-only `STRIPE_SECRET_KEY` in Netlify before the 4242 test
+card flow can run.
