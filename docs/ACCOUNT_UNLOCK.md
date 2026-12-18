@@ -7,8 +7,11 @@ account is unlocked by:
 
 - a one-time **$1.99** Stripe hosted Checkout payment (not a
   subscription), confirmed by webhook, or
-- a unique, single-use friend invite code. Each unlocked account can
-  issue 5 codes total; invite links (`/register?invite=ROBIT-...`)
+- a unique, single-use invite code issued by the Robits admin
+  (Enirrisky) from the Admin Dashboard. Only the admin can give away
+  free accounts; regular unlocked accounts cannot issue codes. The
+  admin issues batches of links (`/register?invite=ROBIT-...`, shown
+  once, copy immediately) and can issue more batches anytime. Links
   auto-apply on register/login. There is no shared/static code.
 
 Accounts that existed before the gate are grandfathered. API/WebMCP
@@ -33,8 +36,10 @@ no ads or free-account claims.
   are never guarded. Personal API tokens are denied on
   `account-unlock` itself.
 - `POST /.netlify/functions/account-unlock` actions: `checkout`
-  (returns hosted Checkout URL), `redeem`, `issue-invites`.
-  `GET` returns status + invite summary.
+  (returns hosted Checkout URL), `redeem`, and `issue-invites`
+  (admin-only, 403 `admin_only` for everyone else, including unlocked
+  accounts; `{count}` batch size 1-50, default 5).
+  `GET` returns status; invite summary only for the admin.
 - `POST /.netlify/functions/stripe-webhook` verifies the Stripe
   signature against the raw body and is the source of truth:
   `checkout.session.completed` / `async_payment_succeeded` with
@@ -82,10 +87,12 @@ with events `checkout.session.completed`,
 - [x] Stripe test checkout (card `4242 4242 4242 4242`): entitlement
       flips after the webhook, multiplayer unlocks; success redirect
       alone does not unlock before the webhook.
-- [ ] Friend invite: unlocked account issues codes on `/unlock`, invite
-      link auto-applies at register, account unlocks free, same code
-      cannot be reused, own code cannot self-redeem.
-- [ ] Existing (grandfathered) account: fully unlocked, can issue codes.
+- [ ] Admin invite: Enirrisky issues a batch in Admin Dashboard >
+      Invite Links, link auto-applies at register, account unlocks
+      free, same code cannot be reused, admin can issue another batch.
+- [ ] Non-admin unlocked account: no issue UI on `/unlock`, and
+      `issue-invites` returns 403 `admin_only`.
+- [ ] Existing (grandfathered) account: fully unlocked.
 - [ ] API/WebMCP-created account: locked until paid or code; API token
       cannot call `account-unlock`.
 - [ ] Refund the test payment in Stripe: entitlement revoked, arcade
