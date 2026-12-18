@@ -126,7 +126,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
                   state === "executing"
                     ? "bg-cyan-500 border-cyan-300 text-slate-950 scale-110 z-10 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
                     : state === "executed"
-                    ? "bg-slate-800 border-slate-700 text-slate-400 opacity-40"
+                    ? "bg-slate-800 border-slate-700 text-slate-400"
                     : "bg-slate-950 border-slate-800 text-white"
                 }`}
               >
@@ -141,7 +141,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
           {isActiveRobot && currentCommandIndex >= 0 ? (
             <>
               {/* Previous Move */}
-              <div className="text-slate-300 opacity-40 scale-75">
+              <div className="text-slate-300 scale-75">
                 {currentCommandIndex > 0 ? (
                   <CommandIcon type={moves[currentCommandIndex - 1].type} size={10} />
                 ) : (
@@ -155,7 +155,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
               </div>
 
               {/* Next Move */}
-              <div className="text-white opacity-40 scale-75">
+              <div className="text-white scale-75">
                 {currentCommandIndex < moves.length - 1 ? (
                   <CommandIcon type={moves[currentCommandIndex + 1].type} size={10} />
                 ) : (

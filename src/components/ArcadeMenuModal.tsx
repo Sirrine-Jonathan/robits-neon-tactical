@@ -104,7 +104,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
         {isLoading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-4">
             <RefreshCw size={32} className="text-cyan-500 animate-spin" />
-            <span className="text-xs font-black text-cyan-500/50 uppercase tracking-[0.3em]">Syncing Data...</span>
+            <span className="text-xs font-black text-cyan-500 uppercase tracking-[0.3em]">Syncing Data...</span>
           </div>
         ) : status?.exists && !isStartingNew ? (
           <div className="space-y-6">

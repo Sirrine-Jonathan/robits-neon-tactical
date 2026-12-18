@@ -139,7 +139,7 @@ export const MainMenuUI: React.FC<{
         <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
           ROBITS
         </h1>
-        <p className="text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
+        <p className="text-xl text-cyan-200 font-medium tracking-widest uppercase">
           Tactical Programming Combat
         </p>
       </div>
@@ -212,7 +212,8 @@ export const MainMenuUI: React.FC<{
                     ))}
                     <div className="w-px h-4 bg-slate-800 mx-1" />
                     <input 
-                        type="number" 
+                        type="number"
+                        aria-label="Number of AI opponents"
                         min="1" 
                         max="9" 
                         value={botCount}
@@ -384,7 +385,7 @@ export const MainMenuUI: React.FC<{
           <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide">Your games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {sortedGames.map((game) => (
-              <div key={game.gameId} className={isGreyed(game) ? "opacity-60 saturate-50" : ""}>
+              <div key={game.gameId} className={isGreyed(game) ? "saturate-50" : ""}>
                 <GameCard game={game} isJoined onAction={() => navigate(`/game/${game.gameId}`)} />
               </div>
             ))}

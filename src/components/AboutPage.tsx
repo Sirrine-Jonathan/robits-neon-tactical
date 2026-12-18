@@ -28,7 +28,7 @@ const AboutPage: React.FC = () => {
           <h1 className="text-4xl md:text-6xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg break-words">
             HOW TO PLAY
           </h1>
-          <p className="text-lg md:text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
+          <p className="text-lg md:text-xl text-cyan-200 font-medium tracking-widest uppercase">
             Master the Grid. Outsmart the Machines.
           </p>
         </div>
