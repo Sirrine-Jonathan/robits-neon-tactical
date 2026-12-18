@@ -3,6 +3,7 @@ import { executeTurn } from "./rules";
 import { fillCommandQueue } from "./utils";
 import {
   createTutorialBattle,
+  createTutorialBattleForStep,
   TUTORIAL_BOT_ID,
   TUTORIAL_BOT_PROGRAMS,
   TUTORIAL_COINS_TO_WIN,
@@ -67,5 +68,24 @@ describe("tutorial game", () => {
     expect(battle.playerRobot.position).toEqual({ x: 4, y: 3 });
     // The bot is close but just short of winning.
     expect(battle.enemies[0].coins).toBe(TUTORIAL_COINS_TO_WIN - 1);
+  });
+});
+
+describe("stateless tutorial entry", () => {
+  it("derives the battle from the step alone, never a saved win", () => {
+    const step2 = createTutorialBattleForStep(2, "YOU", "player-1");
+    expect(step2.turnCount).toBe(1);
+    expect(step2.playerRobot.coins).toBe(0);
+    expect(step2.playerRobot.position).toEqual({ x: 0, y: 0 });
+    const step10 = createTutorialBattleForStep(10, "YOU", "player-1");
+    expect(step10.turnCount).toBe(2);
+    expect(step10.playerRobot.coins).toBe(2);
+    expect(step10.playerRobot.position).toEqual({ x: 4, y: 1 });
+    // Every tutorial coin sits on a spawner.
+    const battle = createTutorialBattle("YOU", "player-1");
+    const spawners = battle.hazards.filter((h) => h.type === "COIN_SPAWNER");
+    for (const coin of battle.coins) {
+      expect(spawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
+    }
   });
 });

@@ -91,15 +91,19 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       const fontSize = Math.min(16, Math.max(11, 12 * scale));
       const margin = 8;
       const gap = 10;
-      const estHeight = document.querySelector<HTMLElement>('[data-testid="tile-callout"]')?.offsetHeight || 96;
-      const below = rect.top - estHeight - gap < margin;
+      // Decide above/below from the tile position alone (never
+      // from the callout's current height), and anchor the edge
+      // nearest the tile: above the tile the callout is
+      // bottom-anchored via translateY(-100%), below it is
+      // top-anchored. Paging between callout slides changes the
+      // height, but the anchored edge never moves, so navigating
+      // slides cannot close/reopen or flash the callout.
+      const below = rect.top < 180;
       const left = Math.min(
         Math.max(rect.left + rect.width / 2 - width / 2, margin),
         Math.max(margin, window.innerWidth - width - margin)
       );
-      const top = below
-        ? Math.min(rect.bottom + gap, Math.max(margin, window.innerHeight - estHeight - margin))
-        : Math.max(margin, rect.top - estHeight - gap);
+      const top = below ? rect.bottom + gap : rect.top - gap;
       const arrowLeft = Math.min(Math.max(rect.left + rect.width / 2 - left, 14), width - 14);
       setCalloutAnchor((prev) =>
         prev &&
@@ -148,7 +152,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
               : "h-[56%] w-[56%]"
           }`}
         >
-          <CoinIcon />
+          <CoinIcon still={hazardsOnTile.some((h) => h.type === "COIN_SPAWNER")} />
         </div>
       )}
       {hazardsOnTile.length > 0 && (
@@ -309,6 +313,9 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 width: calloutAnchor.width,
                 fontSize: calloutAnchor.fontSize,
                 padding: Math.max(6, calloutAnchor.fontSize * 0.66),
+                transform: calloutAnchor.below ? undefined : "translateY(-100%)",
+                maxHeight: "calc(100dvh - 16px)",
+                overflowY: "auto",
               }}
               role="group"
               aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}. Activate to ${page >= pages.length - 1 ? "close" : "see next"}.`}

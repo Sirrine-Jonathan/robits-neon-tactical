@@ -5,6 +5,8 @@ import {
   Team,
 } from "../types";
 import { BOT_PROFILES } from "./bots";
+import { executeTurn } from "./rules";
+import { fillCommandQueue } from "./utils";
 
 /**
  * The tutorial game is fully deterministic: a small 6x6 board, one
@@ -115,8 +117,15 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
       { type: "SLICK", pos: { x: 2, y: 2 } },
       { type: "SHOCK", pos: { x: 3, y: 3 } },
       { type: "INSTANT_ROTATOR_CW", pos: { x: 2, y: 4 } },
-      // Spawner is for show in the tutorial; it never fires during
-      // the two scripted turns, so coin placement stays fixed.
+      // All coins come from spawners; every tutorial coin starts
+      // spawned on its spawner, and none respawn during the two
+      // scripted turns, so coin placement stays fixed. The extra
+      // spawner at (0,5) starts empty, counting down.
+      { type: "COIN_SPAWNER", pos: { x: 2, y: 0 }, interval: 99, nextSpawnTurn: 99 },
+      { type: "COIN_SPAWNER", pos: { x: 4, y: 0 }, interval: 99, nextSpawnTurn: 99 },
+      { type: "COIN_SPAWNER", pos: { x: 4, y: 3 }, interval: 99, nextSpawnTurn: 99 },
+      { type: "COIN_SPAWNER", pos: { x: 3, y: 5 }, interval: 99, nextSpawnTurn: 99 },
+      { type: "COIN_SPAWNER", pos: { x: 1, y: 5 }, interval: 99, nextSpawnTurn: 99 },
       { type: "COIN_SPAWNER", pos: { x: 0, y: 5 }, interval: 99, nextSpawnTurn: 99 },
     ],
     turnCount: 1,
@@ -153,4 +162,33 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
       },
     ],
   };
+}
+
+/**
+ * Stateless tutorial entry: the battle for a step is derived from
+ * the step alone, never from a saved game. Steps 0-9 are turn 1
+ * programming; steps 10-11 start from the deterministic result
+ * of turn 1, so entering /arcade?tutorial=10 directly (or after
+ * finishing, at any step) shows that step's board, not a stale
+ * saved win.
+ */
+export function createTutorialBattleForStep(
+  step: number,
+  playerName: string,
+  playerId: string
+): BattleState {
+  const battle = createTutorialBattle(playerName, playerId);
+  if (step < 10) return battle;
+  const program = (types: CommandType[]) =>
+    fillCommandQueue(types.map((type, i) => ({ id: `tutorial-${i}`, type })));
+  const { finalState } = executeTurn(
+    battle,
+    {
+      [playerId]: program(TUTORIAL_PLAYER_PROGRAMS[1]),
+      [TUTORIAL_BOT_ID]: program(TUTORIAL_BOT_PROGRAMS[1]),
+    },
+    false,
+    "INTERLEAVED"
+  );
+  return finalState;
 }

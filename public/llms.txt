@@ -11,6 +11,8 @@
 ## How to play
 
 - Board: square grid (default 12x12) with walls, hazards, and coin spawners.
+  All coins come from spawners: some start with a coin already spawned,
+  the rest count down turns until their coin appears.
   Default target: 10 coins. Default program length: 7 commands per turn.
 - Each turn: program your commands in secret, then lock in. Nobody can see
   anyone else's program. When all players have locked in (or the turn

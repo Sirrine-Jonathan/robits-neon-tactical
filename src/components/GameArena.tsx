@@ -16,7 +16,7 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
-import { createTutorialBattle } from '../game/tutorial';
+import { createTutorialBattleForStep } from '../game/tutorial';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
@@ -71,7 +71,7 @@ const GameArena: React.FC = () => {
       // win, fixed hazards/coins. See src/game/tutorial.ts.
       const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
       const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
-      return createTutorialBattle(playerName, playerId);
+      return createTutorialBattleForStep(tutorialStep ?? 0, playerName, playerId);
     }
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
@@ -143,7 +143,8 @@ const GameArena: React.FC = () => {
     const botCount = parseInt(queryParams.get("botCount") || "3");
     const newState = createNewState(botCount);
     setLocalBattle(newState);
-    localStorage.setItem(storageKey, JSON.stringify(newState));
+    // The tutorial is stateless: never saved, never restored.
+    if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(newState));
     if (queryParams.get("forceNew") === "true") {
       const params = new URLSearchParams(location.search);
       params.delete("forceNew");
@@ -160,8 +161,26 @@ const GameArena: React.FC = () => {
   };
 
   // --- 2. Auth/Init Effect ---
+  const tutorialEntryRef = React.useRef<string | null>(null);
   useEffect(() => {
     if (scenario) return;
+
+    // Stateless tutorial: entering /arcade?tutorial=N (including
+    // right after finishing, at any step) always derives the
+    // battle and overlay from N alone. Any saved tutorial state
+    // from an older build is discarded, never restored. Internal
+    // step advances use history.replaceState, so they do not
+    // re-enter here; only a real navigation (search change) does.
+    if (isTutorial) {
+      if (tutorialEntryRef.current !== location.search) {
+        tutorialEntryRef.current = location.search;
+        localStorage.removeItem('tutorial_arcade_state');
+        setShowTutorial(true);
+        setLocalBattle(createNewState());
+      }
+      return;
+    }
+    tutorialEntryRef.current = null;
 
     const forceNew = queryParams.get("forceNew") === "true";
     let cancelled = false;
@@ -267,15 +286,16 @@ const GameArena: React.FC = () => {
 
   return (
     <div className="h-[100dvh] overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
-      <BattleArena 
-        onQuit={handleQuit} 
+      <BattleArena
+        key={isTutorial ? `tutorial:${location.search}` : "arcade"}
+        onQuit={handleQuit}
         onTerminate={handleTerminate}
         battle={localBattle}
         setBattle={(val) => {
           const next = typeof val === "function" ? val(localBattle) : val;
           if (next) {
             setLocalBattle(next);
-            localStorage.setItem(storageKey, JSON.stringify(next));
+            if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(next));
           }
         }}
         isMultiplayer={false}

@@ -677,7 +677,7 @@ const BattleArena: React.FC<{
                 onClick={onQuit}
                 aria-label="Exit"
                 title="Exit"
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-slate-800 p-2.5 text-red-400 hover:bg-slate-700"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-transparent p-2.5 text-red-400"
               >
                 <LogOut size={16} aria-hidden="true" />
               </button>

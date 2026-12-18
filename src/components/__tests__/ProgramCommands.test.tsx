@@ -186,3 +186,43 @@ describe("ProgramCommands", () => {
     expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
   });
 });
+
+describe("Clear Buffer / Program locked slot", () => {
+  const base = {
+    setCommandQueue: vi.fn(),
+    addToQueue: vi.fn(),
+    executeTurn: vi.fn(),
+    battle: {
+      phase: "PROGRAMMING",
+      turnCount: 1,
+      playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+      enemies: [],
+    },
+    isGameOver: false,
+    isMultiplayer: false,
+    isPending: false,
+  };
+  it("Clear Buffer always shows when not locked, disabled when empty", () => {
+    const { rerender } = render(<ProgramCommands {...base} commandQueue={[]} />);
+    const buttons = screen.getAllByRole("button", { name: "Clear Buffer" });
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons.forEach((b) => expect((b as HTMLButtonElement).disabled).toBe(true));
+    rerender(
+      <ProgramCommands {...base} commandQueue={[{ id: "m1", type: CommandType.STAY }]} />
+    );
+    screen
+      .getAllByRole("button", { name: "Clear Buffer" })
+      .forEach((b) => expect((b as HTMLButtonElement).disabled).toBe(false));
+  });
+  it("shows Program locked instead of Clear Buffer when locked", () => {
+    render(
+      <ProgramCommands
+        {...base}
+        commandQueue={[]}
+        lockedMoves={[{ id: "m1", type: CommandType.STAY }]}
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Clear Buffer" })).toBeNull();
+    expect(screen.getAllByText("Program locked").length).toBeGreaterThan(0);
+  });
+});
