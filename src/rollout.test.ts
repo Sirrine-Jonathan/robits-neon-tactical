@@ -51,8 +51,23 @@ describe("rollout stages", () => {
     expect(resolveRolloutFeature(config, "arcade", "disabled").enabled).toBe(true);
   });
 
-  it("PostHog can narrow but never raise the Netlify stage", () => {
+  it("PostHog narrowing is opt-in: 0% flags do not block stage 1 by default", () => {
     const stage1 = rolloutConfigFromEnv({ ROLLOUT_STAGE: "1" });
+    expect(stage1.posthogNarrowing).toBe(false);
+    // Analytics-consenting player, stage flag at 0% (known false):
+    // invited multiplayer stays open because narrowing is off.
+    expect(resolveRolloutFeature(stage1, "multiplayer", "disabled").enabled).toBe(true);
+    expect(resolveRolloutFeature(stage1, "paidUnlock", "enabled").enabled).toBe(false);
+    expect(resolveRolloutFeature(stage1, "multiplayer", "unknown").enabled).toBe(true);
+    expect(rolloutSnapshot(stage1).posthogNarrowing).toBe(false);
+  });
+
+  it("PostHog can narrow but never raise the Netlify stage when opted in", () => {
+    const stage1 = rolloutConfigFromEnv({
+      ROLLOUT_STAGE: "1",
+      VITE_ROLLOUT_POSTHOG_NARROWING: "true",
+    });
+    expect(stage1.posthogNarrowing).toBe(true);
     expect(resolveRolloutFeature(stage1, "multiplayer", "disabled").reason).toBe("posthog-disabled");
     expect(resolveRolloutFeature(stage1, "paidUnlock", "enabled").enabled).toBe(false);
     expect(resolveRolloutFeature(stage1, "multiplayer", "unknown").enabled).toBe(true);

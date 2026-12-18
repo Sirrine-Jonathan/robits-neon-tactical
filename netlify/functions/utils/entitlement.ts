@@ -3,8 +3,8 @@ import { sql } from "drizzle-orm";
 import {
   INVITE_CODE_ALPHABET,
   INVITE_CODE_BATCH_SIZE,
-  INVITE_CODE_MAX_BATCH_SIZE,
   UNLOCK_COPY,
+  normalizeInviteBatchSize,
   isUnlockFlagEnabled,
   normalizeInviteCode,
   resolveEntitlement,
@@ -141,15 +141,23 @@ export async function grantUnlock(
   source: UnlockSource,
   stripe: { customerId?: string | null; paymentIntentId?: string | null; checkoutSessionId?: string | null } = {}
 ): Promise<boolean> {
+  // A duplicate grant (webhook redelivery, second payment) must not
+  // rewrite the audit trail of an already-unlocked account: the
+  // original source, unlocked_at, and Stripe ids are preserved.
+  // After a revoke (account_unlocked=false) a fresh grant records
+  // the new source and payment ids.
   const rows = rowsOf(await db.execute(sql`
     update users set
       account_unlocked = true,
-      unlock_source = ${source},
-      unlocked_at = now(),
+      unlock_source = case when account_unlocked then unlock_source else ${source} end,
+      unlocked_at = coalesce(unlocked_at, now()),
       unlock_revoked_at = null,
-      stripe_customer_id = coalesce(${stripe.customerId ?? null}, stripe_customer_id),
-      stripe_payment_intent_id = coalesce(${stripe.paymentIntentId ?? null}, stripe_payment_intent_id),
-      stripe_checkout_session_id = coalesce(${stripe.checkoutSessionId ?? null}, stripe_checkout_session_id),
+      stripe_customer_id = case when account_unlocked then stripe_customer_id
+        else coalesce(${stripe.customerId ?? null}, stripe_customer_id) end,
+      stripe_payment_intent_id = case when account_unlocked then stripe_payment_intent_id
+        else coalesce(${stripe.paymentIntentId ?? null}, stripe_payment_intent_id) end,
+      stripe_checkout_session_id = case when account_unlocked then stripe_checkout_session_id
+        else coalesce(${stripe.checkoutSessionId ?? null}, stripe_checkout_session_id) end,
       updated_at = now()
     where user_id = ${userId}
     returning user_id
@@ -157,12 +165,28 @@ export async function grantUnlock(
   return rows.length > 0;
 }
 
-/** Refund/dispute: revoke only a Stripe-sourced unlock for that payment. */
+/**
+ * Refund/dispute: revoke only a Stripe-sourced unlock for that payment.
+ *
+ * Matching is narrowest-first: payment intent, then checkout session
+ * (charge/dispute events do not carry a session id today, so that
+ * arm is for callers that have one), then customer id. The customer
+ * fallback is a known limitation, deliberately fenced: it fires
+ * only when the event has neither payment intent nor session AND
+ * the account has no recorded payment intent, so it can never
+ * revoke a later purchase whose payment intent is on file and
+ * differs. A refund event that cannot match this narrowly leaves
+ * the unlock in place for manual review rather than over-revoking.
+ */
 export async function revokeStripeUnlock(
   db: any,
-  match: { paymentIntentId?: string | null; customerId?: string | null }
+  match: {
+    paymentIntentId?: string | null;
+    customerId?: string | null;
+    checkoutSessionId?: string | null;
+  }
 ): Promise<number> {
-  if (!match.paymentIntentId && !match.customerId) return 0;
+  if (!match.paymentIntentId && !match.customerId && !match.checkoutSessionId) return 0;
   const rows = rowsOf(await db.execute(sql`
     update users set
       account_unlocked = false,
@@ -173,8 +197,13 @@ export async function revokeStripeUnlock(
       and ((${match.paymentIntentId ?? null}::text is not null
             and stripe_payment_intent_id = ${match.paymentIntentId ?? null})
            or (${match.paymentIntentId ?? null}::text is null
+               and ${match.checkoutSessionId ?? null}::text is not null
+               and stripe_checkout_session_id = ${match.checkoutSessionId ?? null})
+           or (${match.paymentIntentId ?? null}::text is null
+               and ${match.checkoutSessionId ?? null}::text is null
                and ${match.customerId ?? null}::text is not null
-               and stripe_customer_id = ${match.customerId ?? null}))
+               and stripe_customer_id = ${match.customerId ?? null}
+               and stripe_payment_intent_id is null))
     returning user_id
   `));
   return rows.length;
@@ -235,10 +264,7 @@ export async function issueInviteCodes(
   ownerId: string,
   count: unknown = INVITE_CODE_BATCH_SIZE
 ): Promise<string[]> {
-  const batch = Math.min(
-    INVITE_CODE_MAX_BATCH_SIZE,
-    Math.max(1, Math.floor(Number(count)) || INVITE_CODE_BATCH_SIZE)
-  );
+  const batch = normalizeInviteBatchSize(count);
   const issued: string[] = [];
   for (let i = 0; i < batch; i++) {
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -285,11 +311,18 @@ export async function redeemInviteCode(db: any, userId: string, rawCode: unknown
     )
     update users set
       account_unlocked = true, unlock_source = 'invite',
-      unlocked_at = now(), unlock_revoked_at = null, updated_at = now()
+      unlocked_at = coalesce(unlocked_at, now()),
+      unlock_revoked_at = null, updated_at = now()
     where user_id = ${userId} and exists (select 1 from claimed)
     returning user_id
   `));
   if (rows.length > 0) return { ok: true, alreadyUnlocked: false };
+
+  // Race: a concurrent request may have unlocked this account (same
+  // code, another code, or a payment) between the pre-check above
+  // and the atomic claim. That is success, not "unavailable".
+  const after = await fetchEntitlement(db, userId);
+  if (after.unlocked) return { ok: true, alreadyUnlocked: true };
 
   // Distinguish "your own code" from used/unknown without leaking which
   // codes exist to anyone but their owner.

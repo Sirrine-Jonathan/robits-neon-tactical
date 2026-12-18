@@ -12,10 +12,16 @@
  * Stage 2: paid $1.99 unlock opens to the public.
  * Stage 3: promotion / multiplayer push.
  *
- * PostHog flags may only narrow a stage the Netlify env already
- * allows (percentage or tester targeting). They can never raise the
- * stage, override a kill switch, or unlock paid checkout early.
- * Unknown/offline/no-consent flag state falls back to Netlify.
+ * PostHog flag narrowing is opt-in and OFF by default
+ * (ROLLOUT_POSTHOG_NARROWING / VITE_ROLLOUT_POSTHOG_NARROWING=true).
+ * The created stage flags sit at 0%, so honoring a known-false flag
+ * by default would block every analytics-consenting player from a
+ * stage Netlify already opened (stage 1 invited multiplayer). Only
+ * enable narrowing deliberately, after the flags carry real release
+ * conditions. Even then flags may only narrow a stage the Netlify
+ * env already allows: they can never raise the stage, override a
+ * kill switch, or unlock paid checkout early. Unknown/offline/
+ * no-consent flag state falls back to Netlify.
  */
 export type RolloutStage = 0 | 1 | 2 | 3;
 export type RolloutFeature = "arcade" | "multiplayer" | "paidUnlock" | "promotion";
@@ -46,6 +52,8 @@ export interface RolloutConfig {
   killMultiplayer: boolean;
   killPaidUnlock: boolean;
   killPromotion: boolean;
+  /** Opt-in only; default false. See header: 0% flags must not block. */
+  posthogNarrowing: boolean;
 }
 
 export function rolloutConfigFromEnv(env: Record<string, unknown>): RolloutConfig {
@@ -54,6 +62,7 @@ export function rolloutConfigFromEnv(env: Record<string, unknown>): RolloutConfi
     killMultiplayer: truthy(env.ROLLOUT_KILL_MULTIPLAYER ?? env.VITE_ROLLOUT_KILL_MULTIPLAYER),
     killPaidUnlock: truthy(env.ROLLOUT_KILL_PAID_UNLOCK ?? env.VITE_ROLLOUT_KILL_PAID_UNLOCK),
     killPromotion: truthy(env.ROLLOUT_KILL_PROMOTION ?? env.VITE_ROLLOUT_KILL_PROMOTION),
+    posthogNarrowing: truthy(env.ROLLOUT_POSTHOG_NARROWING ?? env.VITE_ROLLOUT_POSTHOG_NARROWING),
   };
 }
 
@@ -87,7 +96,7 @@ export function resolveRolloutFeature(
   if (config.stage < REQUIRED_STAGE[feature]) {
     return { feature, enabled: false, stage: config.stage, reason: "below-stage" };
   }
-  if (posthogFlag === "disabled") {
+  if (config.posthogNarrowing && posthogFlag === "disabled") {
     return { feature, enabled: false, stage: config.stage, reason: "posthog-disabled" };
   }
   return { feature, enabled: true, stage: config.stage, reason: "stage" };
@@ -101,6 +110,7 @@ export function rolloutSnapshot(config: RolloutConfig) {
     multiplayer: resolveRolloutFeature(config, "multiplayer").enabled,
     paidUnlock: resolveRolloutFeature(config, "paidUnlock").enabled,
     promotion: resolveRolloutFeature(config, "promotion").enabled,
+    posthogNarrowing: config.posthogNarrowing,
     killSwitches: {
       multiplayer: config.killMultiplayer,
       paidUnlock: config.killPaidUnlock,

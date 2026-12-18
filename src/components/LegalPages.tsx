@@ -27,7 +27,7 @@ const LegalPage: React.FC<{ title: string; intro: React.ReactNode; sections: Leg
         <h1 className="text-3xl md:text-4xl font-orbitron font-black text-cyan-300 uppercase tracking-wide">
           {title}
         </h1>
-        <p className="text-slate-400">Effective date: to be set at public launch.</p>
+        <p className="text-slate-400">Effective date: December 18, 2026.</p>
         <p className="text-slate-200 leading-relaxed">{intro}</p>
       </header>
       {sections.map((section) => (
@@ -57,7 +57,7 @@ export const TermsPage: React.FC = () => (
       {
         heading: "1. The service",
         body: [
-          "Arcade mode and the tutorial are free. A one-time $1.99 account unlock (not a subscription) enables multiplayer matches, friends and rematches, and profile customization for that account. Accounts created before the unlock gate are grandfathered. Free unlock links are issued only by the operator; no user may sell or distribute unlock codes.",
+          "Arcade mode and the tutorial are free. Robits is in a free beta: invited multiplayer is open to accounts with an admin-issued invite, and accounts that existed before the unlock gate are grandfathered. A one-time $1.99 account unlock (not a subscription) is planned for later; when paid unlock opens, it will enable multiplayer matches, friends and rematches, and profile customization for that account. Free unlock links are issued only by the operator; no user may sell or distribute unlock codes.",
         ],
       },
       {
@@ -94,7 +94,8 @@ export const TermsPage: React.FC = () => (
         heading: "7. Purchases",
         body: [
           <>
-            The unlock is digital, one-time, per account, and non-transferable. Payment is processed by
+            When paid unlock opens, the unlock will be digital, one-time, per account, and
+            non-transferable, at the price shown at checkout (planned: $1.99). Payment is processed by
             Stripe; the operator does not receive your full card number. Prices are in USD and taxes may
             apply. Refunds follow the <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refund Policy</Link>.
             A refund, chargeback, or dispute revokes the unlock. Deleting your account does not
@@ -121,10 +122,9 @@ export const TermsPage: React.FC = () => (
         ],
       },
       {
-        heading: "11. Governing law and disputes",
+        heading: "11. Disputes",
         body: [
           <>
-            {/* TODO Jonathan: confirm governing law/jurisdiction before public launch. */}
             Please contact <SupportLink /> first so we can try to resolve any dispute informally.
           </>,
         ],
@@ -139,7 +139,6 @@ export const TermsPage: React.FC = () => (
         heading: "13. Contact",
         body: [
           <>
-            {/* TODO Jonathan: add legal entity/operator name and postal address if required before public launch. */}
             Questions about these terms: <SupportLink />.
           </>,
         ],
@@ -160,7 +159,7 @@ export const PrivacyPage: React.FC = () => (
             <li>Account: email, username, account creation and login timestamps, unlock status and source, and Stripe customer/payment identifiers (not your full card number). Your password is handled by our auth provider, Neon Auth, which stores it hashed; the operator does not see your plaintext password.</li>
             <li>Gameplay: games, programs and moves, scores, friends, chat messages, speech-bubble settings and content if you opt in, profile customization, and feedback or defect reports you submit.</li>
             <li>Technical: IP address, device and browser information, logs, error and performance data, your push notification subscription endpoint if you enable push, API tokens (stored hashed) and API/webhook usage, cookies and local storage for your session and preferences, and invite-code redemption.</li>
-            <li>Analytics: our PostHog integration is currently off. If it is enabled, it is configured with no autocapture, no session replay, and no personal data in events, and this policy will be updated first.</li>
+            <li>Analytics (only with your consent): if you accept the analytics consent prompt, we send anonymous usage events to PostHog (US cloud). Events use a random anonymous identifier created after consent, never your username, email, or account id, and contain no free text. There is no autocapture and no session replay, no person profiles, and GeoIP is disabled. If you decline, or your browser sends Do Not Track or Global Privacy Control, no analytics events are sent and no anonymous identifier is created. You can change your choice in Profile settings; opting out deletes the anonymous identifier on that device.</li>
           </ul>,
         ],
       },
@@ -173,13 +172,13 @@ export const PrivacyPage: React.FC = () => (
       {
         heading: "Service providers",
         body: [
-          "Neon (database and auth), Netlify (hosting and functions), and Stripe (payments) process data on our behalf under their own terms. An email provider sends account and support mail. If you enable push notifications, your browser or operating system push service delivers them. PostHog would process analytics data only if analytics is enabled.",
+          "Neon (database and auth), Netlify (hosting and functions), and Stripe (payments) process data on our behalf under their own terms. An email provider sends account and support mail. If you enable push notifications, your browser or operating system push service delivers them. PostHog (US cloud) processes the anonymous analytics events described above, only for players who consented.",
         ],
       },
       {
         heading: "Cookies and local storage",
         body: [
-          "We use essential cookies and local storage for your session and preferences such as theme and settings. There are currently no advertising cookies. Clearing them in your browser may sign you out and reset preferences.",
+          "We use essential cookies and local storage for your session and preferences such as theme and settings, plus, only after analytics consent, a random anonymous analytics identifier. There are currently no advertising cookies. Clearing them in your browser may sign you out and reset preferences.",
         ],
       },
       {
@@ -221,7 +220,6 @@ export const PrivacyPage: React.FC = () => (
         heading: "Changes and contact",
         body: [
           <>
-            {/* TODO Jonathan: add legal entity/operator name before public launch. */}
             Updates will be posted here, and material changes emailed where appropriate. Questions: <SupportLink />.
           </>,
         ],
@@ -233,23 +231,21 @@ export const PrivacyPage: React.FC = () => (
 export const RefundsPage: React.FC = () => (
   <LegalPage
     title="Refund Policy"
-    intro="The Robits account unlock is a $1.99 one-time digital purchase, not a subscription. There is no recurring charge to cancel."
+    intro="Robits is currently in a free beta, so there is nothing to buy yet. When paid unlock opens, the account unlock will be a $1.99 one-time digital purchase, not a subscription, and this policy will apply to that purchase. There is no recurring charge to cancel."
     sections={[
       {
         heading: "If the unlock does not work",
         body: [
           <>
-            If your unlock does not work because of our error, contact <SupportLink /> within 30 days with
-            your account email or username. We will fix it or refund you to your original payment method
-            through Stripe.
+            If your unlock does not work because of our error, contact <SupportLink /> with
+            your account email or username. We will review the problem and, where a refund is
+            approved, process it to your original payment method through Stripe.
           </>,
         ],
       },
       {
         heading: "Change of mind",
         body: [
-          // TODO Jonathan: decide change-of-mind window before public launch
-          // (draft recommendation: 14 days if the unlock is unused).
           <>
             Contact <SupportLink /> and we will review your request. Approved refunds are processed
             through Stripe and revoke the unlock.
@@ -258,7 +254,7 @@ export const RefundsPage: React.FC = () => (
       },
       {
         heading: "Duplicate or accidental purchases",
-        body: ["Duplicate purchases will be refunded."],
+        body: ["If you believe you were charged more than once for the same unlock, contact support with your account email or username and we will review the charges."],
       },
       {
         heading: "Fraud or unauthorized charges",
