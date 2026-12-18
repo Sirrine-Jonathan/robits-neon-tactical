@@ -23,6 +23,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import GameArena from "./components/GameArena";
 import AboutPage from "./components/AboutPage";
 import DevelopersPage from "./components/DevelopersPage";
+import { TermsPage, PrivacyPage, RefundsPage, LegalFooter } from "./components/LegalPages";
 import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
@@ -73,6 +74,9 @@ const AppRoutesContent: React.FC = () => {
           {/* Public Info Routes */}
           <Route path="/about" element={<AboutPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/arcade" element={<GameArena />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
 
@@ -100,6 +104,7 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
+      <LegalFooter />
     </div>
   );
 };
