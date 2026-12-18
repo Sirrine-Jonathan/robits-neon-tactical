@@ -27,10 +27,20 @@ import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
+import UnlockPage from "./components/UnlockPage";
+import { isAccountLocked } from "./services/accountUnlock";
+import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import AdminDashboard from "./components/Admin/AdminDashboard";
+
+// Multiplayer routes require the one-time unlock when the gate is on;
+// arcade/tutorial stay free and /unlock explains + sells the unlock.
+const UnlockedRoute: React.FC = () => {
+  const { user } = useAuth();
+  return isAccountLocked(user) ? <Navigate to="/unlock" replace /> : <Outlet />;
+};
 
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
@@ -68,8 +78,11 @@ const AppRoutesContent: React.FC = () => {
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/lobby" element={<Lobby />} />
-            <Route path="/game/:gameId" element={<GameRoom />} />
+            <Route path="/unlock" element={<UnlockPage />} />
+            <Route element={<UnlockedRoute />}>
+              <Route path="/lobby" element={<Lobby />} />
+              <Route path="/game/:gameId" element={<GameRoom />} />
+            </Route>
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/:username" element={<ProfilePage />} />
           </Route>

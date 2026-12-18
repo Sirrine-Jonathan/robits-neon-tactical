@@ -54,6 +54,15 @@
   room; if the game already started and they are not a player they see an
   "already started" page. Host starts with 2+ players. Rematches: players
   opt in, host starts (auto-starts when everyone opts in).
+- Account unlock: arcade mode and the tutorial are free. When the unlock
+  gate is enabled, a newly created account (including WebMCP/API-created
+  accounts) starts locked: multiplayer, friends, and profile customization
+  return 403 code "account_locked" until unlocked by the one-time $1.99
+  Stripe Checkout (not a subscription) or a single-use friend invite code
+  (ROBIT-XXXX-XXXX-XXXX, auto-applied from /register?invite=... links).
+  Pre-gate accounts are grandfathered; refunds/disputes revoke paid unlocks.
+  Status/checkout/redeem/issue-invites: GET|POST /api/account-unlock
+  (signed-in session only, API tokens denied).
 - Friends are one-directional bookmarks; invite friends/recent opponents
   from the lobby. Profiles have pattern/shape robot customization (Bullet, Dart, and Bulwark ship shapes).
 

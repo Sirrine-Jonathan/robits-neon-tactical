@@ -30,6 +30,8 @@ import ApiTokenSettings from "./ApiTokenSettings";
 import Modal from "./common/Modal";
 import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
 import { hazardAnimationsEnabled, setHazardAnimationsEnabled } from "../hazardAnimations";
+import { isAccountLocked } from "../services/accountUnlock";
+import { UNLOCK_COPY } from "../accountUnlock";
 
 interface PlayerRanking {
   username: string;
@@ -356,7 +358,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
-            {isOwnProfile && <FriendsPanel />}
+            {isOwnProfile && !isAccountLocked(user) && <FriendsPanel />}
           </div>
 
           <div className="md:col-span-2 space-y-6">
@@ -381,7 +383,16 @@ const ProfilePage: React.FC = () => {
   </div>
 )}
 </div>
-          {isOwnProfile && (
+          {isOwnProfile && isAccountLocked(user) && (
+            <div className="md:col-span-2 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 space-y-3">
+              <h3 className="font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{UNLOCK_COPY.headline}</h3>
+              <p className="text-slate-200">{UNLOCK_COPY.body}</p>
+              <button onClick={() => navigate("/unlock")} className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm">
+                UNLOCK OR REDEEM INVITE
+              </button>
+            </div>
+          )}
+          {isOwnProfile && !isAccountLocked(user) && (
             <div className="md:col-span-2">
               <ProfileImageEditor
                 token={token}

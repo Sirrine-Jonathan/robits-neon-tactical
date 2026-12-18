@@ -15,6 +15,7 @@ import { generatePublicId } from "./utils/publicId";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -61,6 +62,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const locked = await lockedResponseIfLocked(db, userId);
+    if (locked) return locked;
     // Username may have changed since the JWT was issued; the users
     // table is authoritative for robotState.name.
     try {

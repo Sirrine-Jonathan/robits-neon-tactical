@@ -5,6 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 import { apiRateLimit } from "./utils/rateLimit";
 
 export const handler: Handler = async (event) => {
@@ -44,6 +45,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const locked = await lockedResponseIfLocked(db, userId);
+    if (locked) return locked;
     const query = event.queryStringParameters?.q;
 
     if (!query || query.length < 2) {

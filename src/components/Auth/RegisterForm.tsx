@@ -7,6 +7,8 @@ import { Home, UserPlus } from 'lucide-react';
 import PasswordInput from '../common/PasswordInput';
 import { pushToDataLayer } from '../../utils/gtm';
 import { safeReturnPath } from '../../utils/returnTo';
+import { accountUnlockGateEnabled, capturePendingInvite, redeemPendingInvite } from '../../services/accountUnlock';
+import { UNLOCK_COPY } from '../../accountUnlock';
 
 interface RegisterFormProps {
   onRegisterSuccess?: () => void;
@@ -23,6 +25,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const location = useLocation();
   const returnTo = safeReturnPath(location.state, location.search);
   const { login } = useAuth();
+  const inviteCode = capturePendingInvite(location.search);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +44,10 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
       }
 
       if (response.token && response.user) {
-          login(response.token, response.user);
+          // Friend invite links auto-apply: redeem before routing so an
+          // invited friend never hits the unlock screen mid-join.
+          const redeemed = await redeemPendingInvite();
+          login(response.token, redeemed ? { ...response.user, accountUnlocked: true } : response.user);
 
           pushToDataLayer({
             event: 'registration_success',
@@ -70,6 +76,13 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   return (
     <div className="max-w-sm mx-auto mt-10 p-6 border border-slate-800 rounded-lg shadow-xl bg-slate-900/30 backdrop-blur-sm">
       <h2 className="text-2xl font-bold text-center mb-6 text-cyan-400 font-orbitron">Create Account</h2>
+      {inviteCode ? (
+        <p role="status" className="mb-4 text-center text-sm text-cyan-300">
+          Friend invite applied: this account unlocks multiplayer, friends, and customization at no charge.
+        </p>
+      ) : accountUnlockGateEnabled() ? (
+        <p className="mb-4 text-center text-sm text-slate-300">{UNLOCK_COPY.body}</p>
+      ) : null}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="username" className="block text-sm font-medium text-slate-300">Username</label>

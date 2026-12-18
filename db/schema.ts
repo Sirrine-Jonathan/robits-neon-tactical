@@ -34,6 +34,13 @@ export const users = pgTable(
     // netlify/functions/utils/profileImagesDb.ts. Once the migration
     // is applied everywhere, fold them back into this table.
 
+    // NOTE: account-unlock columns (account_unlocked, unlock_source,
+    // unlocked_at, unlock_revoked_at, stripe_* ids, migration
+    // drizzle/0009_account-unlock.sql) are deliberately NOT declared
+    // here yet, for the same pre-migration reason as the profile-image
+    // columns above. They are read/written via raw SQL in
+    // netlify/functions/utils/entitlement.ts.
+
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
     premiumExpiresAt: timestamp("premium_expires_at", { withTimezone: true }),
@@ -195,3 +202,26 @@ export const gamePresence = pgTable(
   },
   (table) => ({ pk: primaryKey({ columns: [table.userId, table.gameId] }) })
 );
+
+/**
+ * Single-use friend invite codes (migration 0009). Only SHA-256 hashes
+ * are stored; plaintext is shown to the owner once at issue time.
+ * Accessed via raw SQL in netlify/functions/utils/entitlement.ts so the
+ * app works before the migration runs.
+ */
+export const accountInviteCodes = pgTable("account_invite_codes", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id").notNull(),
+  codeHash: text("code_hash").notNull().unique(),
+  codeLast4: varchar("code_last4", { length: 4 }).notNull(),
+  redeemedBy: text("redeemed_by"),
+  redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Stripe webhook idempotency ledger (migration 0009). */
+export const stripeUnlockEvents = pgTable("stripe_unlock_events", {
+  eventId: text("event_id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+});

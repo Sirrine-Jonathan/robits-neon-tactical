@@ -73,7 +73,7 @@ export function scopeForEndpoint(name: string, method = "GET"): TokenScope | "de
   if ([
     "change-email", "change-username", "upload-profile-image",
     "webhooks", "api-tokens", "email-settings", "push-subscriptions",
-    "auth-sync",
+    "auth-sync", "account-unlock",
   ].includes(name)) return "deny";
   if (["list-games", "get-game-state", "get-notifications", "get-profile-stats", "search-users", "get-game-info"].includes(name)) return "read";
   if (name === "friends") return method === "GET" ? "read" : "social";

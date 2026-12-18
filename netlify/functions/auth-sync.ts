@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
+import { fetchEntitlement, markNewAccountEntitlement } from "./utils/entitlement";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -57,9 +58,10 @@ export const handler: Handler = async (event) => {
           console.error("Email mirror update skipped (address in use).");
         }
       }
+      const entitlement = await fetchEntitlement(db, userId);
       return {
         statusCode: 200,
-        body: JSON.stringify({ user: profile }),
+        body: JSON.stringify({ user: { ...profile, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
         headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
@@ -79,9 +81,14 @@ export const handler: Handler = async (event) => {
                 isPremiumUser: false
             }).returning();
 
+            // New accounts start locked when the unlock gate is on
+            // (arcade/tutorial free); created while it is off, they are
+            // grandfathered. API/WebMCP signups sync through here too.
+            await markNewAccountEntitlement(db, userId);
+            const entitlement = await fetchEntitlement(db, userId);
             return {
                 statusCode: 201,
-                body: JSON.stringify({ user: newUser[0] }),
+                body: JSON.stringify({ user: { ...newUser[0], accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };
         } catch (e: any) {

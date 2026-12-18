@@ -1,0 +1,154 @@
+import { createHmac, timingSafeEqual } from "crypto";
+
+/**
+ * Stripe hosted Checkout + webhook handling for the one-time account
+ * unlock, using Stripe's REST API directly (no SDK dependency).
+ *
+ * The webhook is the source of truth: entitlement flips only on a
+ * signature-verified `checkout.session.completed` with
+ * payment_status=paid, never on the browser success redirect. Refunds
+ * and disputes revoke.
+ *
+ * Required env (Netlify, server-side only, never committed):
+ *   STRIPE_SECRET_KEY        sk_test_... on preview, sk_live_... later
+ *   STRIPE_WEBHOOK_SECRET    whsec_... for the webhook endpoint
+ *   STRIPE_UNLOCK_PRICE_ID   price_... for "Robits Account Unlock
+ *                            (one-time)" ($1.99). In test mode only, the
+ *                            known test price below is the fallback.
+ *   ACCOUNT_UNLOCK_ENABLED   "true" turns the gate on (after migration)
+ */
+
+export const STRIPE_TEST_UNLOCK_PRICE_ID = "price_1Uo26AApiliKVL0onOcs0RRb";
+
+export interface StripeConfig {
+  secretKey: string | null;
+  webhookSecret: string | null;
+  priceId: string | null;
+  testMode: boolean;
+}
+
+export function stripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig {
+  const secretKey = env.STRIPE_SECRET_KEY || null;
+  const testMode = !!secretKey?.startsWith("sk_test_");
+  return {
+    secretKey,
+    webhookSecret: env.STRIPE_WEBHOOK_SECRET || null,
+    priceId: env.STRIPE_UNLOCK_PRICE_ID || (testMode ? STRIPE_TEST_UNLOCK_PRICE_ID : null),
+    testMode,
+  };
+}
+
+/**
+ * Verifies a Stripe-Signature header (t=...,v1=...) against the raw
+ * request body. Rejects stale timestamps to blunt replay.
+ */
+export function verifyStripeSignature(
+  rawBody: string,
+  signatureHeader: string | undefined | null,
+  webhookSecret: string,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+  toleranceSeconds = 300
+): boolean {
+  if (!signatureHeader) return false;
+  let timestamp: number | null = null;
+  const signatures: string[] = [];
+  for (const part of signatureHeader.split(",")) {
+    const [key, value] = part.split("=", 2);
+    if (key === "t") timestamp = Number(value);
+    if (key === "v1" && value) signatures.push(value);
+  }
+  if (!timestamp || signatures.length === 0) return false;
+  if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) return false;
+  const expected = createHmac("sha256", webhookSecret)
+    .update(`${timestamp}.${rawBody}`, "utf8")
+    .digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  return signatures.some((sig) => {
+    const sigBuf = Buffer.from(sig, "utf8");
+    return sigBuf.length === expectedBuf.length && timingSafeEqual(sigBuf, expectedBuf);
+  });
+}
+
+export type StripeUnlockAction =
+  | { kind: "grant"; userId: string; customerId: string | null; paymentIntentId: string | null; checkoutSessionId: string }
+  | { kind: "revoke"; paymentIntentId: string | null; customerId: string | null }
+  | { kind: "ignore"; reason: string };
+
+const idOf = (value: any): string | null =>
+  typeof value === "string" ? value : value?.id ?? null;
+
+/** Pure interpretation of a verified Stripe event. */
+export function interpretStripeEvent(event: any): StripeUnlockAction {
+  const object = event?.data?.object ?? {};
+  switch (event?.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      if (object.payment_status !== "paid") {
+        return { kind: "ignore", reason: `payment_status=${object.payment_status}` };
+      }
+      const userId = object.metadata?.user_id || object.client_reference_id;
+      if (!userId) return { kind: "ignore", reason: "no user_id metadata" };
+      return {
+        kind: "grant",
+        userId: String(userId),
+        customerId: idOf(object.customer),
+        paymentIntentId: idOf(object.payment_intent),
+        checkoutSessionId: String(object.id),
+      };
+    }
+    case "charge.refunded":
+      return {
+        kind: "revoke",
+        paymentIntentId: idOf(object.payment_intent),
+        customerId: idOf(object.customer),
+      };
+    case "charge.dispute.created":
+      return {
+        kind: "revoke",
+        paymentIntentId: idOf(object.payment_intent),
+        customerId: null,
+      };
+    default:
+      return { kind: "ignore", reason: `unhandled type ${event?.type}` };
+  }
+}
+
+/** Creates a hosted Checkout session; returns its redirect URL. */
+export async function createUnlockCheckoutSession(opts: {
+  config: StripeConfig;
+  userId: string;
+  email?: string | null;
+  origin: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ url: string; sessionId: string }> {
+  const { config, userId, email, origin } = opts;
+  if (!config.secretKey || !config.priceId) {
+    throw new Error("Stripe is not configured (STRIPE_SECRET_KEY / STRIPE_UNLOCK_PRICE_ID).");
+  }
+  const form = new URLSearchParams({
+    mode: "payment",
+    "line_items[0][price]": config.priceId,
+    "line_items[0][quantity]": "1",
+    client_reference_id: userId,
+    "metadata[user_id]": userId,
+    "payment_intent_data[metadata][user_id]": userId,
+    success_url: `${origin}/unlock?checkout=success`,
+    cancel_url: `${origin}/unlock?checkout=cancelled`,
+  });
+  if (email) form.set("customer_email", email);
+  const response = await (opts.fetchImpl ?? fetch)("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.secretKey}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      // One session per user per price is enough; retries reuse it briefly.
+      "Idempotency-Key": `robits-unlock-${userId}-${config.priceId}`,
+    },
+    body: form.toString(),
+  });
+  const data: any = await response.json().catch(() => ({}));
+  if (!response.ok || !data.url) {
+    throw new Error(data?.error?.message || `Stripe checkout failed (${response.status}).`);
+  }
+  return { url: data.url, sessionId: data.id };
+}
