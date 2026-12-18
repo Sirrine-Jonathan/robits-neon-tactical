@@ -30,7 +30,7 @@
     onto the bullet) loses 1 coin (deducted, never transferred, floor 0).
     Your own bullet never hits you. Bullets persist across turns.
   - LASER: instant beam across the whole row/column in your facing
-    direction; every other bot in line loses 1 coin. Done after that move.
+    direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
     one hit (bullet, laser, blast, mine), then drops. Bullets advance at
     round start before commands, so a shield must already be up.
@@ -42,10 +42,25 @@
     mine is spent; shield blocks it and consumes the mine. Mines persist
     across turns; you never trigger your own.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
-  Magnets pull adjacent robots immediately after each command, but each
-  robot can be pulled at most once per turn. Oil slicks slide a robot in
-  the direction of its momentum (including a conveyor push), not its
-  facing. Conveyor belts come in larger chains of 5-8 that often turn, never pointing head-on at one another. Coin spawners are dense and reload in 3-7 turns.
+  Exact order: spawners at execution opening; bullets advance at each
+  round start; each command resolves (move-triggered conveyor/oil/warp/
+  instant rotators on the landing tile, then shock on the final tile);
+  magnets sweep after every command; mine/bullet landings resolve last.
+  No global turn-end hazard phase. Standing on a move hazard does not
+  retrigger it, and a warp ends hazard resolution for that move.
+  Magnets pull adjacent robots (diagonals included) immediately after
+  each command, acting topmost row first, then leftmost, scanning robots
+  in player order: if two magnets share an adjacent tile, the first in
+  that order wins unless its tile is occupied/walled, in which case the
+  next magnet may pull; each robot can be pulled at most once per turn,
+  so adjacent magnets never chain-pull, and a blocked pull does not use
+  up the one pull. Oil slicks slide a robot in the direction of its
+  momentum (including a conveyor push), not its facing. Conveyor belts
+  come in larger chains of 5-8 that often turn, never pointing head-on
+  at one another and never forming a cycle; a same-direction belt ahead
+  carries the robot two tiles, a turning belt ahead then applies, and a
+  blocked belt leaves the robot on it. Coin spawners are dense and
+  reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
   mixes). Bots use only public board state, never your programmed moves.

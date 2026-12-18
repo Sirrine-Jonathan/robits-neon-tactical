@@ -235,6 +235,32 @@ export const generateBoardElements = (
                 const d = DIRECTIONS[dir];
                 return from.x + d.dx === to.x && from.y + d.dy === to.y;
             };
+            const createsCycle = (tiles: { pos: Position; dir: Direction }[]) => {
+                const all = new Map<string, { pos: Position; dir: Direction }>();
+                for (const h of hazards) {
+                    if (h.type === "CONVEYOR" && h.dir !== undefined) {
+                        all.set(`${h.pos.x},${h.pos.y}`, { pos: h.pos, dir: h.dir as Direction });
+                    }
+                }
+                for (const t of tiles) all.set(`${t.pos.x},${t.pos.y}`, t);
+                // A chain whose last belt points back into its own
+                // path (or into an earlier chain that leads back)
+                // forms a cycle that would trap a robot orbiting
+                // it. Following belts from any new tile must
+                // terminate off the belts.
+                return tiles.some((start) => {
+                    const seen = new Set<string>();
+                    let current: { pos: Position; dir: Direction } | undefined = start;
+                    while (current) {
+                        const key = `${current.pos.x},${current.pos.y}`;
+                        if (seen.has(key)) return true;
+                        seen.add(key);
+                        const d = DIRECTIONS[current.dir];
+                        current = all.get(`${current.pos.x + d.dx},${current.pos.y + d.dy}`);
+                    }
+                    return false;
+                });
+            };
             const headOn = (tiles: { pos: Position; dir: Direction }[]) => {
                 const all = [
                     ...hazards.filter((h) => h.type === "CONVEYOR" && h.dir !== undefined)
@@ -296,7 +322,7 @@ export const generateBoardElements = (
                     );
                     if (indexes.some((idx) => idx === -1)) continue;
                     const tiles = path.map((pos, i) => ({ pos, dir: dirs[i] }));
-                    if (headOn(tiles)) continue;
+                    if (headOn(tiles) || createsCycle(tiles)) continue;
                     indexes.sort((a, b) => b - a).forEach((idx) => openTiles.splice(idx, 1));
                     tiles.forEach(({ pos, dir: tileDir }) =>
                         hazards.push({ type: "CONVEYOR", pos, dir: tileDir })
@@ -306,14 +332,39 @@ export const generateBoardElements = (
                 if (!placed) {
                     // Cramped board fallback: single belts whose
                     // direction never points head-on at a neighbour.
-                    for (let i = 0; i < len && nextTile < openTiles.length; i++) {
-                        const pos = openTiles[nextTile++];
+                    let fallbackPlaced = 0;
+                    let fallbackAttempts = 0;
+                    while (
+                        fallbackPlaced < len &&
+                        nextTile < openTiles.length &&
+                        fallbackAttempts < openTiles.length - nextTile + len
+                    ) {
+                        fallbackAttempts++;
+                        const pos = openTiles[nextTile];
                         const safeDirs = ([0, 1, 2, 3] as Direction[]).filter(
-                            (candidate) => !headOn([{ pos, dir: candidate }])
+                            (candidate) => {
+                                const d = DIRECTIONS[candidate];
+                                const exit = { x: pos.x + d.dx, y: pos.y + d.dy };
+                                return (
+                                    inBounds(exit) &&
+                                    !walls.some((w) => isSamePos(w, exit)) &&
+                                    !robotStarts.some((rs) => isSamePos(rs, exit)) &&
+                                    !headOn([{ pos, dir: candidate }]) &&
+                                    !createsCycle([{ pos, dir: candidate }])
+                                );
+                            }
                         );
-                        const dir = safeDirs.length
-                            ? safeDirs[Math.floor(Math.random() * safeDirs.length)]
-                            : (0 as Direction);
+                        // No safe direction: skip the belt rather
+                        // than place one that traps a robot, and
+                        // rotate the tile to the back of the pool
+                        // so later hazard types can still use it.
+                        if (!safeDirs.length) {
+                            openTiles.push(openTiles.splice(nextTile, 1)[0]);
+                            continue;
+                        }
+                        nextTile++;
+                        fallbackPlaced++;
+                        const dir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
                         hazards.push({ type: "CONVEYOR", pos, dir });
                     }
                 }
@@ -399,6 +450,45 @@ export const generateBoardElements = (
                  }
             }
         }
+    }
+
+    // --- CONNECTIVITY REPAIR ---
+    // Random walls can enclose a start or a coin spawner in a
+    // pocket no robot can enter. Every start and spawner must be
+    // reachable from the first start through non-wall tiles
+    // (hazards never block movement outright). Remove walls
+    // bordering the reachable region until everything connects;
+    // each removal strictly grows the reachable region.
+    const reachableFromFirstStart = () => {
+        const seen = new Set<string>([`${robotStarts[0].x},${robotStarts[0].y}`]);
+        const queue = [robotStarts[0]];
+        while (queue.length) {
+            const p = queue.pop()!;
+            for (const d of DIRECTIONS) {
+                const n = { x: p.x + d.dx, y: p.y + d.dy };
+                const key = `${n.x},${n.y}`;
+                if (
+                    n.x < 0 || n.x >= gridSize || n.y < 0 || n.y >= gridSize ||
+                    walls.some((w) => isSamePos(w, n)) || seen.has(key)
+                ) continue;
+                seen.add(key);
+                queue.push(n);
+            }
+        }
+        return seen;
+    };
+    for (let guard = 0; guard < walls.length + 1; guard++) {
+        const seen = reachableFromFirstStart();
+        const targets = [
+            ...robotStarts,
+            ...hazards.filter((h) => h.type === "COIN_SPAWNER").map((h) => h.pos),
+        ];
+        if (targets.every((t) => seen.has(`${t.x},${t.y}`))) break;
+        const borderWall = walls.findIndex((w) =>
+            DIRECTIONS.some((d) => seen.has(`${w.x + d.dx},${w.y + d.dy}`))
+        );
+        if (borderWall === -1) break;
+        walls.splice(borderWall, 1);
     }
 
     // Seed starting coins on about half the spawners (at least

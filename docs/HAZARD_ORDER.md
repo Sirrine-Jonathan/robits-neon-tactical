@@ -1,0 +1,178 @@
+# Hazard execution order
+
+This is the exact order hazards and related effects resolve in
+`src/game/rules.ts` (`executeTurn`). There is no global turn-end hazard
+phase. If this document and the code disagree, the code is wrong or this
+document is stale; fix one of them in the same PR.
+
+## Turn timeline
+
+1. **Execution opening: coin spawners.** Due spawners spawn a coin, or a
+   robot occupying the spawner collects it automatically. A spawner whose
+   coin is already waiting rolls its schedule forward instead of respawning
+   instantly after collection. Then any robot standing on a coin collects it.
+2. **Command rounds (interleaved).** For command slot 1, then slot 2, and so
+   on, each robot acts in player order:
+   1. **Bullets advance** one tile at the start of the round (before any
+      robot's command in that slot). A bullet fired this turn already entered
+      its first tile when shot, so it first advances next round.
+   2. **The robot's command resolves** (see below).
+   3. **Magnets sweep** immediately after the command (see below), unless
+      someone has already reached the coin target.
+   4. **Landings resolve:** for each robot in player order, a mine on its
+      tile triggers first, then a bullet on its tile. This covers robots
+      moved onto mines/bullets by conveyors, oil, warps, or magnets.
+3. **Turn end.** No hazards fire. Leftover shock flags clear, landings
+   resolve once more, shields expire, and blast move-drain becomes next
+   turn's reduced programming limit.
+
+## Inside one command
+
+- **Skip flag:** if the robot is shocked, its command is skipped and the
+  flag clears. Magnets still sweep after a skipped command.
+- **Turn / stay:** facing changes or nothing; a coin under the robot is
+  collected. Standing on a conveyor, oil, warp, or rotator does **not**
+  retrigger it: move-triggered hazards only fire when a robot moves onto
+  their tile.
+- **Move forward:** if the target is off-board, a wall, or occupied, the
+  move fails and nothing else happens. Otherwise the robot moves, collects
+  any coin on the landing tile, then **instant hazards** resolve (below),
+  then **shock** is checked on the final tile only. Passing through a shock
+  tile on a conveyor does not shock; ending the move on one does. A shocked
+  robot skips its next command; the flag clears at turn end if unused.
+- **Specials** resolve immediately in place: shield up, bullet enters its
+  first tile, laser beam, mine placement, blast drain.
+
+## Instant hazards (conveyor, oil, warp, instant rotators)
+
+These resolve only as part of a move, in a loop over the robot's current
+tile. Each iteration evaluates the hazards on the tile the robot is
+currently on, then loops to evaluate the destination tile. Generated
+boards place at most one hazard per tile. On saved/custom boards with
+several hazards sharing a tile, they all apply in hazards-array order
+within that iteration, even if an earlier one moved the robot off the
+tile (for example conveyor then co-located oil slides again on the
+conveyor's momentum, and conveyor then co-located rotator still turns
+the robot); the destination tile is evaluated on the next iteration. Coins are collected on every
+tile entered, including tiles a conveyor passes through.
+
+- **Conveyor:** moves the robot in the arrow direction if the target is
+  in bounds, not a wall, and unoccupied; otherwise the robot stays on the
+  belt. If the next tile is a belt pointing the same way, the robot moves
+  two tiles (through that belt, collecting any coin there, without
+  triggering hazards co-located on the passed-through tile). If the next
+  belt points perpendicular, the robot moves one tile onto it and that
+  belt then applies. If the next belt points back (head-on), friction
+  holds the robot in place; generation never places head-on belts, and a
+  robot held this way can still turn and move off sideways. A conveyor
+  sets the robot's momentum to the belt direction.
+  - **Cycles:** generation rejects any chain whose last belt points back
+    into its own path or into an earlier chain that leads back, so
+    generated boards have no conveyor cycles and no belt exits into a wall
+    or off the edge. As a guard for saved/custom boards, a robot never
+    re-enters a belt it already used during the same move resolution: it
+    makes one trip around a cycle and stops on the last belt before the
+    repeat, free to move off with its next command.
+- **Oil slick:** slides the robot one tile in its momentum direction (the
+  direction it was travelling, including a conveyor push), never its
+  facing. No momentum means no slide. Blocked targets (wall, edge,
+  occupied) stop the slide. Momentum carries through the slide, so
+  consecutive slicks keep sliding the robot the same way.
+- **Warp:** teleports the robot to an available warp tile (unoccupied) and
+  **ends instant-hazard resolution for that move**: hazards on the
+  destination tile do not fire until the robot later moves onto them.
+  Momentum clears. Shock on the destination tile still applies, because
+  shock is checked after instant hazards on the final tile.
+- **Instant rotators:** turn the robot 90 degrees. They do not change
+  momentum, so a rotator followed by oil still slides the robot the way it
+  was travelling, not the way it now faces.
+
+The loop is capped at twice the grid size as a backstop; the conveyor
+cycle guard above is what normally terminates cyclic boards.
+
+## Magnets
+
+Magnets sweep immediately after **every** command (including turn, stay,
+special, and skipped commands), acting on **all** robots, not just the one
+that just moved.
+
+- **Range:** a magnet pulls any robot on one of its 8 adjacent tiles
+  (diagonals included) onto the magnet tile. A robot already on the magnet
+  tile is not pulled by that magnet, but a neighboring magnet can pull it
+  off.
+- **Sweep order:** magnets act in a fixed order: topmost row first, then
+  leftmost column. For each magnet, robots are scanned in player order.
+  The order magnets happen to sit in the hazards array does not matter.
+- **Shared adjacent tiles:** if two magnets can both reach the same robot,
+  the first magnet in sweep order (topmost, then leftmost) wins. If that
+  magnet's tile is occupied or walled, the pull is blocked and does not
+  count; the next magnet that can reach the robot may still pull it in the
+  same sweep.
+- **One pull per robot per turn:** once pulled, a robot cannot be pulled
+  again until next turn, so adjacent magnets never chain-pull a robot
+  across the board, and a pulled robot can move away on its next command
+  without being stuck again that turn. A blocked pull (occupied or walled
+  magnet tile) does not consume the robot's one pull.
+- **Multiple robots, one magnet:** the first robot in player order gets
+  the tile; the rest are blocked while it is occupied, without consuming
+  their pull, so they can be pulled by a later sweep if the tile frees up.
+- **After a pull:** the robot collects any coin on the magnet tile, and
+  mine/bullet landings resolve after the sweep. A magnet pull does not
+  trigger move hazards (conveyor, oil, warp, rotator, shock) co-located
+  on the magnet tile; those only fire when a robot moves onto a tile.
+
+## Generation guarantees
+
+- Conveyor chains are 5-8 belts, often turning, never head-on, never
+  cyclic, and every belt's exit tile is in bounds and not a wall. A chain
+  exit may land on another hazard (spawner, magnet, shock, warp, oil,
+  rotator), which then interacts per the order above.
+- Magnets may generate adjacent to each other and share adjacent tiles;
+  the sweep order above decides those cases deterministically.
+
+## Edge-case audit
+
+Every interaction below is covered by a regression test, a generation
+guarantee, or an explicit rule in this document. "Narrated" means the
+resolution log/playback snapshot names the cause instead of silently
+doing nothing.
+
+| Case | Behavior | Guard |
+| --- | --- | --- |
+| Conveyor cycle (chain exit points back into its path) | Generation rejects it; saved boards stop after one trip with a "Conveyor loop stopped" snapshot | Generation check + visited-belt guard + tests |
+| Head-on belts | Generation never places them; saved boards hold the robot with friction, narrated, and it can turn/move off sideways | Generation check + test |
+| Conveyor into wall / edge / robot | Robot stays on the belt, cause narrated | Test |
+| Same-direction belt ahead | Robot moves two tiles, collecting coins passed through; co-located hazards on the passed-through tile do not fire | Test |
+| Turning belt ahead | Robot moves onto it, then that belt applies | Test |
+| Oil with no momentum | No slide, narrated | Code + docs |
+| Oil into wall / edge / robot | Slide stops, cause narrated | Test |
+| Conveyor into oil | Belt sets momentum; oil slides the same way | Test |
+| Oil into conveyor | Slide lands on belt; belt applies and resets momentum | Chain loop |
+| Rotator then oil | Facing turns; oil still uses travel momentum, not facing | Test |
+| Warp destination hazards | Do not fire until the robot moves onto them; shock on the destination still applies | Test |
+| Warp with every destination occupied | No teleport, narrated | Test |
+| Shock passed through on a belt | No shock; only the final tile counts | Order rule |
+| Shock, then magnet pulls robot off | Skip flag stays; next command is skipped | Order rule |
+| Magnet shared adjacent tile | Topmost, then leftmost magnet wins; blocked winner lets the next magnet pull | Test |
+| Adjacent magnets | Never chain-pull; one pull per robot per turn | Test |
+| Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
+| Magnet pulls robot onto mine/bullet | Landing resolves after the sweep and triggers | Order rule |
+| Conveyor/oil/warp lands robot on mine/bullet, magnet then pulls it off | Mine/bullet does not trigger; landings check final positions after magnets | Order rule |
+| Robot moves onto its own mine/bullet | Never triggers | Existing tests |
+| Mine placed on spawner or existing mine | Fizzles, narrated | Existing tests |
+| Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
+| Laser line | Whole row/column, walls do not block the beam | Docs (About/llms) |
+| Bullet into wall/edge | Bullet is spent, narrated | Existing tests |
+| Two robots swapping tiles | Impossible: moves are sequential and occupied targets fail, narrated | Test |
+| Move into wall/edge/robot | Move fails, cause narrated | Test |
+| Spawner occupied at execution opening | Occupant auto-collects; schedule waits for the tile to clear | Existing tests |
+| Spawner/start enclosed by walls | Generation removes border walls until every start and spawner is reachable | Generation repair + property test |
+| Coin under a robot after any effect | Collected on entry; occupied coins also collect at opening and on turn/stay | Existing tests |
+| Standing on a move hazard and turning/staying | Does not retrigger; only moving onto the tile fires it | Docs |
+| Co-located hazards (saved/custom boards) | All apply in hazards-array order within the iteration, then the destination tile evaluates | Test |
+| Removed legacy hazards on saved boards | Dropped at turn start, inert | Existing tests |
+
+Known deliberate choices, not bugs: laser and blast ignore walls;
+magnet rescue can pull a robot off a mine/bullet tile before landings
+resolve; a head-on belt pair on a saved board holds a robot until it
+moves off sideways.
