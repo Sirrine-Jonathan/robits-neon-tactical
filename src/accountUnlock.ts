@@ -22,6 +22,18 @@ export const ROBITS_ADMIN_USERNAME = "Enirrisky";
 export const INVITE_CODE_BATCH_SIZE = 5;
 export const INVITE_CODE_MAX_BATCH_SIZE = 50;
 
+/**
+ * Single normalization for an invite batch size, shared by the
+ * issuer and the API handler so the issued count, the reported
+ * `requested`, and the partial-batch flag can never drift apart.
+ */
+export function normalizeInviteBatchSize(count: unknown): number {
+  return Math.min(
+    INVITE_CODE_MAX_BATCH_SIZE,
+    Math.max(1, Math.floor(Number(count)) || INVITE_CODE_BATCH_SIZE)
+  );
+}
+
 export const UNLOCK_COPY = {
   headline: `Unlock multiplayer for ${ACCOUNT_UNLOCK_PRICE_LABEL}, one time`,
   body:

@@ -1,9 +1,15 @@
 # Analytics + feature flags (PostHog, consent-gated)
 
-Status: code is ready on `dev`; nothing is collected until the
-maintainer creates a PostHog project and sets Netlify env vars
-(below). Production stays dark until then: no banner, no events,
-no flag requests.
+Status (2026-12-18): the Robits PostHog project exists on US cloud
+with the three stage flags created at 0% / off, and the project key
+is installed in the Netlify dev / branch-deploy / deploy-preview
+contexts (consent flow verified on dev). Production enablement is
+part of the stage 1 release: install the same key in the production
+context with `VITE_POSTHOG_HOST=https://us.i.posthog.com`, keep
+autocapture and session replay off in project settings, and keep
+flag narrowing off (see `docs/ROLLOUT.md`) so the 0% flags cannot
+block invited multiplayer. The privacy policy names PostHog (US),
+consent, the anonymous id, and the opt-out, effective 2026-12-18.
 
 ## Privacy model (non-negotiable defaults)
 
@@ -37,8 +43,8 @@ no flag requests.
   scrubbed before GTM is ever enabled in production.
 - **Consent copy** lives in `src/components/AnalyticsConsent.tsx`.
   Declining is one tap, equal prominence, no dark pattern. The
-  privacy policy (legal pages) must name PostHog, the anonymous
-  id, retention, and the opt-out before production enablement.
+  privacy policy names PostHog (US cloud), consent, the anonymous
+  id, no autocapture/replay, and the opt-out (effective 2026-12-18).
 
 ## Event taxonomy
 
@@ -181,8 +187,11 @@ treat experiments as directional until volume says otherwise.
 
 ## Rollout stages
 
-See `docs/ROLLOUT.md`. Netlify stage is the ceiling; PostHog flags
-only narrow after consent and never raise the stage. The created
-PostHog flags are `robits_stage1_invited_multiplayer`,
-`robits_stage2_paid_unlock`, and `robits_stage3_promotion_push`
-(all off / 0% until a stage is deliberately opened).
+See `docs/ROLLOUT.md`. Netlify stage is the ceiling. Flag narrowing
+is opt-in and off by default, so the created flags
+(`robits_stage1_invited_multiplayer`, `robits_stage2_paid_unlock`,
+`robits_stage3_promotion_push`, all off / 0%) do not block stage 1
+invited multiplayer for analytics-consenting players. Enable
+`VITE_ROLLOUT_POSTHOG_NARROWING=true` only deliberately, after the
+flags carry real release conditions; even then flags only narrow
+after consent and never raise the stage.

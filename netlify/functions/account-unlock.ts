@@ -12,7 +12,11 @@ import {
   redeemInviteCode,
 } from "./utils/entitlement";
 import { createUnlockCheckoutSession, resolveUnlockOrigin, stripeConfig } from "./utils/stripeUnlock";
-import { ACCOUNT_UNLOCK_PRICE_LABEL, ROBITS_ADMIN_USERNAME } from "../../src/accountUnlock";
+import {
+  ACCOUNT_UNLOCK_PRICE_LABEL,
+  ROBITS_ADMIN_USERNAME,
+  normalizeInviteBatchSize,
+} from "../../src/accountUnlock";
 import { rolloutResponseIfDisabled, serverRolloutSnapshot } from "./utils/rollout";
 
 /**
@@ -55,7 +59,8 @@ export const handler: Handler = async (event) => {
         source: status.source,
         priceLabel: ACCOUNT_UNLOCK_PRICE_LABEL,
         checkoutConfigured: !!(config.secretKey && config.priceId),
-        testMode: config.testMode,
+        // Test-mode is operator information; only the admin sees it.
+        testMode: isAdmin ? config.testMode : false,
         isAdmin,
         rollout: serverRolloutSnapshot(),
         invites,
@@ -98,7 +103,7 @@ export const handler: Handler = async (event) => {
         // consent; validated as a UUID before it reaches Stripe.
         analyticsDistinctId: body.analyticsDistinctId ?? null,
       });
-      return json(200, { url: session.url, testMode: config.testMode });
+      return json(200, { url: session.url, testMode: isAdmin ? config.testMode : false });
     }
 
     if (body.action === "redeem") {
@@ -124,8 +129,11 @@ export const handler: Handler = async (event) => {
       if (!isAdmin) {
         return json(403, { message: "Only the Robits admin can issue invite codes.", code: "admin_only" });
       }
-      const codes = await issueInviteCodes(db, userId, body.count);
-      const requested = Math.min(50, Math.max(1, Math.floor(Number(body.count)) || 5));
+      // Normalize once, with the shared rule, and pass the normalized
+      // count to the issuer so requested/partial always describe the
+      // batch that was actually attempted.
+      const requested = normalizeInviteBatchSize(body.count);
+      const codes = await issueInviteCodes(db, userId, requested);
       if (codes.length < requested) {
         console.error(`issue-invites partial batch: issued ${codes.length} of ${requested}`);
       }
