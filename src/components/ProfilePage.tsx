@@ -465,7 +465,7 @@ const ProfilePage: React.FC = () => {
                               </span>
                             </div>
                             <div className="font-mono text-slate-500">
-                              {p.coins} <span className="text-[8px] opacity-50">COINS</span>
+                              {p.coins} <span className="text-[8px]">COINS</span>
                             </div>
                           </div>
                         ))}

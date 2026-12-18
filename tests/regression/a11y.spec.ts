@@ -138,3 +138,35 @@ test.describe("keyboard and screen-reader basics", () => {
     await expect(page.getByRole("button", { name: /Notifications/ })).toBeVisible({ timeout: 15000 });
   });
 });
+
+test.describe("axe scans across all themes and key routes", () => {
+  const themes = ["neon", "forge", "void", "daylight", "blueprint", "solar"] as const;
+  const routes = [
+    { path: "/", label: "home", ready: "Tactical Programming Combat" },
+    { path: "/login", label: "login", ready: "LOG IN" },
+    { path: "/lobby", label: "lobby", ready: "LOBBY" },
+    { path: "/unlock", label: "unlock", ready: "ACCOUNT UNLOCKED" },
+    { path: "/profile", label: "profile", ready: "Operator Profile" },
+    { path: "/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1", label: "arcade", ready: null },
+  ] as const;
+
+  for (const theme of themes) {
+    for (const route of routes) {
+      test(`${theme} ${route.label}`, async ({ page }) => {
+        const state = makeState();
+        await page.addInitScript((selectedTheme) => {
+          localStorage.setItem("robits_theme", selectedTheme);
+        }, theme);
+        await mockApi(page, state);
+        await page.goto(route.path);
+        if (route.ready) {
+          await expect(page.getByText(route.ready, { exact: false }).first()).toBeVisible({ timeout: 15000 });
+        } else {
+          await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expectNoSeriousAxeViolations(page, `${theme} ${route.label}`);
+      });
+    }
+  }
+});

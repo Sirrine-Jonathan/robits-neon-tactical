@@ -70,7 +70,7 @@ export function SpecialMovePicker({
               />
               <span className="flex flex-col">
                 <span className="text-[11px] font-black uppercase tracking-wider">{opt.label}</span>
-                <span className="text-[10px] opacity-75">{opt.desc}</span>
+                <span className="text-[10px]">{opt.desc}</span>
               </span>
               </span>
             </label>
