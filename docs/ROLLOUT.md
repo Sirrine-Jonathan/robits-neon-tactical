@@ -84,3 +84,5 @@ Test on dev/preview before promoting production:
 Test the next stage on dev or a deploy preview first. Only then change
 production Netlify env and redeploy production. Production stays stage
 0 until Jonathan explicitly promotes it.
+
+<!-- dev deploy retry after transient Netlify GitHub connection error -->
