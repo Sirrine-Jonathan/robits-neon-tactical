@@ -46,7 +46,11 @@ describe('instant hazard extraction behavior', () => {
       { type: 'SLICK', pos: { x: 1, y: 3 } },
     ], 4), snapshot, Direction.SOUTH);
     expect(robot.position).toEqual({ x: 1, y: 3 });
-    expect(snapshot).toHaveBeenCalledTimes(1);
+    // One slide, then the second slick narrates why it stops.
+    expect(snapshot.mock.calls.map((c) => c[0])).toEqual([
+      'Oil Slide',
+      'Oil slide blocked by board edge',
+    ]);
   });
 });
 

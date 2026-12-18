@@ -129,3 +129,50 @@ that just moved.
   rotator), which then interacts per the order above.
 - Magnets may generate adjacent to each other and share adjacent tiles;
   the sweep order above decides those cases deterministically.
+
+## Edge-case audit
+
+Every interaction below is covered by a regression test, a generation
+guarantee, or an explicit rule in this document. "Narrated" means the
+resolution log/playback snapshot names the cause instead of silently
+doing nothing.
+
+| Case | Behavior | Guard |
+| --- | --- | --- |
+| Conveyor cycle (chain exit points back into its path) | Generation rejects it; saved boards stop after one trip with a "Conveyor loop stopped" snapshot | Generation check + visited-belt guard + tests |
+| Head-on belts | Generation never places them; saved boards hold the robot with friction, narrated, and it can turn/move off sideways | Generation check + test |
+| Conveyor into wall / edge / robot | Robot stays on the belt, cause narrated | Test |
+| Same-direction belt ahead | Robot moves two tiles, collecting coins passed through; co-located hazards on the passed-through tile do not fire | Test |
+| Turning belt ahead | Robot moves onto it, then that belt applies | Test |
+| Oil with no momentum | No slide, narrated | Code + docs |
+| Oil into wall / edge / robot | Slide stops, cause narrated | Test |
+| Conveyor into oil | Belt sets momentum; oil slides the same way | Test |
+| Oil into conveyor | Slide lands on belt; belt applies and resets momentum | Chain loop |
+| Rotator then oil | Facing turns; oil still uses travel momentum, not facing | Test |
+| Warp destination hazards | Do not fire until the robot moves onto them; shock on the destination still applies | Test |
+| Warp with every destination occupied | No teleport, narrated | Test |
+| Shock passed through on a belt | No shock; only the final tile counts | Order rule |
+| Shock, then magnet pulls robot off | Skip flag stays; next command is skipped | Order rule |
+| Magnet shared adjacent tile | Topmost, then leftmost magnet wins; blocked winner lets the next magnet pull | Test |
+| Adjacent magnets | Never chain-pull; one pull per robot per turn | Test |
+| Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
+| Magnet pulls robot onto mine/bullet | Landing resolves after the sweep and triggers | Order rule |
+| Conveyor/oil/warp lands robot on mine/bullet, magnet then pulls it off | Mine/bullet does not trigger; landings check final positions after magnets | Order rule |
+| Robot moves onto its own mine/bullet | Never triggers | Existing tests |
+| Mine placed on spawner or existing mine | Fizzles, narrated | Existing tests |
+| Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
+| Laser line | Whole row/column, walls do not block the beam | Docs (About/llms) |
+| Bullet into wall/edge | Bullet is spent, narrated | Existing tests |
+| Two robots swapping tiles | Impossible: moves are sequential and occupied targets fail, narrated | Test |
+| Move into wall/edge/robot | Move fails, cause narrated | Test |
+| Spawner occupied at execution opening | Occupant auto-collects; schedule waits for the tile to clear | Existing tests |
+| Spawner/start enclosed by walls | Generation removes border walls until every start and spawner is reachable | Generation repair + property test |
+| Coin under a robot after any effect | Collected on entry; occupied coins also collect at opening and on turn/stay | Existing tests |
+| Standing on a move hazard and turning/staying | Does not retrigger; only moving onto the tile fires it | Docs |
+| Co-located hazards (saved/custom boards) | All apply in hazards-array order within the iteration, then the destination tile evaluates | Test |
+| Removed legacy hazards on saved boards | Dropped at turn start, inert | Existing tests |
+
+Known deliberate choices, not bugs: laser and blast ignore walls;
+magnet rescue can pull a robot off a mine/bullet tile before landings
+resolve; a head-on belt pair on a saved board holds a robot until it
+moves off sideways.

@@ -281,7 +281,7 @@ describe('Hazard Logic Unit Tests', () => {
             // One trip around the loop, stopping before re-entering
             // the first belt instead of cycling until the loop cap.
             expect(robot.position).toEqual({ x: 1, y: 2 });
-            const slides = mockSnapshot.mock.calls.filter((c) => c[2] === 'CONVEYOR');
+            const slides = mockSnapshot.mock.calls.filter((c) => c[0] === 'Conveyor Slide');
             expect(slides).toHaveLength(3);
         });
 
@@ -331,6 +331,67 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 2, y: 1 });
             resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
             expect(robot.position).toEqual({ x: 2, y: 1 });
+        });
+
+
+        it('narrates why a move, conveyor, oil, and warp did nothing', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 });
+            robot.facing = Direction.EAST;
+            processRobotMove(robot, { x: 1, y: 0 }, {
+                walls: [{ x: 1, y: 0 }], hazards: [], allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Move blocked by wall');
+
+            const belt = createBaseRobot({ x: 0, y: 0 });
+            belt.facing = Direction.EAST;
+            processRobotMove(belt, { x: 1, y: 0 }, {
+                walls: [{ x: 2, y: 0 }],
+                hazards: [{ type: 'CONVEYOR', pos: { x: 1, y: 0 }, dir: Direction.EAST }],
+                allRobots: [belt], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            expect(belt.position).toEqual({ x: 1, y: 0 });
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Conveyor blocked by wall');
+
+            const headOn = createBaseRobot({ x: 0, y: 0 });
+            headOn.facing = Direction.EAST;
+            processRobotMove(headOn, { x: 1, y: 0 }, {
+                walls: [],
+                hazards: [
+                    { type: 'CONVEYOR', pos: { x: 1, y: 0 }, dir: Direction.EAST },
+                    { type: 'CONVEYOR', pos: { x: 2, y: 0 }, dir: Direction.WEST },
+                ],
+                allRobots: [headOn], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Conveyor held by head-on belt');
+
+            const warp = createBaseRobot({ x: 0, y: 0 });
+            warp.facing = Direction.EAST;
+            const occupant = createBaseRobot({ x: 5, y: 5 });
+            occupant.id = 'occupant';
+            processRobotMove(warp, { x: 1, y: 0 }, {
+                walls: [],
+                hazards: [
+                    { type: 'WARP', pos: { x: 1, y: 0 } },
+                    { type: 'WARP', pos: { x: 5, y: 5 } },
+                ],
+                allRobots: [warp, occupant], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            expect(warp.position).toEqual({ x: 1, y: 0 });
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Warp blocked: no available warp tile');
+        });
+
+        it('narrates a blocked magnet pull once per robot per turn', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const blocker = createBaseRobot({ x: 2, y: 1 });
+            blocker.id = 'blocker';
+            const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 2, y: 1 } }];
+            const notified = new Set<string>();
+            const state = { walls: [], hazards, allRobots: [robot, blocker], coins: [], isTest: true, turnCount: 1 };
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set(), notified);
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set(), notified);
+            const blocked = mockSnapshot.mock.calls.filter((c) => c[0] === 'Magnet pull blocked: tile occupied');
+            expect(blocked).toHaveLength(1);
+            expect(robot.position).toEqual({ x: 1, y: 1 });
         });
 
         it('multiple robots adjacent to one magnet: player order gets the tile', () => {

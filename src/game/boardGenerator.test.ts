@@ -209,6 +209,31 @@ describe("getBotStartPositions", () => {
     }
   });
 
+
+  it("keeps every start and coin spawner reachable through non-wall tiles", () => {
+    for (let board = 0; board < 300; board++) {
+      const { walls, hazards } = generateBoardElements(false, 12);
+      const wallSet = new Set(walls.map((w) => `${w.x},${w.y}`));
+      const starts = getArenaStartPositions(12);
+      const seen = new Set([`${starts[0].x},${starts[0].y}`]);
+      const queue = [starts[0]];
+      while (queue.length) {
+        const p = queue.pop()!;
+        for (const d of [{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]) {
+          const n = { x: p.x + d.x, y: p.y + d.y };
+          const key = `${n.x},${n.y}`;
+          if (n.x < 0 || n.x >= 12 || n.y < 0 || n.y >= 12 || wallSet.has(key) || seen.has(key)) continue;
+          seen.add(key);
+          queue.push(n);
+        }
+      }
+      for (const start of starts) expect(seen.has(`${start.x},${start.y}`)).toBe(true);
+      for (const spawner of hazards.filter((h) => h.type === "COIN_SPAWNER")) {
+        expect(seen.has(`${spawner.pos.x},${spawner.pos.y}`)).toBe(true);
+      }
+    }
+  });
+
   it("spawner reload intervals are 3-7 turns", () => {
     for (let board = 0; board < 10; board++) {
       const spawners = generateBoardElements(false, 12).hazards.filter(

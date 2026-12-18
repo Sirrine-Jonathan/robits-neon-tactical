@@ -438,6 +438,45 @@ export const generateBoardElements = (
         }
     }
 
+    // --- CONNECTIVITY REPAIR ---
+    // Random walls can enclose a start or a coin spawner in a
+    // pocket no robot can enter. Every start and spawner must be
+    // reachable from the first start through non-wall tiles
+    // (hazards never block movement outright). Remove walls
+    // bordering the reachable region until everything connects;
+    // each removal strictly grows the reachable region.
+    const reachableFromFirstStart = () => {
+        const seen = new Set<string>([`${robotStarts[0].x},${robotStarts[0].y}`]);
+        const queue = [robotStarts[0]];
+        while (queue.length) {
+            const p = queue.pop()!;
+            for (const d of DIRECTIONS) {
+                const n = { x: p.x + d.dx, y: p.y + d.dy };
+                const key = `${n.x},${n.y}`;
+                if (
+                    n.x < 0 || n.x >= gridSize || n.y < 0 || n.y >= gridSize ||
+                    walls.some((w) => isSamePos(w, n)) || seen.has(key)
+                ) continue;
+                seen.add(key);
+                queue.push(n);
+            }
+        }
+        return seen;
+    };
+    for (let guard = 0; guard < walls.length + 1; guard++) {
+        const seen = reachableFromFirstStart();
+        const targets = [
+            ...robotStarts,
+            ...hazards.filter((h) => h.type === "COIN_SPAWNER").map((h) => h.pos),
+        ];
+        if (targets.every((t) => seen.has(`${t.x},${t.y}`))) break;
+        const borderWall = walls.findIndex((w) =>
+            DIRECTIONS.some((d) => seen.has(`${w.x + d.dx},${w.y + d.dy}`))
+        );
+        if (borderWall === -1) break;
+        walls.splice(borderWall, 1);
+    }
+
     // Seed starting coins on about half the spawners (at least
     // one spawned and, with 2+ spawners, at least one counting
     // down), shuffled so seeded spawners are not clustered by

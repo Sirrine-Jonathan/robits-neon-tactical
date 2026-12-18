@@ -30,7 +30,7 @@
     onto the bullet) loses 1 coin (deducted, never transferred, floor 0).
     Your own bullet never hits you. Bullets persist across turns.
   - LASER: instant beam across the whole row/column in your facing
-    direction; every other bot in line loses 1 coin. Done after that move.
+    direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
     one hit (bullet, laser, blast, mine), then drops. Bullets advance at
     round start before commands, so a shield must already be up.

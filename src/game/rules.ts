@@ -98,6 +98,17 @@ export function processRobotMove(
     nextPos.y < currentGridSize;
 
   if (!inBounds || isWall || isOccupied) {
+    // Narrate the cause: a silent failed move reads as a bug in
+    // playback and the resolution log.
+    onSnapshot(
+      !inBounds
+        ? `Move blocked by board edge`
+        : isWall
+          ? `Move blocked by wall`
+          : `Move blocked by another robot`,
+      robot.id,
+      "MOVE"
+    );
     return { success: false };
   }
 
@@ -175,6 +186,7 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
       distanceToMove = 2;
     } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
       distanceToMove = 0;
+      onSnapshot(`Conveyor held by head-on belt`, robot.id, "CONVEYOR", phase);
     } else {
       distanceToMove = 1;
       // This logic allows other hazards on the tile to potentially affect the robot.
@@ -200,6 +212,7 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
       // re-entering a belt already used in this resolution so
       // the robot makes one trip around instead of orbiting
       // until the loop cap.
+      onSnapshot(`Conveyor loop stopped`, robot.id, "CONVEYOR", phase);
       break;
     }
     if (
@@ -220,7 +233,14 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
       collectCoin();
       context.momentum = currentDir;
     } else {
-      // If collision or wall, stop conveyor movement
+      // If collision or wall, stop conveyor movement and say why.
+      const reason =
+        cTarget.x < 0 || cTarget.x >= currentGridSize || cTarget.y < 0 || cTarget.y >= currentGridSize
+          ? `Conveyor blocked by board edge`
+          : walls.some((w) => isSamePos(w, cTarget))
+            ? `Conveyor blocked by wall`
+            : `Conveyor blocked by another robot`;
+      onSnapshot(reason, robot.id, "CONVEYOR", phase);
       break; // Break out of this conveyor's for loop
     }
   }
@@ -233,7 +253,10 @@ function handleSlick(hazard: Hazard, context: InstantHazardContext) {
   // Oil always follows momentum: the direction the robot was
   // travelling (its move, a conveyor push, or a previous slide),
   // never its facing. No momentum means no slide.
-  if (context.momentum === undefined) return;
+  if (context.momentum === undefined) {
+    onSnapshot(`Oil slick: no momentum, no slide`, robot.id, "SLICK", phase);
+    return;
+  }
   const slideDir = context.momentum;
   const delta = DIRECTIONS[slideDir];
   const sTarget = {
@@ -254,6 +277,14 @@ function handleSlick(hazard: Hazard, context: InstantHazardContext) {
     checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
     collectCoin();
     context.momentum = slideDir;
+  } else {
+    const reason =
+      sTarget.x < 0 || sTarget.x >= currentGridSize || sTarget.y < 0 || sTarget.y >= currentGridSize
+        ? `Oil slide blocked by board edge`
+        : walls.some((w) => isSamePos(w, sTarget))
+          ? `Oil slide blocked by wall`
+          : `Oil slide blocked by another robot`;
+    onSnapshot(reason, robot.id, "SLICK", phase);
   }
 
 }
@@ -266,6 +297,9 @@ function handleWarp(hazard: Hazard, context: InstantHazardContext) {
       !isSamePos(h.pos, robot.position) &&
       !allRobots.some((r) => isSamePos(r.position, h.pos))
   );
+  if (availableWarps.length === 0) {
+    onSnapshot(`Warp blocked: no available warp tile`, robot.id, "WARP", phase);
+  }
   if (availableWarps.length > 0) {
     const destination = isTest
       ? availableWarps[0]
@@ -400,7 +434,8 @@ export function resolveMagnets(
   },
   onSnapshot: SnapshotCallback,
   phase: ExecutionPhase = "AFTER_ROBOT_COMMAND",
-  pulledRobotIds?: Set<string>
+  pulledRobotIds?: Set<string>,
+  blockedNotifiedRobotIds?: Set<string>
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
   // Deterministic sweep order, documented for players: magnets
@@ -419,10 +454,25 @@ export function resolveMagnets(
       const dx = magnet.pos.x - robot.position.x;
       const dy = magnet.pos.y - robot.position.y;
       if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
-        if (
-          !allRobots.some((r) => isSamePos(r.position, magnet.pos)) &&
-          !walls.some((w) => isSamePos(w, magnet.pos))
-        ) {
+        const magnetOccupied = allRobots.some((r) => isSamePos(r.position, magnet.pos));
+        const magnetWalled = walls.some((w) => isSamePos(w, magnet.pos));
+        if (magnetOccupied || magnetWalled) {
+          // Narrate once per robot per turn so a blocked pull is
+          // explainable without spamming every command sweep.
+          if (blockedNotifiedRobotIds && !blockedNotifiedRobotIds.has(robot.id)) {
+            blockedNotifiedRobotIds.add(robot.id);
+            onSnapshot(
+              magnetWalled
+                ? `Magnet pull blocked: tile is a wall`
+                : `Magnet pull blocked: tile occupied`,
+              robot.id,
+              "MAGNET",
+              phase
+            );
+          }
+          return;
+        }
+        if (!magnetOccupied && !magnetWalled) {
           const from = { ...robot.position };
           robot.position = { ...magnet.pos };
           pulledRobotIds?.add(robot.id);
@@ -624,6 +674,7 @@ export function executeTurn(
   );
 
   const magnetPulledRobotIds = new Set<string>();
+  const magnetBlockedNotifiedRobotIds = new Set<string>();
   const resolveRobotMagnets = (commandIndex: number) =>
     resolveMagnets(
       {
@@ -646,7 +697,8 @@ export function executeTurn(
           effect
         ),
       "AFTER_ROBOT_COMMAND",
-      magnetPulledRobotIds
+      magnetPulledRobotIds,
+      magnetBlockedNotifiedRobotIds
     );
 
   // Occupying a coin collects it, as the help text promises. This
