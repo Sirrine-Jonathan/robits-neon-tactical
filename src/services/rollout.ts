@@ -63,6 +63,7 @@ export function isRolloutFeatureEnabled(feature: RolloutFeature): boolean {
 
 /** Consent-gated funnel signal; track() itself also enforces consent after PR #171. */
 export function trackRolloutGateBlocked(feature: RolloutFeature): void {
+  if (!consentGranted()) return;
   try {
     (track as any)("rollout_gate_blocked", {
       feature,
