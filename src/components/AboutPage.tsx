@@ -182,6 +182,20 @@ const AboutPage: React.FC = () => {
             <a className="text-cyan-400 underline" href="/llms.txt">/llms.txt</a> for WebMCP tools, the authenticated API, and webhooks.</p>
         </section>
 
+        <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-4">YOUR ACCOUNT &amp; PRIVACY</h2>
+          <p className="text-slate-300">
+            You can delete your account any time in Profile &gt; Settings
+            &gt; Danger Zone. Deletion removes your sign-in, profile,
+            friends, API tokens, webhooks, and notifications. Games you
+            played remain in other players&apos; history with your robot
+            shown as &ldquo;Deleted player&rdquo;. Deleting does not
+            transfer a paid unlock to a new account or refund it
+            automatically; payment records are kept by Stripe for
+            tax and accounting.
+          </p>
+        </section>
+
         {/* Footer / Back Button */}
         <div className="flex justify-center pb-8">
           <Link

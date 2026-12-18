@@ -63,6 +63,8 @@ export interface MockApiState {
   /** Invite codes the mock has issued (plaintext, test-only). */
   issuedInviteCodes: string[];
   redeemedInviteCodes: string[];
+  /** True after the mocked delete-account endpoint succeeds. */
+  accountDeleted: boolean;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -102,6 +104,7 @@ export const createMockState = (
   unlockCheckoutConfigured: true,
   issuedInviteCodes: [],
   redeemedInviteCodes: [],
+  accountDeleted: false,
   calls: [],
   ...overrides,
 });
@@ -551,6 +554,22 @@ export function createHandlers(state: MockApiState) {
         });
       }
       return HttpResponse.json({ message: "Unknown action." }, { status: 400 });
+    }),
+
+    http.post(`${FN}/delete-account`, async ({ request }) => {
+      track("delete-account");
+      const body: any = await request.json().catch(() => ({}));
+      if (body?.confirmUsername !== "MockRobot") {
+        return HttpResponse.json(
+          {
+            message: "Type your exact callsign to confirm account deletion.",
+            code: "confirmation_mismatch",
+          },
+          { status: 400 }
+        );
+      }
+      state.accountDeleted = true;
+      return HttpResponse.json({ deleted: true });
     }),
 
     // Anything else fails loudly instead of silently reaching a real
