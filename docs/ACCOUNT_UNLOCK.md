@@ -98,6 +98,6 @@ Migration `0009` has run and grandfathered existing accounts. The
 deploy-preview context has both gate flags, the test price id, preview
 `APP_URL`, and the Stripe test webhook secret configured; the preview
 origin is a Neon Auth trusted domain. Production remains ungated.
-Checkout still needs the Stripe test secret key set as a secret
-deploy-preview-only `STRIPE_SECRET_KEY` in Netlify before the 4242 test
-card flow can run.
+The Stripe test secret key is now set as a secret deploy-preview-only
+`STRIPE_SECRET_KEY` in Netlify, so the preview is ready for the 4242
+test card flow.
