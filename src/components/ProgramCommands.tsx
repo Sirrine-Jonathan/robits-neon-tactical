@@ -272,7 +272,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-left"
-                onClick={() => addToQueue(CommandType.TURN_LEFT)}
+                onClick={(e) => addToQueue(CommandType.TURN_LEFT, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCcw size={18} /> 
@@ -285,7 +285,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-move"
-                onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
+                onClick={(e) => addToQueue(CommandType.MOVE_FORWARD, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <ArrowUp size={18} /> 
@@ -298,7 +298,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-right"
-                onClick={() => addToQueue(CommandType.TURN_RIGHT)}
+                onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCw size={18} /> 
@@ -311,7 +311,7 @@ export function ProgramCommands({
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-stay"
-                onClick={() => addToQueue(CommandType.STAY)}
+                onClick={(e) => addToQueue(CommandType.STAY, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <Circle size={18} />
@@ -325,7 +325,7 @@ export function ProgramCommands({
                     key={special}
                     disabled={isLocked || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
                     data-tutorial-target={`special-${special.toLowerCase()}`}
-                    onClick={() => addToQueue(special)}
+                    onClick={(e) => addToQueue(special, e.detail)}
                     aria-label={`${opt.label}: ${opt.desc}`}
                     title={opt.desc}
                     className="bg-fuchsia-950/60 hover:bg-fuchsia-900/60 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-fuchsia-200 border border-fuchsia-800/50 flex flex-col items-center gap-1 transition-all active:bg-fuchsia-900/40"

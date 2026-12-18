@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, LogOut, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
@@ -333,13 +333,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                 >
                   <Info size={16} />
-                </button>
-                <button
-                  onClick={onQuit}
-                  aria-label="Quit"
-                  className="p-2 hover:bg-red-900/50 rounded text-red-400 lg:hidden"
-                >
-                  <LogOut size={16} />
                 </button>
                 {!toolbarVertical && (
                   <>

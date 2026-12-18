@@ -210,6 +210,13 @@ test.describe("lock program and grid stability", () => {
     expect(toolbarBox).not.toBeNull();
     expect(Math.abs(toolbarBox!.x + toolbarBox!.width / 2 - 195)).toBeLessThan(2);
     expect(toolbarBox!.x).toBeGreaterThanOrEqual(0);
+    // No exit in the zoom toolbar; the Players row carries an
+    // icon-only Exit instead.
+    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Quit" })).toHaveCount(0);
+    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Exit" })).toHaveCount(0);
+    const headerExit = page.getByTestId("arena-header").getByRole("button", { name: "Exit" });
+    await expect(headerExit).toBeVisible();
+    await expect(headerExit).toHaveText("");
     // Mobile programming sheet keeps its own header with an X to
     // close, as before the desktop rework.
     await expect(page.getByRole("button", { name: "Close programming panel" })).toBeVisible();

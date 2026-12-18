@@ -469,9 +469,11 @@ const BattleArena: React.FC<{
   // and always append functionally so a stale queue closure can
   // never resurrect or duplicate moves.
   const lastAddRef = React.useRef<{ type: CommandType; at: number } | null>(null);
-  const addToQueue = (type: CommandType) => {
+  const addToQueue = (type: CommandType, clickDetail = 1) => {
+    // Keyboard activation (Enter/Space) reports click detail 0 and
+    // must always count, however fast; only pointer taps dedupe.
     const now = Date.now();
-    if (lastAddRef.current?.type === type && now - lastAddRef.current.at < 30) return;
+    if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
     lastAddRef.current = { type, at: now };
     const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
     setCommandQueue((prev) =>
@@ -672,9 +674,11 @@ const BattleArena: React.FC<{
               <button
                 type="button"
                 onClick={onQuit}
-                className="min-h-[44px] shrink-0 rounded bg-slate-800 px-2.5 py-2 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
+                aria-label="Exit"
+                title="Exit"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-slate-800 p-2.5 text-red-400 hover:bg-slate-700"
               >
-                Exit
+                <LogOut size={16} aria-hidden="true" />
               </button>
               <button
                 ref={mobileControlsButtonRef}

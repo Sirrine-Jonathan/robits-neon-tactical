@@ -217,9 +217,9 @@ export const TutorialOverlay: React.FC<{
   // count one physical action once so a step never skips ahead
   // (and a move is never programmed twice).
   const lastActionAtRef = React.useRef(0);
-  const advanceFromAction = React.useCallback(() => {
+  const advanceFromAction = React.useCallback((clickDetail = 1) => {
     const now = Date.now();
-    if (now - lastActionAtRef.current < 30) return;
+    if (clickDetail > 0 && now - lastActionAtRef.current < 60) return;
     lastActionAtRef.current = now;
     const needed = TUTORIAL_STEPS[step].actionCount ?? 1;
     if (actionProgress + 1 < needed) {
@@ -304,7 +304,7 @@ export const TutorialOverlay: React.FC<{
       if (!targetEl) return;
       if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
         // Let the element's own handler run, then advance.
-        window.setTimeout(advanceFromAction, 0);
+        window.setTimeout(() => advanceFromAction(e.detail), 0);
       } else {
         e.preventDefault();
         e.stopPropagation();
@@ -317,7 +317,7 @@ export const TutorialOverlay: React.FC<{
       if (!targetEl) return;
       if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
         // Board tiles select on Enter/Space without a DOM click.
-        if (current.target?.startsWith("tile-")) window.setTimeout(advanceFromAction, 0);
+        if (current.target?.startsWith("tile-")) window.setTimeout(() => advanceFromAction(e.detail), 0);
       } else {
         // Buttons would otherwise fire a click on Enter/Space;
         // block the key so the wrong move is never programmed.
