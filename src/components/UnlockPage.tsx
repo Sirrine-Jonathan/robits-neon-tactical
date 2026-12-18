@@ -11,6 +11,7 @@ import {
   type UnlockStatus,
 } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
+import { isRolloutFeatureEnabled } from "../services/rollout";
 
 /**
  * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
@@ -141,10 +142,12 @@ const UnlockPage: React.FC = () => {
             <>
               <button
                 onClick={onCheckout}
-                disabled={busy || !status.checkoutConfigured}
+                disabled={busy || !status.checkoutConfigured || !isRolloutFeatureEnabled("paidUnlock")}
                 className="w-full bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-slate-950 font-orbitron font-black py-4 px-8 rounded-sm"
               >
-                {status.checkoutConfigured
+                {!isRolloutFeatureEnabled("paidUnlock")
+                  ? "PAID UNLOCK NOT OPEN YET"
+                  : status.checkoutConfigured
                   ? `UNLOCK FOR ${status.priceLabel} ONE TIME`
                   : "CHECKOUT NOT CONFIGURED ON THIS DEPLOY YET"}
               </button>

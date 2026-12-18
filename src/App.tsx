@@ -29,6 +29,7 @@ import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
 import UnlockPage from "./components/UnlockPage";
 import { isAccountLocked } from "./services/accountUnlock";
+import { isRolloutFeatureEnabled } from "./services/rollout";
 import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
@@ -39,6 +40,7 @@ import AdminDashboard from "./components/Admin/AdminDashboard";
 // arcade/tutorial stay free and /unlock explains + sells the unlock.
 const UnlockedRoute: React.FC = () => {
   const { user } = useAuth();
+  if (!isRolloutFeatureEnabled("multiplayer")) return <Navigate to="/" replace />;
   return isAccountLocked(user) ? <Navigate to="/unlock" replace /> : <Outlet />;
 };
 

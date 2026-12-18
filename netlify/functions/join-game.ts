@@ -5,6 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { RobotState, Team } from "../../src/types";
@@ -53,6 +54,8 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
     const locked = await lockedResponseIfLocked(db, userId);
     if (locked) return locked;
+    const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+    if (rolloutBlocked) return rolloutBlocked;
     // Username may have changed since the JWT was issued; the users
     // table is authoritative for robotState.name.
     try {

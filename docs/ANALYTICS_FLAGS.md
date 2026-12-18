@@ -64,3 +64,8 @@ Suggested events (coarse, non-identifying): `game_created`
   execution logs; a proper event table (special_used/special_hit
   rows written at execution) would make hits exact and feed admin
   analytics from our own DB. Recommended follow-up migration.
+
+
+## Rollout stages
+
+See `docs/ROLLOUT.md`. Netlify stage is the ceiling; PostHog flags only narrow after consent and never raise the stage.

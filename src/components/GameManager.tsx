@@ -13,6 +13,7 @@ import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
+import { isRolloutFeatureEnabled } from "../services/rollout";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -359,19 +360,21 @@ export const MainMenuUI: React.FC<{
     </p>
   );
   const locked = isAccountLocked(user);
+  const multiplayerOpen = isRolloutFeatureEnabled("multiplayer");
+  const paidUnlockOpen = isRolloutFeatureEnabled("paidUnlock");
   const dashboardCards: { label: string; desc: string; href: string }[] = [
     { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
     { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs one bot, win in two turns", href: tutorialUrl() },
     { label: "How to play", desc: "Instructions and Intel", href: "/about" },
-    { label: "Create match", desc: locked ? "Locked: unlock multiplayer" : "Start a multiplayer game", href: locked ? "/unlock" : "/lobby" },
-    { label: "Friends", desc: locked ? "Locked: unlock friends" : "Friends and invites", href: locked ? "/unlock" : "/lobby" },
+    { label: "Create match", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock multiplayer" : "Start a multiplayer game", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
+    { label: "Friends", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock friends" : "Friends and invites", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
     { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
     { label: "Arcade", desc: "Play against bots", href: "/arcade" },
   ];
   const dashboard = (
     <div className="w-full space-y-8">
-      {locked && (
+      {(locked && (multiplayerOpen || paidUnlockOpen)) && (
         <section aria-label="Account locked" className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3">
           <h2 className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{UNLOCK_COPY.headline}</h2>
           <p className="text-slate-200">{UNLOCK_COPY.body}</p>

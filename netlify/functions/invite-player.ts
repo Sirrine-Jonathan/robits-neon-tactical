@@ -6,6 +6,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
 
@@ -49,6 +50,8 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
     const locked = await lockedResponseIfLocked(db, requesterId);
     if (locked) return locked;
+    const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+    if (rolloutBlocked) return rolloutBlocked;
     const { gameId: rawGameId, targetUserId } = JSON.parse(event.body || "{}");
     const gameId = Number(rawGameId);
 
