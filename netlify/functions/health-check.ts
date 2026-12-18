@@ -2,33 +2,32 @@ import { Handler } from "@netlify/functions";
 import { getDbClient } from "./utils/db";
 import { sql } from "drizzle-orm";
 
-export const handler: Handler = async (event, context) => {
+/**
+ * Public uptime probe (see docs/OPS_RUNBOOK.md). Deliberately minimal:
+ * no error messages, env details, or version info in the response.
+ * Full error detail goes to the function log only.
+ */
+export const handler: Handler = async () => {
     try {
         const db = getDbClient();
-        
-        // Simple query to verify DB connection
-        const result = await db.execute(sql`SELECT 1 as health_check`);
-        
+        await db.execute(sql`SELECT 1 as health_check`);
         return {
             statusCode: 200,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
             body: JSON.stringify({
                 status: "ok",
                 database: "connected",
                 timestamp: new Date().toISOString(),
-                environment: {
-                    hasDatabaseUrl: !!process.env.NETLIFY_DATABASE_URL,
-                    nodeVersion: process.version
-                }
             }),
         };
     } catch (error) {
         console.error("Health check failed:", error);
         return {
             statusCode: 500,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
             body: JSON.stringify({
                 status: "error",
-                message: error instanceof Error ? error.message : "Unknown error",
-                timestamp: new Date().toISOString()
+                timestamp: new Date().toISOString(),
             }),
         };
     }
