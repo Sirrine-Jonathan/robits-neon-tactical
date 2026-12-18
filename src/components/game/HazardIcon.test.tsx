@@ -9,13 +9,17 @@ describe("HazardIcon", () => {
     const { container } = render(
       <HazardIcon type="CONVEYOR" dir={0} pos={{ x: 0, y: 0 }} />
     );
-    expect(container.querySelector(".text-emerald-400")).toBeTruthy();
-    expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
-    // Chevrons scale with the tile: percentage sizing, no fixed px.
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
+    // SINGLE C8: C8-8 belt/panels/rivets/rails with one arrow per
+    // panel at the same small size as one twin arrow, in
+    // tile-relative SVG units so it scales with tile and zoom.
     const belt = container.querySelector('[data-testid="conveyor-belt"]');
-    expect(belt?.className).toContain("h-[200%]");
-    expect(belt?.innerHTML).not.toContain("16");
-    expect(belt?.querySelector("svg")?.getAttribute("class")).toContain("h-[62%]");
+    expect(belt?.getAttribute("viewBox")).toBe("0 0 100 100");
+    const panels = container.querySelectorAll('[data-testid="conveyor-panel"]');
+    expect(panels.length).toBe(4);
+    const arrows = container.querySelectorAll('[data-testid="conveyor-arrow"]');
+    expect(arrows.length).toBe(4);
+    expect(arrows[0].getAttribute("fill")).toBe("#ffd34d");
   });
 
   it("shows turns until the next spawn and explains occupancy", () => {
@@ -30,7 +34,7 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("T3")).toBeTruthy();
+    expect(container.querySelector("[data-testid=spawner-progress]")).toBeTruthy();
     expect(container.firstChild).toHaveProperty(
       "title",
       expect.stringContaining("in 3 turns")
@@ -49,7 +53,7 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("CLEAR")).toBeTruthy();
+    expect(container.querySelector("[data-testid=spawner-blocked-badge]")).toBeTruthy();
     expect(container.firstChild).toHaveProperty(
       "title",
       expect.stringContaining("Waiting for this tile to clear")
@@ -88,24 +92,23 @@ describe("HazardIcon", () => {
         turnCount={1}
       />
     );
-    expect(getByTestId("spawner-pulse")).toBeTruthy();
-    expect(container.querySelector(".hazard-anim-spawner")).toBeTruthy();
+    expect(getByTestId("spawner-ring")).toBeTruthy();
+    expect(getByTestId("spawner-progress")).toBeTruthy();
   });
 
-  it("renders an oil slick with a black fill and white outline", () => {
-    const { container } = render(<HazardIcon type="SLICK" />);
-    const svg = container.querySelector("svg");
-
-    expect(svg?.classList.contains("fill-black")).toBe(true);
-    expect(svg?.classList.contains("stroke-white")).toBe(true);
-    // One small drip falling straight down, on repeat. It is the
-    // icon's own small drop element (exact same path), not a
-    // generic drip shape.
-    const drips = container.querySelectorAll(".slick-drip");
-    expect(drips).toHaveLength(1);
-    const iconDrop = svg?.querySelector("path")?.getAttribute("d");
-    expect(iconDrop).toBeTruthy();
-    expect(drips[0].querySelector("path")?.getAttribute("d")).toBe(iconDrop);
+  it("renders OD2 oil: two staggered drops, larger twice the smaller, no puddle", () => {
+    const { container, getByTestId } = render(<HazardIcon type="SLICK" />);
+    const large = getByTestId("slick-drop-large");
+    const small = getByTestId("slick-drop-small");
+    expect(large.classList.contains("fill-black")).toBe(true);
+    expect(large.classList.contains("stroke-white")).toBe(true);
+    expect((large as HTMLElement).style.width).toBe("26%");
+    expect((small as HTMLElement).style.width).toBe("13%");
+    expect((large as HTMLElement).style.animationDelay).not.toBe(
+      (small as HTMLElement).style.animationDelay
+    );
+    // Only the two drops: no puddle icon underneath.
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
   });
 
   it("pulses warp nodes in succession instead of rotating", () => {
@@ -116,15 +119,36 @@ describe("HazardIcon", () => {
     expect(new Set(delays).size).toBe(nodes.length);
   });
 
-  it("pulses the spawner ring inward", () => {
-    const { getByTestId } = render(
+  it("SP15S spawner: centered wall-color progress ring, coin state has no countdown", () => {
+    const { getByTestId, queryByTestId, rerender } = render(
       <HazardIcon
-        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 5, nextSpawnTurn: 3 }}
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 3 }}
         turnCount={1}
       />
     );
-    expect(getByTestId("spawner-pulse").className).toContain("hazard-anim-spawner-ring");
-    expect(getByTestId("spawner-pulse").className).not.toContain("animate-ping");
+    const ring = getByTestId("spawner-ring");
+    expect(ring.getAttribute("class")).toContain("-translate-x-1/2");
+    expect(ring.getAttribute("class")).toContain("-translate-y-1/2");
+    // Rounded-square arc, wall color, half elapsed (2 of 4 turns).
+    expect(getByTestId("spawner-progress").getAttribute("class")).toContain("stroke-slate-400");
+    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("50 100");
+    // Coin present is the coin state: full ring, no number. A due
+    // spawn (0 turns) looks exactly the same.
+    rerender(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 3 }}
+        turnCount={1}
+        hasCoin
+      />
+    );
+    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("100 100");
+    rerender(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 1 }}
+        turnCount={1}
+      />
+    );
+    expect(getByTestId("spawner-progress").getAttribute("stroke-dasharray")).toBe("100 100");
   });
 
   it("returns null for unknown hazard type", () => {
@@ -135,13 +159,17 @@ describe("HazardIcon", () => {
 });
 
 describe("CoinIcon", () => {
-  it("keeps the left coin in the foreground while they oscillate", () => {
-    const { container } = render(<CoinIcon />);
-    const left = container.querySelector(".hazard-anim-coin-a");
-    const right = container.querySelector(".hazard-anim-coin-b");
-    expect(left?.className).toContain("left-[6%]");
-    expect(left?.className).toContain("z-[2]");
-    expect(right?.className).toContain("right-[6%]");
-    expect(right?.className).toContain("z-[1]");
+  it("K2: single rotating coin with a responsive shadow", () => {
+    const { container, getByTestId } = render(<CoinIcon />);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelector(".hazard-anim-coin-spin")).toBeTruthy();
+    expect(getByTestId("coin-shadow").className).toContain("hazard-anim-coin-shadow");
+  });
+
+  it("on a spawner the coin is centered and motionless, no shadow", () => {
+    const { container, queryByTestId, getByTestId } = render(<CoinIcon still />);
+    expect(container.querySelector(".hazard-anim-coin-spin")).toBeNull();
+    expect(queryByTestId("coin-shadow")).toBeNull();
+    expect(getByTestId("coin-icon").dataset.still).toBe("true");
   });
 });

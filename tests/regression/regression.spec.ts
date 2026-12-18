@@ -202,17 +202,21 @@ test.describe("lock program and grid stability", () => {
     await expect(grid).toBeVisible({ timeout: 15000 });
     const programmingBox = await grid.boundingBox();
     expect(programmingBox).not.toBeNull();
-    // Full-bleed mobile board: grid uses nearly the whole 390px width.
-    expect(programmingBox!.width).toBeGreaterThan(360);
-    // With programming open, the board centers in the available
-    // space above the panel sheet.
+    // Whole board fits the available space above the panel: on
+    // this viewport height is the constraint, so the square grid
+    // is a little narrower than the 390px width.
+    expect(programmingBox!.width).toBeGreaterThan(340);
+    // With programming open, the whole board sits centered
+    // horizontally towards the top of the available space above
+    // the panel sheet, fully in view.
     await expect.poll(async () => {
       const box = await grid.boundingBox();
       const sheet = await page.locator("#program-commands-sheet").boundingBox();
       const header = await page.getByTestId("arena-header").boundingBox();
       if (!box || !sheet || !header) return 999;
-      const availCenter = (header.y + header.height + sheet.y) / 2;
-      return Math.abs(box.y + box.height / 2 - availCenter);
+      const topGap = box.y - (header.y + header.height);
+      const bottomGap = sheet.y - (box.y + box.height);
+      return Math.max(topGap < 40 ? 999 : 0, bottomGap < 0 ? 999 : 0);
     }, { timeout: 10000 }).toBeLessThan(28);
     // Zoom toolbar stays centered over the board on mobile (the
     // desktop draggable toolbar must not pull it off center).
@@ -325,6 +329,97 @@ test.describe("lock program and grid stability", () => {
     expect(playbackBox).not.toBeNull();
     expect(Math.abs(playbackBox!.width - programmingBox!.width)).toBeLessThan(1);
     expect(Math.abs(playbackBox!.height - programmingBox!.height)).toBeLessThan(1);
+  });
+});
+
+test.describe("desktop board centering", () => {
+  test.use({ viewport: { width: 1400, height: 900 } });
+
+  test("Show whole board and program panel open/close center towards the top; pan is preserved", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1");
+    const grid = page.getByTestId("game-grid");
+    await expect(grid).toBeVisible({ timeout: 15000 });
+    const sheet = page.locator("#program-commands-sheet");
+    const toggle = page.getByRole("button", { name: /Program: (collapse|expand) programming panel/ });
+
+    const geometry = async () => {
+      const box = await grid.boundingBox();
+      const sheetBox = await sheet.boundingBox();
+      const toolbar = await page.getByTestId("board-toolbar").boundingBox();
+      if (!box || !toolbar) return null;
+      return { box, sheetBox, toolbar };
+    };
+    // Panel open by default: whole board fits above the panel,
+    // centered horizontally, towards the top of the board area.
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.waitForTimeout(800);
+    await expect.poll(async () => {
+      const g = await geometry();
+      if (!g || !g.sheetBox) return 999;
+      return g.box.y + g.box.height - g.sheetBox.y;
+    }, { timeout: 10000 }).toBeLessThan(4);
+
+    const openBox = (await geometry())!.box;
+    const sidebar = await page.getByTestId("arena-sidebar").boundingBox();
+    expect(sidebar).not.toBeNull();
+    // Board center is left of the sidebar, roughly centered in
+    // the remaining width.
+    expect(openBox.x + openBox.width / 2).toBeLessThan(sidebar!.x);
+    expect(openBox.x).toBeGreaterThan(0);
+
+    // Close the panel: board recenters in the taller space.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(async () => {
+      const g = await geometry();
+      return g ? Math.abs(g.box.y - openBox.y) : 0;
+    }, { timeout: 10000 }).toBeGreaterThan(10);
+    const closedBox = (await geometry())!.box;
+    expect(closedBox.height).toBeGreaterThan(openBox.height);
+
+    // Reopen: back to the same top-of-available position as
+    // pressing Show whole board with the panel open.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(async () => {
+      const g = await geometry();
+      return g ? Math.abs(g.box.y - openBox.y) + Math.abs(g.box.height - openBox.height) : 999;
+    }, { timeout: 10000 }).toBeLessThan(4);
+
+    // Pan the board away, then toggle the panel: the user's
+    // repositioning is preserved, not recentered.
+    const before = (await geometry())!.box;
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + before.width / 2 + 90, before.y + before.height / 2 + 60, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(async () => {
+      const g = await geometry();
+      return g ? Math.abs(g.box.x - before.x) : 0;
+    }, { timeout: 10000 }).toBeGreaterThan(40);
+    const pannedBox = (await geometry())!.box;
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.waitForTimeout(600);
+    const afterToggle = (await geometry())!.box;
+    expect(Math.abs(afterToggle.x - pannedBox.x)).toBeLessThan(4);
+    expect(Math.abs(afterToggle.width - pannedBox.width)).toBeLessThan(4);
+
+    // Show whole board with the panel closed, then open it: same
+    // top-of-available position as before.
+    await page.getByRole("button", { name: "Show whole board" }).click();
+    await page.waitForTimeout(600);
+   
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.waitForTimeout(800);
+   
+    await expect.poll(async () => {
+      const g = await geometry();
+      return g ? Math.abs(g.box.y - openBox.y) + Math.abs(g.box.height - openBox.height) : 999;
+    }, { timeout: 10000 }).toBeLessThan(6);
   });
 });
 

@@ -102,12 +102,20 @@ export function ProgramCommands({
           Program
         </button>
         <span className="flex-1" />
-        {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
+        {isLocked ? (
+          <span
+            role="status"
+            className="hidden lg:block shrink-0 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-fuchsia-400"
+          >
+            Program locked
+          </span>
+        ) : (
           <button
             type="button"
             data-tutorial-target="clear-buffer"
             onClick={() => setCommandQueue([])}
-            className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
+            disabled={commandQueue.length === 0}
+            className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
           >
             Clear Buffer
           </button>
@@ -130,22 +138,23 @@ export function ProgramCommands({
             Clear Buffer / status, locked banner, X to close.
             Desktop keeps Clear Buffer in the summary bar instead. */}
         <div className="flex lg:hidden justify-between items-center mb-2 px-1 gap-2">
-          {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" ? (
+          {isLocked ? (
+            <span
+              role="status"
+              className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-fuchsia-400"
+            >
+              Program locked
+            </span>
+          ) : (
             <button
               type="button"
               data-tutorial-target="clear-buffer"
-            onClick={() => setCommandQueue([])}
-              className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
+              onClick={() => setCommandQueue([])}
+              disabled={commandQueue.length === 0}
+              className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
             >
               Clear Buffer
             </button>
-          ) : (
-            <span />
-          )}
-          {isLocked && (
-            <span className="text-[10px] font-black text-fuchsia-500 animate-pulse uppercase tracking-[0.2em] text-center">
-              {isPending ? "LOCKING PROGRAM..." : `PROGRAM LOCKED - WAITING FOR OTHER OPERATORS // TURN ${battle.turnCount}`}
-            </span>
           )}
           <button
             type="button"

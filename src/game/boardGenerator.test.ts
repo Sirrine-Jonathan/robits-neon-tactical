@@ -167,3 +167,23 @@ describe("getBotStartPositions", () => {
     expect(chained / total).toBeGreaterThan(0.8);
   });
 });
+
+describe("coin economy", () => {
+  it("all coins come from spawners, some start spawned and some count down", () => {
+    for (let board = 0; board < 10; board++) {
+      const { coins, hazards } = generateBoardElements(false, 12);
+      const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
+      expect(spawners.length).toBeGreaterThan(1);
+      for (const coin of coins) {
+        expect(spawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
+      }
+      expect(coins.length).toBeGreaterThan(0);
+      expect(coins.length).toBeLessThan(spawners.length);
+    }
+    const testBoard = generateBoardElements(true, 12);
+    const testSpawners = testBoard.hazards.filter((h) => h.type === "COIN_SPAWNER");
+    for (const coin of testBoard.coins) {
+      expect(testSpawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
+    }
+  });
+});

@@ -97,6 +97,9 @@ export const generateBoardElements = (
             // Static Elements
             walls.push({ x: 11, y: 11 }); // One far-away wall
             hazards.push({ type: "COIN_SPAWNER", pos: { x: 0, y: 11 }, interval: 5 });
+            // All coins come from spawners; these two start spawned.
+            hazards.push({ type: "COIN_SPAWNER", pos: { x: 5, y: 0 }, interval: 5 });
+            hazards.push({ type: "COIN_SPAWNER", pos: { x: 6, y: 0 }, interval: 5 });
 
             return { 
                 walls, 
@@ -105,10 +108,21 @@ export const generateBoardElements = (
             };
         } else {
             // Smaller test board (e.g. for full game E2E)
+            const coinSpots = [
+                { x: 1, y: 1 },
+                { x: Math.min(2, gridSize - 1), y: Math.min(2, gridSize - 1) },
+            ];
             return {
                 walls: [],
-                coins: [{ x: 1, y: 1 }, { x: Math.min(2, gridSize-1), y: Math.min(2, gridSize-1) }],
-                hazards: []
+                coins: coinSpots,
+                // All coins come from spawners; both start spawned
+                // and effectively never respawn during a test game.
+                hazards: coinSpots.map((pos) => ({
+                    type: "COIN_SPAWNER" as const,
+                    pos,
+                    interval: 99,
+                    nextSpawnTurn: 99,
+                })),
             };
         }
     }
@@ -125,14 +139,9 @@ export const generateBoardElements = (
       if (!occupied(pos)) walls.push(pos);
     }
 
-    // 2. Initial Coins (Max 20% of available space or 12)
-    const targetCoins = Math.min(12, Math.floor(availableForObjects * 0.2));
-    let coinAttempts = 0;
-    while (coins.length < targetCoins && coinAttempts < 100) {
-      const pos = { x: Math.floor(Math.random() * gridSize), y: Math.floor(Math.random() * gridSize) };
-      if (!occupied(pos)) coins.push(pos);
-      coinAttempts++;
-    }
+    // 2. Coins: all coins come from coin spawners (placed with
+    // the hazards below); some spawners start with a coin already
+    // spawned, the rest count down. No scattered coins.
 
     // 3. Distribute a fixed share of the map evenly across enabled hazard types.
     const hazardFactories: Record<string, (pos: Position) => Hazard> = {
@@ -151,7 +160,11 @@ export const generateBoardElements = (
         WARP: (pos) => ({ type: "WARP", pos }),
     };
     const hazardTypes = Object.keys(hazardFactories).filter(isHazardEnabled);
-    const availableHazardTiles = totalTiles - robotStarts.length - walls.length - coins.length;
+    // Keep the old hazard density: the tiles scattered coins used
+    // to occupy stay out of the hazard budget even though coins
+    // now live on spawners.
+    const formerCoinTiles = Math.min(12, Math.floor(availableForObjects * 0.2));
+    const availableHazardTiles = totalTiles - robotStarts.length - walls.length - formerCoinTiles;
     const hazardBudget = Math.floor(availableHazardTiles * HAZARD_COVERAGE);
     const hazardCounts = hazardTypes.map(() => Math.floor(hazardBudget / hazardTypes.length));
     for (let i = 0; i < hazardBudget % hazardTypes.length; i++) hazardCounts[i]++;
@@ -316,6 +329,27 @@ export const generateBoardElements = (
             }
         }
     }
+
+    // Seed starting coins on about half the spawners (at least
+    // one spawned and, with 2+ spawners, at least one counting
+    // down), shuffled so seeded spawners are not clustered by
+    // placement order.
+    const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
+    const shuffled = [...spawners];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const seededCount =
+        spawners.length === 0
+            ? 0
+            : Math.min(
+                  spawners.length > 1 ? spawners.length - 1 : 1,
+                  Math.max(1, Math.round(spawners.length / 2))
+              );
+    shuffled.slice(0, seededCount).forEach((spawner) => {
+        coins.push({ ...spawner.pos });
+    });
 
     return { walls, coins, hazards };
 };
