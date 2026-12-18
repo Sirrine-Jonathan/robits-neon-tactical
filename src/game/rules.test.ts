@@ -3,6 +3,8 @@ import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
 import { RobotState, Team, Direction, Hazard, Position } from '../types';
 
 const mockSnapshot = vi.fn();
+import { beforeEach } from 'vitest';
+beforeEach(() => mockSnapshot.mockClear());
 
 const createBaseRobot = (pos = { x: 0, y: 0 }): RobotState => ({
     id: 'test-robit',
@@ -260,6 +262,85 @@ describe('Hazard Logic Unit Tests', () => {
             robot.position = { x: 1, y: 1 };
             resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
             expect(robot.position).toEqual({ x: 1, y: 1 });
+        });
+    });
+
+    describe('hazard edge cases', () => {
+        it('stops a conveyor cycle instead of orbiting it (saved/custom boards)', () => {
+            const robot = createBaseRobot({ x: 0, y: 1 });
+            robot.facing = Direction.EAST;
+            const hazards: Hazard[] = [
+                { type: 'CONVEYOR', pos: { x: 1, y: 1 }, dir: Direction.EAST },
+                { type: 'CONVEYOR', pos: { x: 2, y: 1 }, dir: Direction.SOUTH },
+                { type: 'CONVEYOR', pos: { x: 2, y: 2 }, dir: Direction.WEST },
+                { type: 'CONVEYOR', pos: { x: 1, y: 2 }, dir: Direction.NORTH },
+            ];
+            processRobotMove(robot, { x: 1, y: 1 }, {
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            // One trip around the loop, stopping before re-entering
+            // the first belt instead of cycling until the loop cap.
+            expect(robot.position).toEqual({ x: 1, y: 2 });
+            const slides = mockSnapshot.mock.calls.filter((c) => c[2] === 'CONVEYOR');
+            expect(slides).toHaveLength(3);
+        });
+
+        it('applies co-located hazards in array order, then evaluates the destination tile', () => {
+            const robot = createBaseRobot({ x: 0, y: 0 });
+            robot.facing = Direction.EAST;
+            const hazards: Hazard[] = [
+                { type: 'CONVEYOR', pos: { x: 1, y: 0 }, dir: Direction.EAST },
+                { type: 'SLICK', pos: { x: 1, y: 0 } },
+            ];
+            processRobotMove(robot, { x: 1, y: 0 }, {
+                walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
+            }, mockSnapshot);
+            // Conveyor (1,0)->(2,0) sets east momentum, then the
+            // co-located slick still applies and slides to (3,0).
+            expect(robot.position).toEqual({ x: 3, y: 0 });
+        });
+
+        it('shared adjacent tile: topmost magnet wins, occupied winner lets the next magnet pull', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const hazards: Hazard[] = [
+                { type: 'MAGNET', pos: { x: 1, y: 2 } },
+                { type: 'MAGNET', pos: { x: 2, y: 1 } },
+            ];
+            const pulled = new Set<string>();
+            resolveMagnets({ walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            // (2,1) is row 1, (1,2) is row 2: topmost wins regardless
+            // of hazards-array order, and no second pull chains.
+            expect(robot.position).toEqual({ x: 2, y: 1 });
+
+            const robot2 = createBaseRobot({ x: 1, y: 1 });
+            const blocker = createBaseRobot({ x: 2, y: 1 });
+            blocker.id = 'blocker';
+            resolveMagnets({ walls: [], hazards, allRobots: [robot2, blocker], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set());
+            expect(robot2.position).toEqual({ x: 1, y: 2 });
+        });
+
+        it('adjacent magnets never chain-pull the same robot in one turn', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const hazards: Hazard[] = [
+                { type: 'MAGNET', pos: { x: 2, y: 1 } },
+                { type: 'MAGNET', pos: { x: 3, y: 1 } },
+            ];
+            const pulled = new Set<string>();
+            const state = { walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 };
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            expect(robot.position).toEqual({ x: 2, y: 1 });
+            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            expect(robot.position).toEqual({ x: 2, y: 1 });
+        });
+
+        it('multiple robots adjacent to one magnet: player order gets the tile', () => {
+            const first = createBaseRobot({ x: 1, y: 1 });
+            const second = createBaseRobot({ x: 3, y: 1 });
+            second.id = 'second';
+            const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 2, y: 1 } }];
+            resolveMagnets({ walls: [], hazards, allRobots: [first, second], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set());
+            expect(first.position).toEqual({ x: 2, y: 1 });
+            expect(second.position).toEqual({ x: 3, y: 1 });
         });
     });
 });

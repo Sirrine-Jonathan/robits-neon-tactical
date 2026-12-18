@@ -152,6 +152,7 @@ interface InstantHazardContext {
   changed: boolean;
   momentum?: Direction;
   stop: boolean;
+  visitedConveyors: Set<string>;
 }
 
 function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
@@ -187,6 +188,20 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
       x: robot.position.x + delta.dx,
       y: robot.position.y + delta.dy,
     };
+    const targetConveyor = hazards.find(
+      (h) => h.type === "CONVEYOR" && isSamePos(h.pos, cTarget)
+    );
+    if (
+      targetConveyor &&
+      context.visitedConveyors.has(`${cTarget.x},${cTarget.y}`)
+    ) {
+      // Saved/custom boards can contain a conveyor cycle even
+      // though generation now rejects them. Stop before
+      // re-entering a belt already used in this resolution so
+      // the robot makes one trip around instead of orbiting
+      // until the loop cap.
+      break;
+    }
     if (
       cTarget.x >= 0 &&
       cTarget.x < currentGridSize &&
@@ -196,6 +211,9 @@ function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
       !isOccupiedByAnother(cTarget, robot.id, allRobots)
     ) {
       robot.position = cTarget;
+      if (targetConveyor) {
+        context.visitedConveyors.add(`${cTarget.x},${cTarget.y}`);
+      }
       context.changed = true;
       onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR", phase);
       checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
@@ -321,6 +339,7 @@ export function resolveInstantHazards(
   const collectAtPosition = () => collectCoin(robot, coins, hazards, onSnapshot, phase);
 
   let currentMomentum = incomingDirection;
+  const visitedConveyors = new Set<string>();
   let loopCount = 0;
   while (loopCount < currentGridSize * 2) {
     let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
@@ -340,10 +359,13 @@ export function resolveInstantHazards(
     const context: InstantHazardContext = {
       robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest,
       onSnapshot, phase, collectCoin: collectAtPosition, changed: false, momentum: currentMomentum, stop: false,
+      visitedConveyors,
     };
     for (const hazard of instantHazardsOnTile) {
-      if (hazard.type === "CONVEYOR") handleConveyor(hazard, context);
-      else if (hazard.type === "SLICK") handleSlick(hazard, context);
+      if (hazard.type === "CONVEYOR") {
+        visitedConveyors.add(`${hazard.pos.x},${hazard.pos.y}`);
+        handleConveyor(hazard, context);
+      } else if (hazard.type === "SLICK") handleSlick(hazard, context);
       else if (hazard.type === "WARP") handleWarp(hazard, context);
       else if (hazard.type === "INSTANT_ROTATOR_CW") handleInstantRotatorCW(hazard, context);
       else if (hazard.type === "INSTANT_ROTATOR_CCW") handleInstantRotatorCCW(hazard, context);
@@ -381,7 +403,13 @@ export function resolveMagnets(
   pulledRobotIds?: Set<string>
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
-  const magnets = hazards.filter((h) => h.type === "MAGNET");
+  // Deterministic sweep order, documented for players: magnets
+  // act topmost row first, then leftmost column, regardless of
+  // the order they happen to sit in the hazards array. Robots
+  // are scanned in player order for each magnet.
+  const magnets = hazards
+    .filter((h) => h.type === "MAGNET")
+    .sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
 
   const collectForRobot = (robot: RobotState) => collectCoin(robot, coins, hazards, onSnapshot, phase);
 

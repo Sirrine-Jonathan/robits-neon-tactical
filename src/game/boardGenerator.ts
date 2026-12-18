@@ -235,6 +235,32 @@ export const generateBoardElements = (
                 const d = DIRECTIONS[dir];
                 return from.x + d.dx === to.x && from.y + d.dy === to.y;
             };
+            const createsCycle = (tiles: { pos: Position; dir: Direction }[]) => {
+                const all = new Map<string, { pos: Position; dir: Direction }>();
+                for (const h of hazards) {
+                    if (h.type === "CONVEYOR" && h.dir !== undefined) {
+                        all.set(`${h.pos.x},${h.pos.y}`, { pos: h.pos, dir: h.dir as Direction });
+                    }
+                }
+                for (const t of tiles) all.set(`${t.pos.x},${t.pos.y}`, t);
+                // A chain whose last belt points back into its own
+                // path (or into an earlier chain that leads back)
+                // forms a cycle that would trap a robot orbiting
+                // it. Following belts from any new tile must
+                // terminate off the belts.
+                return tiles.some((start) => {
+                    const seen = new Set<string>();
+                    let current: { pos: Position; dir: Direction } | undefined = start;
+                    while (current) {
+                        const key = `${current.pos.x},${current.pos.y}`;
+                        if (seen.has(key)) return true;
+                        seen.add(key);
+                        const d = DIRECTIONS[current.dir];
+                        current = all.get(`${current.pos.x + d.dx},${current.pos.y + d.dy}`);
+                    }
+                    return false;
+                });
+            };
             const headOn = (tiles: { pos: Position; dir: Direction }[]) => {
                 const all = [
                     ...hazards.filter((h) => h.type === "CONVEYOR" && h.dir !== undefined)
@@ -296,7 +322,7 @@ export const generateBoardElements = (
                     );
                     if (indexes.some((idx) => idx === -1)) continue;
                     const tiles = path.map((pos, i) => ({ pos, dir: dirs[i] }));
-                    if (headOn(tiles)) continue;
+                    if (headOn(tiles) || createsCycle(tiles)) continue;
                     indexes.sort((a, b) => b - a).forEach((idx) => openTiles.splice(idx, 1));
                     tiles.forEach(({ pos, dir: tileDir }) =>
                         hazards.push({ type: "CONVEYOR", pos, dir: tileDir })
@@ -309,11 +335,22 @@ export const generateBoardElements = (
                     for (let i = 0; i < len && nextTile < openTiles.length; i++) {
                         const pos = openTiles[nextTile++];
                         const safeDirs = ([0, 1, 2, 3] as Direction[]).filter(
-                            (candidate) => !headOn([{ pos, dir: candidate }])
+                            (candidate) => {
+                                const d = DIRECTIONS[candidate];
+                                const exit = { x: pos.x + d.dx, y: pos.y + d.dy };
+                                return (
+                                    inBounds(exit) &&
+                                    !walls.some((w) => isSamePos(w, exit)) &&
+                                    !robotStarts.some((rs) => isSamePos(rs, exit)) &&
+                                    !headOn([{ pos, dir: candidate }]) &&
+                                    !createsCycle([{ pos, dir: candidate }])
+                                );
+                            }
                         );
-                        const dir = safeDirs.length
-                            ? safeDirs[Math.floor(Math.random() * safeDirs.length)]
-                            : (0 as Direction);
+                        // No safe direction: skip the belt rather
+                        // than place one that traps a robot.
+                        if (!safeDirs.length) continue;
+                        const dir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
                         hazards.push({ type: "CONVEYOR", pos, dir });
                     }
                 }

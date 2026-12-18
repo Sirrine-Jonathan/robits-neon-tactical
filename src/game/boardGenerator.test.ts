@@ -177,6 +177,38 @@ describe("getBotStartPositions", () => {
     expect(chained / total).toBeGreaterThan(0.6);
   });
 
+
+  it("never generates a conveyor cycle or a belt exiting into a wall/edge", () => {
+    const deltas = [
+      { dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 },
+    ];
+    for (let board = 0; board < 300; board++) {
+      const { walls, hazards } = generateBoardElements(false, 12);
+      const conveyors = hazards.filter(({ type }) => type === "CONVEYOR");
+      const byPos = new Map(conveyors.map((c) => [`${c.pos.x},${c.pos.y}`, c]));
+      const wallSet = new Set(walls.map((w) => `${w.x},${w.y}`));
+      for (const conveyor of conveyors) {
+        // Following belts from any tile must terminate off the
+        // belts, never revisit a tile (a cycle traps a robot).
+        const seen = new Set<string>();
+        let current: typeof conveyor | undefined = conveyor;
+        while (current) {
+          const key = `${current.pos.x},${current.pos.y}`;
+          expect(seen.has(key)).toBe(false);
+          seen.add(key);
+          const d = deltas[current.dir!];
+          const nextPos = { x: current.pos.x + d.dx, y: current.pos.y + d.dy };
+          expect(nextPos.x).toBeGreaterThanOrEqual(0);
+          expect(nextPos.x).toBeLessThan(12);
+          expect(nextPos.y).toBeGreaterThanOrEqual(0);
+          expect(nextPos.y).toBeLessThan(12);
+          expect(wallSet.has(`${nextPos.x},${nextPos.y}`)).toBe(false);
+          current = byPos.get(`${nextPos.x},${nextPos.y}`);
+        }
+      }
+    }
+  });
+
   it("spawner reload intervals are 3-7 turns", () => {
     for (let board = 0; board < 10; board++) {
       const spawners = generateBoardElements(false, 12).hazards.filter(
