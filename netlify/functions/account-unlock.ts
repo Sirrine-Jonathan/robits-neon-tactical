@@ -12,14 +12,15 @@ import {
   redeemInviteCode,
 } from "./utils/entitlement";
 import { createUnlockCheckoutSession, resolveUnlockOrigin, stripeConfig } from "./utils/stripeUnlock";
-import { ACCOUNT_UNLOCK_PRICE_LABEL, UNLOCK_COPY } from "../../src/accountUnlock";
+import { ACCOUNT_UNLOCK_PRICE_LABEL, ROBITS_ADMIN_USERNAME } from "../../src/accountUnlock";
 
 /**
  * Account unlock (one-time $1.99, not a subscription).
  * GET                      -> entitlement status + invite-code summary
  * POST {action:"checkout"} -> { url } Stripe hosted Checkout redirect
- * POST {action:"redeem", code} -> redeem a single-use friend invite code
- * POST {action:"issue-invites"} -> issue this account's invite codes
+ * POST {action:"redeem", code} -> redeem a single-use invite code
+ * POST {action:"issue-invites", count} -> ADMIN ONLY (Enirrisky):
+ *                                 issue a batch of invite codes
  *                                 (plaintext returned once; hashes stored)
  * Entitlement itself flips only in stripe-webhook.ts / redeem above,
  * never from the Checkout success redirect.
@@ -34,10 +35,13 @@ export const handler: Handler = async (event) => {
   const config = stripeConfig();
   try {
     const status = await fetchEntitlement(db, userId);
+    const meRow = (await db.select({ username: schema.users.username, email: schema.users.email })
+      .from(schema.users).where(eq(schema.users.userId, userId)).limit(1))[0];
+    const isAdmin = meRow?.username === ROBITS_ADMIN_USERNAME;
 
     if (event.httpMethod === "GET") {
       let invites = null;
-      if (status.schemaAvailable && status.unlocked) {
+      if (status.schemaAvailable && isAdmin) {
         invites = await listInviteCodes(db, userId).catch((e) => {
           if (isMissingEntitlementSchemaError(e)) return null;
           throw e;
@@ -51,6 +55,7 @@ export const handler: Handler = async (event) => {
         priceLabel: ACCOUNT_UNLOCK_PRICE_LABEL,
         checkoutConfigured: !!(config.secretKey && config.priceId),
         testMode: config.testMode,
+        isAdmin,
         invites,
       });
     }
@@ -79,13 +84,11 @@ export const handler: Handler = async (event) => {
           code: "checkout_not_configured",
         });
       }
-      const me = (await db.select({ email: schema.users.email })
-        .from(schema.users).where(eq(schema.users.userId, userId)).limit(1))[0];
       const origin = resolveUnlockOrigin();
       const session = await createUnlockCheckoutSession({
         config,
         userId,
-        email: me?.email ?? null,
+        email: meRow?.email ?? null,
         origin,
       });
       return json(200, { url: session.url, testMode: config.testMode });
@@ -99,7 +102,7 @@ export const handler: Handler = async (event) => {
           reason === "invalid"
             ? "That does not look like a Robits invite code (ROBIT-XXXX-XXXX-XXXX)."
             : reason === "own-code"
-              ? "That is one of your own invite codes. Share it with a friend instead."
+              ? "That is one of your own invite codes. Give it to someone else instead."
               : "That invite code is not available. It may already have been used.";
         return json(400, { message, code: `invite_${reason}` });
       }
@@ -107,11 +110,17 @@ export const handler: Handler = async (event) => {
     }
 
     if (body.action === "issue-invites") {
-      if (!status.unlocked) {
-        return json(403, { message: UNLOCK_COPY.lockedMessage, code: "account_locked", unlockUrl: "/unlock" });
+      // Only the admin gives away free accounts, even if the caller is
+      // unlocked (paid/grandfathered). Checked server-side every time.
+      if (!isAdmin) {
+        return json(403, { message: "Only the Robits admin can issue invite codes.", code: "admin_only" });
       }
-      const codes = await issueInviteCodes(db, userId);
-      return json(200, { codes, invites: await listInviteCodes(db, userId) });
+      const codes = await issueInviteCodes(db, userId, body.count);
+      const requested = Math.min(50, Math.max(1, Math.floor(Number(body.count)) || 5));
+      if (codes.length < requested) {
+        console.error(`issue-invites partial batch: issued ${codes.length} of ${requested}`);
+      }
+      return json(200, { codes, requested, partial: codes.length < requested, invites: await listInviteCodes(db, userId) });
     }
 
     return json(400, { message: "action must be \"checkout\", \"redeem\", or \"issue-invites\"." });

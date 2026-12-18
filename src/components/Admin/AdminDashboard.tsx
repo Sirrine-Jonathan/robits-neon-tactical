@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShieldAlert, Bug, MessageSquare, RefreshCw, Loader2, Users, Trash2, Search, Mail, Calendar, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
+import AdminInviteCodes from './AdminInviteCodes';
+import { Ticket } from 'lucide-react';
 
 interface User {
   userId: string;
@@ -65,7 +67,7 @@ function AdminUserCell({ username, userId }: { username?: string | null; userId:
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { token, user: currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'defects' | 'feedback' | 'users'>('defects');
+  const [activeTab, setActiveTab] = useState<'defects' | 'feedback' | 'users' | 'invites'>('defects');
   const [defects, setDefects] = useState<DefectReport[]>([]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -243,6 +245,17 @@ const AdminDashboard: React.FC = () => {
             <Users size={20} />
             User Management ({users.length})
           </button>
+          <button
+            onClick={() => setActiveTab('invites')}
+            className={`flex items-center gap-2 px-6 py-3 border-b-2 transition-colors ${
+              activeTab === 'invites'
+                ? 'border-cyan-500 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Ticket size={20} />
+            Invite Links
+          </button>
         </div>
 
         {activeTab === 'users' && (
@@ -260,7 +273,11 @@ const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {isLoading && defects.length === 0 && feedback.length === 0 && users.length === 0 ? (
+        {activeTab === 'invites' ? (
+          <div className="bg-slate-900/50 border border-slate-800 rounded-lg overflow-hidden shadow-2xl">
+            <AdminInviteCodes />
+          </div>
+        ) : isLoading && defects.length === 0 && feedback.length === 0 && users.length === 0 ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="animate-spin text-slate-500" size={40} />
           </div>

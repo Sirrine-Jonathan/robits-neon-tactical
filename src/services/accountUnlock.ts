@@ -21,7 +21,6 @@ export function isAccountLocked(
 
 export interface InviteSummary {
   issued: number;
-  poolSize: number;
   codes: { last4: string; createdAt: string; redeemedAt: string | null }[];
 }
 
@@ -33,6 +32,7 @@ export interface UnlockStatus {
   priceLabel: string;
   checkoutConfigured: boolean;
   testMode: boolean;
+  isAdmin: boolean;
   invites: InviteSummary | null;
 }
 
@@ -56,10 +56,11 @@ export const startUnlockCheckout = (): Promise<{ url?: string; alreadyUnlocked?:
   unlockFetch("POST", { action: "checkout" });
 export const redeemInviteCode = (code: string): Promise<{ unlocked: boolean; alreadyUnlocked: boolean }> =>
   unlockFetch("POST", { action: "redeem", code });
-export const issueInviteCodes = (): Promise<{ codes: string[]; invites: InviteSummary }> =>
-  unlockFetch("POST", { action: "issue-invites" });
+/** Admin-only (server-enforced): issue one batch of single-use links. */
+export const issueInviteCodes = (count = 5): Promise<{ codes: string[]; invites: InviteSummary }> =>
+  unlockFetch("POST", { action: "issue-invites", count });
 
-// --- Pending friend invite (auto-apply after register/login) -------------
+// --- Pending invite (auto-apply after register/login) -------------
 const PENDING_INVITE_KEY = "robits_pending_invite";
 
 /** Captures ?invite=ROBIT-... from an invite link so it survives signup. */

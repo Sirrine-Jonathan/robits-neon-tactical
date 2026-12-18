@@ -1,23 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Check, Copy, Lock, Ticket, Unlock } from "lucide-react";
+import { Lock, Ticket, Unlock } from "lucide-react";
 import Nav from "./Nav";
 import { useAuth } from "../contexts/AuthContext";
 import { syncUserWithBackend } from "../services/authService";
 import {
   fetchUnlockStatus,
-  issueInviteCodes,
   redeemInviteCode,
   startUnlockCheckout,
   type UnlockStatus,
 } from "../services/accountUnlock";
-import { UNLOCK_COPY, inviteLinkForCode } from "../accountUnlock";
+import { UNLOCK_COPY } from "../accountUnlock";
 
 /**
- * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription),
- * single-use friend invite code redemption, and — once unlocked —
- * issuing this account's pool of friend invite links. Arcade mode and
- * the tutorial stay free either way.
+ * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
+ * or redeeming a single-use invite code issued by the Robits admin.
+ * Issuing free codes is admin-only (Admin Dashboard), never here.
+ * Arcade mode and the tutorial stay free either way.
  */
 const UnlockPage: React.FC = () => {
   const { user, token, setUser } = useAuth();
@@ -29,8 +28,6 @@ const UnlockPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  const [issuedCodes, setIssuedCodes] = useState<string[]>([]);
-  const [copied, setCopied] = useState<string | null>(null);
   const polls = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -102,32 +99,6 @@ const UnlockPage: React.FC = () => {
     }
   };
 
-  const onIssue = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await issueInviteCodes();
-      setIssuedCodes(result.codes);
-      await refresh();
-      if (result.codes.length === 0) {
-        setNotice("All of your invite codes have already been issued. Codes are shown once, when issued, so share the links you saved.");
-      }
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const copyLink = async (inviteCode: string) => {
-    const link = inviteLinkForCode(inviteCode, window.location.origin);
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(inviteCode);
-    } catch {
-      setNotice(link);
-    }
-  };
 
   const unlocked = status?.unlocked;
 
@@ -179,7 +150,7 @@ const UnlockPage: React.FC = () => {
               </button>
               <form onSubmit={onRedeem} className="space-y-2">
                 <label htmlFor="invite-code" className="block text-sm font-bold uppercase tracking-widest text-slate-300">
-                  Have a friend invite code?
+                  Have an invite code?
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -202,53 +173,6 @@ const UnlockPage: React.FC = () => {
           )}
         </section>
 
-        {status?.unlocked && status.invites && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4" aria-labelledby="invites-heading">
-            <h2 id="invites-heading" className="text-xl font-orbitron font-black text-cyan-300 uppercase tracking-wide">
-              Invite friends free
-            </h2>
-            <p className="text-slate-300">
-              You can issue {status.invites.poolSize} single-use invite codes. Each link unlocks one
-              friend's account at no charge and cannot be reused. Codes are shown once, when issued,
-              so copy the links before leaving this page. Issued so far: {status.invites.issued} of {status.invites.poolSize}.
-            </p>
-            {issuedCodes.length > 0 && (
-              <ul className="space-y-2">
-                {issuedCodes.map((inviteCode) => (
-                  <li key={inviteCode} className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
-                    <code className="flex-1 min-w-0 break-all text-sm text-cyan-200">
-                      {inviteLinkForCode(inviteCode, window.location.origin)}
-                    </code>
-                    <button
-                      onClick={() => copyLink(inviteCode)}
-                      aria-label={`Copy invite link ending ${inviteCode.slice(-4)}`}
-                      className="shrink-0 rounded border border-slate-600 px-3 py-2 text-xs font-bold uppercase tracking-widest hover:border-cyan-400"
-                    >
-                      {copied === inviteCode ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                      {copied === inviteCode ? " Copied" : " Copy"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {status.invites.codes.length > 0 && (
-              <ul className="text-sm text-slate-400 space-y-1">
-                {status.invites.codes.map((c, i) => (
-                  <li key={`${c.last4}-${i}`}>
-                    Code ending {c.last4}: {c.redeemedAt ? `redeemed ${new Date(c.redeemedAt).toLocaleDateString()}` : "not redeemed yet"}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <button
-              onClick={onIssue}
-              disabled={busy || status.invites.issued >= status.invites.poolSize}
-              className="bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm"
-            >
-              {status.invites.issued >= status.invites.poolSize ? "ALL INVITE CODES ISSUED" : "ISSUE MY INVITE CODES"}
-            </button>
-          </section>
-        )}
       </main>
     </div>
   );

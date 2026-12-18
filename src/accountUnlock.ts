@@ -4,8 +4,8 @@
  * Robits arcade and the tutorial stay free for everyone, signed in or
  * not. When the unlock gate is enabled, a newly created account starts
  * locked: multiplayer, friends, and profile customization require the
- * one-time $1.99 unlock (Stripe Checkout) or a single-use friend invite
- * code. Accounts that existed before the gate are grandfathered.
+ * one-time $1.99 unlock (Stripe Checkout) or a single-use invite
+ * code issued by the Robits admin. Accounts that existed before the gate are grandfathered.
  *
  * The gate is env-controlled on both sides so production stays exactly
  * as it is today until live Stripe keys, the webhook, the database
@@ -16,8 +16,11 @@
 
 export const ACCOUNT_UNLOCK_PRICE_CENTS = 199;
 export const ACCOUNT_UNLOCK_PRICE_LABEL = "$1.99";
-/** Friend invite codes each unlocked account may issue, total. */
-export const INVITE_CODE_POOL_SIZE = 5;
+/** Only this account may issue free invite codes. */
+export const ROBITS_ADMIN_USERNAME = "Enirrisky";
+/** Default/maximum codes per admin-issued batch. Admin may issue more batches. */
+export const INVITE_CODE_BATCH_SIZE = 5;
+export const INVITE_CODE_MAX_BATCH_SIZE = 50;
 
 export const UNLOCK_COPY = {
   headline: `Unlock multiplayer for ${ACCOUNT_UNLOCK_PRICE_LABEL}, one time`,
@@ -30,7 +33,7 @@ export const UNLOCK_COPY = {
     `This account has not been unlocked yet. Arcade mode and the ` +
     `tutorial are free; multiplayer, friends, and profile ` +
     `customization need the one-time ${ACCOUNT_UNLOCK_PRICE_LABEL} ` +
-    `unlock or a friend invite code.`,
+    `unlock or an admin-issued invite code.`,
 } as const;
 
 /** Env flags arrive as strings; only an explicit true enables the gate. */
