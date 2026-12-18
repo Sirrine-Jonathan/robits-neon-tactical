@@ -27,6 +27,7 @@ import BotSpeechSettings from "./BotSpeechSettings";
 import FriendsPanel from "./FriendsPanel";
 import PushNotificationSettings from "./PushNotificationSettings";
 import ApiTokenSettings from "./ApiTokenSettings";
+import DeleteAccountSettings from "./DeleteAccountSettings";
 import Modal from "./common/Modal";
 import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
 import { hazardAnimationsEnabled, setHazardAnimationsEnabled } from "../hazardAnimations";
@@ -465,7 +466,7 @@ const ProfilePage: React.FC = () => {
                               </span>
                             </div>
                             <div className="font-mono text-slate-500">
-                              {p.coins} <span className="text-[8px]">COINS</span>
+                              {p.coins} <span className="text-[8px] opacity-50">COINS</span>
                             </div>
                           </div>
                         ))}
@@ -591,6 +592,16 @@ const ProfilePage: React.FC = () => {
               <WebhookSettings token={token} />
               <ApiTokenSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />
+              {user && (
+                <DeleteAccountSettings
+                  token={token}
+                  username={user.username}
+                  onDeleted={() => {
+                    logout();
+                    navigate("/");
+                  }}
+                />
+              )}
               <form
                 onSubmit={handleChangeUsername}
                 className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"

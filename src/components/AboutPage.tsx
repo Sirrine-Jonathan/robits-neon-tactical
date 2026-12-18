@@ -28,7 +28,7 @@ const AboutPage: React.FC = () => {
           <h1 className="text-4xl md:text-6xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg break-words">
             HOW TO PLAY
           </h1>
-          <p className="text-lg md:text-xl text-cyan-200 font-medium tracking-widest uppercase">
+          <p className="text-lg md:text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
             Master the Grid. Outsmart the Machines.
           </p>
         </div>
@@ -180,6 +180,20 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-300">Building a bot or handing the game to an LLM? Read the{" "}
             <Link className="text-cyan-400 underline" to="/developers">developer docs</Link> or{" "}
             <a className="text-cyan-400 underline" href="/llms.txt">/llms.txt</a> for WebMCP tools, the authenticated API, and webhooks.</p>
+        </section>
+
+        <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-4">YOUR ACCOUNT &amp; PRIVACY</h2>
+          <p className="text-slate-300">
+            You can delete your account any time in Profile &gt; Settings
+            &gt; Danger Zone. Deletion removes your sign-in, profile,
+            friends, API tokens, webhooks, and notifications. Games you
+            played remain in other players&apos; history with your robot
+            shown as &ldquo;Deleted player&rdquo;. Deleting does not
+            transfer a paid unlock to a new account or refund it
+            automatically; payment records are kept by Stripe for
+            tax and accounting.
+          </p>
         </section>
 
         {/* Footer / Back Button */}

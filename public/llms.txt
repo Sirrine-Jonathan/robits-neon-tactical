@@ -79,6 +79,11 @@
   Status/checkout/redeem: GET|POST /api/account-unlock (signed-in
   session only, API tokens denied). Issuing invite codes is admin-only;
   regular accounts cannot give away free unlocks.
+- Account deletion: Profile > Settings > Danger Zone, typed-callsign
+  confirmation, session only (API tokens denied). Deletes sign-in,
+  profile, friends, tokens, webhooks, and notifications; past games
+  stay in opponents' history as "Deleted player". A paid unlock does
+  not transfer or auto-refund on deletion.
 - Friends are one-directional bookmarks; invite friends/recent opponents
   from the lobby. Profiles have pattern/shape robot customization (Bullet, Dart, and Bulwark ship shapes).
 
