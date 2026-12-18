@@ -16,6 +16,7 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
+import { createTutorialBattle } from '../game/tutorial';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
@@ -62,6 +63,13 @@ const GameArena: React.FC = () => {
   const scenario = scenarioName ? TEST_SCENARIOS[scenarioName] : null;
 
   const createNewState = (botCount: number = 3): BattleState => {
+    if (isTutorial) {
+      // Deterministic tutorial board: 6x6, one bot, 3 coins to
+      // win, fixed hazards/coins. See src/game/tutorial.ts.
+      const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
+      const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+      return createTutorialBattle(playerName, playerId);
+    }
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
     const enabledHazardsParam = queryParams.get("enabledHazards");
@@ -270,7 +278,16 @@ const GameArena: React.FC = () => {
         isMultiplayer={false}
         onReset={initNewGame}
       />
-      {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}
+      {showTutorial && (
+        <TutorialOverlay
+          onClose={() => setShowTutorial(false)}
+          battleState={{
+            turnCount: localBattle.turnCount,
+            playerCoins: localBattle.playerRobot.coins,
+            coinsToWin: localBattle.coinsToWin,
+          }}
+        />
+      )}
     </div>
   );
 };

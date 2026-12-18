@@ -89,6 +89,7 @@ export function ProgramCommands({
           onClick={() => setSheetExpanded((v) => !v)}
           aria-expanded={sheetExpanded}
           aria-controls="program-commands-sheet"
+          data-tutorial-target="program-toggle"
           aria-label={sheetExpanded ? "Program: collapse programming panel" : "Program: expand programming panel"}
           className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
         >
@@ -106,6 +107,7 @@ export function ProgramCommands({
         {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
           <button
             type="button"
+            data-tutorial-target="clear-buffer"
             onClick={() => setCommandQueue([])}
             className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
           >
@@ -133,7 +135,8 @@ export function ProgramCommands({
           {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" ? (
             <button
               type="button"
-              onClick={() => setCommandQueue([])}
+              data-tutorial-target="clear-buffer"
+            onClick={() => setCommandQueue([])}
               className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
             >
               Clear Buffer
@@ -223,6 +226,7 @@ export function ProgramCommands({
                 return (
                 <button
                   key={cmd.id}
+                  data-tutorial-target="queue-slot"
                   aria-label={`${cmdLabel}${isLocked ? " (locked)" : ", click to remove"}`}
                   title={cmdLabel}
                   disabled={isLocked}
@@ -299,6 +303,7 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
+                data-tutorial-target="cmd-right"
                 onClick={() => addToQueue(CommandType.TURN_RIGHT)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
@@ -311,6 +316,7 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
+                data-tutorial-target="cmd-stay"
                 onClick={() => addToQueue(CommandType.STAY)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >

@@ -7,6 +7,7 @@ interface AccordionProps {
   icon?: React.ReactNode;
   children: React.ReactNode;
   defaultOpen?: boolean;
+  tutorialTarget?: string;
 }
 
 export const Accordion: React.FC<AccordionProps> = ({
@@ -14,12 +15,14 @@ export const Accordion: React.FC<AccordionProps> = ({
   icon,
   children,
   defaultOpen = false,
+  tutorialTarget,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
     <div className="shrink-0 border border-slate-800 rounded-md overflow-hidden bg-slate-900/30">
       <button
+        data-tutorial-target={tutorialTarget}
         aria-expanded={isOpen}
         onClick={() => {
           const nextState = !isOpen;

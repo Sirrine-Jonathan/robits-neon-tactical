@@ -7,10 +7,7 @@ export const tutorialDone = () => {
 export const markTutorialDone = () => {
   try { localStorage.setItem(TUTORIAL_DONE_KEY, "1"); } catch {}
 };
-export const tutorialUrl = () =>
-  "/arcade?tutorial=1&forceNew=true&botCount=2&gridSize=12&coinsToWin=10&turnSequencing=INTERLEAVED" +
-  "&enabledHazards=CONVEYOR,INSTANT_ROTATOR,SLICK,SHOCK,MAGNET,WARP,COIN_SPAWNER" +
-  "&specialMoves=SHOOT,SHIELD,MINE,LASER,BLAST";
+export const tutorialUrl = () => "/arcade?tutorial=1&forceNew=true";
 
 interface TutorialStep {
   title: string;
@@ -24,51 +21,101 @@ interface TutorialStep {
    * ignored so the game state cannot run ahead of the lesson.
    */
   action?: string;
+  /** How many times the highlighted action must be performed. */
+  actionCount?: number;
+  /** Advance automatically once the game reaches this state. */
+  waitFor?: "turn2" | "win";
 }
 
 const STEPS: TutorialStep[] = [
   {
     title: "Welcome to Robits",
-    body: "This is a practice game against 2 bots with every special and hazard switched on. Each step highlights one thing to do; do it to move on, or Skip any time and just play.",
+    body: "A small 6x6 practice board against one bot. First to 3 coins wins, and if you follow these steps you will win in exactly two turns. The board, hazards, and coins are the same every time. Skip any time and just play.",
   },
   {
     title: "Inspect the board",
-    body: "Your robot is on the grid with the bots, coins, and hazards. Tap any tile on the highlighted board to inspect what is there. Walls block movement, coin spawners make new coins on a schedule, and first to 10 coins wins.",
+    body: "You start bottom-left facing east, the bot top-right facing west. Tap any tile on the highlighted board to inspect it. Walls block movement; conveyors, slicks, magnets, warps, rotators, shock, and a coin spawner are placed around the edges. Your route runs along the bottom, then turns north.",
     target: "board",
     action: "Tap a tile on the board",
   },
   {
-    title: "Queue a move",
-    body: "Each turn you program a queue of commands, blind. Press the highlighted MOVE button to queue a step forward; the arrow in the buffer shows where you will actually travel.",
-    target: "cmd-move",
-    action: "Press MOVE",
+    title: "Toggle the players",
+    body: "The highlighted Players row shows everyone's coin count. Press it to toggle the player list open or closed. It starts closed on mobile so the board gets the space.",
+    target: "players-toggle",
+    action: "Press the Players row",
   },
   {
-    title: "Queue a turn",
-    body: "Turning changes which way MOVE takes you. Press the highlighted LEFT button to queue a left turn after your move.",
+    title: "Toggle it back",
+    body: "Press the Players row again (or the Close button at the bottom right of the open list) to put it back how it was. Both of you start on 0 of 3 coins.",
+    target: "players-toggle",
+    action: "Press the Players row again",
+  },
+  {
+    title: "Toggle the program panel",
+    body: "Your commands live in the program panel. Press the highlighted Program bar to collapse it and give the board more room.",
+    target: "program-toggle",
+    action: "Press the Program bar",
+  },
+  {
+    title: "Open it back up",
+    body: "Press the Program bar again to expand the panel. Each turn you queue up to 7 commands, blind, and execution is interleaved: your first move, the bot's first move, your second, and so on.",
+    target: "program-toggle",
+    action: "Press the Program bar again",
+  },
+  {
+    title: "Turn 1: drive east",
+    body: "Press MOVE three times. You will collect the coins one and three tiles east of you, ending the run with 2 of 3 coins.",
+    target: "cmd-move",
+    action: "Press MOVE",
+    actionCount: 3,
+  },
+  {
+    title: "Turn north",
+    body: "Press LEFT once to face north, toward the winning coin at the top of your column.",
     target: "cmd-left",
     action: "Press LEFT",
   },
   {
+    title: "Drive north",
+    body: "Press MOVE twice to climb two tiles north. The bot is collecting its own two coins across the top in the meantime.",
+    target: "cmd-move",
+    action: "Press MOVE",
+    actionCount: 2,
+  },
+  {
     title: "Add a special",
-    body: "Specials ride in the same queue: Shoot, Shield, Mine, Laser, and Blast. Press the highlighted SHIELD button to queue a shield that blocks one hit this turn.",
+    body: "Specials ride in the same queue: Shoot, Shield, Mine, Laser, and Blast. Press SHIELD to fill your last slot with a shield that blocks one hit this turn.",
     target: "special-shield",
     action: "Press SHIELD",
   },
   {
-    title: "Watch the players",
-    body: "The highlighted player cards show everyone's coin count and who has locked in. Execution is interleaved: everyone's first move runs, then everyone's second, and so on, so out-predict the bots. Hazards help and hurt: conveyors move you, slicks slide you with your momentum, magnets pull you once per turn, warps teleport.",
-    target: "players",
-  },
-  {
-    title: "Lock your program",
-    body: "Your buffer is ready. Press the highlighted LOCK PROGRAM button to run the turn. In multiplayer everyone programs at the same time, so nobody sees your plan until it runs.",
+    title: "Lock turn 1",
+    body: "Your program is ready: MOVE, MOVE, MOVE, LEFT, MOVE, MOVE, SHIELD. Press LOCK PROGRAM to run the turn. Nobody sees your plan until it executes.",
     target: "lock-program",
     action: "Press LOCK PROGRAM",
   },
   {
-    title: "You are ready",
-    body: "That turn is executing. Collect coins, dodge hazards, and program the next turn when playback ends. Finish to keep playing this tutorial game.",
+    title: "Watch turn 1",
+    body: "Playback runs both programs interleaved. You should end the turn with 2 coins, facing north two tiles below the winning coin. The bot also has 2. This step advances on its own when turn 2 starts.",
+    waitFor: "turn2",
+  },
+  {
+    title: "Turn 2: take the win",
+    body: "Press MOVE twice. The second move collects your third coin and wins the game, one coin ahead of the bot.",
+    target: "cmd-move",
+    action: "Press MOVE",
+    actionCount: 2,
+  },
+  {
+    title: "Lock turn 2",
+    body: "Press LOCK PROGRAM and watch the winning move run.",
+    target: "lock-program",
+    action: "Press LOCK PROGRAM",
+  },
+  {
+    title: "You win",
+    body: "Three coins in two turns, with the bot one coin short. That is the whole loop: program blind, lock, watch it play out, out-predict the other side. Finish to keep playing, or start a real match from the lobby.",
+    waitFor: "win",
   },
 ];
 
@@ -84,25 +131,60 @@ function visibleTarget(name: string): HTMLElement | null {
   );
 }
 
-export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export interface TutorialBattleState {
+  turnCount: number;
+  playerCoins: number;
+  coinsToWin: number;
+}
+
+export const TutorialOverlay: React.FC<{
+  onClose: () => void;
+  battleState?: TutorialBattleState;
+}> = ({ onClose, battleState }) => {
   const [step, setStep] = React.useState(0);
   const [completed, setCompleted] = React.useState<ReadonlySet<number>>(new Set());
   const [rect, setRect] = React.useState<DOMRect | null>(null);
   const [targetVisible, setTargetVisible] = React.useState(true);
   const [hint, setHint] = React.useState("");
+  const [actionProgress, setActionProgress] = React.useState(0);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const current = STEPS[step];
   // Never trap the player: if the highlighted element is not on
   // screen (collapsed panel, layout change), Next stays enabled.
   const gated = Boolean(current.action) && !completed.has(step) && targetVisible;
+  const waitSatisfied =
+    current.waitFor === "turn2"
+      ? (battleState?.turnCount ?? 1) >= 2
+      : current.waitFor === "win"
+        ? battleState !== undefined && battleState.playerCoins >= battleState.coinsToWin
+        : true;
+  const waiting = Boolean(current.waitFor) && !completed.has(step) && !waitSatisfied;
 
   const finish = () => { markTutorialDone(); onClose(); };
 
   const advanceFromAction = React.useCallback(() => {
+    const needed = STEPS[step].actionCount ?? 1;
+    if (actionProgress + 1 < needed) {
+      setActionProgress(actionProgress + 1);
+      setHint("");
+      return;
+    }
     setCompleted((prev) => new Set(prev).add(step));
     setHint("");
+    setActionProgress(0);
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
-  }, [step]);
+  }, [step, actionProgress]);
+
+  // Wait steps advance on their own when the game catches up
+  // (turn 2 programming starts, or the winning coin lands). The
+  // final win step stays put and enables its finish button.
+  React.useEffect(() => {
+    if (!current.waitFor || completed.has(step) || !waitSatisfied) return;
+    setCompleted((prev) => new Set(prev).add(step));
+    setHint("");
+    setActionProgress(0);
+    if (step < STEPS.length - 1) setStep(step + 1);
+  }, [current.waitFor, completed, step, waitSatisfied]);
 
   // Spotlight tracking: follow the target through scroll/resize/layout.
   // Only the spotlight ring moves; nothing here scrolls the page or
@@ -204,7 +286,7 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
           // steps put the card on top). The card never flips sides
           // mid-step as layout shifts under it.
           current.target &&
-          ["cmd-move", "cmd-left", "special-shield", "lock-program"].includes(current.target)
+          ["cmd-move", "cmd-left", "special-shield", "lock-program", "program-toggle"].includes(current.target)
             ? "top-0"
             : "bottom-0"
         }`}
@@ -236,10 +318,19 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
           {current.action && (
             <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
               {gated
-                ? `Your move: ${current.action}`
+                ? `Your move: ${current.action}${(current.actionCount ?? 1) > 1 ? ` (${actionProgress} of ${current.actionCount})` : ""}`
                 : completed.has(step)
                   ? "Done. Press Next to continue."
                   : "Press Next to continue."}
+            </p>
+          )}
+          {current.waitFor && (
+            <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
+              {waiting
+                ? current.waitFor === "win"
+                  ? "Waiting for the winning move to run..."
+                  : "Waiting for turn 2 to start..."
+                : "Done."}
             </p>
           )}
           {hint && (
@@ -254,7 +345,7 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => { setHint(""); setStep(Math.max(0, step - 1)); }}
+                onClick={() => { setHint(""); setActionProgress(0); setStep(Math.max(0, step - 1)); }}
                 disabled={step === 0}
                 className="min-h-[44px] rounded border border-slate-600 px-4 text-xs font-black uppercase tracking-widest text-slate-200 disabled:opacity-40"
               >
@@ -263,15 +354,15 @@ export const TutorialOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) 
               {step < STEPS.length - 1 ? (
                 <button
                   type="button"
-                  onClick={() => { setHint(""); setStep(step + 1); }}
-                  disabled={gated}
+                  onClick={() => { setHint(""); setActionProgress(0); setStep(step + 1); }}
+                  disabled={gated || waiting}
                   aria-describedby={gated ? "tutorial-gate-hint" : undefined}
                   className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"
                 >
                   Next
                 </button>
               ) : (
-                <button type="button" onClick={finish} className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950">
+                <button type="button" onClick={finish} disabled={waiting} className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40">
                   Start playing
                 </button>
               )}
