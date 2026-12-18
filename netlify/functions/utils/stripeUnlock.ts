@@ -83,11 +83,16 @@ export function verifyStripeSignature(
   let timestamp: number | null = null;
   const signatures: string[] = [];
   for (const part of signatureHeader.split(",")) {
-    const [key, value] = part.split("=", 2);
+    const eq = part.indexOf("=");
+    if (eq < 0) continue;
+    const key = part.slice(0, eq);
+    const value = part.slice(eq + 1);
     if (key === "t") timestamp = Number(value);
     if (key === "v1" && value) signatures.push(value);
   }
-  if (!timestamp || signatures.length === 0) return false;
+  // Explicit null/NaN guard: a falsy check would also reject a
+  // (theoretical) timestamp of 0 for the wrong reason.
+  if (timestamp === null || !Number.isFinite(timestamp) || signatures.length === 0) return false;
   if (Math.abs(nowSeconds - timestamp) > toleranceSeconds) return false;
   const expected = createHmac("sha256", webhookSecret)
     .update(`${timestamp}.${rawBody}`, "utf8")

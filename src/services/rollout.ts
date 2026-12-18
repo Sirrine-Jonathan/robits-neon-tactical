@@ -29,10 +29,14 @@ let flagPromise: Promise<void> | null = null;
 /**
  * PostHog decide is consent-gated like analytics. No consent, no
  * provider, offline, or a missing flag all mean "unknown", and the
- * Netlify stage decides. A known false flag narrows the rollout.
+ * Netlify stage decides. Narrowing is opt-in (default off): with
+ * the stage flags at 0%, a known false flag must not block a stage
+ * Netlify opened, so no rollout decide request is made at all
+ * unless VITE_ROLLOUT_POSTHOG_NARROWING=true.
  */
 export function posthogFlagState(feature: RolloutFeature): FlagState {
   if (feature === "arcade") return "enabled";
+  if (!clientRolloutConfig.posthogNarrowing) return "unknown";
   const flag = ROLLOUT_POSTHOG_FLAGS[feature];
   if (env.VITE_ANALYTICS_PROVIDER !== "posthog" || !env.VITE_POSTHOG_KEY || !consentGranted()) {
     return "unknown";

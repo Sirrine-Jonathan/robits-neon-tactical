@@ -4,12 +4,14 @@ import {
   ACCOUNT_UNLOCK_PRICE_LABEL,
   UNLOCK_COPY,
   inviteLinkForCode,
+  normalizeInviteBatchSize,
   normalizeInviteCode,
   resolveEntitlement,
 } from "./accountUnlock";
 import {
   fetchEntitlement,
   generateInviteCode,
+  grantUnlock,
   hashInviteCode,
   issueInviteCodes,
   lockedResponseIfLocked,
@@ -99,6 +101,16 @@ describe("invite codes", () => {
         .resolves.toEqual({ ok: false, reason: "unavailable" });
       await expect(redeemInviteCode(fakeDb([]), "u1", "nope"))
         .resolves.toEqual({ ok: false, reason: "invalid" });
+      // Race: locked at pre-check, claim loses to a concurrent
+      // unlock, re-check sees unlocked -> alreadyUnlocked, not
+      // "unavailable".
+      const raceDb = fakeDb([
+        [{ account_unlocked: false, unlock_source: null }],
+        [],
+        [{ account_unlocked: true, unlock_source: "invite" }],
+      ]);
+      await expect(redeemInviteCode(raceDb, "u1", "ROBIT-ABCD-EFGH-JKMN"))
+        .resolves.toEqual({ ok: true, alreadyUnlocked: true });
     } finally {
       if (prev === undefined) delete process.env.ACCOUNT_UNLOCK_ENABLED;
       else process.env.ACCOUNT_UNLOCK_ENABLED = prev;
@@ -134,6 +146,12 @@ describe("invite codes", () => {
     // Count is clamped to the max batch size.
     const big = await issueInviteCodes(db as any, "admin", 999);
     expect(big).toHaveLength(50);
+    // One shared normalization for issuer and API requested/partial.
+    expect(normalizeInviteBatchSize(999)).toBe(50);
+    expect(normalizeInviteBatchSize(0)).toBe(5);
+    expect(normalizeInviteBatchSize("7.9")).toBe(7);
+    expect(normalizeInviteBatchSize(undefined)).toBe(5);
+    expect(normalizeInviteBatchSize(-3)).toBe(1);
   });
 });
 
@@ -175,6 +193,11 @@ describe("stripe webhook + checkout", () => {
     expect(verifyStripeSignature(body + " ", sign(body, now), secret, now)).toBe(false);
     expect(verifyStripeSignature(body, sign(body, now - 3600), secret, now)).toBe(false);
     expect(verifyStripeSignature(body, undefined, secret, now)).toBe(false);
+    expect(verifyStripeSignature(body, "t=banana,v1=abc", secret, now)).toBe(false);
+    expect(verifyStripeSignature(body, "v1=abc", secret, now)).toBe(false);
+    // Timestamp 0 is rejected by staleness, not by a falsy guard:
+    // at now=0 a correctly signed t=0 header verifies.
+    expect(verifyStripeSignature(body, sign(body, 0), secret, 0)).toBe(true);
   });
 
   it("grants only on paid checkout completion with a user id", () => {
@@ -249,12 +272,29 @@ describe("stripe webhook + checkout", () => {
     }
   });
 
-  it("revoke predicate matches payment intent exactly, customer only as fallback", async () => {
+  it("revoke predicate matches payment intent exactly, customer only as fenced fallback", async () => {
     const queries: string[] = [];
     const db = { execute: vi.fn(async (query: any) => { queries.push(JSON.stringify(query)); return { rows: [{ user_id: "u1" }] }; }) };
     await expect(revokeStripeUnlock(db as any, { paymentIntentId: "pi_1", customerId: "cus_1" })).resolves.toBe(1);
     expect(queries[0]).toContain("stripe_payment_intent_id =");
+    expect(queries[0]).toContain("stripe_checkout_session_id =");
     expect(queries[0]).toContain("stripe_customer_id =");
-    expect(queries[0]).not.toContain("is null\\n           or stripe_payment_intent_id");
+    // Customer fallback can never revoke an account with a recorded
+    // payment intent (a later purchase), and needs no PI/session.
+    expect(queries[0]).toContain("stripe_payment_intent_id is null");
+    await expect(revokeStripeUnlock(db as any, {})).resolves.toBe(0);
+    expect(queries).toHaveLength(1);
+  });
+
+  it("duplicate grant preserves original unlocked_at, source, and Stripe ids", async () => {
+    const queries: string[] = [];
+    const db = { execute: vi.fn(async (query: any) => { queries.push(JSON.stringify(query)); return { rows: [{ user_id: "u1" }] }; }) };
+    await expect(grantUnlock(db as any, "u1", "stripe", {
+      customerId: "cus_1", paymentIntentId: "pi_1", checkoutSessionId: "cs_1",
+    })).resolves.toBe(true);
+    expect(queries[0]).toContain("coalesce(unlocked_at, now())");
+    expect(queries[0]).toContain("case when account_unlocked then unlock_source");
+    expect(queries[0]).toContain("case when account_unlocked then stripe_payment_intent_id");
+    expect(queries[0]).not.toContain("unlocked_at = now()");
   });
 });
