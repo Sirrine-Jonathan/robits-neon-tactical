@@ -58,6 +58,7 @@ import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
 import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
+import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -509,9 +510,14 @@ const BattleArena: React.FC<{
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
+    const isTutorialGame =
+      new URLSearchParams(window.location.search).get("tutorial") === "1";
     for (const enemy of battle.enemies) {
-      const res = await getEnemyMove(battle, enemy.id);
-      const moves = res.commands.map((type) => ({ id: Math.random().toString(36), type }));
+      // Tutorial bot runs a fixed script for its two turns so the
+      // lesson is deterministic; after that it plays normally.
+      const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
+      const commands = scripted ?? (await getEnemyMove(battle, enemy.id)).commands;
+      const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
       aiMoves[enemy.id] = moves;
       progMoves[enemy.id] = moves;
     }
@@ -623,6 +629,7 @@ const BattleArena: React.FC<{
                 onClick={() => setPlayersExpanded((v) => !v)}
                 aria-expanded={playersExpanded}
                 aria-controls="mobile-players-panel"
+                data-tutorial-target="players-toggle"
                 aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
                 className="flex min-h-[44px] flex-1 items-center gap-2 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
               >
@@ -682,6 +689,7 @@ const BattleArena: React.FC<{
               <button
                 type="button"
                 onClick={() => { setPlayersExpanded(false); playersToggleRef.current?.focus(); }}
+                data-tutorial-target="players-toggle"
                 aria-label="Close players"
                 className="absolute bottom-1.5 right-2 flex min-h-[36px] items-center gap-1 rounded bg-slate-800 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
               >
@@ -730,7 +738,7 @@ const BattleArena: React.FC<{
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
           {isDesktop && (
-          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true}>
+          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true} tutorialTarget="players-toggle">
             <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           </Accordion>
           )}

@@ -627,3 +627,47 @@ test.describe("email settings", () => {
     await expect(page.getByRole("switch", { name: "Email me game updates" })).toBeChecked({ timeout: 15000 });
   });
 });
+
+test.describe("tutorial", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
+
+  test("deterministic board: following the steps wins in two turns", async ({ page }) => {
+    await page.goto("/arcade?tutorial=1&forceNew=true");
+    await expect(page.getByText("Welcome to Robits")).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "Next", exact: true }).tap();
+    await expect(page.getByText("Inspect the board")).toBeVisible();
+    await page.getByTestId("game-grid").tap({ position: { x: 60, y: 60 } });
+    await expect(page.getByText("Toggle the players")).toBeVisible();
+    // Players start closed on mobile; toggle open, then closed again.
+    await page.getByRole("button", { name: "Players: expand player list" }).tap();
+    await expect(page.getByText("Toggle it back")).toBeVisible();
+    await expect(page.getByTestId("score-display")).toBeVisible();
+    await page.getByRole("button", { name: "Close players" }).tap();
+    await expect(page.getByText("Toggle the program panel")).toBeVisible();
+    await page.getByRole("button", { name: "Program: collapse programming panel" }).tap();
+    await expect(page.getByText("Open it back up")).toBeVisible();
+    await page.getByRole("button", { name: "Program: expand programming panel" }).tap();
+    await expect(page.getByText("Turn 1: drive east")).toBeVisible();
+    const move = page.getByRole("button", { name: "MOVE", exact: true });
+    await move.tap(); await move.tap(); await move.tap();
+    await expect(page.getByText("Turn north")).toBeVisible();
+    await page.getByRole("button", { name: "LEFT", exact: true }).tap();
+    await expect(page.getByText("Drive north")).toBeVisible();
+    await move.tap(); await move.tap();
+    await expect(page.getByText("Add a special")).toBeVisible();
+    await page.getByRole("button", { name: /^Shield:/ }).tap();
+    await expect(page.getByText("Lock turn 1")).toBeVisible();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
+    await expect(page.getByText("Watch turn 1")).toBeVisible();
+    // Advances on its own once turn 2 programming starts.
+    await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
+    await move.tap(); await move.tap();
+    await expect(page.getByText("Lock turn 2")).toBeVisible();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
+    await expect(page.getByText("You win")).toBeVisible();
+    const start = page.getByRole("button", { name: "Start playing" });
+    await expect(start).toBeEnabled({ timeout: 30000 });
+    await start.tap();
+    await expect(page.getByText("Welcome to Robits")).toBeHidden();
+  });
+});
