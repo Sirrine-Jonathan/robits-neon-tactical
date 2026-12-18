@@ -38,6 +38,9 @@ export async function captureServerEvent(
     const response = await fetchImpl(`${host}/capture/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      // Bounded so a slow PostHog can never stall the Stripe webhook
+      // response; analytics loss is preferable to a Stripe retry.
+      signal: AbortSignal.timeout(2000),
       body: JSON.stringify({
         api_key: apiKey,
         event,

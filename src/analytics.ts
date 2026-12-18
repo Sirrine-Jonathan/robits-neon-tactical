@@ -82,7 +82,7 @@ export function setAnalyticsConsent(granted: boolean): void {
 }
 
 const BLOCKED_KEY =
-  /(e-?mail|user_?name|password|token|secret|code|target|^name$|_name$|^id$|_id$|game_?id|session|address|phone)/i;
+  /(e-?mail|user_?name|password|token|secret|invite_?code|\bcode\b|target|^name$|_name$|^id$|_id$|game_?id|session|address|phone)/i;
 
 /**
  * Only coarse, non-identifying properties survive: short strings

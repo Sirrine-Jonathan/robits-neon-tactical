@@ -62,7 +62,8 @@ describe("analytics property sanitizer", () => {
       gameId: 42, invite_code: "ROBIT-XXXX", targetUser: "someone",
       reason: "something went wrong for a@example.com",
       contact: "a@example.com", turns: 7, empty: null,
-    })).toEqual({ turns: 7 });
+      error_code: "network_timeout", code: "ROBIT-XXXX",
+    })).toEqual({ turns: 7, error_code: "network_timeout" });
   });
 });
 
