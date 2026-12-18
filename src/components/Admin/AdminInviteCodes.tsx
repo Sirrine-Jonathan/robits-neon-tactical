@@ -37,7 +37,7 @@ const AdminInviteCodes: React.FC = () => {
   };
 
   const copy = async (text: string, key: string) => {
-    try { await navigator.clipboard.writeText(text); setCopied(key); }
+    try { await navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied(null), 2000); }
     catch { toast.error("Copy failed. Select the link text manually."); }
   };
 

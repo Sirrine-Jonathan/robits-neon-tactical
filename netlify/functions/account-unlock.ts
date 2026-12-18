@@ -116,7 +116,11 @@ export const handler: Handler = async (event) => {
         return json(403, { message: "Only the Robits admin can issue invite codes.", code: "admin_only" });
       }
       const codes = await issueInviteCodes(db, userId, body.count);
-      return json(200, { codes, invites: await listInviteCodes(db, userId) });
+      const requested = Math.min(50, Math.max(1, Math.floor(Number(body.count)) || 5));
+      if (codes.length < requested) {
+        console.error(`issue-invites partial batch: issued ${codes.length} of ${requested}`);
+      }
+      return json(200, { codes, requested, partial: codes.length < requested, invites: await listInviteCodes(db, userId) });
     }
 
     return json(400, { message: "action must be \"checkout\", \"redeem\", or \"issue-invites\"." });
