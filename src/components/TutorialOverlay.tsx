@@ -1,6 +1,7 @@
 import React from "react";
 import { CommandType } from "../types";
 import { TUTORIAL_INSPECT_TILE } from "../game/tutorial";
+import { track } from "../analytics";
 
 export const TUTORIAL_DONE_KEY = "robits_tutorial_done";
 export const tutorialDone = () => {
@@ -190,7 +191,18 @@ export const TutorialOverlay: React.FC<{
     current.waitFor === "turn2" ? (battleState?.turnCount ?? 1) >= 2 : true;
   const waiting = Boolean(current.waitFor) && !waitSatisfied;
 
-  const finish = React.useCallback(() => { markTutorialDone(); onClose(); }, [onClose]);
+  const startedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    track("tutorial_started", { start_step: initialStep });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const finish = React.useCallback((outcome: "completed" | "skipped", atStep: number) => {
+    track(outcome === "completed" ? "tutorial_completed" : "tutorial_skipped", { step: atStep });
+    markTutorialDone();
+    onClose();
+  }, [onClose]);
 
   const goToStep = React.useCallback(
     (next: number) => {
@@ -406,7 +418,7 @@ export const TutorialOverlay: React.FC<{
             </p>
           )}
           <div className="mt-3 flex items-center justify-between gap-2">
-            <button type="button" ref={skipRef} onClick={finish} className="min-h-[44px] rounded px-3 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
+            <button type="button" ref={skipRef} onClick={() => finish("skipped", step)} className="min-h-[44px] rounded px-3 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
               Skip
             </button>
             <div className="flex gap-2">
@@ -421,7 +433,7 @@ export const TutorialOverlay: React.FC<{
               <button
                 type="button"
                 ref={nextRef}
-                onClick={() => (isLast ? finish() : goToStep(step + 1))}
+                onClick={() => (isLast ? finish("completed", step) : goToStep(step + 1))}
                 disabled={gated || waiting}
                 aria-describedby={gated ? "tutorial-gate-hint" : undefined}
                 className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"

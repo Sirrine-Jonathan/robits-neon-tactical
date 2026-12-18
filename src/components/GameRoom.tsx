@@ -9,6 +9,7 @@ import { BattleState } from '../types';
 import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
+import { track } from '../analytics';
 import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
 import UserAvatar from './UserAvatar';
@@ -132,6 +133,10 @@ const GameRoom: React.FC = () => {
       prevOpponentNamesRef.current = new Set(opponentNames);
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
+        track('match_started', { role: 'player' });
+      }
+      if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
+        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0 });
       }
       // A poll that started before the host pressed start can land
       // after it; never bounce an active game back to the waiting room.
@@ -319,6 +324,7 @@ const GameRoom: React.FC = () => {
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
+      track('match_started', { role: 'host' });
       pushToDataLayer({
         event: 'game_started',
         game_mode: 'multiplayer',

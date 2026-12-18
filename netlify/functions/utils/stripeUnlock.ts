@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
+import { validAnalyticsDistinctId } from "./serverAnalytics";
 
 /**
  * Stripe hosted Checkout + webhook handling for the one-time account
@@ -99,7 +100,7 @@ export function verifyStripeSignature(
 }
 
 export type StripeUnlockAction =
-  | { kind: "grant"; userId: string; customerId: string | null; paymentIntentId: string | null; checkoutSessionId: string }
+  | { kind: "grant"; userId: string; customerId: string | null; paymentIntentId: string | null; checkoutSessionId: string; analyticsDistinctId: string | null }
   | { kind: "revoke"; paymentIntentId: string | null; customerId: string | null }
   | { kind: "ignore"; reason: string };
 
@@ -123,6 +124,9 @@ export function interpretStripeEvent(event: any): StripeUnlockAction {
         customerId: idOf(object.customer),
         paymentIntentId: idOf(object.payment_intent),
         checkoutSessionId: String(object.id),
+        // Present only when the player consented to analytics in
+        // the browser; joins webhook unlock_completed to that funnel.
+        analyticsDistinctId: validAnalyticsDistinctId(object.metadata?.analytics_distinct_id),
       };
     }
     case "charge.refunded":
@@ -153,6 +157,7 @@ export async function createUnlockCheckoutSession(opts: {
   userId: string;
   email?: string | null;
   origin: string;
+  analyticsDistinctId?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<{ url: string; sessionId: string }> {
   const { config, userId, email } = opts;
@@ -171,6 +176,8 @@ export async function createUnlockCheckoutSession(opts: {
     cancel_url: `${origin}/unlock?checkout=cancelled`,
   });
   if (email) form.set("customer_email", email);
+  const analyticsDistinctId = validAnalyticsDistinctId(opts.analyticsDistinctId);
+  if (analyticsDistinctId) form.set("metadata[analytics_distinct_id]", analyticsDistinctId);
   const response = await (opts.fetchImpl ?? fetch)("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {

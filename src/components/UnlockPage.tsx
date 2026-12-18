@@ -11,6 +11,7 @@ import {
   type UnlockStatus,
 } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
+import { track } from "../analytics";
 import { useRolloutFeature } from "../services/rollout";
 
 /**
@@ -41,6 +42,22 @@ const UnlockPage: React.FC = () => {
     return next;
   }, [user, setUser]);
 
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (!status || viewedRef.current) return;
+    viewedRef.current = true;
+    track("unlock_viewed", {
+      already_unlocked: !!status.unlocked,
+      checkout_configured: status.checkoutConfigured,
+      test_mode: status.testMode,
+      checkout_result: checkoutResult ?? "none",
+    });
+    if (checkoutResult === "success" || checkoutResult === "cancelled") {
+      track("unlock_checkout_returned", { result: checkoutResult });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
   useEffect(() => {
     refresh().catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,6 +87,7 @@ const UnlockPage: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
+      track("unlock_checkout_started", { test_mode: !!status?.testMode });
       const result = await startUnlockCheckout();
       if (result.alreadyUnlocked) {
         await refresh();
@@ -91,10 +109,12 @@ const UnlockPage: React.FC = () => {
     setError(null);
     try {
       await redeemInviteCode(code);
+      track("invite_redeemed", { source: "unlock_page" });
       setCode("");
       await refresh();
       setNotice("Invite code applied. Multiplayer, friends, and customization are unlocked.");
     } catch (err: any) {
+      track("invite_redeem_failed", { source: "unlock_page" });
       setError(err.message);
     } finally {
       setBusy(false);

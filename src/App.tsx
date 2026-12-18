@@ -35,6 +35,9 @@ import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
+import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
+import { trackPageView } from "./analytics";
+import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
 
 // Multiplayer routes require the one-time unlock when the gate is on;
@@ -43,6 +46,13 @@ const UnlockedRoute: React.FC = () => {
   const { user } = useAuth();
   if (!useRolloutFeature("multiplayer")) return <Navigate to="/" replace />;
   return isAccountLocked(user) ? <Navigate to="/unlock" replace /> : <Outlet />;
+};
+
+// Consent-gated page views; route templates only, never raw ids.
+const AnalyticsPageViews: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => { trackPageView(pathname); }, [pathname]);
+  return null;
 };
 
 // --- Root Router Component ---
@@ -197,7 +207,9 @@ export default function RootApp() {
             </div>
           </div>
         )}
+        <AnalyticsPageViews />
         <AppRoutesContent />
+        <AnalyticsConsentBanner />
         <PWAInfoModal isOpen={showPWAInfoModal} onClose={() => setShowPWAInfoModal(false)} />
       </Router>
     </AuthProvider>

@@ -4,9 +4,18 @@ import {
   resolveRolloutFeature,
   rolloutConfigFromEnv,
   rolloutSnapshot,
+  ROLLOUT_POSTHOG_FLAGS,
 } from "./rollout";
 
 describe("rollout stages", () => {
+  it("uses the exact PostHog flag keys created for Robits", () => {
+    expect(ROLLOUT_POSTHOG_FLAGS).toEqual({
+      multiplayer: "robits_stage1_invited_multiplayer",
+      paidUnlock: "robits_stage2_paid_unlock",
+      promotion: "robits_stage3_promotion_push",
+    });
+  });
+
   it("defaults invalid stages to stage 0", () => {
     expect(parseRolloutStage(undefined)).toBe(0);
     expect(parseRolloutStage("banana")).toBe(0);

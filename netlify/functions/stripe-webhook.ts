@@ -8,6 +8,7 @@ import {
   revokeStripeUnlock,
 } from "./utils/entitlement";
 import { interpretStripeEvent, stripeConfig, verifyStripeSignature } from "./utils/stripeUnlock";
+import { captureServerEvent } from "./utils/serverAnalytics";
 
 /**
  * Stripe webhook: the source of truth for paid unlocks.
@@ -51,6 +52,13 @@ export const handler: Handler = async (event) => {
         checkoutSessionId: action.checkoutSessionId,
       });
       if (!granted) console.error(`Stripe unlock for unknown user ${action.userId} (event ${stripeEvent.id})`);
+      if (granted) {
+        // Funnel completion, consent-joined via checkout metadata.
+        // Fire-and-forget: analytics must never fail the webhook.
+        await captureServerEvent("unlock_completed", action.analyticsDistinctId, {
+          source: "stripe_webhook",
+        }).catch(() => false);
+      }
     } else if (action.kind === "revoke") {
       const revoked = await revokeStripeUnlock(db, action);
       console.log(`Stripe ${stripeEvent.type} revoked ${revoked} unlock(s) (event ${stripeEvent.id})`);

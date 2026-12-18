@@ -20,6 +20,7 @@ import { createTutorialBattleForStep } from '../game/tutorial';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
+import { track } from '../analytics';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -153,6 +154,7 @@ const GameArena: React.FC = () => {
         { replace: true }
       );
     }
+    if (!isTutorial) track("arcade_started", { bot_count: botCount, authenticated: isAuthenticated });
     pushToDataLayer({
       event: "game_started",
       game_mode: "arcade",
