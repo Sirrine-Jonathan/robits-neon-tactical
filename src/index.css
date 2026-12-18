@@ -66,21 +66,15 @@ body {
 /* Every hazard (and coins/spawners) animates; walls do not.
    The reduced-motion block below stills all of these, as does the
    Profile > Settings "Hazard animations" toggle (data attribute on <html>). */
-/* Coins: two coins oscillate up/down past one another; the foreground
-   (z-index) swaps at the extremes, when they are separated. */
+/* Coins: two coins oscillate up/down past one another; the left
+   coin stays in the foreground the whole time. */
 @keyframes hazard-coin-a {
-    0% { transform: translateY(-24%); z-index: 2; }
-    49% { z-index: 2; }
-    50% { transform: translateY(24%); z-index: 1; }
-    99% { z-index: 1; }
-    100% { transform: translateY(-24%); z-index: 2; }
+    0%, 100% { transform: translateY(-24%); }
+    50% { transform: translateY(24%); }
 }
 @keyframes hazard-coin-b {
-    0% { transform: translateY(24%); z-index: 1; }
-    49% { z-index: 1; }
-    50% { transform: translateY(-24%); z-index: 2; }
-    99% { z-index: 2; }
-    100% { transform: translateY(24%); z-index: 1; }
+    0%, 100% { transform: translateY(24%); }
+    50% { transform: translateY(-24%); }
 }
 .hazard-anim-coin-a { animation: hazard-coin-a 1.8s ease-in-out infinite; }
 .hazard-anim-coin-b { animation: hazard-coin-b 1.8s ease-in-out infinite; }

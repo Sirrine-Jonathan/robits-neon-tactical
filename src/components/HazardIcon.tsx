@@ -2,7 +2,6 @@ import React from "react";
 import {
   RefreshCw,
   RefreshCcw,
-  Triangle,
   Zap,
   Circle,
   Magnet,
@@ -47,17 +46,29 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             transform: `rotate(${effectiveDir! * 90}deg)`,
           }}
         >
+          {/* Chevrons sized in percentages of the tile, so the
+              belt scales with tile size at any grid/zoom. The
+              column is two tiles tall with a three-chevron period
+              per tile, so the -50% scroll loop is seamless. */}
           <div
-            className="flex flex-col items-center gap-[3px] animate-conveyor-scroll"
+            data-testid="conveyor-belt"
+            className="flex h-[200%] w-full shrink-0 flex-col items-center animate-conveyor-scroll"
             style={{
               animationDuration: "16s",
               animationDelay: `-${stableRandom * 4}s`,
               willChange: "transform",
             }}
           >
-            {[...Array(30)].map((_, i) => (
-              <div key={i} className="flex gap-1 flex-shrink-0">
-                <Triangle size={16} fill="currentColor" strokeWidth={1} />
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="flex flex-1 items-center justify-center">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="aspect-square h-[62%]"
+                >
+                  <path d="M12 4 L21 20 L3 20 Z" />
+                </svg>
               </div>
             ))}
           </div>

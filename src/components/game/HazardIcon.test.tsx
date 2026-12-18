@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import HazardIcon from "../HazardIcon";
+import CoinIcon from "../CoinIcon";
 import React from "react";
 
 describe("HazardIcon", () => {
@@ -10,6 +11,11 @@ describe("HazardIcon", () => {
     );
     expect(container.querySelector(".text-emerald-400")).toBeTruthy();
     expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
+    // Chevrons scale with the tile: percentage sizing, no fixed px.
+    const belt = container.querySelector('[data-testid="conveyor-belt"]');
+    expect(belt?.className).toContain("h-[200%]");
+    expect(belt?.innerHTML).not.toContain("16");
+    expect(belt?.querySelector("svg")?.getAttribute("class")).toContain("h-[62%]");
   });
 
   it("shows turns until the next spawn and explains occupancy", () => {
@@ -125,5 +131,17 @@ describe("HazardIcon", () => {
     // @ts-ignore
     const { container } = render(<HazardIcon type="UNKNOWN" />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("CoinIcon", () => {
+  it("keeps the left coin in the foreground while they oscillate", () => {
+    const { container } = render(<CoinIcon />);
+    const left = container.querySelector(".hazard-anim-coin-a");
+    const right = container.querySelector(".hazard-anim-coin-b");
+    expect(left?.className).toContain("left-[6%]");
+    expect(left?.className).toContain("z-[2]");
+    expect(right?.className).toContain("right-[6%]");
+    expect(right?.className).toContain("z-[1]");
   });
 });

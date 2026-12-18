@@ -1,4 +1,6 @@
 import React from "react";
+import { CommandType } from "../types";
+import { TUTORIAL_INSPECT_TILE } from "../game/tutorial";
 
 export const TUTORIAL_DONE_KEY = "robits_tutorial_done";
 export const tutorialDone = () => {
@@ -7,7 +9,18 @@ export const tutorialDone = () => {
 export const markTutorialDone = () => {
   try { localStorage.setItem(TUTORIAL_DONE_KEY, "1"); } catch {}
 };
-export const tutorialUrl = () => "/arcade?tutorial=1&forceNew=true";
+/**
+ * The tutorial query param carries the step index, so the app can
+ * read it on load and restore the programmed moves for that step:
+ * /arcade?tutorial=0 is the first teaching step.
+ */
+export const tutorialUrl = () => "/arcade?tutorial=0&forceNew=true";
+export const parseTutorialStep = (search: string): number | null => {
+  const raw = new URLSearchParams(search).get("tutorial");
+  if (raw === null) return null;
+  const step = Number.parseInt(raw, 10);
+  return Number.isFinite(step) && step >= 0 ? step : null;
+};
 
 interface TutorialStep {
   title: string;
@@ -17,87 +30,98 @@ interface TutorialStep {
   /**
    * When set, the step only advances when the player acts on the
    * highlighted element (click/tap, or Enter/Space on it). Next stays
-   * disabled until then, and clicks on other tutorial targets are
-   * ignored so the game state cannot run ahead of the lesson.
+   * disabled until then, and clicks on every other tutorial target
+   * (command buttons, queue slots, toggles, tiles) are blocked, so
+   * an incorrect move cannot be programmed at all.
    */
   action?: string;
   /** How many times the highlighted action must be performed. */
   actionCount?: number;
   /** Advance automatically once the game reaches this state. */
-  waitFor?: "turn2" | "win";
+  waitFor?: "turn2";
+  /**
+   * The programmed queue at the start of this step. The app sets
+   * the queue from this whenever the step changes, so going Back
+   * unprograms moves from later steps and loading a step from the
+   * query param restores its program.
+   */
+  queue: CommandType[];
 }
 
-const STEPS: TutorialStep[] = [
+const M = CommandType.MOVE_FORWARD;
+const R = CommandType.TURN_RIGHT;
+const INSPECT_TARGET = `tile-${TUTORIAL_INSPECT_TILE.x}-${TUTORIAL_INSPECT_TILE.y}`;
+
+export const TUTORIAL_STEPS: TutorialStep[] = [
   {
-    title: "Welcome to Robits",
-    body: "A small 6x6 practice board against one bot. First to 3 coins wins, and if you follow these steps you will win in exactly two turns. The board, hazards, and coins are the same every time. Skip any time and just play.",
+    title: "Inspect the conveyor",
+    body: "You start in the top-left corner facing east, first to 3 coins wins. The highlighted tile is a conveyor belt: one MOVE forward steps onto it and it carries you east onto the coin. Click the highlighted tile to inspect it.",
+    target: INSPECT_TARGET,
+    action: "Click the highlighted conveyor tile",
+    queue: [],
   },
   {
-    title: "Inspect the board",
-    body: "You start bottom-left facing east, the bot top-right facing west. Tap any tile on the highlighted board to inspect it. Walls block movement; conveyors, slicks, magnets, warps, rotators, shock, and a coin spawner are placed around the edges. Your route runs along the bottom, then turns north.",
-    target: "board",
-    action: "Tap a tile on the board",
+    title: "Dismiss the inspection",
+    body: "That callout describes whatever is on a tile: hazards, coins, walls, robits. Click the same tile again to dismiss it.",
+    target: INSPECT_TARGET,
+    action: "Click the conveyor tile again",
+    queue: [],
   },
   {
-    title: "Toggle the players",
-    body: "The highlighted Players row shows everyone's coin count. Press it to toggle the player list open or closed. It starts closed on mobile so the board gets the space.",
-    target: "players-toggle",
-    action: "Press the Players row",
+    title: "Program a wrong move",
+    body: "Each turn you program up to 7 commands, blind. Deliberately program a wrong one first: press RIGHT. Turning south now would drive you away from the coins.",
+    target: "cmd-right",
+    action: "Press RIGHT",
+    queue: [],
   },
   {
-    title: "Toggle it back",
-    body: "Press the Players row again (or the Close button at the bottom right of the open list) to put it back how it was. Both of you start on 0 of 3 coins.",
-    target: "players-toggle",
-    action: "Press the Players row again",
+    title: "Remove that move",
+    body: "Changed your mind? Click the RIGHT move in your program to remove just that move.",
+    target: "queue-slot",
+    action: "Click the queued RIGHT move",
+    queue: [R],
   },
   {
-    title: "Toggle the program panel",
-    body: "Your commands live in the program panel. Press the highlighted Program bar to collapse it and give the board more room.",
-    target: "program-toggle",
-    action: "Press the Program bar",
-  },
-  {
-    title: "Open it back up",
-    body: "Press the Program bar again to expand the panel. Each turn you queue up to 7 commands, blind, and execution is interleaved: your first move, the bot's first move, your second, and so on.",
-    target: "program-toggle",
-    action: "Press the Program bar again",
-  },
-  {
-    title: "Turn 1: drive east",
-    body: "Press MOVE three times. You will collect the coins one and three tiles east of you, ending the run with 2 of 3 coins.",
+    title: "Ride the conveyor",
+    body: "Now the real plan. Press MOVE once: you step onto the conveyor and it carries you onto the first coin.",
     target: "cmd-move",
     action: "Press MOVE",
-    actionCount: 3,
+    queue: [],
   },
   {
-    title: "Turn north",
-    body: "Press LEFT once to face north, toward the winning coin at the top of your column.",
-    target: "cmd-left",
-    action: "Press LEFT",
-  },
-  {
-    title: "Drive north",
-    body: "Press MOVE twice to climb two tiles north. The bot is collecting its own two coins across the top in the meantime.",
+    title: "Drive east",
+    body: "Press MOVE twice more to collect the second coin along the top row. Execution is interleaved: your first move, the bot's first move, your second, and so on.",
     target: "cmd-move",
     action: "Press MOVE",
     actionCount: 2,
+    queue: [M],
   },
   {
-    title: "Add a special",
-    body: "Specials ride in the same queue: Shoot, Shield, Mine, Laser, and Blast. Press SHIELD to fill your last slot with a shield that blocks one hit this turn.",
-    target: "special-shield",
-    action: "Press SHIELD",
+    title: "Turn south",
+    body: "Press RIGHT once to face south, down the column toward the winning coin.",
+    target: "cmd-right",
+    action: "Press RIGHT",
+    queue: [M, M, M],
   },
   {
-    title: "Lock turn 1",
-    body: "Your program is ready: MOVE, MOVE, MOVE, LEFT, MOVE, MOVE, SHIELD. Press LOCK PROGRAM to run the turn. Nobody sees your plan until it executes.",
+    title: "Drive south",
+    body: "Press MOVE once to head one tile south. That is five commands of seven.",
+    target: "cmd-move",
+    action: "Press MOVE",
+    queue: [M, M, M, R],
+  },
+  {
+    title: "Lock with empty slots",
+    body: "You do not have to fill every slot. Leave the last two empty and press LOCK PROGRAM: empty slots simply become Stay moves. Nobody sees your plan until it executes.",
     target: "lock-program",
     action: "Press LOCK PROGRAM",
+    queue: [M, M, M, R, M],
   },
   {
     title: "Watch turn 1",
-    body: "Playback runs both programs interleaved. You should end the turn with 2 coins, facing north two tiles below the winning coin. The bot also has 2. This step advances on its own when turn 2 starts.",
+    body: "Playback runs both programs interleaved. You should end the turn with 2 coins, facing south two tiles above the winning coin. The bot also has 2.",
     waitFor: "turn2",
+    queue: [],
   },
   {
     title: "Turn 2: take the win",
@@ -105,17 +129,14 @@ const STEPS: TutorialStep[] = [
     target: "cmd-move",
     action: "Press MOVE",
     actionCount: 2,
+    queue: [],
   },
   {
     title: "Lock turn 2",
-    body: "Press LOCK PROGRAM and watch the winning move run.",
+    body: "Press LOCK PROGRAM, empty slots and all, and watch the winning move run.",
     target: "lock-program",
     action: "Press LOCK PROGRAM",
-  },
-  {
-    title: "You win",
-    body: "Three coins in two turns, with the bot one coin short. That is the whole loop: program blind, lock, watch it play out, out-predict the other side. Finish to keep playing, or start a real match from the lobby.",
-    waitFor: "win",
+    queue: [M, M],
   },
 ];
 
@@ -140,57 +161,92 @@ export interface TutorialBattleState {
 export const TutorialOverlay: React.FC<{
   onClose: () => void;
   battleState?: TutorialBattleState;
-}> = ({ onClose, battleState }) => {
-  const [step, setStep] = React.useState(0);
-  const [completed, setCompleted] = React.useState<ReadonlySet<number>>(new Set());
+  /** Step restored from the tutorial query param. */
+  initialStep?: number;
+  /**
+   * Fired whenever the step changes (including the first render),
+   * with the programmed queue for that step, so the app can set
+   * the queue accordingly. Going Back unprograms later moves.
+   */
+  onStepChange?: (step: number, queue: CommandType[]) => void;
+  /** Hide the tutorial display while a move is playing. */
+  hidden?: boolean;
+}> = ({ onClose, battleState, initialStep = 0, onStepChange, hidden = false }) => {
+  const [step, setStep] = React.useState(() =>
+    Math.min(Math.max(initialStep, 0), TUTORIAL_STEPS.length - 1)
+  );
   const [rect, setRect] = React.useState<DOMRect | null>(null);
   const [targetVisible, setTargetVisible] = React.useState(true);
   const [hint, setHint] = React.useState("");
   const [actionProgress, setActionProgress] = React.useState(0);
-  const headingRef = React.useRef<HTMLHeadingElement>(null);
-  const current = STEPS[step];
+  const nextRef = React.useRef<HTMLButtonElement>(null);
+  const skipRef = React.useRef<HTMLButtonElement>(null);
+  const current = TUTORIAL_STEPS[step];
+  const isLast = step === TUTORIAL_STEPS.length - 1;
   // Never trap the player: if the highlighted element is not on
   // screen (collapsed panel, layout change), Next stays enabled.
-  const gated = Boolean(current.action) && !completed.has(step) && targetVisible;
+  const gated = Boolean(current.action) && targetVisible;
   const waitSatisfied =
-    current.waitFor === "turn2"
-      ? (battleState?.turnCount ?? 1) >= 2
-      : current.waitFor === "win"
-        ? battleState !== undefined && battleState.playerCoins >= battleState.coinsToWin
-        : true;
-  const waiting = Boolean(current.waitFor) && !completed.has(step) && !waitSatisfied;
+    current.waitFor === "turn2" ? (battleState?.turnCount ?? 1) >= 2 : true;
+  const waiting = Boolean(current.waitFor) && !waitSatisfied;
 
-  const finish = () => { markTutorialDone(); onClose(); };
+  const finish = React.useCallback(() => { markTutorialDone(); onClose(); }, [onClose]);
 
+  const goToStep = React.useCallback(
+    (next: number) => {
+      const clamped = Math.min(Math.max(next, 0), TUTORIAL_STEPS.length - 1);
+      setHint("");
+      setActionProgress(0);
+      setStep(clamped);
+      onStepChange?.(clamped, TUTORIAL_STEPS[clamped].queue);
+    },
+    [onStepChange]
+  );
+
+  // Report the restored step once on mount so the app programs the
+  // queue for it (query-param restore).
+  const reportedInitialRef = React.useRef(false);
+  React.useEffect(() => {
+    if (reportedInitialRef.current) return;
+    reportedInitialRef.current = true;
+    onStepChange?.(step, TUTORIAL_STEPS[step].queue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A single tap can double-fire click events on some devices;
+  // count one physical action once so a step never skips ahead
+  // (and a move is never programmed twice).
+  const lastActionAtRef = React.useRef(0);
   const advanceFromAction = React.useCallback(() => {
-    const needed = STEPS[step].actionCount ?? 1;
+    const now = Date.now();
+    if (now - lastActionAtRef.current < 30) return;
+    lastActionAtRef.current = now;
+    const needed = TUTORIAL_STEPS[step].actionCount ?? 1;
     if (actionProgress + 1 < needed) {
       setActionProgress(actionProgress + 1);
       setHint("");
       return;
     }
-    setCompleted((prev) => new Set(prev).add(step));
-    setHint("");
-    setActionProgress(0);
-    setStep((s) => Math.min(STEPS.length - 1, s + 1));
-  }, [step, actionProgress]);
+    // No closing slide: locking the winning program ends the
+    // tutorial and leaves the playback and win screen to speak.
+    if (isLast) {
+      finish();
+      return;
+    }
+    goToStep(step + 1);
+  }, [step, actionProgress, isLast, finish, goToStep]);
 
-  // Wait steps advance on their own when the game catches up
-  // (turn 2 programming starts, or the winning coin lands). The
-  // final win step stays put and enables its finish button.
+  // The watch step advances on its own when turn 2 starts.
   React.useEffect(() => {
-    if (!current.waitFor || completed.has(step) || !waitSatisfied) return;
-    setCompleted((prev) => new Set(prev).add(step));
-    setHint("");
-    setActionProgress(0);
-    if (step < STEPS.length - 1) setStep(step + 1);
-  }, [current.waitFor, completed, step, waitSatisfied]);
+    if (!current.waitFor || !waitSatisfied) return;
+    goToStep(step + 1);
+  }, [current.waitFor, waitSatisfied, step, goToStep]);
 
   // Spotlight tracking: follow the target through scroll/resize/layout.
   // Only the spotlight ring moves; nothing here scrolls the page or
   // shifts layout, and state only changes when the rect actually does.
   React.useEffect(() => {
-    if (!current.target) { setRect(null); setTargetVisible(true); return; }
+    if (hidden || !current.target) { setRect(null); setTargetVisible(true); return; }
     const update = () => {
       const el = visibleTarget(current.target!);
       setTargetVisible(Boolean(el));
@@ -214,45 +270,60 @@ export const TutorialOverlay: React.FC<{
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [current.target, step]);
+  }, [current.target, step, hidden]);
 
-  // Focus: the gated element itself for keyboard players (Enter/Space
-  // performs the action), otherwise the step heading.
+  // Focus the first thing the player needs to click: the gated
+  // element itself (Enter/Space performs the action), otherwise
+  // the Next button. Never the heading text.
   React.useEffect(() => {
+    if (hidden) return;
     const el = current.target ? visibleTarget(current.target) : null;
-    if (el && current.action && el.tagName === "BUTTON") {
+    if (el && current.action) {
       // No scrollIntoView: the tutorial must not move the page or
       // any UI element the player is looking at.
       el.focus({ preventScroll: true });
+    } else if (nextRef.current && !nextRef.current.disabled) {
+      nextRef.current.focus({ preventScroll: true });
     } else {
-      headingRef.current?.focus({ preventScroll: true });
+      // Next is disabled while waiting; focus the first enabled
+      // control instead of the heading text.
+      skipRef.current?.focus({ preventScroll: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, hidden]);
 
-  // Gating: only the highlighted element's action advances. Clicks on
-  // other tutorial targets are ignored (with a hint) so the player
-  // cannot, say, lock the program before the lock step.
+  // Gating: only the highlighted element's action advances, and
+  // clicks on every other tutorial target are blocked outright, so
+  // an incorrect move cannot be programmed during a step. (The one
+  // deliberate wrong move is its own step.) Wait steps block
+  // programming targets too; playback is running then anyway.
   React.useEffect(() => {
-    if (!current.action) return;
+    if (hidden) return;
     const onClick = (e: MouseEvent) => {
       const targetEl = (e.target as HTMLElement).closest?.("[data-tutorial-target]");
       if (!targetEl) return;
-      if (targetEl.getAttribute("data-tutorial-target") === current.target) {
+      if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
         // Let the element's own handler run, then advance.
         window.setTimeout(advanceFromAction, 0);
       } else {
         e.preventDefault();
         e.stopPropagation();
-        setHint(`Not yet. ${current.action} to continue.`);
+        if (current.action) setHint(`Not yet. ${current.action} to continue.`);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       const targetEl = (e.target as HTMLElement).closest?.("[data-tutorial-target]");
-      if (targetEl?.getAttribute("data-tutorial-target") === current.target) {
+      if (!targetEl) return;
+      if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
         // Board tiles select on Enter/Space without a DOM click.
-        if (current.target === "board") window.setTimeout(advanceFromAction, 0);
+        if (current.target?.startsWith("tile-")) window.setTimeout(advanceFromAction, 0);
+      } else {
+        // Buttons would otherwise fire a click on Enter/Space;
+        // block the key so the wrong move is never programmed.
+        e.preventDefault();
+        e.stopPropagation();
+        if (current.action) setHint(`Not yet. ${current.action} to continue.`);
       }
     };
     document.addEventListener("click", onClick, true);
@@ -261,7 +332,11 @@ export const TutorialOverlay: React.FC<{
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [current.action, current.target, advanceFromAction]);
+  }, [current.action, current.target, advanceFromAction, hidden]);
+
+  // While a move is playing, hide the whole tutorial display so
+  // the player can watch the board.
+  if (hidden) return null;
 
   return (
     <>
@@ -286,7 +361,7 @@ export const TutorialOverlay: React.FC<{
           // steps put the card on top). The card never flips sides
           // mid-step as layout shifts under it.
           current.target &&
-          ["cmd-move", "cmd-left", "special-shield", "lock-program", "program-toggle"].includes(current.target)
+          ["cmd-move", "cmd-right", "queue-slot", "lock-program"].includes(current.target)
             ? "top-0"
             : "bottom-0"
         }`}
@@ -302,13 +377,11 @@ export const TutorialOverlay: React.FC<{
           className="pointer-events-none w-full max-w-lg rounded-2xl border border-cyan-500/50 bg-slate-950/95 p-4 shadow-2xl backdrop-blur [&_button]:pointer-events-auto"
         >
           <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
-            Tutorial {step + 1} of {STEPS.length}
+            Tutorial {step + 1} of {TUTORIAL_STEPS.length}
           </p>
           <h2
             id="tutorial-title"
-            ref={headingRef}
-            tabIndex={-1}
-            className="mt-1 text-lg font-black text-slate-100 outline-none"
+            className="mt-1 text-lg font-black text-slate-100"
           >
             {current.title}
           </h2>
@@ -319,18 +392,12 @@ export const TutorialOverlay: React.FC<{
             <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
               {gated
                 ? `Your move: ${current.action}${(current.actionCount ?? 1) > 1 ? ` (${actionProgress} of ${current.actionCount})` : ""}`
-                : completed.has(step)
-                  ? "Done. Press Next to continue."
-                  : "Press Next to continue."}
+                : "Press Next to continue."}
             </p>
           )}
           {current.waitFor && (
             <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
-              {waiting
-                ? current.waitFor === "win"
-                  ? "Waiting for the winning move to run..."
-                  : "Waiting for turn 2 to start..."
-                : "Done."}
+              {waiting ? "Waiting for turn 2 to start..." : "Done."}
             </p>
           )}
           {hint && (
@@ -339,33 +406,28 @@ export const TutorialOverlay: React.FC<{
             </p>
           )}
           <div className="mt-3 flex items-center justify-between gap-2">
-            <button type="button" onClick={finish} className="min-h-[44px] rounded px-3 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
+            <button type="button" ref={skipRef} onClick={finish} className="min-h-[44px] rounded px-3 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
               Skip
             </button>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => { setHint(""); setActionProgress(0); setStep(Math.max(0, step - 1)); }}
-                disabled={step === 0}
+                onClick={() => goToStep(step - 1)}
+                disabled={step === 0 || Boolean(current.waitFor)}
                 className="min-h-[44px] rounded border border-slate-600 px-4 text-xs font-black uppercase tracking-widest text-slate-200 disabled:opacity-40"
               >
                 Back
               </button>
-              {step < STEPS.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => { setHint(""); setActionProgress(0); setStep(step + 1); }}
-                  disabled={gated || waiting}
-                  aria-describedby={gated ? "tutorial-gate-hint" : undefined}
-                  className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              ) : (
-                <button type="button" onClick={finish} disabled={waiting} className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40">
-                  Start playing
-                </button>
-              )}
+              <button
+                type="button"
+                ref={nextRef}
+                onClick={() => (isLast ? finish() : goToStep(step + 1))}
+                disabled={gated || waiting}
+                aria-describedby={gated ? "tutorial-gate-hint" : undefined}
+                className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"
+              >
+                {isLast ? "Finish" : "Next"}
+              </button>
             </div>
           </div>
           {gated && (

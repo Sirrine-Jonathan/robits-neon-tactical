@@ -34,11 +34,14 @@ export function ProgramCommands({
     : isLocked && lastProgrammedMoves?.length
       ? lastProgrammedMoves
       : commandQueue;
-  // Locking reopens the panel so the locked program is visible,
-  // even if it was locked from the collapsed summary bar.
+  // Locking collapses the programming panel so the board gets the
+  // space during waiting/playback. The player panel is unaffected,
+  // and the locked program is still there if the player reopens it.
+  // When the next programming phase begins, it opens back up.
   const wasLockedRef = useRef(isLocked);
   useEffect(() => {
-    if (isLocked && !wasLockedRef.current) setSheetExpanded(true);
+    if (isLocked && !wasLockedRef.current) setSheetExpanded(false);
+    if (!isLocked && wasLockedRef.current) setSheetExpanded(true);
     wasLockedRef.current = isLocked;
   }, [isLocked]);
 
@@ -96,14 +99,7 @@ export function ProgramCommands({
           {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
           Program
         </button>
-        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" role="status">
-          {isLocked
-            ? "Program locked"
-            : displayQueue.length === 0
-              ? "Buffer empty"
-              : `${displayQueue.length}/${maxCommands} queued${drained ? ` (blast drain -${drained})` : ""}`}{" "}
-          · Turn {battle.turnCount}
-        </span>
+        <span className="flex-1" />
         {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
           <button
             type="button"
@@ -142,9 +138,7 @@ export function ProgramCommands({
               Clear Buffer
             </button>
           ) : (
-            <span className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-slate-500" role="status">
-              {isLocked ? "Program locked" : "Buffer empty"}
-            </span>
+            <span />
           )}
           {isLocked && (
             <span className="text-[10px] font-black text-fuchsia-500 animate-pulse uppercase tracking-[0.2em] text-center">

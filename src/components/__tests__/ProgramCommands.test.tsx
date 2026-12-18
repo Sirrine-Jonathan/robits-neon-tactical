@@ -95,7 +95,7 @@ describe("ProgramCommands", () => {
     expect(screen.getByTestId("queued-readout").textContent).toContain("6 of 7");
   });
 
-  it("says Program locked (not Buffer empty) once locked, and collapses", () => {
+  it("shows no buffer state next to Lock, and locking collapses the panel", () => {
     const props = {
       commandQueue: [],
       setCommandQueue: vi.fn(),
@@ -112,11 +112,22 @@ describe("ProgramCommands", () => {
       isPending: false,
       lockedMoves: [{ id: "m1", type: CommandType.STAY }],
     };
-    render(<ProgramCommands {...props} />);
-    expect(screen.getAllByText(/Program locked/).length).toBeGreaterThan(0);
+    const { rerender } = render(
+      <ProgramCommands
+        {...props}
+        battle={{ ...props.battle, phase: "PROGRAMMING" }}
+        lockedMoves={undefined}
+        commandQueue={[{ id: "m1", type: CommandType.STAY }]}
+      />
+    );
     expect(screen.queryByText("Buffer empty")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Program: collapse programming panel" }));
+    expect(screen.queryByText(/queued/)).toBeNull();
+    expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
+    // Locking collapses the programming panel.
+    rerender(<ProgramCommands {...props} />);
     expect(document.getElementById("program-commands-sheet")?.className).toContain("hidden");
+    expect(screen.queryByText("Buffer empty")).toBeNull();
+    // It can be reopened to see the locked program.
     fireEvent.click(screen.getByRole("button", { name: "Program: expand programming panel" }));
     expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
   });
@@ -150,7 +161,7 @@ describe("ProgramCommands", () => {
     expect(container.innerHTML).not.toContain("opacity-80");
     // Mobile sheet keeps its pre-desktop header with an X to close.
     expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
-    expect(screen.getAllByText(/Program locked/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Buffer empty")).toBeNull();
   });
 
   it("offers Clear Buffer while programming (summary bar on desktop, sheet header on mobile)", () => {

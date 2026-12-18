@@ -11,43 +11,51 @@ import { BOT_PROFILES } from "./bots";
  * bot, 3 coins to win, and fixed walls, hazards, and coin placement
  * every time. Following the tutorial steps, the player collects
  * 2 coins on turn 1 and the winning third coin on turn 2 (two
- * programs). The bot runs a fixed script that also collects
- * 2 coins and ends turn 2 one coin short of winning.
+ * programs, both locked with empty slots that fill with Stay).
+ * The bot runs a fixed script that also collects 2 coins and ends
+ * turn 2 one coin short of winning.
  *
- * Board (x right, y down), player starts bottom-left facing east,
- * bot starts top-right facing west:
+ * Board (x right, y down), player starts top-left facing east,
+ * bot starts bottom-right facing west:
  *
- *   y=0:  .  .  c  .  c  B     c = coin, B = bot
- *   y=1:  m  w  .  C  .  .     m = magnet, w = warp, C = winning coin
- *   y=2:  #  .  .  .  .  s     # = wall, s = slick
- *   y=3:  >  #  .  .  z  .     > = conveyor east, z = shock
- *   y=4:  o  r  .  .  .  w     o = coin spawner, r = rotator
- *   y=5:  P  c  .  c  .  #     P = player
+ *   y=0:  P  >  c  .  c  .     c = coin, > = conveyor east
+ *   y=1:  .  .  .  .  .  w     w = warp
+ *   y=2:  .  .  s  .  .  .     s = slick
+ *   y=3:  #  .  .  z  c  .     # = wall, z = shock, c = winning coin
+ *   y=4:  w  .  r  .  .  #     r = rotator
+ *   y=5:  o  c  .  c  .  B     o = coin spawner, B = bot
  *
- * Player turn 1: MOVE MOVE MOVE (coins at x=1 and x=3), LEFT,
- * MOVE MOVE ends at (3,3) with 2 coins, then SHIELD fills the last slot.
- * Player turn 2: MOVE, MOVE collects the coin at (3,1) and wins.
+ * The inspect step highlights the conveyor at (1, 0): one MOVE
+ * forward steps onto it and it carries the player east onto the
+ * coin at (2, 0).
  *
- * Bot turn 1: MOVE (coin at x=4), MOVE, MOVE (coin at x=2), LEFT
- * (west to south), MOVE, MOVE ends at (2,2) with 2 coins.
- * Bot turn 2: MOVE, RIGHT, MOVE, RIGHT, MOVE, MOVE, RIGHT ends at
- * (1,1) facing east, still on 2 coins: just short.
+ * Player turn 1 (after programming and removing a wrong RIGHT):
+ * MOVE (conveyor to the coin at (2,0)), MOVE, MOVE (coin at
+ * (4,0)), RIGHT (face south), MOVE ends at (4,1) with 2 coins.
+ * Two slots are left empty; locking fills them with Stay.
+ * Player turn 2: MOVE, MOVE collects the coin at (4,3) and wins,
+ * again with empty slots left over.
+ *
+ * Bot turn 1: MOVE, MOVE (coin at (3,5)), MOVE, MOVE (coin at
+ * (1,5)), RIGHT (west to north), MOVE, MOVE ends at (1,3) with
+ * 2 coins.
+ * Bot turn 2: MOVE, MOVE, RIGHT, MOVE, MOVE, RIGHT, MOVE ends at
+ * (3,2) facing south, still on 2 coins: just short.
  */
 export const TUTORIAL_GRID_SIZE = 6;
 export const TUTORIAL_COINS_TO_WIN = 3;
 export const TUTORIAL_BOT_ID = "bot-0";
+/** The conveyor tile the inspect step highlights. */
+export const TUTORIAL_INSPECT_TILE = { x: 1, y: 0 };
 
 export const TUTORIAL_PLAYER_PROGRAMS: Record<number, CommandType[]> = {
+  // Locked with two empty slots; fillCommandQueue pads with Stay.
   1: [
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
-    CommandType.TURN_LEFT,
+    CommandType.TURN_RIGHT,
     CommandType.MOVE_FORWARD,
-    CommandType.MOVE_FORWARD,
-    // Last slot teaches specials; the shield changes nothing on
-    // this route, so the win stays deterministic.
-    CommandType.SHIELD,
   ],
   2: [CommandType.MOVE_FORWARD, CommandType.MOVE_FORWARD],
 };
@@ -57,21 +65,19 @@ export const TUTORIAL_BOT_PROGRAMS: Record<number, CommandType[]> = {
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
-    CommandType.TURN_LEFT,
+    CommandType.MOVE_FORWARD,
+    CommandType.TURN_RIGHT,
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
-    // Last slot teaches specials; the shield changes nothing on
-    // this route, so the win stays deterministic.
-    CommandType.SHIELD,
   ],
   2: [
     CommandType.MOVE_FORWARD,
-    CommandType.TURN_RIGHT,
     CommandType.MOVE_FORWARD,
     CommandType.TURN_RIGHT,
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
     CommandType.TURN_RIGHT,
+    CommandType.MOVE_FORWARD,
   ],
 };
 
@@ -92,35 +98,33 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
     phase: "PROGRAMMING",
     isThinking: false,
     walls: [
-      { x: 0, y: 2 },
-      { x: 1, y: 3 },
-      { x: 5, y: 5 },
+      { x: 0, y: 3 },
+      { x: 5, y: 4 },
     ],
     coins: [
-      { x: 1, y: 5 },
-      { x: 3, y: 5 },
-      { x: 3, y: 1 },
-      { x: 4, y: 0 },
       { x: 2, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 3 },
+      { x: 3, y: 5 },
+      { x: 1, y: 5 },
     ],
     hazards: [
-      { type: "MAGNET", pos: { x: 0, y: 1 } },
-      { type: "WARP", pos: { x: 1, y: 1 }, targetPos: { x: 5, y: 4 } },
-      { type: "WARP", pos: { x: 5, y: 4 }, targetPos: { x: 1, y: 1 } },
-      { type: "SLICK", pos: { x: 5, y: 2 } },
-      { type: "CONVEYOR", pos: { x: 0, y: 3 }, dir: Direction.EAST },
-      { type: "SHOCK", pos: { x: 4, y: 3 } },
-      { type: "INSTANT_ROTATOR_CW", pos: { x: 1, y: 4 } },
+      { type: "CONVEYOR", pos: { x: 1, y: 0 }, dir: Direction.EAST },
+      { type: "WARP", pos: { x: 5, y: 1 }, targetPos: { x: 0, y: 4 } },
+      { type: "WARP", pos: { x: 0, y: 4 }, targetPos: { x: 5, y: 1 } },
+      { type: "SLICK", pos: { x: 2, y: 2 } },
+      { type: "SHOCK", pos: { x: 3, y: 3 } },
+      { type: "INSTANT_ROTATOR_CW", pos: { x: 2, y: 4 } },
       // Spawner is for show in the tutorial; it never fires during
       // the two scripted turns, so coin placement stays fixed.
-      { type: "COIN_SPAWNER", pos: { x: 0, y: 4 }, interval: 99, nextSpawnTurn: 99 },
+      { type: "COIN_SPAWNER", pos: { x: 0, y: 5 }, interval: 99, nextSpawnTurn: 99 },
     ],
     turnCount: 1,
     playerRobot: {
       id: playerId,
       team: Team.PLAYER,
       name: playerName,
-      position: { x: 0, y: 5 },
+      position: { x: 0, y: 0 },
       facing: Direction.EAST,
       coins: 0,
       currentHp: 100,
@@ -133,7 +137,7 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
         id: TUTORIAL_BOT_ID,
         team: Team.ENEMY,
         name: bot.name,
-        position: { x: 5, y: 0 },
+        position: { x: 5, y: 5 },
         facing: Direction.WEST,
         coins: 0,
         currentHp: 100,
