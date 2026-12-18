@@ -28,7 +28,7 @@ const AboutPage: React.FC = () => {
           <h1 className="text-4xl md:text-6xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg break-words">
             HOW TO PLAY
           </h1>
-          <p className="text-lg md:text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
+          <p className="text-lg md:text-xl text-cyan-200 font-medium tracking-widest uppercase">
             Master the Grid. Outsmart the Machines.
           </p>
         </div>
@@ -127,17 +127,24 @@ const AboutPage: React.FC = () => {
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
                 Turns are interleaved: command slot 1 runs for every robit
-                in player order, then slot 2, and so on. Magnets act
-                immediately after each command, but each robit can be
-                pulled at most once per turn. Bullets advance one tile at the start
-                of each round, so a shield raised in an earlier round can
-                block one arriving later.
+                in player order, then slot 2, and so on. Bullets advance
+                one tile at the start of each round, so a shield raised in
+                an earlier round can block one arriving later. Within a
+                move, conveyor, oil, warp, and instant rotators resolve on
+                the tile you land on, then shock is checked on your final
+                tile. Magnets sweep immediately after each command, topmost
+                row first, then leftmost, scanning robits in player order:
+                when two magnets share an adjacent tile the first in that
+                order wins unless its tile is blocked, and each robit can
+                be pulled at most once per turn, so magnets never
+                chain-pull. Mine and bullet landings resolve after the
+                magnet sweep.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles: some start with a coin already spawned, and the rest count down the turns until a coin appears, shown by the segmented square around the tile, one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run.
+                All coins come from spawner tiles: some start with a coin already spawned, and the rest count down the turns until a coin appears, shown by the segmented square around the tile, one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>
@@ -173,6 +180,20 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-300">Building a bot or handing the game to an LLM? Read the{" "}
             <Link className="text-cyan-400 underline" to="/developers">developer docs</Link> or{" "}
             <a className="text-cyan-400 underline" href="/llms.txt">/llms.txt</a> for WebMCP tools, the authenticated API, and webhooks.</p>
+        </section>
+
+        <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-4">YOUR ACCOUNT &amp; PRIVACY</h2>
+          <p className="text-slate-300">
+            You can delete your account any time in Profile &gt; Settings
+            &gt; Danger Zone. Deletion removes your sign-in, profile,
+            friends, API tokens, webhooks, and notifications. Games you
+            played remain in other players&apos; history with your robot
+            shown as &ldquo;Deleted player&rdquo;. Deleting does not
+            transfer a paid unlock to a new account or refund it
+            automatically; payment records are kept by Stripe for
+            tax and accounting.
+          </p>
         </section>
 
         {/* Footer / Back Button */}

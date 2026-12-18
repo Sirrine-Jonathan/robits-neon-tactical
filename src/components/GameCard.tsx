@@ -195,7 +195,7 @@ const GameCard: React.FC<GameCardProps> = ({
 
           {/* Time */}
           {(game.lastTurnAt || game.createdAt) && (
-            <div className="flex items-center gap-1 ml-auto md:ml-0 opacity-70">
+            <div className="flex items-center gap-1 ml-auto md:ml-0">
               <Clock size={10} />
               <span>{getTimeString(game.lastTurnAt || game.createdAt)}</span>
             </div>

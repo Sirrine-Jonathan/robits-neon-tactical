@@ -1,9 +1,10 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
+import { fetchEntitlement, markNewAccountEntitlement } from "./utils/entitlement";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -57,14 +58,34 @@ export const handler: Handler = async (event) => {
           console.error("Email mirror update skipped (address in use).");
         }
       }
+      const entitlement = await fetchEntitlement(db, userId);
       return {
         statusCode: 200,
-        body: JSON.stringify({ user: profile }),
+        body: JSON.stringify({ user: { ...profile, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
         headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
 
-    // 3. Create new user
+    // 3. A still-valid JWT from a deleted account must not resurrect
+    // a profile: only create when the Neon Auth user still exists.
+    try {
+      const authRows: any = await db.execute(
+        sql`SELECT 1 AS hit FROM neon_auth."user" WHERE id = ${userId}::uuid LIMIT 1`
+      );
+      const rows = Array.isArray(authRows) ? authRows : authRows?.rows ?? [];
+      if (rows.length === 0) {
+        return {
+          statusCode: 401,
+          body: JSON.stringify({ message: "Account no longer exists." }),
+          headers: { "Content-Type": "application/json" },
+        };
+      }
+    } catch (e: any) {
+      // Pre-Neon-Auth-schema databases: fall through to creation.
+      if ((e?.code ?? e?.cause?.code) !== "42P01") throw e;
+    }
+
+    // 4. Create new user
     let username = name || email.split("@")[0];
     let attempts = 0;
     
@@ -79,9 +100,14 @@ export const handler: Handler = async (event) => {
                 isPremiumUser: false
             }).returning();
 
+            // New accounts start locked when the unlock gate is on
+            // (arcade/tutorial free); created while it is off, they are
+            // grandfathered. API/WebMCP signups sync through here too.
+            await markNewAccountEntitlement(db, userId);
+            const entitlement = await fetchEntitlement(db, userId);
             return {
                 statusCode: 201,
-                body: JSON.stringify({ user: newUser[0] }),
+                body: JSON.stringify({ user: { ...newUser[0], accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };
         } catch (e: any) {

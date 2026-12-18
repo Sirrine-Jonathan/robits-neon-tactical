@@ -56,6 +56,17 @@ export interface MockApiState {
   emailUpdatesEnabled: boolean;
   /** "device" simulates the pre-migration fallback. */
   emailSettingsStored: "server" | "device";
+  /** Account unlock gate/entitlement for the mocked user. */
+  unlockGateEnabled: boolean;
+  accountUnlocked: boolean;
+  unlockCheckoutConfigured: boolean;
+  /** Invite codes the mock has issued (plaintext, test-only). */
+  issuedInviteCodes: string[];
+  redeemedInviteCodes: string[];
+  /** True simulates the Enirrisky admin account for invite issuing. */
+  isAdminUser: boolean;
+  /** True after the mocked delete-account endpoint succeeds. */
+  accountDeleted: boolean;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -90,6 +101,13 @@ export const createMockState = (
   profileImageDbAvailable: true,
   emailUpdatesEnabled: false,
   emailSettingsStored: "server",
+  unlockGateEnabled: false,
+  accountUnlocked: true,
+  unlockCheckoutConfigured: true,
+  issuedInviteCodes: [],
+  redeemedInviteCodes: [],
+  isAdminUser: false,
+  accountDeleted: false,
   calls: [],
   ...overrides,
 });
@@ -142,6 +160,8 @@ export function createHandlers(state: MockApiState) {
           username: "MockRobot",
           email: "mock@robits.test",
           isPremiumUser: false,
+          accountUnlocked: state.accountUnlocked,
+          unlockGateEnabled: state.unlockGateEnabled,
         },
       });
     }),
@@ -467,6 +487,97 @@ export function createHandlers(state: MockApiState) {
         return HttpResponse.json({ ok: true, email: "new@example.com", emailVerified: true });
       }
       return HttpResponse.json({ ok: true, message: "Code sent." });
+    }),
+
+    http.get(`${FN}/account-unlock`, () => {
+      track("account-unlock-status");
+      return HttpResponse.json({
+        gateEnabled: state.unlockGateEnabled,
+        schemaAvailable: true,
+        unlocked: !state.unlockGateEnabled || state.accountUnlocked,
+        source: state.accountUnlocked ? "grandfathered" : null,
+        priceLabel: "$1.99",
+        checkoutConfigured: state.unlockCheckoutConfigured,
+        testMode: true,
+        isAdmin: state.isAdminUser,
+        invites: state.isAdminUser
+          ? {
+              issued: state.issuedInviteCodes.length,
+              codes: state.issuedInviteCodes.map((c) => ({
+                last4: c.slice(-4),
+                createdAt: new Date().toISOString(),
+                redeemedAt: state.redeemedInviteCodes.includes(c)
+                  ? new Date().toISOString()
+                  : null,
+              })),
+            }
+          : null,
+      });
+    }),
+
+    http.post(`${FN}/account-unlock`, async ({ request }) => {
+      const body: any = await request.json().catch(() => ({}));
+      if (body?.action === "checkout") {
+        track("account-unlock-checkout");
+        if (state.accountUnlocked) return HttpResponse.json({ alreadyUnlocked: true });
+        if (!state.unlockCheckoutConfigured) {
+          return HttpResponse.json(
+            { message: "Checkout is not configured yet.", code: "checkout_not_configured" },
+            { status: 503 }
+          );
+        }
+        return HttpResponse.json({ url: "https://checkout.stripe.test/session", testMode: true });
+      }
+      if (body?.action === "redeem") {
+        track("account-unlock-redeem");
+        const code = String(body?.code || "");
+        if (!/^ROBIT-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code) || state.redeemedInviteCodes.includes(code)) {
+          return HttpResponse.json(
+            { message: "That invite code is not available. It may already have been used.", code: "invite_unavailable" },
+            { status: 400 }
+          );
+        }
+        state.redeemedInviteCodes = [...state.redeemedInviteCodes, code];
+        state.accountUnlocked = true;
+        return HttpResponse.json({ unlocked: true, alreadyUnlocked: false });
+      }
+      if (body?.action === "issue-invites") {
+        track("account-unlock-issue-invites");
+        if (!state.isAdminUser) {
+          return HttpResponse.json(
+            { message: "Only the Robits admin can issue invite codes.", code: "admin_only" },
+            { status: 403 }
+          );
+        }
+        const count = Math.min(50, Math.max(1, Math.floor(Number(body?.count)) || 5));
+        const fresh: string[] = [];
+        for (let i = 0; i < count; i++) {
+          const n = state.issuedInviteCodes.length + fresh.length;
+          fresh.push(`ROBIT-MOCK-${"ABCDEFGH"[n % 8].repeat(4)}-COD${"ABCDEFGH"[Math.floor(n / 8) % 8]}`);
+        }
+        state.issuedInviteCodes = [...state.issuedInviteCodes, ...fresh];
+        return HttpResponse.json({
+          codes: fresh,
+          invites: { issued: state.issuedInviteCodes.length, codes: [] },
+        });
+      }
+      return HttpResponse.json({ message: "Unknown action." }, { status: 400 });
+    }),
+
+    http.post(`${FN}/delete-account`, async ({ request }) => {
+      track("delete-account");
+      const body: any = await request.json().catch(() => ({}));
+      if (body?.confirmUsername !== "MockRobot") {
+        return HttpResponse.json(
+          {
+            message: "Type your exact callsign to confirm account deletion.",
+            code: "confirmation_mismatch",
+          },
+          { status: 400 }
+        );
+      }
+      state.accountDeleted = true;
+      return HttpResponse.json({ deleted: true });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

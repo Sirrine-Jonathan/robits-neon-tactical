@@ -9,6 +9,7 @@ import { BattleState } from '../types';
 import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
+import { track } from '../analytics';
 import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
 import UserAvatar from './UserAvatar';
@@ -132,6 +133,10 @@ const GameRoom: React.FC = () => {
       prevOpponentNamesRef.current = new Set(opponentNames);
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
+        track('match_started', { role: 'player' });
+      }
+      if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
+        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0 });
       }
       // A poll that started before the host pressed start can land
       // after it; never bounce an active game back to the waiting room.
@@ -319,6 +324,7 @@ const GameRoom: React.FC = () => {
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
+      track('match_started', { role: 'host' });
       pushToDataLayer({
         event: 'game_started',
         game_mode: 'multiplayer',
@@ -481,7 +487,7 @@ const GameRoom: React.FC = () => {
                   </li>
                 ))}
                 {infoInvites.map((username: string, i: number) => (
-                  <li key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30 opacity-70">
+                  <li key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30">
                     <div className="w-2 h-2 rounded-full bg-slate-700 motion-safe:animate-pulse"></div>
                     <span className="font-bold text-slate-400 italic">Invited: {username}</span>
                   </li>
@@ -588,7 +594,7 @@ const GameRoom: React.FC = () => {
               </div>
             ))}
             {outstandingInvites.map((username, i) => (
-               <div key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30 opacity-70">
+               <div key={`invite-${i}`} className="flex items-center gap-3 bg-slate-950/20 p-3 rounded border border-dashed border-slate-700/30">
                   <div className="w-2 h-2 rounded-full bg-slate-700 animate-pulse"></div>
                   <span className="font-bold text-slate-400 italic">Invited: {username}</span>
                </div>
@@ -875,7 +881,7 @@ function MatchRoomGameInfo({
               </li>
             ))}
             {invites.map((username, i) => (
-              <li key={`invite-${i}`} className="flex items-center justify-between gap-2 opacity-70">
+              <li key={`invite-${i}`} className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-400 italic">{username}</span>
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Invited</span>
               </li>

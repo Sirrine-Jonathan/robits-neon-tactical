@@ -23,14 +23,37 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import GameArena from "./components/GameArena";
 import AboutPage from "./components/AboutPage";
 import DevelopersPage from "./components/DevelopersPage";
+import { TermsPage, PrivacyPage, RefundsPage, LegalFooter } from "./components/LegalPages";
 import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
 import ProfilePage from "./components/ProfilePage";
+import UnlockPage from "./components/UnlockPage";
+import { isAccountLocked } from "./services/accountUnlock";
+import { useRolloutFeature } from "./services/rollout";
+import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
+import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
+import { trackPageView } from "./analytics";
+import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
+
+// Multiplayer routes require the one-time unlock when the gate is on;
+// arcade/tutorial stay free and /unlock explains + sells the unlock.
+const UnlockedRoute: React.FC = () => {
+  const { user } = useAuth();
+  if (!useRolloutFeature("multiplayer")) return <Navigate to="/" replace />;
+  return isAccountLocked(user) ? <Navigate to="/unlock" replace /> : <Outlet />;
+};
+
+// Consent-gated page views; route templates only, never raw ids.
+const AnalyticsPageViews: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => { trackPageView(pathname); }, [pathname]);
+  return null;
+};
 
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
@@ -63,13 +86,19 @@ const AppRoutesContent: React.FC = () => {
           {/* Public Info Routes */}
           <Route path="/about" element={<AboutPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/arcade" element={<GameArena />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/lobby" element={<Lobby />} />
-            <Route path="/game/:gameId" element={<GameRoom />} />
+            <Route path="/unlock" element={<UnlockPage />} />
+            <Route element={<UnlockedRoute />}>
+              <Route path="/lobby" element={<Lobby />} />
+              <Route path="/game/:gameId" element={<GameRoom />} />
+            </Route>
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/:username" element={<ProfilePage />} />
           </Route>
@@ -87,6 +116,7 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
+      <LegalFooter />
     </div>
   );
 };
@@ -177,7 +207,9 @@ export default function RootApp() {
             </div>
           </div>
         )}
+        <AnalyticsPageViews />
         <AppRoutesContent />
+        <AnalyticsConsentBanner />
         <PWAInfoModal isOpen={showPWAInfoModal} onClose={() => setShowPWAInfoModal(false)} />
       </Router>
     </AuthProvider>

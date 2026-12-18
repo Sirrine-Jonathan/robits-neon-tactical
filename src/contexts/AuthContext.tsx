@@ -7,7 +7,9 @@ interface User {
   username: string;
   email: string;
   isPremiumUser: boolean;
-  // Add other user properties as needed
+  /** One-time account unlock (multiplayer/friends/customization). */
+  accountUnlocked?: boolean;
+  unlockGateEnabled?: boolean;
 }
 
 interface AuthContextType {

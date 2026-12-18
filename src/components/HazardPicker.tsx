@@ -54,7 +54,7 @@ export function HazardPicker({
             />
             <span className="flex flex-1 flex-col">
               <span className="text-[11px] font-black uppercase tracking-wider">{h.label}</span>
-              <span className="text-[10px] opacity-75">{h.desc}</span>
+              <span className="text-[10px]">{h.desc}</span>
             </span>
             <span aria-hidden="true" className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-950/60">
               <HazardIcon type={(h.id === "INSTANT_ROTATOR" ? "INSTANT_ROTATOR_CW" : h.id) as any} dir={0 as any} size="70%" />

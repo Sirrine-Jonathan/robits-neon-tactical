@@ -8,6 +8,7 @@ import { processTurnExecution } from "./gameEngine";
 import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
@@ -75,6 +76,10 @@ export const handler: Handler = async (event) => {
     }
 
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    if (game && !game.isSingleplayer) {
+      const locked = await lockedResponseIfLocked(db, userId);
+      if (locked) return locked;
+    }
     if (!game) {
       return { statusCode: 400, body: JSON.stringify({ message: "Game does not exist." }) };
     }

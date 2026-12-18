@@ -206,7 +206,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-primary-soft: rgba(34, 211, 238, 0.2);
     --theme-glow-accent: rgba(232, 121, 249, 0.5);
     --theme-glow-accent-soft: rgba(232, 121, 249, 0.2);
-    --danger: #e11d48; --danger-hover: #f43f5e; --danger-fg: #ffffff;
+    --danger: #be123c; --danger-hover: #9f1239; --danger-fg: #ffffff;
     color-scheme: dark;
 }
 
@@ -220,7 +220,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-primary-soft: rgba(255, 176, 32, 0.18);
     --theme-glow-accent: rgba(255, 107, 53, 0.45);
     --theme-glow-accent-soft: rgba(255, 107, 53, 0.18);
-    --danger: #c2410c; --danger-hover: #ea580c; --danger-fg: #ffffff;
+    --danger: #c2410c; --danger-hover: #9a3412; --danger-fg: #ffffff;
     color-scheme: dark;
     --color-slate-50: #fbf6ea; --color-slate-100: #f5ecdc; --color-slate-200: #efe3cb; --color-slate-300: #e0d2b4; --color-slate-400: #c4b294; --color-slate-500: #a68f68; --color-slate-600: #57492e; --color-slate-700: #3d3220; --color-slate-800: #2c2417; --color-slate-900: #211b13; --color-slate-950: #16120d;
     --color-cyan-100: #fff3d6; --color-cyan-200: #ffe3a3; --color-cyan-300: #ffd34d; --color-cyan-400: #ffb020; --color-cyan-500: #e8930c; --color-cyan-600: #b45309; --color-cyan-700: #92400e; --color-cyan-800: #5c3410; --color-cyan-900: #3a2408; --color-cyan-950: #241a05;
@@ -246,7 +246,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-primary-soft: rgba(46, 230, 168, 0.18);
     --theme-glow-accent: rgba(255, 209, 102, 0.45);
     --theme-glow-accent-soft: rgba(255, 209, 102, 0.18);
-    --danger: #d92d20; --danger-hover: #ff6b5e; --danger-fg: #ffffff;
+    --danger: #b42318; --danger-hover: #912018; --danger-fg: #ffffff;
     color-scheme: dark;
     --color-slate-50: #f4fff9; --color-slate-100: #e6fff5; --color-slate-200: #dcf7ea; --color-slate-300: #c2e8d8; --color-slate-400: #93c9b4; --color-slate-500: #6fae97; --color-slate-600: #1f4d3a; --color-slate-700: #143327; --color-slate-800: #0c211a; --color-slate-900: #071410; --color-slate-950: #020605;
     --color-cyan-100: #d2fff0; --color-cyan-200: #a7f7dc; --color-cyan-300: #5ff0bd; --color-cyan-400: #2ee6a8; --color-cyan-500: #14c98d; --color-cyan-600: #0a7a57; --color-cyan-700: #065f46; --color-cyan-800: #06402e; --color-cyan-900: #04291d; --color-cyan-950: #021a12;

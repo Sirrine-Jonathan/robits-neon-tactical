@@ -4,8 +4,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Google Tag Manager -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    <!-- Google Tag Manager, consent-gated: loads only when a real
+         container id is configured, the player granted analytics
+         consent (same choice as PostHog, Profile > Settings >
+         Privacy), and no Do Not Track / GPC signal is present.
+         Granting consent takes effect on the next page load. -->
+    <script>(function(w,d,s,l,i){
+    try{
+      if(!i||i.indexOf('%')===0)return;
+      if(w.localStorage.getItem('robits_analytics_consent')!=='granted')return;
+      if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true)return;
+    }catch(e){return;}
+    w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
     j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
@@ -108,10 +118,8 @@
     </script>
 </head>
 <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=%VITE_GTM_ID%"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
+    <!-- No GTM noscript iframe: consent requires JS, so a noscript
+         fallback would bypass the consent gate entirely. -->
     <div id="root"></div>
 </body>
 </html>

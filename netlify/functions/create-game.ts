@@ -15,6 +15,8 @@ import { generatePublicId } from "./utils/publicId";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -61,6 +63,10 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const locked = await lockedResponseIfLocked(db, userId);
+    if (locked) return locked;
+    const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+    if (rolloutBlocked) return rolloutBlocked;
     // Username may have changed since the JWT was issued; the users
     // table is authoritative for robotState.name.
     try {

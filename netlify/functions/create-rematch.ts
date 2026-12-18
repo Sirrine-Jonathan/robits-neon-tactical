@@ -3,6 +3,8 @@ import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
 import { eq, inArray, or } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { generateGameName } from "./utils/nameGenerator";
@@ -28,6 +30,10 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "create-rematch", 10, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  const locked = await lockedResponseIfLocked(db, userId);
+  if (locked) return locked;
+  const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+  if (rolloutBlocked) return rolloutBlocked;
   try {
     const body = JSON.parse(event.body || "{}");
     // Accept numeric id or unguessable publicId (share-link routes).

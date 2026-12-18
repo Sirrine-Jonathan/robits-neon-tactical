@@ -11,6 +11,9 @@ import { normalizeSpecialMoves } from "../game/specials";
 import { SpecialMovePicker } from "./SpecialMovePicker";
 import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
+import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
+import { UNLOCK_COPY } from "../accountUnlock";
+import { useRolloutFeature } from "../services/rollout";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -38,7 +41,7 @@ export const MainMenuUI: React.FC<{
   const [isStartingNew, setIsStartingNew] = React.useState(false);
   const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
   React.useEffect(() => {
-    if (!isAuthenticated || !token) return;
+    if (!isAuthenticated || !token || isAccountLocked(user)) return;
     fetch(`${API_BASE_URL}/list-games`, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d) setMyGames(d.myGames || []); })
@@ -109,9 +112,9 @@ export const MainMenuUI: React.FC<{
         Create an account
       </h2>
       <p className="text-slate-200">
-        An account unlocks multiplayer matches against other operators,
-        friends and rematches, your profile, and customization: your own
-        robot pattern and ship shape that follow you into every game.
+        {accountUnlockGateEnabled()
+          ? UNLOCK_COPY.body
+          : "An account unlocks multiplayer matches against other operators, friends and rematches, your profile, and customization: your own robot pattern and ship shape that follow you into every game."}
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
         <button
@@ -137,7 +140,7 @@ export const MainMenuUI: React.FC<{
         <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
           ROBITS
         </h1>
-        <p className="text-xl text-cyan-200/60 font-medium tracking-widest uppercase">
+        <p className="text-xl text-cyan-200 font-medium tracking-widest uppercase">
           Tactical Programming Combat
         </p>
       </div>
@@ -210,7 +213,8 @@ export const MainMenuUI: React.FC<{
                     ))}
                     <div className="w-px h-4 bg-slate-800 mx-1" />
                     <input 
-                        type="number" 
+                        type="number"
+                        aria-label="Number of AI opponents"
                         min="1" 
                         max="9" 
                         value={botCount}
@@ -355,24 +359,36 @@ export const MainMenuUI: React.FC<{
       </a>
     </p>
   );
+  const locked = isAccountLocked(user);
+  const multiplayerOpen = useRolloutFeature("multiplayer");
+  const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const dashboardCards: { label: string; desc: string; href: string }[] = [
     { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
     { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs one bot, win in two turns", href: tutorialUrl() },
     { label: "How to play", desc: "Instructions and Intel", href: "/about" },
-    { label: "Create match", desc: "Start a multiplayer game", href: "/lobby" },
-    { label: "Friends", desc: "Friends and invites", href: "/lobby" },
+    { label: "Create match", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock multiplayer" : "Start a multiplayer game", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
+    { label: "Friends", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock friends" : "Friends and invites", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
     { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
     { label: "Arcade", desc: "Play against bots", href: "/arcade" },
   ];
   const dashboard = (
     <div className="w-full space-y-8">
+      {(locked && (multiplayerOpen || paidUnlockOpen)) && (
+        <section aria-label="Account locked" className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3">
+          <h2 className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{UNLOCK_COPY.headline}</h2>
+          <p className="text-slate-200">{UNLOCK_COPY.body}</p>
+          <button onClick={() => navigate("/unlock")} className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm">
+            UNLOCK OR REDEEM INVITE
+          </button>
+        </section>
+      )}
       {sortedGames.length > 0 && (
         <section aria-label="Your multiplayer games" className="space-y-3">
           <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide">Your games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {sortedGames.map((game) => (
-              <div key={game.gameId} className={isGreyed(game) ? "opacity-60 saturate-50" : ""}>
+              <div key={game.gameId} className={isGreyed(game) ? "saturate-50" : ""}>
                 <GameCard game={game} isJoined onAction={() => navigate(`/game/${game.gameId}`)} />
               </div>
             ))}

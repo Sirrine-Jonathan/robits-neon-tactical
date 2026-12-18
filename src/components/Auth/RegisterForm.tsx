@@ -1,12 +1,15 @@
 // src/components/Auth/RegisterForm.tsx
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
 import { useAuth } from '../../contexts/AuthContext';
 import { Home, UserPlus } from 'lucide-react';
 import PasswordInput from '../common/PasswordInput';
 import { pushToDataLayer } from '../../utils/gtm';
 import { safeReturnPath } from '../../utils/returnTo';
+import { accountUnlockGateEnabled, capturePendingInvite, redeemPendingInvite } from '../../services/accountUnlock';
+import { UNLOCK_COPY } from '../../accountUnlock';
+import { track } from '../../analytics';
 
 interface RegisterFormProps {
   onRegisterSuccess?: () => void;
@@ -23,16 +26,19 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const location = useLocation();
   const returnTo = safeReturnPath(location.state, location.search);
   const { login } = useAuth();
+  const inviteCode = capturePendingInvite(location.search);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
+    track('register_started', { method: 'email', has_invite: !!inviteCode });
 
       try {
       const response = await registerUser({ username, email, password });
       
       if (response.verificationRequired) {
+          track('register_completed', { method: 'email', verification_required: true });
           // Show verification message
           setError(null);
           alert("Registration successful! Please check your email to verify your account before logging in.");
@@ -41,12 +47,16 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
       }
 
       if (response.token && response.user) {
-          login(response.token, response.user);
+          // Friend invite links auto-apply: redeem before routing so an
+          // invited friend never hits the unlock screen mid-join.
+          const redeemed = await redeemPendingInvite();
+          login(response.token, redeemed ? { ...response.user, accountUnlocked: true } : response.user);
 
           pushToDataLayer({
             event: 'registration_success',
             method: 'email'
           });
+          track('register_completed', { method: 'email', invite_redeemed: redeemed });
 
           if (onRegisterSuccess) {
             onRegisterSuccess();
@@ -56,6 +66,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           }
       }
     } catch (err: any) {
+      track('register_failed', { method: 'email' });
       setError(err.message || 'Registration failed. Please try again.');
       pushToDataLayer({
         event: 'auth_error',
@@ -70,6 +81,13 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   return (
     <div className="max-w-sm mx-auto mt-10 p-6 border border-slate-800 rounded-lg shadow-xl bg-slate-900/30 backdrop-blur-sm">
       <h2 className="text-2xl font-bold text-center mb-6 text-cyan-400 font-orbitron">Create Account</h2>
+      {inviteCode ? (
+        <p role="status" className="mb-4 text-center text-sm text-cyan-300">
+          Friend invite applied: this account unlocks multiplayer, friends, and customization at no charge.
+        </p>
+      ) : accountUnlockGateEnabled() ? (
+        <p className="mb-4 text-center text-sm text-slate-300">{UNLOCK_COPY.body}</p>
+      ) : null}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="username" className="block text-sm font-medium text-slate-300">Username</label>
@@ -113,6 +131,12 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
         </div>
 
         {error && <p id="auth-error" role="alert" className="text-red-400 text-sm text-center">{error}</p>}
+        <p className="text-sm text-slate-400 text-center">
+          By creating an account you agree to the{' '}
+          <Link to="/terms" className="text-cyan-400 underline underline-offset-4">Terms of Service</Link>{' '}
+          and <Link to="/privacy" className="text-cyan-400 underline underline-offset-4">Privacy Policy</Link>.
+          You must be at least 13 years old.
+        </p>
 
         <button
           type="submit"

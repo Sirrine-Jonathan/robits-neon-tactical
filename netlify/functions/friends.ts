@@ -2,6 +2,8 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and, ilike, desc, inArray, ne } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
@@ -21,6 +23,12 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, event.httpMethod === "GET" ? "friends-read" : "friends-write", event.httpMethod === "GET" ? 30 : 20, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  const locked = await lockedResponseIfLocked(db, userId);
+  if (locked) return locked;
+  if (event.httpMethod === "POST") {
+    const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+    if (rolloutBlocked) return rolloutBlocked;
+  }
   try {
     if (event.httpMethod === "POST") {
       const { username } = JSON.parse(event.body || "{}");

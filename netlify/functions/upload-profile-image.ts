@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 import { requireAuth, json } from "./utils/requireAuth";
 import { getS3Config, putRobitsImage, profileImageUrls } from "./utils/s3";
 import { validateImageUpload, MAX_IMAGE_BYTES } from "../../src/profile/imageValidation";
@@ -52,6 +53,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    const locked = await lockedResponseIfLocked(db, userId);
+    if (locked) return locked;
     const me = (await db.select().from(schema.users)
       .where(eq(schema.users.userId, userId)).limit(1))[0];
     if (!me) return json(404, { message: "User not found." });

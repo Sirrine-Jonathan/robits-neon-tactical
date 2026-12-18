@@ -177,6 +177,63 @@ describe("getBotStartPositions", () => {
     expect(chained / total).toBeGreaterThan(0.6);
   });
 
+
+  it("never generates a conveyor cycle or a belt exiting into a wall/edge", () => {
+    const deltas = [
+      { dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 },
+    ];
+    for (let board = 0; board < 300; board++) {
+      const { walls, hazards } = generateBoardElements(false, 12);
+      const conveyors = hazards.filter(({ type }) => type === "CONVEYOR");
+      const byPos = new Map(conveyors.map((c) => [`${c.pos.x},${c.pos.y}`, c]));
+      const wallSet = new Set(walls.map((w) => `${w.x},${w.y}`));
+      for (const conveyor of conveyors) {
+        // Following belts from any tile must terminate off the
+        // belts, never revisit a tile (a cycle traps a robot).
+        const seen = new Set<string>();
+        let current: typeof conveyor | undefined = conveyor;
+        while (current) {
+          const key = `${current.pos.x},${current.pos.y}`;
+          expect(seen.has(key)).toBe(false);
+          seen.add(key);
+          const d = deltas[current.dir!];
+          const nextPos = { x: current.pos.x + d.dx, y: current.pos.y + d.dy };
+          expect(nextPos.x).toBeGreaterThanOrEqual(0);
+          expect(nextPos.x).toBeLessThan(12);
+          expect(nextPos.y).toBeGreaterThanOrEqual(0);
+          expect(nextPos.y).toBeLessThan(12);
+          expect(wallSet.has(`${nextPos.x},${nextPos.y}`)).toBe(false);
+          current = byPos.get(`${nextPos.x},${nextPos.y}`);
+        }
+      }
+    }
+  });
+
+
+  it("keeps every start and coin spawner reachable through non-wall tiles", () => {
+    for (let board = 0; board < 300; board++) {
+      const { walls, hazards } = generateBoardElements(false, 12);
+      const wallSet = new Set(walls.map((w) => `${w.x},${w.y}`));
+      const starts = getArenaStartPositions(12);
+      const seen = new Set([`${starts[0].x},${starts[0].y}`]);
+      const queue = [starts[0]];
+      while (queue.length) {
+        const p = queue.pop()!;
+        for (const d of [{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]) {
+          const n = { x: p.x + d.x, y: p.y + d.y };
+          const key = `${n.x},${n.y}`;
+          if (n.x < 0 || n.x >= 12 || n.y < 0 || n.y >= 12 || wallSet.has(key) || seen.has(key)) continue;
+          seen.add(key);
+          queue.push(n);
+        }
+      }
+      for (const start of starts) expect(seen.has(`${start.x},${start.y}`)).toBe(true);
+      for (const spawner of hazards.filter((h) => h.type === "COIN_SPAWNER")) {
+        expect(seen.has(`${spawner.pos.x},${spawner.pos.y}`)).toBe(true);
+      }
+    }
+  });
+
   it("spawner reload intervals are 3-7 turns", () => {
     for (let board = 0; board < 10; board++) {
       const spawners = generateBoardElements(false, 12).hazards.filter(

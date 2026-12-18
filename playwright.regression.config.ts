@@ -37,7 +37,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run build && npx vite preview --port 4173 --strictPort",
+    // Stage 3 so lobby/multiplayer/unlock specs exercise the open
+    // surfaces; production stays stage 0 via Netlify env contexts.
+    command: "VITE_ROLLOUT_STAGE=3 npm run build && npx vite preview --port 4173 --strictPort",
     url: "http://localhost:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 300000,

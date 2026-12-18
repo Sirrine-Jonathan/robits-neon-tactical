@@ -7,6 +7,7 @@ import { Home, LogIn } from "lucide-react";
 import PasswordInput from "../common/PasswordInput";
 import { pushToDataLayer } from "../../utils/gtm";
 import { safeReturnPath } from "../../utils/returnTo";
+import { capturePendingInvite, redeemPendingInvite } from "../../services/accountUnlock";
 
 interface LoginFormProps {
   onLoginSuccess?: () => void; // Callback for successful login
@@ -23,6 +24,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
   const returnTo = safeReturnPath(location.state, location.search);
   // FIX: Use the useAuth hook to access context functions and state
   const { login } = useAuth();
+  capturePendingInvite(location.search);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,8 +34,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
     try {
       const response = await loginUser({ email, password });
 
-      // Use the login function from context to update both token and user state
-      login(response.token, response.user);
+      // Friend invite links auto-apply on login too.
+      const redeemed = await redeemPendingInvite();
+      login(response.token, redeemed ? { ...response.user, accountUnlocked: true } : response.user);
       
       pushToDataLayer({
         event: 'login_success',

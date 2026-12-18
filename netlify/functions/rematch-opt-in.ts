@@ -2,6 +2,7 @@ import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
+import { lockedResponseIfLocked } from "./utils/entitlement";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
@@ -21,6 +22,8 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "rematch-opt-in", 20, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  const locked = await lockedResponseIfLocked(db, userId);
+  if (locked) return locked;
   try {
     const { gameId } = JSON.parse(event.body || "{}");
     const game = (await db.select().from(schema.games)

@@ -25,7 +25,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Standard Conveyor",
     timing: "On move",
     description:
-      "After a robot moves onto this tile, it moves in the arrow direction when the path is clear. Conveyor chains can carry it farther.",
+      "After a robot moves onto this tile, it moves in the arrow direction when the path is clear; a same-direction belt ahead carries it two tiles, and a turning belt ahead then applies. Chains never form a cycle or point head-on, so a belt always lets go. Blocked by a wall, edge, or robot, it stays on the belt.",
     group: "onMove",
   },
   SLICK: {
@@ -65,7 +65,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Magnet",
     timing: "After each command",
     description:
-      "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Each robot can be pulled at most once per turn, so after a pull it can move away without being stuck again that turn.",
+      "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is blocked, in which case the next magnet may pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn.",
     group: "onMove",
   },
 };
