@@ -44,7 +44,7 @@ export function Log({ battle, executionLog, history }: LogProps) {
                 .filter(({ event }: any) => event.reason !== "INITIAL") || [];
             return (
           <div key={turn.turnNumber} className="space-y-1">
-              <div className="text-[10px] font-black text-cyan-400/70 border-b border-slate-800/30 pb-0.5 uppercase tracking-tighter">
+              <div className="text-[10px] font-black text-cyan-400 border-b border-slate-800/30 pb-0.5 uppercase tracking-tighter">
                 Turn {turn.turnNumber}
               </div>
               {turn.movesData && turn.movesData.map((playerMove: any) => (

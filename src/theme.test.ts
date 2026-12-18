@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -87,4 +87,56 @@ describe("theme contrast (WCAG AA)", () => {
       expect(failures).toEqual([]);
     }
   );
+
+  it.each(["forge", "void", "daylight", "blueprint", "solar"])(
+    "%s ink, muted text, focus, and danger meet AA/non-text contrast",
+    (theme) => {
+      const block = css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
+      const vars = Object.fromEntries(
+        [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
+      );
+      const panels = [vars["--theme-bg"], vars["--color-slate-900"], vars["--color-slate-950"]];
+      expect(panels.every((v) => /^#[0-9a-fA-F]{6}$/.test(v ?? "")), `${theme} panels parsed`).toBe(true);
+      for (const key of ["--theme-ink", "--theme-muted-text"]) {
+        expect(Math.min(...panels.map((bg) => ratio(vars[key], bg))), `${theme} ${key}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // Focus indicators are non-text UI: WCAG AA requires 3:1.
+      expect(Math.min(...panels.map((bg) => ratio(vars["--theme-focus"], bg))), `${theme} focus`).toBeGreaterThanOrEqual(3);
+      expect(ratio(vars["--danger-fg"], vars["--danger"]), `${theme} danger`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(vars["--danger-fg"], vars["--danger-hover"]), `${theme} danger hover`).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+
+  it("neon default ink, muted text, focus, and danger meet contrast", () => {
+    const block = css.match(/:root \{([\s\S]*?)\}/)?.[1] ?? "";
+    const vars = Object.fromEntries(
+      [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
+    );
+    expect(["--theme-ink", "--theme-muted-text", "--theme-focus", "--danger", "--danger-hover", "--danger-fg"].every((k) => /^#[0-9a-fA-F]{6}$/.test(vars[k] ?? ""))).toBe(true);
+    for (const bg of ["#020617", "#0f172a"]) {
+      expect(ratio(vars["--theme-ink"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(vars["--theme-muted-text"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(vars["--theme-focus"], bg)).toBeGreaterThanOrEqual(3);
+    }
+    expect(ratio(vars["--danger-fg"], vars["--danger"])).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(vars["--danger-fg"], vars["--danger-hover"])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("no text utility uses an opacity modifier (alpha text evades palette contrast checks)", () => {
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith(".tsx")) {
+          const source = readFileSync(path, "utf8");
+          for (const match of source.matchAll(/\btext-[a-z]+-\d+\/\d+\b/g)) {
+            offenders.push(`${path}: ${match[0]}`);
+          }
+        }
+      }
+    };
+    walk("src");
+    expect(offenders).toEqual([]);
+  });
 });

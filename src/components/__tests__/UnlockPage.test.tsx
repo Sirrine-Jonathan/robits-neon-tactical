@@ -45,36 +45,35 @@ describe("UnlockPage", () => {
     expect(await screen.findByRole("heading", { name: /unlock multiplayer for \$1\.99, one time/i })).toBeTruthy();
     expect(screen.getByText(/not a subscription/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /unlock for \$1\.99 one time/i })).toBeTruthy();
-    expect(screen.getByLabelText(/friend invite code/i)).toBeTruthy();
+    expect(screen.getByLabelText(/invite code/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /arcade mode and the tutorial are free/i })).toBeTruthy();
   });
 
-  it("redeeming a valid invite code unlocks and shows invite issuing", async () => {
+  it("redeeming a valid invite code unlocks, with no issue UI for non-admins", async () => {
     const state = renderPage();
-    const input = await screen.findByLabelText(/friend invite code/i);
+    const input = await screen.findByLabelText(/invite code/i);
     fireEvent.change(input, { target: { value: "ROBIT-ABCD-EFGH-JKMN" } });
     fireEvent.click(screen.getByRole("button", { name: /redeem/i }));
     expect(await screen.findByRole("heading", { name: /account unlocked/i })).toBeTruthy();
     expect(state.accountUnlocked).toBe(true);
-    expect(screen.getByRole("button", { name: /issue my invite codes/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /issue/i })).toBeNull();
+    expect(screen.queryByText(/invite friends free/i)).toBeNull();
   });
 
   it("reused invite code is rejected with an explanation", async () => {
     renderPage({ redeemedInviteCodes: ["ROBIT-ABCD-EFGH-JKMN"] });
-    const input = await screen.findByLabelText(/friend invite code/i);
+    const input = await screen.findByLabelText(/invite code/i);
     fireEvent.change(input, { target: { value: "ROBIT-ABCD-EFGH-JKMN" } });
     fireEvent.click(screen.getByRole("button", { name: /redeem/i }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toMatch(/already have been used/i);
   });
 
-  it("unlocked account can issue its 5 invite links once", async () => {
+  it("unlocked non-admin sees no invite issuing on /unlock", async () => {
     mockUser = { ...mockUser, accountUnlocked: true };
-    const state = renderPage({ accountUnlocked: true });
-    const issue = await screen.findByRole("button", { name: /issue my invite codes/i });
-    fireEvent.click(issue);
-    await waitFor(() => expect(state.issuedInviteCodes).toHaveLength(5));
-    expect(await screen.findByText(/register\?invite=ROBIT-MOCK-AAAA-CODE/)).toBeTruthy();
+    renderPage({ accountUnlocked: true });
+    expect(await screen.findByRole("heading", { name: /account unlocked/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /issue/i })).toBeNull();
   });
 
   it("checkout not configured is stated, not a dead button", async () => {

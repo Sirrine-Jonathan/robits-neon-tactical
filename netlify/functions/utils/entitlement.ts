@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "crypto";
 import { sql } from "drizzle-orm";
 import {
   INVITE_CODE_ALPHABET,
-  INVITE_CODE_POOL_SIZE,
+  INVITE_CODE_BATCH_SIZE,
+  INVITE_CODE_MAX_BATCH_SIZE,
   UNLOCK_COPY,
   isUnlockFlagEnabled,
   normalizeInviteCode,
@@ -21,7 +22,7 @@ import {
  * webhook are configured.
  *
  * Unlock sources: 'grandfathered' (account predates the gate), 'stripe'
- * (webhook-confirmed payment), 'invite' (single-use friend code).
+ * (webhook-confirmed payment), 'invite' (single-use admin-issued code).
  * A refund or dispute sets account_unlocked=false, source='revoked'.
  */
 
@@ -190,7 +191,7 @@ export async function recordStripeEventOnce(db: any, eventId: string, type: stri
   return rows.length > 0;
 }
 
-// --- Friend invite codes -------------------------------------------------
+// --- Admin-issued invite codes -------------------------------------------------
 
 export function hashInviteCode(code: string): string {
   return createHash("sha256").update(code, "utf8").digest("hex");
@@ -204,7 +205,6 @@ export function generateInviteCode(random: (n: number) => Buffer = randomBytes):
 
 export interface InviteCodeSummary {
   issued: number;
-  poolSize: number;
   codes: { last4: string; createdAt: string; redeemedAt: string | null }[];
 }
 
@@ -216,7 +216,6 @@ export async function listInviteCodes(db: any, ownerId: string): Promise<InviteC
   `));
   return {
     issued: rows.length,
-    poolSize: INVITE_CODE_POOL_SIZE,
     codes: rows.map((r) => ({
       last4: r.code_last4,
       createdAt: new Date(r.created_at).toISOString(),
@@ -226,37 +225,31 @@ export async function listInviteCodes(db: any, ownerId: string): Promise<InviteC
 }
 
 /**
- * Issues codes until the owner's lifetime pool is full. Plaintext codes
- * are returned exactly once (only hashes are stored), so the caller must
- * show/copy the invite links immediately.
+ * Issues one admin batch of codes. There is no lifetime pool: the admin
+ * may issue more batches. Plaintext codes are returned exactly once
+ * (only hashes are stored), so the caller must show/copy links now.
+ * Caller (account-unlock.ts) enforces admin-only before calling this.
  */
-export async function issueInviteCodes(db: any, ownerId: string): Promise<string[]> {
-  const existing = await listInviteCodes(db, ownerId);
-  const toIssue = Math.max(0, INVITE_CODE_POOL_SIZE - existing.issued);
+export async function issueInviteCodes(
+  db: any,
+  ownerId: string,
+  count: unknown = INVITE_CODE_BATCH_SIZE
+): Promise<string[]> {
+  const batch = Math.min(
+    INVITE_CODE_MAX_BATCH_SIZE,
+    Math.max(1, Math.floor(Number(count)) || INVITE_CODE_BATCH_SIZE)
+  );
   const issued: string[] = [];
-  for (let i = 0; i < toIssue; i++) {
+  for (let i = 0; i < batch; i++) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = generateInviteCode();
       const rows = rowsOf(await db.execute(sql`
-        with owner_lock as (
-          select pg_advisory_xact_lock(hashtextextended(${ownerId}, 0))
-        )
         insert into account_invite_codes (owner_id, code_hash, code_last4)
-        select ${ownerId}, ${hashInviteCode(code)}, ${code.slice(-4)}
-        from owner_lock
-        where (select count(*) from account_invite_codes where owner_id = ${ownerId})
-              < ${INVITE_CODE_POOL_SIZE}
+        values (${ownerId}, ${hashInviteCode(code)}, ${code.slice(-4)})
         on conflict (code_hash) do nothing
         returning id
       `));
-      if (rows.length > 0) {
-        issued.push(code);
-        break;
-      }
-      // Empty means either a hash collision (retry) or a concurrent request
-      // filled the pool first (stop instead of generating more codes).
-      const current = await listInviteCodes(db, ownerId);
-      if (current.issued >= INVITE_CODE_POOL_SIZE) return issued;
+      if (rows.length > 0) { issued.push(code); break; }
     }
   }
   return issued;

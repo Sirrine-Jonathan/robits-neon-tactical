@@ -3,7 +3,7 @@ import { makeState, mockApi } from "./mock-api";
 
 /**
  * Account unlock (MSW): a locked new account keeps free arcade, is
- * routed from multiplayer to /unlock, and a single-use friend invite
+ * routed from multiplayer to /unlock, and a single-use invite
  * code unlocks it. Gate-off behavior is covered by the rest of the
  * suite (default mock state has the gate off).
  */
@@ -21,7 +21,7 @@ test("locked account: lobby routes to unlock, invite code unlocks", async ({ pag
     page.getByRole("button", { name: /unlock for \$1\.99 one time/i })
   ).toBeVisible();
 
-  await page.getByLabel(/friend invite code/i).fill("ROBIT-ABCD-EFGH-JKMN");
+  await page.getByLabel(/invite code/i).fill("ROBIT-ABCD-EFGH-JKMN");
   await page.getByRole("button", { name: /redeem/i }).click();
   await expect(page.getByRole("heading", { name: /account unlocked/i })).toBeVisible();
   expect(state.accountUnlocked).toBe(true);
