@@ -1,6 +1,6 @@
 // src/components/Auth/RegisterForm.tsx
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
 import { useAuth } from '../../contexts/AuthContext';
 import { Home, UserPlus } from 'lucide-react';
@@ -126,6 +126,12 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
         </div>
 
         {error && <p id="auth-error" role="alert" className="text-red-400 text-sm text-center">{error}</p>}
+        <p className="text-sm text-slate-400 text-center">
+          By creating an account you agree to the{' '}
+          <Link to="/terms" className="text-cyan-400 underline underline-offset-4">Terms of Service</Link>{' '}
+          and <Link to="/privacy" className="text-cyan-400 underline underline-offset-4">Privacy Policy</Link>.
+          You must be at least 13 years old.
+        </p>
 
         <button
           type="submit"

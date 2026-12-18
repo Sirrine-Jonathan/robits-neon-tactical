@@ -177,6 +177,11 @@ const UnlockPage: React.FC = () => {
                   ? `UNLOCK FOR ${status.priceLabel} ONE TIME`
                   : "CHECKOUT NOT CONFIGURED ON THIS DEPLOY YET"}
               </button>
+              <p className="text-sm text-slate-400">
+                By purchasing you agree to the{' '}
+                <Link to="/terms" className="text-cyan-400 underline underline-offset-4">Terms of Service</Link>{' '}
+                and <Link to="/refunds" className="text-cyan-400 underline underline-offset-4">Refund Policy</Link>.
+              </p>
               <form onSubmit={onRedeem} className="space-y-2">
                 <label htmlFor="invite-code" className="block text-sm font-bold uppercase tracking-widest text-slate-300">
                   Have a friend invite code?
