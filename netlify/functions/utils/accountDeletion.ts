@@ -19,6 +19,11 @@ import { sql } from "drizzle-orm";
 
 export const DELETED_PLAYER_NAME = "Deleted player";
 
+/** Escape LIKE wildcards in a user-controlled substring pattern. */
+export function likeContains(value: string): string {
+  return `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
 /** Typed confirmation must match the callsign exactly. */
 export function confirmationMatches(input: unknown, username: string): boolean {
   return typeof input === "string" && input === username;
@@ -47,8 +52,8 @@ export interface DeletableUser {
 
 export async function deleteAccount(db: any, user: DeletableUser): Promise<void> {
   const { userId, username, email } = user;
-  const quotedName = `"${username}"`;
-  const quotedDeleted = `"${DELETED_PLAYER_NAME}"`;
+  const quotedName = JSON.stringify(username);
+  const quotedDeleted = JSON.stringify(DELETED_PLAYER_NAME);
 
   // Which optional tables exist on this database?
   const existing = new Set<string>();
@@ -140,14 +145,14 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
   push(sql`
     update games
     set execution_log = replace(execution_log, ${quotedName}, ${quotedDeleted})
-    where execution_log like ${`%${quotedName}%`}
+    where execution_log like ${likeContains(quotedName)} escape ${"\\"}
   `);
   push(sql`
     update turn_results
     set execution_log = replace(execution_log, ${quotedName}, ${quotedDeleted}),
         moves_data = replace(coalesce(moves_data, ''), ${quotedName}, ${quotedDeleted})
-    where execution_log like ${`%${quotedName}%`}
-       or moves_data like ${`%${quotedName}%`}
+    where execution_log like ${likeContains(quotedName)} escape ${"\\"}
+       or moves_data like ${likeContains(quotedName)} escape ${"\\"}
   `);
   // Other players' notifications may mention the callsign.
   push(sql`
@@ -156,9 +161,9 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
         message = replace(coalesce(message, ''), ${username}, ${DELETED_PLAYER_NAME}),
         payload = replace(coalesce(payload, ''), ${quotedName}, ${quotedDeleted})
     where user_id <> ${userId}
-      and (title like ${`%${username}%`}
-        or message like ${`%${username}%`}
-        or payload like ${`%${quotedName}%`})
+      and (title like ${likeContains(username)} escape ${"\\"}
+        or message like ${likeContains(username)} escape ${"\\"}
+        or payload like ${likeContains(quotedName)} escape ${"\\"})
   `);
 
   // --- Personal rows ----------------------------------------------

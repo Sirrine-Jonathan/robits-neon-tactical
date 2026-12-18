@@ -3,6 +3,7 @@ import {
   confirmationMatches,
   deleteAccount,
   DELETED_PLAYER_NAME,
+  likeContains,
 } from "../netlify/functions/utils/accountDeletion";
 import { scopeForEndpoint } from "../netlify/functions/utils/apiTokens";
 
@@ -17,6 +18,10 @@ describe("account deletion", () => {
     expect(confirmationMatches("mockrobot", "MockRobot")).toBe(false);
     expect(confirmationMatches(" MockRobot", "MockRobot")).toBe(false);
     expect(confirmationMatches(undefined, "MockRobot")).toBe(false);
+  });
+
+  it("LIKE patterns escape wildcards in callsigns", () => {
+    expect(likeContains("a_b%c\\d")).toBe("%a\\_b\\%c\\\\d%");
   });
 
   it("API tokens can never delete an account", () => {
