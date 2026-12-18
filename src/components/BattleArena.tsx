@@ -134,6 +134,7 @@ const BattleArena: React.FC<{
   // Mobile player list starts closed so the board gets the space;
   // the desktop sidebar Players accordion stays open by default.
   const [playersExpanded, setPlayersExpanded] = useState(false);
+  const [programPanelOpen, setProgramPanelOpen] = useState(true);
   // Desktop puts turn/phase/auto-skip in the sidebar instead of a
   // header bar above the board; render each control in one place.
   const [isDesktop, setIsDesktop] = useState(
@@ -760,6 +761,7 @@ const BattleArena: React.FC<{
             isMultiplayer={isMultiplayer}
             gameName={gameName}
             onReset={handleReset}
+            programPanelOpen={programPanelOpen}
           />
         </div>
         <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
@@ -868,7 +870,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal

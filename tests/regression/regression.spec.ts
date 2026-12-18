@@ -204,6 +204,16 @@ test.describe("lock program and grid stability", () => {
     expect(programmingBox).not.toBeNull();
     // Full-bleed mobile board: grid uses nearly the whole 390px width.
     expect(programmingBox!.width).toBeGreaterThan(360);
+    // With programming open, the board centers in the available
+    // space above the panel sheet.
+    await expect.poll(async () => {
+      const box = await grid.boundingBox();
+      const sheet = await page.locator("#program-commands-sheet").boundingBox();
+      const header = await page.getByTestId("arena-header").boundingBox();
+      if (!box || !sheet || !header) return 999;
+      const availCenter = (header.y + header.height + sheet.y) / 2;
+      return Math.abs(box.y + box.height / 2 - availCenter);
+    }, { timeout: 10000 }).toBeLessThan(28);
     // Zoom toolbar stays centered over the board on mobile (the
     // desktop draggable toolbar must not pull it off center).
     const toolbarBox = await page.getByTestId("board-toolbar").boundingBox();

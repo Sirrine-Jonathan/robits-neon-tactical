@@ -18,10 +18,12 @@ export function ProgramCommands({
   lastProgrammedMoves,
   isMultiplayer,
   isPending,
+  onExpandedChange,
 }) {
   // Open by default so the programming controls are visible right
   // away; the player can collapse it with the summary bar.
   const [sheetExpanded, setSheetExpanded] = useState(true);
+  useEffect(() => { onExpandedChange?.(sheetExpanded); }, [sheetExpanded, onExpandedChange]);
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
   const drained = PLAYER_MAX_COMMANDS - maxCommands;

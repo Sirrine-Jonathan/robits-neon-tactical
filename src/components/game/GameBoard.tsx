@@ -27,6 +27,8 @@ interface GameBoardProps {
   gameName?: string | null;
   onReset?: () => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
+  /** Programming panel open: board centers in the space above it. */
+  programPanelOpen?: boolean;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -49,6 +51,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   gameName,
   onReset,
   botSpeech,
+  programPanelOpen = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Roving tabindex: one tab stop for the whole board, arrow keys
@@ -66,6 +69,63 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // the board container, not the shrink-wrapped transform box);
   // it reaches the zoom controls through this ref.
   const zoomUtilsRef = React.useRef<any>(null);
+  // Board centering in the available space: with the programming
+  // panel open, the available space is the area above the panel
+  // (mobile overlay sheet) or the shrunken board area (desktop).
+  // When the panel opens/closes or the container resizes, recenter
+  // only if the board was already centered; a user pan/zoom away
+  // from center is preserved exactly.
+  const boardContainerRef = React.useRef<HTMLDivElement>(null);
+  const wasCenteredRef = React.useRef(true);
+  const desiredCenteredPos = React.useCallback((scale: number) => {
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const content = utils?.instance?.contentComponent as HTMLElement | undefined;
+    if (!wrapper || !content) return null;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    let availHeight = wrapperRect.height;
+    const sheet = document.getElementById("program-commands-sheet");
+    if (sheet) {
+      const sheetRect = sheet.getBoundingClientRect();
+      // Mobile sheet overlays the board's bottom; desktop sheet is
+      // in flow below it and does not overlap.
+      if (sheetRect.height > 0 && sheetRect.top < wrapperRect.bottom && sheetRect.bottom > wrapperRect.top) {
+        availHeight = Math.max(0, sheetRect.top - wrapperRect.top);
+      }
+    }
+    return {
+      x: wrapperRect.width / 2 - (content.offsetWidth * scale) / 2,
+      y: availHeight / 2 - (content.offsetHeight * scale) / 2,
+    };
+  }, []);
+  const didInitialCenterRef = React.useRef(false);
+  const recenterIfCentered = React.useCallback(() => {
+    const utils = zoomUtilsRef.current;
+    const state = utils?.instance?.transformState;
+    if (!utils || !state) return;
+    // First mount: center in the available space above the open
+    // programming panel, whatever centerOnInit did with the full area.
+    if (!didInitialCenterRef.current) {
+      didInitialCenterRef.current = true;
+    } else if (!wasCenteredRef.current) {
+      return;
+    }
+    const desired = desiredCenteredPos(state.scale);
+    if (!desired) return;
+    if (Math.abs(state.positionX - desired.x) < 2 && Math.abs(state.positionY - desired.y) < 2) return;
+    utils.setTransform(desired.x, desired.y, state.scale, 200);
+  }, [desiredCenteredPos]);
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(recenterIfCentered);
+    return () => cancelAnimationFrame(raf);
+  }, [programPanelOpen, recenterIfCentered]);
+  React.useEffect(() => {
+    const el = boardContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => recenterIfCentered());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [recenterIfCentered]);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -164,7 +224,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   }, [battle, currentCoinsToWin]);
 
   return (
-    <div className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -174,6 +234,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
         wheel={{ step: 0.1 }}
         limitToBounds={false}
         centerOnInit
+        onTransformed={(_ref, state) => {
+          const desired = desiredCenteredPos(state.scale);
+          wasCenteredRef.current = Boolean(
+            desired &&
+            Math.abs(state.positionX - desired.x) < 2 &&
+            Math.abs(state.positionY - desired.y) < 2
+          );
+        }}
       >
         {(utils) => {
           zoomUtilsRef.current = utils;
