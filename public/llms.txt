@@ -272,3 +272,8 @@ WebMCP tools throw an Error with the same message text.
 Webhook receivers should return 2xx; non-2xx/timeout counts as undelivered
 (no retries). Verify X-Robits-Signature before acting; reject stale
 X-Robits-Timestamp (older than 5 minutes) to prevent replay.
+
+
+## Rollout stages
+
+Stage 0 arcade beta, stage 1 invited multiplayer, stage 2 paid $1.99 unlock, stage 3 public promotion. Netlify env sets the stage ceiling and kill switches; PostHog flags only narrow after consent. Production stays stage 0 until explicitly promoted. See docs/ROLLOUT.md.

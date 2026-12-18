@@ -33,6 +33,7 @@ export interface UnlockStatus {
   checkoutConfigured: boolean;
   testMode: boolean;
   isAdmin: boolean;
+  rollout?: { stage: number; stageName: string; multiplayer: boolean; paidUnlock: boolean; promotion: boolean };
   invites: InviteSummary | null;
 }
 
