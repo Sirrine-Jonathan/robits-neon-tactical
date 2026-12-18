@@ -44,8 +44,8 @@ no ads or free-account claims.
   dependency and no secret in the repo. Test-mode product
   "Robits Account Unlock (one-time)" exists
   (`prod_VphVCByCtDXVjm`, price `price_1Uo26AApiliKVL0onOcs0RRb`,
-  $1.99); that test price is the fallback only when a `sk_test_` key is
-  configured. Live mode must set its own price id.
+  $1.99); that test price is the fallback only when a test-mode key
+  (`sk_test_` or restricted `rk_test_`) is configured. Live mode must set its own price id.
 
 ## Configuration (Netlify env, server-side only)
 
@@ -53,7 +53,7 @@ no ads or free-account claims.
 | --- | --- |
 | `ACCOUNT_UNLOCK_ENABLED` | `true` turns the server gate on |
 | `VITE_ACCOUNT_UNLOCK_ENABLED` | `true` turns the client gate on (build-time) |
-| `STRIPE_SECRET_KEY` | `sk_test_...` on preview, `sk_live_...` in production later |
+| `STRIPE_SECRET_KEY` | test key on preview (restricted `rk_test_...` with Checkout Sessions Write is enough), live key in production later |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook endpoint below |
 | `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $1.99 one-time price (required live) |
 | `APP_URL` | optional origin override for Checkout return URLs |
@@ -76,10 +76,10 @@ with events `checkout.session.completed`,
 
 ## Manual test checklist (preview, Stripe test mode)
 
-- [ ] New account, no pay: arcade + tutorial work; lobby/game routes
+- [x] New account, no pay: arcade + tutorial work; lobby/game routes
       land on `/unlock`; friends/profile customization locked; API
       calls return 403 `account_locked`.
-- [ ] Stripe test checkout (card `4242 4242 4242 4242`): entitlement
+- [x] Stripe test checkout (card `4242 4242 4242 4242`): entitlement
       flips after the webhook, multiplayer unlocks; success redirect
       alone does not unlock before the webhook.
 - [ ] Friend invite: unlocked account issues codes on `/unlock`, invite
@@ -96,11 +96,21 @@ with events `checkout.session.completed`,
 
 Migration `0009` has run and grandfathered existing accounts. The
 deploy-preview context has both gate flags, the test price id, preview
-`APP_URL`, and the Stripe test webhook secret configured; the preview
+`APP_URL`, the Stripe test webhook secret, and a secret
+deploy-preview-only test `STRIPE_SECRET_KEY` configured; the preview
 origin is a Neon Auth trusted domain. Production remains ungated.
-The Stripe test secret key is now set as a secret deploy-preview-only
-`STRIPE_SECRET_KEY` in Netlify, so the preview is ready for the 4242
-test card flow.
 
-The test secret key was re-entered in Netlify on 2026-12-18; this
-commit redeploys the preview so checkout can be verified end to end.
+Manual browser test passed on the deploy preview on 2026-12-18: a
+fresh account started locked to arcade/tutorial with multiplayer,
+friends, and customization behind `/unlock`; Stripe test checkout
+with the 4242 card completed and the webhook flipped the entitlement
+to unlocked (`unlock_source=stripe`), after which lobby/friends
+access worked. The throwaway browser test account was deleted from
+both the public users table and Neon Auth afterward, leaving the
+13 grandfathered accounts, all unlocked, with no locked rows.
+
+Still open before any production enablement: refund/dispute revoke
+check in test mode, gate-flags-off regression check, live
+product/price/keys/webhook, and the paid-unlock/refund terms and
+privacy section. Do not merge or enable the production gate until
+those are done and explicitly approved.
