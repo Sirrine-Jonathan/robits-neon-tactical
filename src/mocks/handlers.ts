@@ -63,6 +63,8 @@ export interface MockApiState {
   /** Invite codes the mock has issued (plaintext, test-only). */
   issuedInviteCodes: string[];
   redeemedInviteCodes: string[];
+  /** True simulates the Enirrisky admin account for invite issuing. */
+  isAdminUser: boolean;
   /** True after the mocked delete-account endpoint succeeds. */
   accountDeleted: boolean;
   /** Function names called, in order (asserted on by tests). */
@@ -104,6 +106,7 @@ export const createMockState = (
   unlockCheckoutConfigured: true,
   issuedInviteCodes: [],
   redeemedInviteCodes: [],
+  isAdminUser: false,
   accountDeleted: false,
   calls: [],
   ...overrides,
@@ -496,10 +499,10 @@ export function createHandlers(state: MockApiState) {
         priceLabel: "$1.99",
         checkoutConfigured: state.unlockCheckoutConfigured,
         testMode: true,
-        invites: state.accountUnlocked
+        isAdmin: state.isAdminUser,
+        invites: state.isAdminUser
           ? {
               issued: state.issuedInviteCodes.length,
-              poolSize: 5,
               codes: state.issuedInviteCodes.map((c) => ({
                 last4: c.slice(-4),
                 createdAt: new Date().toISOString(),
@@ -540,17 +543,22 @@ export function createHandlers(state: MockApiState) {
       }
       if (body?.action === "issue-invites") {
         track("account-unlock-issue-invites");
-        if (!state.accountUnlocked) {
-          return HttpResponse.json({ message: "Locked.", code: "account_locked" }, { status: 403 });
+        if (!state.isAdminUser) {
+          return HttpResponse.json(
+            { message: "Only the Robits admin can issue invite codes.", code: "admin_only" },
+            { status: 403 }
+          );
         }
+        const count = Math.min(50, Math.max(1, Math.floor(Number(body?.count)) || 5));
         const fresh: string[] = [];
-        while (state.issuedInviteCodes.length + fresh.length < 5) {
-          fresh.push(`ROBIT-MOCK-${"ABCDE"[state.issuedInviteCodes.length + fresh.length].repeat(4)}-CODE`);
+        for (let i = 0; i < count; i++) {
+          const n = state.issuedInviteCodes.length + fresh.length;
+          fresh.push(`ROBIT-MOCK-${"ABCDEFGH"[n % 8].repeat(4)}-COD${"ABCDEFGH"[Math.floor(n / 8) % 8]}`);
         }
         state.issuedInviteCodes = [...state.issuedInviteCodes, ...fresh];
         return HttpResponse.json({
           codes: fresh,
-          invites: { issued: state.issuedInviteCodes.length, poolSize: 5, codes: [] },
+          invites: { issued: state.issuedInviteCodes.length, codes: [] },
         });
       }
       return HttpResponse.json({ message: "Unknown action." }, { status: 400 });
