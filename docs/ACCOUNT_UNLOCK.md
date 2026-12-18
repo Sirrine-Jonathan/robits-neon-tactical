@@ -101,3 +101,6 @@ origin is a Neon Auth trusted domain. Production remains ungated.
 The Stripe test secret key is now set as a secret deploy-preview-only
 `STRIPE_SECRET_KEY` in Netlify, so the preview is ready for the 4242
 test card flow.
+
+The test secret key was re-entered in Netlify on 2026-12-18; this
+commit redeploys the preview so checkout can be verified end to end.
