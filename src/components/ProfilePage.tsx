@@ -25,6 +25,7 @@ import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
 import BotSpeechSettings from "./BotSpeechSettings";
 import FriendsPanel from "./FriendsPanel";
+import { AnalyticsSettings } from "./AnalyticsConsent";
 import PushNotificationSettings from "./PushNotificationSettings";
 import ApiTokenSettings from "./ApiTokenSettings";
 import Modal from "./common/Modal";
@@ -588,6 +589,7 @@ const ProfilePage: React.FC = () => {
               </section>
               <PushNotificationSettings token={token} />
               <BotSpeechSettings />
+              <AnalyticsSettings />
               <WebhookSettings token={token} />
               <ApiTokenSettings token={token} />
               <EmailSettings token={token} fallbackEmail={user?.email} />

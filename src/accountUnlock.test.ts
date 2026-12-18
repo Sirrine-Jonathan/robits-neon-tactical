@@ -181,7 +181,7 @@ describe("stripe webhook + checkout", () => {
     expect(interpretStripeEvent({
       type: "checkout.session.completed",
       data: { object: { id: "cs_1", payment_status: "paid", client_reference_id: "u1", customer: "cus_1", payment_intent: "pi_1" } },
-    })).toEqual({ kind: "grant", userId: "u1", customerId: "cus_1", paymentIntentId: "pi_1", checkoutSessionId: "cs_1" });
+    })).toEqual({ kind: "grant", userId: "u1", customerId: "cus_1", paymentIntentId: "pi_1", checkoutSessionId: "cs_1", analyticsDistinctId: null });
     expect(interpretStripeEvent({
       type: "checkout.session.completed",
       data: { object: { id: "cs_1", payment_status: "unpaid", client_reference_id: "u1" } },

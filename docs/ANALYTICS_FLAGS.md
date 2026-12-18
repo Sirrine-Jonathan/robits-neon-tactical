@@ -1,66 +1,180 @@
-# Event tracking + feature flags evaluation (Dec 2026)
+# Analytics + feature flags (PostHog, consent-gated)
 
-Goal: admin visibility into product events, feature flags, and split
-testing for a small Netlify/React game, free tier first, privacy
-respecting, no paid signup.
+Status: code is ready on `dev`; nothing is collected until the
+maintainer creates a PostHog project and sets Netlify env vars
+(below). Production stays dark until then: no banner, no events,
+no flag requests.
 
-## Options
+## Privacy model (non-negotiable defaults)
 
-| Provider | Free tier (checked Dec 2026) | Events | Flags/experiments | Privacy / fit |
+- **Two gates, both required.** Env opt-in
+  (`VITE_ANALYTICS_PROVIDER=posthog` + `VITE_POSTHOG_KEY`) AND
+  player consent from the banner or Profile > Settings > Privacy.
+  Unknown/denied consent, Do Not Track, and Global Privacy Control
+  all mean: no capture, no flag decide request, no anonymous id
+  created or stored.
+- **No autocapture, no session replay, no person profiles, no
+  GeoIP.** Capture is a hand-rolled `fetch` to PostHog's capture
+  API with `$process_person_profile: false` and
+  `$geoip_disable: true`. There is no PostHog SDK in the bundle,
+  so autocapture/replay cannot switch themselves on; keep them
+  off in project settings anyway.
+- **Anonymous identity only.** `distinct_id` is a random UUID
+  created after consent, never username/email/account id. Opting
+  out deletes it. Page views carry route templates
+  (`/game/:gameId`), never raw ids or usernames.
+- **Property sanitizer.** `sanitizeAnalyticsProps` drops
+  identifying keys (email, username, ids, codes, tokens) and any
+  free-text/email-shaped string, so a careless call site cannot
+  leak PII. Call sites pass only coarse enums, counts, booleans.
+- **GTM follows the same consent.** The Google Tag Manager loader
+  in `index.html` now requires a real `VITE_GTM_ID`, stored
+  consent = granted, and no DNT/GPC signal. Granting consent takes
+  effect on the next page load. Existing `dataLayer` pushes are
+  harmless no-ops while GTM is not loaded. Note some legacy
+  dataLayer events include ids/usernames; they only leave the
+  browser if GTM is configured and consented, and should be
+  scrubbed before GTM is ever enabled in production.
+- **Consent copy** lives in `src/components/AnalyticsConsent.tsx`.
+  Declining is one tap, equal prominence, no dark pattern. The
+  privacy policy (legal pages) must name PostHog, the anonymous
+  id, retention, and the opt-out before production enablement.
+
+## Event taxonomy
+
+All events are typed in `src/analytics.ts` (`ANALYTICS_EVENTS`);
+adding one is a deliberate taxonomy change, not a string literal.
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `landing_viewed` | `/` viewed | `route` |
+| `page_viewed` | any other route viewed | `route` (template) |
+| `register_started` | register form submitted | `method`, `has_invite` |
+| `register_completed` | account created + signed in | `method`, `invite_redeemed` |
+| `register_failed` | register rejected | `method` |
+| `tutorial_started` | tutorial overlay mounts | `start_step` |
+| `tutorial_completed` | Finish on last step | `step` |
+| `tutorial_skipped` | Skip tapped | `step` |
+| `arcade_started` | new arcade game initialized | `bot_count`, `authenticated` |
+| `arcade_completed` | **not wired yet** (see gaps) | planned: `turns`, `won` |
+| `unlock_viewed` | unlock screen status loaded | `already_unlocked`, `checkout_configured`, `test_mode`, `checkout_result` |
+| `unlock_checkout_started` | unlock button, before Stripe redirect | `test_mode` |
+| `unlock_checkout_returned` | back from Stripe | `result` (`success`/`cancelled`) |
+| `unlock_completed` | Stripe webhook grants entitlement (server) | `source=stripe_webhook` |
+| `invite_redeemed` | invite code applied | `source` (`unlock_page`/`invite_link`) |
+| `invite_redeem_failed` | code rejected on unlock page | `source` |
+| `lobby_viewed` | lobby mounts | - |
+| `match_created` | match created from lobby | `grid_size`, `max_players`, `coins_to_win`, `hazards_count`, `specials_count`, `turn_sequencing` |
+| `match_joined` | joined from lobby | `source` |
+| `match_started` | host starts, or player sees waiting->active | `role` (`host`/`player`) |
+| `match_completed` | player sees active->completed | `turns` |
+| `friend_added` | friend added | `source` |
+| `friend_removed` | friend removed | - |
+| `account_deleted` | **not wired yet** (see gaps) | planned: none |
+| `analytics_consent_granted` | consent granted | - |
+
+### Funnels to build in PostHog
+
+1. **Acquisition:** `landing_viewed` -> `register_started` ->
+   `register_completed` -> `tutorial_started` ->
+   `tutorial_completed` -> `arcade_started`.
+2. **Monetization:** `unlock_viewed` (already_unlocked=false) ->
+   `unlock_checkout_started` -> `unlock_completed`; side path
+   `unlock_viewed` -> `invite_redeemed`. `unlock_checkout_returned`
+   with `result=cancelled` measures Stripe-page abandonment;
+   success returns without a webhook `unlock_completed` flag
+   webhook trouble.
+3. **Multiplayer activation:** `lobby_viewed` ->
+   `match_created`/`match_joined` -> `match_started` ->
+   `match_completed`. A created-but-never-started gap is a
+   waiting-room problem, not a marketing problem.
+4. **Social:** `friend_added` per consented player; invite funnel
+   is `register_completed` with `has_invite`/`invite_redeemed`.
+
+Caveats: consent rate biases every funnel (report it alongside);
+`match_started`/`match_completed` fire per observing player, so
+count unique distinct_ids, not raw events, for match volume;
+webhook `unlock_completed` joins only consented browsers, so
+Stripe remains the revenue source of truth.
+
+### Known gaps
+
+- `arcade_completed`: win detection is render-derived in
+  `BattleArena` (shared with multiplayer); wiring needs a
+  deduped effect keyed on the winning robot. Taxonomy reserved.
+- `account_deleted`: self-service deletion is a separate PR.
+  When it lands, fire `account_deleted` on success, then clear
+  the anonymous id and consent on that device.
+- Refund/dispute revocation has no event; add
+  `unlock_revoked` server-side if churn analysis is ever needed.
+  It cannot join a browser funnel (no metadata on charge events),
+  so it would be aggregate-only.
+
+## Webhook join (how unlock_completed stays consent-safe)
+
+The browser sends its anonymous distinct_id with the checkout
+request only when analytics is configured and consent was granted.
+The server validates it as a UUID and stores it in Stripe session
+metadata (`analytics_distinct_id`). The signature-verified webhook
+emits `unlock_completed` against that id only when present, with
+no user/customer/payment identifiers. No consent = no id = no
+event; entitlement behavior is unchanged either way.
+
+## Maintainer setup (manual, ~10 minutes)
+
+Account creation is the maintainer's: it needs an email and a
+password only he should set. Nothing here can or should be
+automated with his credentials.
+
+1. Go to posthog.com, sign up (free plan, no card). Choose
+   **EU cloud** for the stronger privacy posture (or US; then use
+   the US host below). Create one project, e.g. "Robits".
+2. Project settings: confirm **autocapture off**, **session
+   replay off**, and enable **"Discard client IP data"** if
+   offered. Set data retention to the shortest that is useful
+   (free tier is up to 1 year).
+3. Copy the **Project API Key** (`phc_...`). It is a public
+   client key, safe in browser code; it is not the personal API
+   key, which must never ship.
+4. Netlify site settings > Environment variables. Start with the
+   **branch deploy / dev context only**, not production:
+   - `VITE_ANALYTICS_PROVIDER=posthog`
+   - `VITE_POSTHOG_KEY=phc_...`
+   - `VITE_POSTHOG_HOST=https://eu.i.posthog.com` (EU) or
+     `https://us.i.posthog.com` (US)
+   - `POSTHOG_PROJECT_KEY=phc_...` (same key; server webhook)
+   - `POSTHOG_HOST=` same host as above
+5. Redeploy dev. Visit it, accept the consent banner, play a
+   tutorial/arcade game, and confirm events in PostHog
+   **Live events** with anonymous distinct_ids and no usernames.
+   Decline in a private window and confirm nothing arrives and
+   no `robits_anon_id` is stored.
+6. Test checkout in Stripe test mode with consent granted;
+   confirm `unlock_completed` lands from the webhook. Repeat
+   without consent; confirm entitlement still flips and no
+   `unlock_completed` is sent.
+7. Build the four funnels above. Only then consider production:
+   privacy policy updated, consent banner copy reviewed, env
+   vars promoted to the production context, and a production
+   release approved as usual. Enabling analytics is a release
+   decision, not a config accident.
+
+## Feature flags
+
+`isFlagEnabled(flag)` reads local overrides first
+(`VITE_FLAGS=flag_a,flag_b` or localStorage `robits_flags` JSON),
+which never leave the browser. Remote PostHog decide requests
+follow the same consent gate as events, so flags default off for
+non-consenting players: use flags for gradual rollout/kill
+switches among consenting players, never for paywall or safety
+gating. Split testing needs far more players than Robits has;
+treat experiments as directional until volume says otherwise.
+
+## Provider evaluation (Dec 2026, retained)
+
+| Provider | Free tier | Events | Flags/experiments | Fit |
 |---|---|---|---|---|
-| **PostHog** (recommended) | 1M analytics events/mo, 1M flag requests/mo, no card, 1 project, 1yr retention | Yes, product + web analytics | Yes, flags + experiments on same meter | Open source, self-host option, EU/US cloud. Disable autocapture + session replay to keep it lean/private. Works from browser fetch, no SDK required. |
-| GrowthBook | Starter free: 3 users, 1 project, unlimited flags/experiments/traffic, 1M CDN req/mo | No (warehouse-native analysis; bring your own event data) | Excellent flags + experiments | Open core (MIT). Best if events already land in a warehouse; we have Neon Postgres only, so extra plumbing. |
-| Flagsmith | Free: 50k requests/mo, 1 team member, unlimited flags/segments | No | Flags + remote config; experiments limited on free | BSD-3 open source, self-host free. Request cap is the constraint. |
-| Unleash | No free hosted tier (14-day trial); open-source self-host free | No | Mature flags, enterprise controls | AGPL. Cloud $75/seat/mo. Self-hosting is ops we do not need. |
-
-## Recommendation
-
-PostHog free tier, one provider for events + flags + experiments.
-GrowthBook is the runner-up if experimentation outgrows PostHog and
-events move into a warehouse. Flagsmith/Unleash add a second system
-without event analytics.
-
-## What is implemented
-
-`src/analytics.ts`: internal `track(event, props)` and
-`isFlagEnabled(flag)` abstraction. Nothing is sent unless env vars
-opt in. No SDK dependency: PostHog capture/decide HTTP APIs via
-fetch, anonymous rotating distinct_id, no username/email/PII.
-Local overrides for dev: `VITE_FLAGS=flag_a,flag_b` or localStorage
-`robits_flags` JSON.
-
-`src/components/AdminAnalyticsPlaceholder.tsx`: admin view
-placeholder showing provider/config state. Wire into admin UI when
-convenient.
-
-Suggested events (coarse, non-identifying): `game_created`
-(specials count, hazards count, grid size), `game_joined`,
-`turn_locked` (command count), `special_used` (special id),
-`game_completed` (turns), `invite_sent`, `push_enabled`.
-
-## Setup steps (maintainer, free)
-
-1. Create a PostHog account/project (free plan, no card). Choose
-   US or EU cloud; EU if privacy posture matters more.
-2. In PostHog project settings, copy the project API key (public
-   client key, safe in browser).
-3. Netlify env vars (site settings, all contexts or branch-deploy
-   first): `VITE_ANALYTICS_PROVIDER=posthog`,
-   `VITE_POSTHOG_KEY=<project key>`, optionally
-   `VITE_POSTHOG_HOST=https://eu.i.posthog.com` for EU cloud.
-4. Redeploy dev, confirm events arrive in PostHog Live events.
-5. Create flags in PostHog, read them with `isFlagEnabled("name")`.
-   Flags default off until decide response loads; local overrides
-   win for testing.
-6. Privacy: keep autocapture/session replay off (not enabled by
-   this integration), add a short analytics note to privacy copy,
-   honor Do Not Track / opt-out before enabling in production.
-
-## Notes / pushback
-
-- Split testing needs enough players for significance; at current
-  scale flags are for gradual rollout/kill switches first.
-- Profile special "hits" stats are best-effort from turn_results
-  execution logs; a proper event table (special_used/special_hit
-  rows written at execution) would make hits exact and feed admin
-  analytics from our own DB. Recommended follow-up migration.
+| **PostHog** (chosen) | 1M events/mo, 1M flag requests/mo, no card, 1 project | Yes | Yes, same meter | Open source, EU/US cloud, capture API needs no SDK |
+| GrowthBook | Starter free, unlimited flags | No (warehouse-native) | Excellent | Needs an event warehouse we do not have |
+| Flagsmith | 50k requests/mo, 1 seat | No | Flags + remote config | Request cap is the constraint |
+| Unleash | No free hosted tier | No | Mature | Self-host ops we do not need |

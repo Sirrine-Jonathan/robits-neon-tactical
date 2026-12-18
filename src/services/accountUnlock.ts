@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "../game/utils";
 import { getAuthToken } from "./authService";
 import { isUnlockFlagEnabled, normalizeInviteCode } from "../accountUnlock";
+import { getAnalyticsDistinctId, track } from "../analytics";
 
 /** Client gate: VITE_ACCOUNT_UNLOCK_ENABLED=true on preview/prod builds. */
 export const accountUnlockGateEnabled = (): boolean =>
@@ -53,7 +54,10 @@ async function unlockFetch(method: string, body?: unknown): Promise<any> {
 
 export const fetchUnlockStatus = (): Promise<UnlockStatus> => unlockFetch("GET");
 export const startUnlockCheckout = (): Promise<{ url?: string; alreadyUnlocked?: boolean }> =>
-  unlockFetch("POST", { action: "checkout" });
+  // analyticsDistinctId is null unless PostHog is configured and the
+  // player consented; only then does it ride Stripe metadata so the
+  // webhook unlock_completed joins this browser's funnel.
+  unlockFetch("POST", { action: "checkout", analyticsDistinctId: getAnalyticsDistinctId() });
 export const redeemInviteCode = (code: string): Promise<{ unlocked: boolean; alreadyUnlocked: boolean }> =>
   unlockFetch("POST", { action: "redeem", code });
 /** Admin-only (server-enforced): issue one batch of single-use links. */
@@ -92,6 +96,7 @@ export async function redeemPendingInvite(): Promise<boolean> {
   try {
     const result = await redeemInviteCode(code);
     clearPendingInvite();
+    if (result.unlocked) track("invite_redeemed", { source: "invite_link" });
     return result.unlocked;
   } catch {
     clearPendingInvite();

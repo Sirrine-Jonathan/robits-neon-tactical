@@ -15,6 +15,9 @@ export const AdminAnalyticsPlaceholder: React.FC = () => {
       <h3 className="text-sm font-black uppercase tracking-widest text-slate-300">Analytics &amp; Flags</h3>
       <p className="text-xs text-slate-400">
         Provider: <strong>{status.provider}</strong> ({status.configured ? "configured" : "not configured, no events sent"}).
+        This browser's consent: <strong>{status.consent}</strong>
+        {status.privacySignalOptOut ? " (Do Not Track / GPC signal present)" : ""}.
+        Events are consent-gated; see docs/ANALYTICS_FLAGS.md for the funnel taxonomy.
         Local flag overrides: {Object.keys(status.localFlags).length ? Object.keys(status.localFlags).join(", ") : "none"}.
       </p>
       <p className="text-xs text-slate-500">
