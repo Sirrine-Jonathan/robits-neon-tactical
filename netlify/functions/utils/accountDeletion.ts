@@ -93,39 +93,42 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
   }
 
   const statements: any[] = [];
+  // db.batch needs prepared queries; raw sql`` has no _prepare, so
+  // wrap each statement in db.execute() (lazy until batch runs).
+  const push = (stmt: any) => statements.push(db.execute(stmt));
 
   // --- Games -------------------------------------------------------
   // Singleplayer games are personal: delete outright (cascades
   // players/moves/results).
-  statements.push(sql`
+  push(sql`
     delete from games where owner_id = ${userId} and is_singleplayer = true
   `);
   // Waiting games the user hosts alone: remove the game.
   for (const gameId of emptyHostGames) {
-    statements.push(sql`delete from games where game_id = ${gameId}`);
+    push(sql`delete from games where game_id = ${gameId}`);
   }
   // Host transfer in waiting games with other humans.
   for (const t of hostTransfers) {
-    statements.push(sql`
+    push(sql`
       update game_players set team = 'PLAYER_1' where id = ${t.nextPlayerId}
     `);
-    statements.push(sql`
+    push(sql`
       update games set owner_id = ${t.nextUserId}
       where game_id = ${t.gameId} and owner_id = ${userId}
     `);
   }
   // Any other owned games lose the owner link (history stays).
-  statements.push(sql`
+  push(sql`
     update games set owner_id = null where owner_id = ${userId}
   `);
   // Waiting games: drop the player row entirely.
-  statements.push(sql`
+  push(sql`
     delete from game_players gp using games g
     where gp.game_id = g.game_id and gp.user_id = ${userId}
       and g.status = 'waiting'
   `);
   // Active/finished games: anonymize the robot, keep the history.
-  statements.push(sql`
+  push(sql`
     update game_players
     set user_id = null,
         robot_state = jsonb_set(
@@ -134,12 +137,12 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
     where user_id = ${userId}
   `);
   // Scrub the callsign out of stored execution snapshots/logs.
-  statements.push(sql`
+  push(sql`
     update games
     set execution_log = replace(execution_log, ${quotedName}, ${quotedDeleted})
     where execution_log like ${`%${quotedName}%`}
   `);
-  statements.push(sql`
+  push(sql`
     update turn_results
     set execution_log = replace(execution_log, ${quotedName}, ${quotedDeleted}),
         moves_data = replace(coalesce(moves_data, ''), ${quotedName}, ${quotedDeleted})
@@ -147,7 +150,7 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
        or moves_data like ${`%${quotedName}%`}
   `);
   // Other players' notifications may mention the callsign.
-  statements.push(sql`
+  push(sql`
     update notifications
     set title = replace(title, ${username}, ${DELETED_PLAYER_NAME}),
         message = replace(coalesce(message, ''), ${username}, ${DELETED_PLAYER_NAME}),
@@ -159,55 +162,55 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
   `);
 
   // --- Personal rows ----------------------------------------------
-  statements.push(sql`delete from notifications where user_id = ${userId}`);
-  statements.push(sql`delete from defect_reports where user_id = ${userId}`);
-  statements.push(sql`delete from feedback where user_id = ${userId}`);
+  push(sql`delete from notifications where user_id = ${userId}`);
+  push(sql`delete from defect_reports where user_id = ${userId}`);
+  push(sql`delete from feedback where user_id = ${userId}`);
   if (existing.has("friendships")) {
-    statements.push(sql`
+    push(sql`
       delete from friendships where user_id = ${userId} or friend_id = ${userId}
     `);
   }
   if (existing.has("game_presence")) {
-    statements.push(sql`delete from game_presence where user_id = ${userId}`);
+    push(sql`delete from game_presence where user_id = ${userId}`);
   }
   if (existing.has("api_tokens")) {
-    statements.push(sql`delete from api_tokens where user_id = ${userId}`);
+    push(sql`delete from api_tokens where user_id = ${userId}`);
   }
   if (existing.has("user_webhooks")) {
-    statements.push(sql`delete from user_webhooks where user_id = ${userId}`);
+    push(sql`delete from user_webhooks where user_id = ${userId}`);
   }
   if (existing.has("push_subscriptions")) {
-    statements.push(sql`delete from push_subscriptions where user_id = ${userId}`);
+    push(sql`delete from push_subscriptions where user_id = ${userId}`);
   }
   if (existing.has("push_preferences")) {
-    statements.push(sql`delete from push_preferences where user_id = ${userId}`);
+    push(sql`delete from push_preferences where user_id = ${userId}`);
   }
   if (existing.has("email_change_requests")) {
-    statements.push(sql`delete from email_change_requests where user_id = ${userId}`);
+    push(sql`delete from email_change_requests where user_id = ${userId}`);
   }
   if (existing.has("account_invite_codes")) {
     // Codes this account issued die with it; a code it redeemed keeps
     // its record but loses the link to the deleted account.
-    statements.push(sql`delete from account_invite_codes where owner_id = ${userId}`);
-    statements.push(sql`
+    push(sql`delete from account_invite_codes where owner_id = ${userId}`);
+    push(sql`
       update account_invite_codes set redeemed_by = null where redeemed_by = ${userId}
     `);
   }
 
   // --- Profile + auth ---------------------------------------------
-  statements.push(sql`delete from users where user_id = ${userId}`);
+  push(sql`delete from users where user_id = ${userId}`);
   // Neon Auth rows (BetterAuth schema). Deleting these prevents the
   // same login from resurrecting a fresh profile via auth-sync.
-  statements.push(sql`
+  push(sql`
     delete from neon_auth.session where "userId" = ${userId}::uuid
   `);
-  statements.push(sql`
+  push(sql`
     delete from neon_auth.account where "userId" = ${userId}::uuid
   `);
-  statements.push(sql`
+  push(sql`
     delete from neon_auth.verification where identifier = ${email}
   `);
-  statements.push(sql`
+  push(sql`
     delete from neon_auth."user" where id = ${userId}::uuid
   `);
 

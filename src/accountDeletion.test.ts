@@ -26,10 +26,11 @@ describe("account deletion", () => {
   it("batches anonymization, personal deletes, profile and auth removal", async () => {
     const batch = vi.fn(async (_stmts: any[]) => []);
     const db = {
-      execute: vi.fn(async (stmt: any) => {
+      execute: vi.fn((stmt: any) => {
         const text = sqlText(stmt);
-        if (text.includes("to_regclass")) return [{ reg: "public.x" }];
-        return [];
+        if (text.includes("to_regclass")) return Promise.resolve([{ reg: "public.x" }]);
+        if (text.includes("select")) return Promise.resolve([]);
+        return stmt;
       }),
       batch,
     };
