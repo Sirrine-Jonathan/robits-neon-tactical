@@ -204,12 +204,29 @@ test.describe("lock program and grid stability", () => {
     expect(programmingBox).not.toBeNull();
     // Full-bleed mobile board: grid uses nearly the whole 390px width.
     expect(programmingBox!.width).toBeGreaterThan(360);
+    // With programming open, the board centers in the available
+    // space above the panel sheet.
+    await expect.poll(async () => {
+      const box = await grid.boundingBox();
+      const sheet = await page.locator("#program-commands-sheet").boundingBox();
+      const header = await page.getByTestId("arena-header").boundingBox();
+      if (!box || !sheet || !header) return 999;
+      const availCenter = (header.y + header.height + sheet.y) / 2;
+      return Math.abs(box.y + box.height / 2 - availCenter);
+    }, { timeout: 10000 }).toBeLessThan(28);
     // Zoom toolbar stays centered over the board on mobile (the
     // desktop draggable toolbar must not pull it off center).
     const toolbarBox = await page.getByTestId("board-toolbar").boundingBox();
     expect(toolbarBox).not.toBeNull();
     expect(Math.abs(toolbarBox!.x + toolbarBox!.width / 2 - 195)).toBeLessThan(2);
     expect(toolbarBox!.x).toBeGreaterThanOrEqual(0);
+    // No exit in the zoom toolbar; the Players row carries an
+    // icon-only Exit instead.
+    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Quit" })).toHaveCount(0);
+    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Exit" })).toHaveCount(0);
+    const headerExit = page.getByTestId("arena-header").getByRole("button", { name: "Exit" });
+    await expect(headerExit).toBeVisible();
+    await expect(headerExit).toHaveText("");
     // Mobile programming sheet keeps its own header with an X to
     // close, as before the desktop rework.
     await expect(page.getByRole("button", { name: "Close programming panel" })).toBeVisible();
@@ -224,6 +241,8 @@ test.describe("lock program and grid stability", () => {
     expect(toggleBox!.height).toBeGreaterThanOrEqual(44);
     await playersToggle.tap();
     await expect(page.getByTestId("score-display")).toBeVisible();
+    // Bottom row: leader on the left, X icon only at far right.
+    await expect(page.getByText("Tie for 1st")).toBeVisible();
     // Close button sits at the panel's bottom right when opened.
     const panelBox = await page.locator("#mobile-players-panel").boundingBox();
     const closePlayers = page.getByRole("button", { name: "Close players" });
@@ -232,6 +251,7 @@ test.describe("lock program and grid stability", () => {
     expect(closeBox).not.toBeNull();
     expect(closeBox!.x + closeBox!.width).toBeGreaterThan(panelBox!.x + panelBox!.width - 16);
     expect(closeBox!.y + closeBox!.height).toBeGreaterThan(panelBox!.y + panelBox!.height - 16);
+    await expect(closePlayers).toHaveText("");
     await closePlayers.tap();
     await expect(page.getByTestId("score-display")).toBeHidden();
     await expect(playersToggle).toBeFocused();
@@ -547,7 +567,8 @@ test.describe("blind playability", () => {
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/PROGRAM LOCKED|LOCKING/).filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
+    // Locking collapses the programming panel.
+    await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("submit-moves");
   });
 });
@@ -632,42 +653,48 @@ test.describe("tutorial", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
 
   test("deterministic board: following the steps wins in two turns", async ({ page }) => {
-    await page.goto("/arcade?tutorial=1&forceNew=true");
-    await expect(page.getByText("Welcome to Robits")).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "Next", exact: true }).tap();
-    await expect(page.getByText("Inspect the board")).toBeVisible();
-    await page.getByTestId("game-grid").tap({ position: { x: 60, y: 60 } });
-    await expect(page.getByText("Toggle the players")).toBeVisible();
-    // Players start closed on mobile; toggle open, then closed again.
-    await page.getByRole("button", { name: "Players: expand player list" }).tap();
-    await expect(page.getByText("Toggle it back")).toBeVisible();
-    await expect(page.getByTestId("score-display")).toBeVisible();
-    await page.getByRole("button", { name: "Close players" }).tap();
-    await expect(page.getByText("Toggle the program panel")).toBeVisible();
-    await page.getByRole("button", { name: "Program: collapse programming panel" }).tap();
-    await expect(page.getByText("Open it back up")).toBeVisible();
-    await page.getByRole("button", { name: "Program: expand programming panel" }).tap();
-    await expect(page.getByText("Turn 1: drive east")).toBeVisible();
+    await page.goto("/arcade?tutorial=0&forceNew=true");
+    // No welcome slide: straight to inspecting the conveyor tile
+    // one step east of the top-left start. Only that tile is
+    // highlighted, and incorrect moves cannot be programmed.
+    await expect(page.getByText("Inspect the conveyor")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Welcome to Robits")).toBeHidden();
     const move = page.getByRole("button", { name: "MOVE", exact: true });
-    await move.tap(); await move.tap(); await move.tap();
-    await expect(page.getByText("Turn north")).toBeVisible();
-    await page.getByRole("button", { name: "LEFT", exact: true }).tap();
-    await expect(page.getByText("Drive north")).toBeVisible();
-    await move.tap(); await move.tap();
-    await expect(page.getByText("Add a special")).toBeVisible();
-    await page.getByRole("button", { name: /^Shield:/ }).tap();
-    await expect(page.getByText("Lock turn 1")).toBeVisible();
+    await move.tap();
+    await expect(page.getByText("Inspect the conveyor")).toBeVisible();
+    await page.getByTestId("tile-1-0").tap();
+    await expect(page.getByText("Dismiss the inspection")).toBeVisible();
+    await expect(page.getByText(/CONVEYOR/)).toBeVisible();
+    await page.getByTestId("tile-1-0").tap();
+    // Deliberate wrong move, removed by clicking it in the program.
+    await expect(page.getByText("Program a wrong move")).toBeVisible();
+    await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
+    await expect(page.getByText("Remove that move")).toBeVisible();
+    await page.getByRole("button", { name: /Turn right to face South, click to remove/ }).tap();
+    await expect(page.getByText("Ride the conveyor")).toBeVisible();
+    await move.tap();
+    await expect(page.getByText("Drive east")).toBeVisible();
+    await move.tap();
+    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await move.tap();
+    await expect(page.getByText("Turn south")).toBeVisible();
+    await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
+    await expect(page.getByText("Drive south")).toBeVisible();
+    await move.tap();
+    await expect(page.getByText("Lock with empty slots")).toBeVisible();
+    expect(page.url()).toContain("tutorial=8");
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
-    await expect(page.getByText("Watch turn 1")).toBeVisible();
-    // Advances on its own once turn 2 programming starts.
+    // Locking collapses the program panel; the tutorial display
+    // hides while the turn plays, then turn 2 begins.
+    await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible();
     await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
-    await move.tap(); await move.tap();
+    await move.tap();
+    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await move.tap();
     await expect(page.getByText("Lock turn 2")).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
-    await expect(page.getByText("You win")).toBeVisible();
-    const start = page.getByRole("button", { name: "Start playing" });
-    await expect(start).toBeEnabled({ timeout: 30000 });
-    await start.tap();
-    await expect(page.getByText("Welcome to Robits")).toBeHidden();
+    // No closing slide: playback and the win screen finish it.
+    await expect(page.getByText(/WINS!/)).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Lock turn 2")).toBeHidden();
   });
 });

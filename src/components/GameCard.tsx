@@ -80,6 +80,12 @@ const GameCard: React.FC<GameCardProps> = ({
   const submittedPct =
     players.length > 0 ? Math.round((lockedCount / players.length) * 100) : 0;
   const youLocked = players.find((p) => p.isYou)?.hasLockedMoves;
+  const youAreHost = Boolean(
+    game.hostName && players.some((p) => p.isYou && p.username === game.hostName)
+  );
+  // A waiting match you host with enough players is not really
+  // "waiting": it is ready for you to start it.
+  const readyToStart = isWaiting && youAreHost && game.playersCount >= 2;
 
   // Time left to lock in a program before the turn times out
   // (server deadline: 24h after the last turn executed).
@@ -146,7 +152,9 @@ const GameCard: React.FC<GameCardProps> = ({
         {game.hostName && (
           <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
             <User size={10} aria-hidden="true" />
+            <span className="font-black uppercase tracking-widest text-cyan-400">Host</span>
             <span className="inline-flex items-center gap-1.5">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
+            {youAreHost && <span className="font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
           </div>
         )}
 
@@ -172,12 +180,12 @@ const GameCard: React.FC<GameCardProps> = ({
           {/* Status */}
           <span
             className={`px-1.5 py-0.5 rounded text-[10px] ${
-              isActive
+              isActive || readyToStart
                 ? "bg-emerald-900/30 text-emerald-400 border border-emerald-500/30"
                 : "bg-yellow-900/30 text-yellow-400 border border-yellow-500/30"
             }`}
           >
-            {game.status}
+            {readyToStart ? "Ready to start" : game.status}
           </span>
           {game.isRematch && (
             <span className="px-1.5 py-0.5 rounded text-[10px] bg-fuchsia-900/30 text-fuchsia-300 border border-fuchsia-500/30">
@@ -201,7 +209,7 @@ const GameCard: React.FC<GameCardProps> = ({
             <ul className="flex flex-col gap-y-1.5 text-xs">
               {players.map((player, playerIndex) => (
                 <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
-                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" nameSuffix={player.isYou ? " (you)" : ""}>
+                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" nameSuffix={`${player.username === game.hostName ? " (host)" : ""}${player.isYou ? " (you)" : ""}`}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
                       {isActive && (player.hasLockedMoves ? (

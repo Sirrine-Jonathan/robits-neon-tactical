@@ -2,8 +2,7 @@ import React from "react";
 
 /**
  * Two gold coins oscillating up and down past one another. The
- * foreground coin swaps at the extremes of the motion, when the
- * coins are separated. Each coin is a filled gold disc with a
+ * left coin is always in the foreground. Each coin is a filled gold disc with a
  * darker rim, an embossed inner ring, and a shine, so it reads as
  * a coin at tile size. Stilled by prefers-reduced-motion and by
  * the hazard-animations setting.
@@ -30,8 +29,8 @@ const CoinIcon: React.FC<{ className?: string }> = ({ className = "" }) => (
     data-testid="coin-icon"
     className={`hazard-anim-coin relative block h-full w-full ${className}`}
   >
-    <Coin className="hazard-anim-coin-a left-[6%]" />
-    <Coin className="hazard-anim-coin-b right-[6%]" />
+    <Coin className="hazard-anim-coin-a left-[6%] z-[2]" />
+    <Coin className="hazard-anim-coin-b right-[6%] z-[1]" />
   </span>
 );
 

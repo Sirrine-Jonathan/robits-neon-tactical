@@ -123,5 +123,13 @@ describe("BoardTile", () => {
       />
     );
     expect(getByText(/WALL/)).toBeTruthy();
+    // Callout is a viewport-clamped portal anchored to the tile,
+    // with an arrow pointing back at it.
+    const callout = document.querySelector('[data-testid="tile-callout"]') as HTMLElement;
+    expect(callout).toBeTruthy();
+    expect(callout.className).toContain("fixed");
+    expect(parseFloat(callout.style.left)).toBeGreaterThanOrEqual(8);
+    expect(parseFloat(callout.style.left) + parseFloat(callout.style.width)).toBeLessThanOrEqual(window.innerWidth - 8);
+    expect(document.querySelector('[data-testid="tile-callout-arrow"]')).toBeTruthy();
   });
 });

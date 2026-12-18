@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
-import { TutorialOverlay } from './TutorialOverlay';
+import { parseTutorialStep } from './TutorialOverlay';
 import {
   generateBoardElements,
   getBotStartPositions,
@@ -53,7 +53,10 @@ const GameArena: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
-  const isTutorial = new URLSearchParams(location.search).get('tutorial') === '1';
+  // The tutorial query param carries the step index; its presence
+  // (any step) means this is the deterministic tutorial game.
+  const tutorialStep = parseTutorialStep(location.search);
+  const isTutorial = tutorialStep !== null;
   const [showTutorial, setShowTutorial] = useState(isTutorial);
   const storageKey = isTutorial ? 'tutorial_arcade_state' : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
@@ -277,17 +280,9 @@ const GameArena: React.FC = () => {
         }}
         isMultiplayer={false}
         onReset={initNewGame}
+        tutorialStep={showTutorial ? tutorialStep : null}
+        onTutorialClose={() => setShowTutorial(false)}
       />
-      {showTutorial && (
-        <TutorialOverlay
-          onClose={() => setShowTutorial(false)}
-          battleState={{
-            turnCount: localBattle.turnCount,
-            playerCoins: localBattle.playerRobot.coins,
-            coinsToWin: localBattle.coinsToWin,
-          }}
-        />
-      )}
     </div>
   );
 };
