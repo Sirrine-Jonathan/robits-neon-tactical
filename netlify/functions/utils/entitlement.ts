@@ -169,10 +169,11 @@ export async function revokeStripeUnlock(
       unlock_revoked_at = now(),
       updated_at = now()
     where unlock_source = 'stripe'
-      and (${match.paymentIntentId ?? null}::text is null
-           or stripe_payment_intent_id = ${match.paymentIntentId ?? null})
-      and (${match.paymentIntentId ?? null}::text is not null
-           or stripe_customer_id = ${match.customerId ?? null})
+      and ((${match.paymentIntentId ?? null}::text is not null
+            and stripe_payment_intent_id = ${match.paymentIntentId ?? null})
+           or (${match.paymentIntentId ?? null}::text is null
+               and ${match.customerId ?? null}::text is not null
+               and stripe_customer_id = ${match.customerId ?? null}))
     returning user_id
   `));
   return rows.length;
@@ -237,8 +238,14 @@ export async function issueInviteCodes(db: any, ownerId: string): Promise<string
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = generateInviteCode();
       const rows = rowsOf(await db.execute(sql`
+        with owner_lock as (
+          select pg_advisory_xact_lock(hashtextextended(${ownerId}, 0))
+        )
         insert into account_invite_codes (owner_id, code_hash, code_last4)
-        values (${ownerId}, ${hashInviteCode(code)}, ${code.slice(-4)})
+        select ${ownerId}, ${hashInviteCode(code)}, ${code.slice(-4)}
+        from owner_lock
+        where (select count(*) from account_invite_codes where owner_id = ${ownerId})
+              < ${INVITE_CODE_POOL_SIZE}
         on conflict (code_hash) do nothing
         returning id
       `));
@@ -246,6 +253,10 @@ export async function issueInviteCodes(db: any, ownerId: string): Promise<string
         issued.push(code);
         break;
       }
+      // Empty means either a hash collision (retry) or a concurrent request
+      // filled the pool first (stop instead of generating more codes).
+      const current = await listInviteCodes(db, ownerId);
+      if (current.issued >= INVITE_CODE_POOL_SIZE) return issued;
     }
   }
   return issued;
@@ -266,7 +277,7 @@ export async function redeemInviteCode(db: any, userId: string, rawCode: unknown
   if (!code) return { ok: false, reason: "invalid" };
 
   const status = await fetchEntitlement(db, userId);
-  if (status.unlocked && status.reason === "unlocked") {
+  if (status.unlocked) {
     return { ok: true, alreadyUnlocked: true };
   }
 

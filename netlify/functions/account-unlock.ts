@@ -11,7 +11,7 @@ import {
   listInviteCodes,
   redeemInviteCode,
 } from "./utils/entitlement";
-import { createUnlockCheckoutSession, stripeConfig } from "./utils/stripeUnlock";
+import { createUnlockCheckoutSession, resolveUnlockOrigin, stripeConfig } from "./utils/stripeUnlock";
 import { ACCOUNT_UNLOCK_PRICE_LABEL, UNLOCK_COPY } from "../../src/accountUnlock";
 
 /**
@@ -81,10 +81,7 @@ export const handler: Handler = async (event) => {
       }
       const me = (await db.select({ email: schema.users.email })
         .from(schema.users).where(eq(schema.users.userId, userId)).limit(1))[0];
-      const origin =
-        process.env.APP_URL?.replace(/\/$/, "") ||
-        event.headers.origin ||
-        `https://${event.headers.host || "robits.fun"}`;
+      const origin = resolveUnlockOrigin();
       const session = await createUnlockCheckoutSession({
         config,
         userId,
@@ -120,6 +117,6 @@ export const handler: Handler = async (event) => {
     return json(400, { message: "action must be \"checkout\", \"redeem\", or \"issue-invites\"." });
   } catch (error: any) {
     console.error("account-unlock error:", error);
-    return json(500, { message: "Server error", error: error.message });
+    return json(500, { message: "Server error" });
   }
 };

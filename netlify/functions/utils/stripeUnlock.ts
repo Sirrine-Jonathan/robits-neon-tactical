@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 
 /**
  * Stripe hosted Checkout + webhook handling for the one-time account
@@ -29,13 +29,42 @@ export interface StripeConfig {
 
 export function stripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig {
   const secretKey = env.STRIPE_SECRET_KEY || null;
-  const testMode = !!secretKey?.startsWith("sk_test_");
+  const testMode = !!secretKey && /^(sk|rk)_test_/.test(secretKey);
   return {
     secretKey,
     webhookSecret: env.STRIPE_WEBHOOK_SECRET || null,
     priceId: env.STRIPE_UNLOCK_PRICE_ID || (testMode ? STRIPE_TEST_UNLOCK_PRICE_ID : null),
     testMode,
   };
+}
+
+/**
+ * Checkout return origin comes only from server configuration. Request
+ * Origin/Host headers are client-controlled and must never steer Stripe's
+ * success/cancel redirects. APP_URL may include a path; only its origin
+ * is used. Anything missing or non-HTTPS falls back to production.
+ */
+export function resolveUnlockOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  try {
+    const url = new URL(env.APP_URL || "");
+    if (url.protocol === "https:") return url.origin;
+  } catch {
+    // Fall through to the production origin.
+  }
+  return "https://robits.fun";
+}
+
+function allowedCheckoutOrigin(origin: string, env: NodeJS.ProcessEnv = process.env): string {
+  const configured = resolveUnlockOrigin(env);
+  try {
+    const parsed = new URL(origin);
+    if (parsed.origin === configured || parsed.origin === "https://robits.fun" || parsed.origin === "https://www.robits.fun") {
+      return parsed.origin;
+    }
+  } catch {
+    // Fall through.
+  }
+  return configured;
 }
 
 /**
@@ -102,12 +131,17 @@ export function interpretStripeEvent(event: any): StripeUnlockAction {
         paymentIntentId: idOf(object.payment_intent),
         customerId: idOf(object.customer),
       };
-    case "charge.dispute.created":
+    case "charge.dispute.created": {
+      // Stripe's Dispute.payment_intent is nullable. Checkout card payments
+      // populate it; if it is absent, an expanded charge can still carry
+      // the payment intent/customer used to find the unlock to revoke.
+      const charge = object.charge && typeof object.charge === "object" ? object.charge : {};
       return {
         kind: "revoke",
-        paymentIntentId: idOf(object.payment_intent),
-        customerId: null,
+        paymentIntentId: idOf(object.payment_intent) ?? idOf(charge.payment_intent),
+        customerId: idOf(object.customer) ?? idOf(charge.customer),
       };
+    }
     default:
       return { kind: "ignore", reason: `unhandled type ${event?.type}` };
   }
@@ -121,7 +155,8 @@ export async function createUnlockCheckoutSession(opts: {
   origin: string;
   fetchImpl?: typeof fetch;
 }): Promise<{ url: string; sessionId: string }> {
-  const { config, userId, email, origin } = opts;
+  const { config, userId, email } = opts;
+  const origin = allowedCheckoutOrigin(opts.origin);
   if (!config.secretKey || !config.priceId) {
     throw new Error("Stripe is not configured (STRIPE_SECRET_KEY / STRIPE_UNLOCK_PRICE_ID).");
   }
@@ -141,8 +176,9 @@ export async function createUnlockCheckoutSession(opts: {
     headers: {
       Authorization: `Bearer ${config.secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
-      // One session per user per price is enough; retries reuse it briefly.
-      "Idempotency-Key": `robits-unlock-${userId}-${config.priceId}`,
+      // Fresh key per checkout attempt: reusing one key for 24h can return
+      // an abandoned/expired session instead of a usable new Checkout page.
+      "Idempotency-Key": `robits-unlock-${userId}-${config.priceId}-${new Date().toISOString().slice(0, 10)}-${randomUUID()}`,
     },
     body: form.toString(),
   });

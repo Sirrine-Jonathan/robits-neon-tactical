@@ -14,10 +14,12 @@ import {
   issueInviteCodes,
   lockedResponseIfLocked,
   redeemInviteCode,
+  revokeStripeUnlock,
 } from "../netlify/functions/utils/entitlement";
 import {
   createUnlockCheckoutSession,
   interpretStripeEvent,
+  resolveUnlockOrigin,
   stripeConfig,
   verifyStripeSignature,
 } from "../netlify/functions/utils/stripeUnlock";
@@ -104,22 +106,44 @@ describe("invite codes", () => {
     expect(env.ACCOUNT_UNLOCK_ENABLED).toBe("true");
   });
 
+  it("does not consume a code when already unlocked for any reason", async () => {
+    const prev = process.env.ACCOUNT_UNLOCK_ENABLED;
+    delete process.env.ACCOUNT_UNLOCK_ENABLED;
+    const db = { execute: vi.fn(async () => { throw new Error("should not claim a code"); }) };
+    try {
+      await expect(redeemInviteCode(db as any, "u1", "ROBIT-ABCD-EFGH-JKMN"))
+        .resolves.toEqual({ ok: true, alreadyUnlocked: true });
+      expect(db.execute).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.ACCOUNT_UNLOCK_ENABLED;
+      else process.env.ACCOUNT_UNLOCK_ENABLED = prev;
+    }
+  });
+
   it("issues at most the 5-code pool", async () => {
     let issued = 3;
+    const insertQueries: string[] = [];
     const db = {
       execute: vi.fn(async (query: any) => {
         const text = JSON.stringify(query);
-        if (text.includes("account_invite_codes") && text.includes("select")) {
+        if (text.includes("select code_last4")) {
           return { rows: Array.from({ length: issued }, (_, i) => ({
             code_last4: `AA${i}A`, created_at: new Date(), redeemed_at: null,
           })) };
         }
+        insertQueries.push(text);
+        if (issued >= 5) return { rows: [] };
         issued += 1;
         return { rows: [{ id: "x" }] };
       }),
     };
     const codes = await issueInviteCodes(db as any, "owner");
     expect(codes).toHaveLength(2);
+    expect(insertQueries).toHaveLength(2);
+    insertQueries.forEach((text) => {
+      expect(text).toContain("pg_advisory_xact_lock");
+      expect(text).toContain("select count(*) from account_invite_codes");
+    });
     codes.forEach((c) => expect(normalizeInviteCode(c)).toBe(c));
   });
 });
@@ -184,17 +208,25 @@ describe("stripe webhook + checkout", () => {
       type: "charge.dispute.created",
       data: { object: { payment_intent: "pi_1" } },
     })).toEqual({ kind: "revoke", paymentIntentId: "pi_1", customerId: null });
+    expect(interpretStripeEvent({
+      type: "charge.dispute.created",
+      data: { object: { payment_intent: null, charge: { payment_intent: "pi_2", customer: "cus_2" } } },
+    })).toEqual({ kind: "revoke", paymentIntentId: "pi_2", customerId: "cus_2" });
     expect(interpretStripeEvent({ type: "ping", data: { object: {} } }).kind).toBe("ignore");
   });
 
   it("test price fallback only in test mode; live requires env price", () => {
     expect(stripeConfig({ STRIPE_SECRET_KEY: "sk_test_x" } as any).priceId).toBeTruthy();
+    expect(stripeConfig({ STRIPE_SECRET_KEY: "rk_test_x" } as any).testMode).toBe(true);
     expect(stripeConfig({ STRIPE_SECRET_KEY: "sk_live_x" } as any).priceId).toBeNull();
     expect(stripeConfig({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_UNLOCK_PRICE_ID: "price_live" } as any).priceId)
       .toBe("price_live");
   });
 
   it("creates a one-time payment Checkout session tied to the user", async () => {
+    const prevAppUrl = process.env.APP_URL;
+    process.env.APP_URL = "https://preview.example/some/path";
+    const idempotencyKeys: string[] = [];
     const fetchImpl = vi.fn(async (_url: string, init: any) => {
       const form = new URLSearchParams(init.body);
       expect(form.get("mode")).toBe("payment");
@@ -202,15 +234,38 @@ describe("stripe webhook + checkout", () => {
       expect(form.get("client_reference_id")).toBe("u1");
       expect(form.get("metadata[user_id]")).toBe("u1");
       expect(form.get("success_url")).toBe("https://preview.example/unlock?checkout=success");
+      expect(form.get("cancel_url")).toBe("https://preview.example/unlock?checkout=cancelled");
+      idempotencyKeys.push(init.headers["Idempotency-Key"]);
       return { ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" }) };
     });
-    const session = await createUnlockCheckoutSession({
-      config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },
-      userId: "u1",
-      email: "a@example.com",
-      origin: "https://preview.example",
-      fetchImpl: fetchImpl as any,
-    });
-    expect(session.url).toContain("checkout.stripe.test");
+    try {
+      expect(resolveUnlockOrigin()).toBe("https://preview.example");
+      expect(resolveUnlockOrigin({ APP_URL: "http://evil.example" } as any)).toBe("https://robits.fun");
+      const opts = {
+        config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },
+        userId: "u1",
+        email: "a@example.com",
+        origin: "https://evil.example",
+        fetchImpl: fetchImpl as any,
+      };
+      const session = await createUnlockCheckoutSession(opts);
+      await createUnlockCheckoutSession(opts);
+      expect(session.url).toContain("checkout.stripe.test");
+      expect(idempotencyKeys).toHaveLength(2);
+      expect(idempotencyKeys[0]).not.toBe(idempotencyKeys[1]);
+      idempotencyKeys.forEach((key) => expect(key).toMatch(/^robits-unlock-u1-price_test-\d{4}-\d{2}-\d{2}-/));
+    } finally {
+      if (prevAppUrl === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = prevAppUrl;
+    }
+  });
+
+  it("revoke predicate matches payment intent exactly, customer only as fallback", async () => {
+    const queries: string[] = [];
+    const db = { execute: vi.fn(async (query: any) => { queries.push(JSON.stringify(query)); return { rows: [{ user_id: "u1" }] }; }) };
+    await expect(revokeStripeUnlock(db as any, { paymentIntentId: "pi_1", customerId: "cus_1" })).resolves.toBe(1);
+    expect(queries[0]).toContain("stripe_payment_intent_id =");
+    expect(queries[0]).toContain("stripe_customer_id =");
+    expect(queries[0]).not.toContain("is null\\n           or stripe_payment_intent_id");
   });
 });
