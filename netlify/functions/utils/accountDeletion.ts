@@ -99,7 +99,9 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
 
   const statements: any[] = [];
   // db.batch needs prepared queries; raw sql`` has no _prepare, so
-  // wrap each statement in db.execute() (lazy until batch runs).
+  // wrap each statement in db.execute(). That returns a lazy PgRaw
+  // QueryPromise (nothing runs until awaited/batched), and batch
+  // calls _prepare() on it inside the one server-side transaction.
   const push = (stmt: any) => statements.push(db.execute(stmt));
 
   // --- Games -------------------------------------------------------

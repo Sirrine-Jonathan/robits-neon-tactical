@@ -20,6 +20,10 @@ const DeleteAccountSettings: React.FC<{
   const handleDelete = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!matches || busy) return;
+    if (!token) {
+      setError("Session expired. Please sign in again.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
