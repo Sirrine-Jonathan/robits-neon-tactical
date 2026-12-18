@@ -34,13 +34,19 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
+const webhookDispatch_1 = require("./utils/webhookDispatch");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const gameEngine_1 = require("./gameEngine");
 const geminiService_1 = require("../../services/geminiService");
 const types_1 = require("../../src/types");
 const db_1 = require("./utils/db");
+const entitlement_1 = require("./utils/entitlement");
+const rateLimit_1 = require("./utils/rateLimit");
+const turnDeadline_1 = require("./utils/turnDeadline");
+const specials_1 = require("../../src/game/specials");
 const PLAYER_MAX_COMMANDS = 7;
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
@@ -63,6 +69,7 @@ const handler = async (event) => {
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
+        (0, apiTokens_1.assertTokenScope)(decoded, "submit-moves", event.httpMethod || "GET");
     }
     catch (error) {
         return {
@@ -71,6 +78,9 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "submit-moves", 20, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
         const { gameId, turnNumber, moves } = JSON.parse(event.body || "{}");
@@ -90,11 +100,20 @@ const handler = async (event) => {
             };
         }
         const game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
+        if (game && !game.isSingleplayer) {
+            const locked = await (0, entitlement_1.lockedResponseIfLocked)(db, userId);
+            if (locked)
+                return locked;
+        }
         if (!game) {
             return { statusCode: 400, body: JSON.stringify({ message: "Game does not exist." }) };
         }
-        if (game.status !== 'active' && !(game.status === 'waiting' && turnNumber === 1)) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Game is not active.` }) };
+        if (game.status !== 'active') {
+            const settings = JSON.parse(game.settings || "{}");
+            const message = settings.rematchOf && !(settings.rematchOptIns || []).includes(userId)
+                ? "Opt in to the rematch before locking a program. The board opens once the rematch starts."
+                : "The battle has not started yet. Programs can be locked once it starts.";
+            return { statusCode: 409, body: JSON.stringify({ message }) };
         }
         if (game.currentTurn !== turnNumber) {
             return {
@@ -103,13 +122,27 @@ const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
-        const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-        const now = new Date();
-        const isTimeout = (now.getTime() - new Date(game.lastTurnAt).getTime()) > TWENTY_FOUR_HOURS;
+        const isTimeout = (0, turnDeadline_1.isPastTurnDeadline)(game);
         const existingMoves = await db.select().from(schema.gameMoves).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.gameMoves.gameId, gameId), (0, drizzle_orm_1.eq)(schema.gameMoves.playerId, gamePlayer.id), (0, drizzle_orm_1.eq)(schema.gameMoves.turnNumber, turnNumber)));
         if (!isTimeout) {
-            if (moves.length > PLAYER_MAX_COMMANDS) {
-                return { statusCode: 400, body: JSON.stringify({ message: `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+            const settings = JSON.parse(game.settings || "{}");
+            const specialMoves = (0, specials_1.normalizeSpecialMoves)(settings.specialMoves);
+            const allowedTypes = new Set([
+                types_1.CommandType.MOVE_FORWARD, types_1.CommandType.TURN_LEFT,
+                types_1.CommandType.TURN_RIGHT, types_1.CommandType.STAY, ...specialMoves,
+            ]);
+            const myRobot = (() => { try {
+                return JSON.parse(gamePlayer.robotState);
+            }
+            catch {
+                return {};
+            } })();
+            const limit = (0, specials_1.commandLimitFor)(myRobot, PLAYER_MAX_COMMANDS);
+            if (moves.length > limit) {
+                return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn.` : `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+            }
+            if (moves.some((m) => !m || !allowedTypes.has(m.type))) {
+                return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}.` }) };
             }
             if (existingMoves.length > 0) {
                 return { statusCode: 409, body: JSON.stringify({ message: "Moves already locked for this turn." }) };
@@ -147,7 +180,8 @@ const handler = async (event) => {
                         phase: 'PROGRAMMING',
                         turn: types_1.Team.PLAYER,
                         isThinking: false,
-                        isTest: gameSettings.isTest
+                        isTest: gameSettings.isTest,
+                        specialMoves: (0, specials_1.normalizeSpecialMoves)(gameSettings.specialMoves)
                     }, bot.id.toString());
                     await db.insert(schema.gameMoves).values({
                         gameId,
@@ -178,18 +212,22 @@ const handler = async (event) => {
                 }));
                 if (notificationValues.length > 0) {
                     await db.insert(schema.notifications).values(notificationValues);
+                    await (0, webhookDispatch_1.dispatchForNotifications)(db, notificationValues);
                 }
             }
         }
         return {
             statusCode: 200,
             body: JSON.stringify({
-                message: "Request processed successfully.",
+                message: isTimeout
+                    ? "The turn deadline passed before your program locked in, so your robit auto-STAYed this turn."
+                    : "Request processed successfully.",
                 gameId,
                 turnNumber,
                 turnExecuted,
+                deadlinePassed: isTimeout,
             }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {

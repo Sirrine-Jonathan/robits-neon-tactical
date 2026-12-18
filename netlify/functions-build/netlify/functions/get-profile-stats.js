@@ -37,7 +37,11 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const rateLimit_1 = require("./utils/rateLimit");
+const s3_1 = require("./utils/s3");
+const profileImagesDb_1 = require("./utils/profileImagesDb");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
@@ -60,6 +64,7 @@ const handler = async (event) => {
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
+        (0, apiTokens_1.assertTokenScope)(decoded, "get-profile-stats", event.httpMethod || "GET");
     }
     catch (error) {
         return {
@@ -68,6 +73,9 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "get-profile-stats", 30, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
         // 2. Determine Target User
@@ -81,6 +89,7 @@ const handler = async (event) => {
                     userId: true,
                     username: true,
                     createdAt: true,
+                    usernameChangedAt: true,
                 },
             });
             if (!targetUserProfile) {
@@ -99,6 +108,7 @@ const handler = async (event) => {
                     userId: true,
                     username: true,
                     createdAt: true,
+                    usernameChangedAt: true,
                 },
             });
             if (!targetUserProfile) {
@@ -109,6 +119,10 @@ const handler = async (event) => {
                 };
             }
         }
+        const imageCols = await (0, profileImagesDb_1.fetchProfileImageColumns)(db, [targetUserId]);
+        const imageUrls = await (0, s3_1.profileImageUrls)(imageCols.byUser.get(targetUserId));
+        const robotShape = (await (0, profileImagesDb_1.fetchRobotShapes)(db, [targetUserId])).get(targetUserId) ?? null;
+        const patternStyle = (await (0, profileImagesDb_1.fetchPatternStyles)(db, [targetUserId])).get(targetUserId) ?? { patternScale: null, patternBg: null, patternFg: null };
         // 3. Fetch all games user is/was in
         const userParticipations = await db.query.gamePlayers.findMany({
             where: (0, drizzle_orm_1.eq)(schema.gamePlayers.userId, targetUserId),
@@ -120,6 +134,13 @@ const handler = async (event) => {
                 body: JSON.stringify({
                     joinedAt: targetUserProfile.createdAt,
                     username: targetUserProfile.username,
+                    ...imageUrls,
+                    robotShape,
+                    ...patternStyle,
+                    profileImageColumnsAvailable: imageCols.available,
+                    nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
+                        ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600000).toISOString()
+                        : null,
                     stats: {
                         totalGames: 0,
                         gamesWon: 0,
@@ -127,7 +148,7 @@ const handler = async (event) => {
                     },
                     gameHistory: [],
                 }),
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...rl.headers },
             };
         }
         // 4. Fetch the games details
@@ -195,6 +216,7 @@ const handler = async (event) => {
                 if (!isSingleplayer) {
                     historyData.push({
                         gameId: game.gameId,
+                        publicId: game.publicId || null,
                         name: game.name,
                         dateFinished: game.updatedAt,
                         players: rankedPlayers
@@ -205,11 +227,71 @@ const handler = async (event) => {
         };
         gamesWon = await calculateWins(completedGames, false);
         singleplayerWon = await calculateWins(singleplayerCompleted, true);
+        // Extended stats from existing tables (no event-history table):
+        // coins/turns from robot_state + games.current_turn; special uses
+        // from game_moves planned commands; hits best-effort from
+        // turn_results execution-log effect snapshots.
+        const SPECIAL_IDS = ["SHOOT", "SHIELD", "MINE", "LASER", "BLAST"];
+        const specialUses = Object.fromEntries(SPECIAL_IDS.map((k) => [k, 0]));
+        const specialHits = Object.fromEntries(SPECIAL_IDS.map((k) => [k, 0]));
+        let totalCoins = 0, totalTurns = 0, commandsQueued = 0, turnsPlayed = 0;
+        for (const part of userParticipations) {
+            try {
+                totalCoins += JSON.parse(part.robotState).coins || 0;
+            }
+            catch { }
+        }
+        for (const g of userGames)
+            totalTurns += Math.max(0, (g.currentTurn || 1) - 1);
+        const myPlayerIds = userParticipations.map((p) => p.id);
+        if (myPlayerIds.length) {
+            const myMoves = await db.query.gameMoves.findMany({ where: (0, drizzle_orm_1.inArray)(schema.gameMoves.playerId, myPlayerIds) });
+            turnsPlayed = myMoves.length;
+            for (const row of myMoves) {
+                try {
+                    const moves = JSON.parse(row.moves);
+                    for (const m of Array.isArray(moves) ? moves : []) {
+                        const type = String(typeof m === "string" ? m : m?.type ?? "").toUpperCase();
+                        if (type)
+                            commandsQueued++;
+                        if (specialUses[type] !== undefined)
+                            specialUses[type]++;
+                    }
+                }
+                catch { }
+            }
+            const results = await db.query.turnResults.findMany({ where: (0, drizzle_orm_1.inArray)(schema.turnResults.gameId, userGameIds) });
+            const myIds = new Set([...myPlayerIds.map(String), targetUserId, targetUserProfile.username]);
+            for (const r of results) {
+                try {
+                    const log = JSON.parse(r.executionLog);
+                    for (const snap of Array.isArray(log) ? log : []) {
+                        const kind = String(snap?.effect?.kind ?? snap?.effect?.type ?? snap?.kind ?? "").toUpperCase();
+                        if (specialHits[kind] === undefined)
+                            continue;
+                        const actor = String(snap?.effect?.actorId ?? snap?.actorId ?? snap?.robotId ?? snap?.effect?.robotId ?? snap?.actorName ?? "");
+                        const reason = String(snap?.reason ?? snap?.effect?.reason ?? "").toLowerCase();
+                        const isHit = snap?.effect?.hit === true || /hit|lose|lost|drain|blocked/.test(reason);
+                        if (isHit && (myIds.has(actor) || reason.includes(String(targetUserProfile.username).toLowerCase())))
+                            specialHits[kind]++;
+                    }
+                }
+                catch { }
+            }
+        }
+        const completedCount = completedGames.length + singleplayerCompleted.length;
         return {
             statusCode: 200,
             body: JSON.stringify({
                 joinedAt: targetUserProfile.createdAt,
                 username: targetUserProfile.username,
+                ...imageUrls,
+                robotShape,
+                ...patternStyle,
+                profileImageColumnsAvailable: imageCols.available,
+                nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
+                    ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600000).toISOString()
+                    : null,
                 stats: {
                     totalGames: multiplayerGames.length, // Only multiplayer count in main stats?
                     gamesWon,
@@ -218,11 +300,18 @@ const handler = async (event) => {
                     singleplayer: {
                         total: singleplayerGames.length,
                         won: singleplayerWon
-                    }
+                    },
+                    totalCoins,
+                    coinsPerGame: completedCount ? +(totalCoins / completedCount).toFixed(2) : 0,
+                    coinsPerTurn: totalTurns ? +(totalCoins / totalTurns).toFixed(2) : 0,
+                    totalTurns,
+                    turnsPlayed,
+                    commandsQueued,
+                    specials: SPECIAL_IDS.map((id) => ({ id, uses: specialUses[id], hits: specialHits[id] }))
                 },
                 gameHistory: historyData,
             }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {
@@ -231,7 +320,6 @@ const handler = async (event) => {
             statusCode: 500,
             body: JSON.stringify({
                 message: "Internal Server Error fetching profile stats.",
-                error: error.message,
             }),
             headers: { "Content-Type": "application/json" },
         };

@@ -34,10 +34,16 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
+const webhookDispatch_1 = require("./utils/webhookDispatch");
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const entitlement_1 = require("./utils/entitlement");
+const rollout_1 = require("./utils/rollout");
+const rateLimit_1 = require("./utils/rateLimit");
+const push_1 = require("./utils/push");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -59,6 +65,7 @@ const handler = async (event) => {
     let requesterId;
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
+        (0, apiTokens_1.assertTokenScope)(decoded, "invite-player", event.httpMethod || "GET");
         requesterId = decoded.userId;
     }
     catch (error) {
@@ -68,9 +75,19 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "invite-player", 20, requesterId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
-        const { gameId, targetUserId } = JSON.parse(event.body || "{}");
+        const locked = await (0, entitlement_1.lockedResponseIfLocked)(db, requesterId);
+        if (locked)
+            return locked;
+        const rolloutBlocked = (0, rollout_1.rolloutResponseIfDisabled)("multiplayer");
+        if (rolloutBlocked)
+            return rolloutBlocked;
+        const { gameId: rawGameId, targetUserId } = JSON.parse(event.body || "{}");
+        const gameId = Number(rawGameId);
         if (!gameId || !targetUserId) {
             return {
                 statusCode: 400,
@@ -128,17 +145,35 @@ const handler = async (event) => {
             where: (0, drizzle_orm_1.eq)(schema.users.userId, requesterId),
             columns: { username: true }
         }))?.username || "Unknown Operator";
-        await db.insert(schema.notifications).values({
+        const inviteNotification = {
             userId: targetUserId,
             type: "invite",
             title: "Mission Invite",
             message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
             payload: JSON.stringify({ gameId, inviterId: requesterId }),
+        };
+        await db.insert(schema.notifications).values(inviteNotification);
+        await (0, webhookDispatch_1.dispatchForNotifications)(db, [inviteNotification]);
+        await (0, push_1.sendPushToUsers)(db, [targetUserId], "invite", {
+            title: "Mission invite",
+            body: `${requesterName} invited you to join ${game.name || `Game #${gameId}`}.`,
+            url: `/game/${game.publicId || gameId}`,
+            tag: `invite-${gameId}`,
         });
         return {
             statusCode: 200,
-            body: JSON.stringify({ message: "Invite sent successfully." }),
-            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                message: "Invite sent successfully.",
+                inviteStatus: "sent",
+                gameId,
+                targetUserId,
+                recipient: { userId: targetUserId, username: targetUser.username },
+                invitedUser: { userId: targetUserId, username: targetUser.username },
+                game: { gameId, name: game.name, publicId: game.publicId, status: game.status },
+                gameUrl: `/game/${game.publicId || gameId}`,
+                shareLink: `/game/${game.publicId || gameId}`,
+            }),
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {

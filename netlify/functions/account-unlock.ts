@@ -13,6 +13,7 @@ import {
 } from "./utils/entitlement";
 import { createUnlockCheckoutSession, resolveUnlockOrigin, stripeConfig } from "./utils/stripeUnlock";
 import { ACCOUNT_UNLOCK_PRICE_LABEL, ROBITS_ADMIN_USERNAME } from "../../src/accountUnlock";
+import { rolloutResponseIfDisabled, serverRolloutSnapshot } from "./utils/rollout";
 
 /**
  * Account unlock (one-time $1.99, not a subscription).
@@ -56,6 +57,7 @@ export const handler: Handler = async (event) => {
         checkoutConfigured: !!(config.secretKey && config.priceId),
         testMode: config.testMode,
         isAdmin,
+        rollout: serverRolloutSnapshot(),
         invites,
       });
     }
@@ -76,6 +78,8 @@ export const handler: Handler = async (event) => {
     }
 
     if (body.action === "checkout") {
+      const rolloutBlocked = rolloutResponseIfDisabled("paidUnlock");
+      if (rolloutBlocked) return rolloutBlocked;
       if (!status.gateEnabled) return json(400, { message: "Account unlock is not enabled on this deploy." });
       if (status.unlocked) return json(200, { alreadyUnlocked: true });
       if (!config.secretKey || !config.priceId) {
@@ -98,6 +102,8 @@ export const handler: Handler = async (event) => {
     }
 
     if (body.action === "redeem") {
+      const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+      if (rolloutBlocked) return rolloutBlocked;
       const result = await redeemInviteCode(db, userId, body.code);
       if (!result.ok) {
         const reason = (result as { reason: string }).reason;

@@ -42,6 +42,7 @@ const constants_1 = require("../../constants");
 const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const db_1 = require("./utils/db");
+const specials_1 = require("../../src/game/specials");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -83,7 +84,8 @@ const handler = async (event) => {
             walls,
             coins,
             hazards,
-            isTest
+            isTest,
+            specialMoves: (0, specials_1.normalizeSpecialMoves)(event.queryStringParameters?.specialMoves)
         };
         const name = (0, nameGenerator_1.generateGameName)();
         const newGame = await db.insert(schema.games).values({

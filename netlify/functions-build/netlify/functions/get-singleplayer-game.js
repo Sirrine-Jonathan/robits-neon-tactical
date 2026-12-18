@@ -42,6 +42,7 @@ const utils_1 = require("../../src/game/utils");
 const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
 const db_1 = require("./utils/db");
+const specials_1 = require("../../src/game/specials");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -121,9 +122,9 @@ const handler = async (event) => {
             const enabledHazards = enabledHazardsParam === undefined
                 ? undefined
                 : enabledHazardsParam.split(",").filter(Boolean);
-            const turnSequencing = event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL";
+            const turnSequencing = "INTERLEAVED";
             const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest, gridSize, enabledHazards);
-            const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing };
+            const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: (0, specials_1.normalizeSpecialMoves)(event.queryStringParameters?.specialMoves) };
             // Create new game
             const name = (0, nameGenerator_1.generateGameName)(); // or specific arcade name
             const newGame = await db.insert(schema.games).values({

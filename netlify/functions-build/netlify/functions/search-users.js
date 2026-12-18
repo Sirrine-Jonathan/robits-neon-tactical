@@ -37,7 +37,10 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const entitlement_1 = require("./utils/entitlement");
+const rateLimit_1 = require("./utils/rateLimit");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
@@ -55,8 +58,11 @@ const handler = async (event) => {
         };
     }
     const token = authHeader.split(" ")[1];
+    let userId;
     try {
-        await (0, auth_1.verifyNeonToken)(token);
+        const decoded = await (0, auth_1.verifyNeonToken)(token);
+        (0, apiTokens_1.assertTokenScope)(decoded, "search-users", event.httpMethod || "GET");
+        userId = decoded.userId;
     }
     catch (error) {
         return {
@@ -65,8 +71,14 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "search-users", 30, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
+        const locked = await (0, entitlement_1.lockedResponseIfLocked)(db, userId);
+        if (locked)
+            return locked;
         const query = event.queryStringParameters?.q;
         if (!query || query.length < 2) {
             return {
@@ -88,7 +100,7 @@ const handler = async (event) => {
         return {
             statusCode: 200,
             body: JSON.stringify({ users: foundUsers }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {

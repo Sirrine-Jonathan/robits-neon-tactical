@@ -88,8 +88,20 @@ const handler = async (event) => {
                 headers: { "Content-Type": "application/json" },
             };
         }
-        // Fetch defects
-        const defects = await db.select().from(schema.defectReports).orderBy((0, drizzle_orm_1.desc)(schema.defectReports.createdAt));
+        // Fetch defects with the reporter's username for the admin list.
+        const defects = await db.select({
+            id: schema.defectReports.id,
+            userId: schema.defectReports.userId,
+            username: schema.users.username,
+            description: schema.defectReports.description,
+            stepsToReproduce: schema.defectReports.stepsToReproduce,
+            gameId: schema.defectReports.gameId,
+            createdAt: schema.defectReports.createdAt,
+            status: schema.defectReports.status,
+        })
+            .from(schema.defectReports)
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.defectReports.userId, schema.users.userId))
+            .orderBy((0, drizzle_orm_1.desc)(schema.defectReports.createdAt));
         return {
             statusCode: 200,
             body: JSON.stringify(defects),

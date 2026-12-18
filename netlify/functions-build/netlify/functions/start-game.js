@@ -34,10 +34,15 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
+const webhookDispatch_1 = require("./utils/webhookDispatch");
 const schema = __importStar(require("../../db/schema.js"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const entitlement_1 = require("./utils/entitlement");
+const rateLimit_1 = require("./utils/rateLimit");
+const push_1 = require("./utils/push");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -60,6 +65,7 @@ const handler = async (event) => {
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
+        (0, apiTokens_1.assertTokenScope)(decoded, "start-game", event.httpMethod || "GET");
     }
     catch (error) {
         return {
@@ -68,8 +74,14 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "start-game", 10, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
+        const locked = await (0, entitlement_1.lockedResponseIfLocked)(db, userId);
+        if (locked)
+            return locked;
         const { gameId } = JSON.parse(event.body || "{}");
         if (!gameId) {
             return {
@@ -91,7 +103,23 @@ const handler = async (event) => {
         if (!host) {
             return { statusCode: 403, body: JSON.stringify({ message: "Forbidden. Only the host can start the game." }) };
         }
-        if (players.length < 2) {
+        // Rematch lobbies: only opted-in players play. Starting removes
+        // everyone who never opted in; at least 2 must be in.
+        const gameSettings = JSON.parse(game.settings || "{}");
+        let startingPlayers = players;
+        if (gameSettings.rematchOf) {
+            const optIns = gameSettings.rematchOptIns || [];
+            startingPlayers = players.filter(p => p.userId && optIns.includes(p.userId));
+            if (startingPlayers.length < 2) {
+                return { statusCode: 400, body: JSON.stringify({ message: "At least 2 operators must opt in to the rematch before starting." }) };
+            }
+            const startingIds = new Set(startingPlayers.map(p => p.id));
+            const kicked = players.filter(p => !startingIds.has(p.id));
+            for (const p of kicked) {
+                await db.delete(schema.gamePlayers).where((0, drizzle_orm_1.eq)(schema.gamePlayers.id, p.id));
+            }
+        }
+        else if (players.length < 2) {
             return { statusCode: 400, body: JSON.stringify({ message: "At least 2 players are required to start." }) };
         }
         // 3. Update game status to active and set lastTurnAt
@@ -100,7 +128,7 @@ const handler = async (event) => {
             lastTurnAt: new Date()
         }).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId));
         // 4. Notify all players
-        const notificationValues = players
+        const notificationValues = startingPlayers
             .filter(p => p.userId !== null)
             .map(p => ({
             userId: p.userId,
@@ -111,11 +139,18 @@ const handler = async (event) => {
         }));
         if (notificationValues.length > 0) {
             await db.insert(schema.notifications).values(notificationValues);
+            await (0, webhookDispatch_1.dispatchForNotifications)(db, notificationValues);
         }
+        await (0, push_1.sendPushToUsers)(db, startingPlayers.filter(p => p.userId && p.userId !== userId).map(p => p.userId), "game_start", {
+            title: "Mission initialized",
+            body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
+            url: `/game/${game.publicId || gameId}`,
+            tag: `game-start-${gameId}`,
+        });
         return {
             statusCode: 200,
             body: JSON.stringify({ message: "Game started successfully.", gameId }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {

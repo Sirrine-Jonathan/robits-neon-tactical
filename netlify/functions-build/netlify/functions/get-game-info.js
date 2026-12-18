@@ -38,6 +38,8 @@ const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
+const publicId_1 = require("./utils/publicId");
+const specials_1 = require("../../src/game/specials");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return { statusCode: 405, body: "Method Not Allowed" };
@@ -56,39 +58,67 @@ const handler = async (event) => {
     }
     const pathParts = event.path.split('/');
     const gameIdParam = pathParts[pathParts.length - 1];
-    const gameId = parseInt(gameIdParam);
-    if (isNaN(gameId)) {
+    if (!gameIdParam) {
         return { statusCode: 400, body: "Invalid Game ID" };
     }
     try {
         const db = (0, db_1.getDbClient)();
-        const game = (await db.select().from(schema.games).where((0, drizzle_orm_1.eq)(schema.games.gameId, gameId)).limit(1))[0];
+        const game = await (0, publicId_1.resolveGame)(db, gameIdParam);
         if (!game) {
             return { statusCode: 404, body: JSON.stringify({ message: "Game not found" }) };
         }
+        const gameId = game.gameId;
+        let settings = {};
+        try {
+            settings = JSON.parse(game.settings || "{}");
+        }
+        catch {
+            settings = {};
+        }
         const players = await db.select({
+            id: schema.gamePlayers.id,
+            userId: schema.gamePlayers.userId,
             username: schema.users.username,
             team: schema.gamePlayers.team,
-            color: schema.gamePlayers.robotState
+            robotState: schema.gamePlayers.robotState
         })
             .from(schema.gamePlayers)
             .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.gamePlayers.userId, schema.users.userId))
             .where((0, drizzle_orm_1.eq)(schema.gamePlayers.gameId, gameId));
         const playerList = players.map(p => {
-            const state = JSON.parse(p.color || "{}"); // robotState is a string
+            const state = JSON.parse(p.robotState || "{}"); // robotState is a string
+            const fallbackName = p.team.startsWith("BOT") ? p.team : `Robot ${p.id}`;
             return {
-                username: p.username || (p.team.startsWith("BOT") ? p.team : "Unknown"),
+                username: p.username || state.name || fallbackName,
                 color: state.color || "gray"
             };
         });
+        const invites = await db.select({
+            username: schema.users.username,
+            userId: schema.notifications.userId,
+        })
+            .from(schema.notifications)
+            .leftJoin(schema.users, (0, drizzle_orm_1.eq)(schema.notifications.userId, schema.users.userId))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema.notifications.type, "invite"), (0, drizzle_orm_1.like)(schema.notifications.payload, `%"gameId":${gameId}%`)));
+        const joinedUserIds = new Set(players.map((p) => p.userId).filter(Boolean));
+        const outstandingInvites = invites
+            .filter((i) => i.username && !joinedUserIds.has(i.userId))
+            .map((i) => i.username);
         return {
             statusCode: 200,
             body: JSON.stringify({
                 gameId: game.gameId,
+                publicId: await (0, publicId_1.ensurePublicId)(db, game),
                 name: game.name,
                 status: game.status,
                 players: playerList,
-                isSingleplayer: game.isSingleplayer
+                outstandingInvites,
+                isSingleplayer: game.isSingleplayer,
+                specialMoves: (0, specials_1.normalizeSpecialMoves)(settings.specialMoves),
+                enabledHazards: settings.enabledHazards ?? null,
+                gridSize: settings.gridSize ?? null,
+                coinsToWin: settings.coinsToWin ?? null,
+                maxPlayers: settings.maxPlayers ?? null,
             }),
             headers: { "Content-Type": "application/json" },
         };

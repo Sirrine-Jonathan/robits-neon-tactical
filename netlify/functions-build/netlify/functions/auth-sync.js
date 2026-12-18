@@ -38,6 +38,8 @@ const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
 const db_1 = require("./utils/db");
+const rateLimit_1 = require("./utils/rateLimit");
+const entitlement_1 = require("./utils/entitlement");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -61,18 +63,60 @@ const handler = async (event) => {
         return { statusCode: 401, body: JSON.stringify({ message: "Invalid token", error: e.message || e }) };
     }
     const { sub: userId, email, name } = userClaims;
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "auth-sync", 20, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
         // 2. Check if user exists
         const existingUser = await db.select().from(schema.users).where((0, drizzle_orm_1.eq)(schema.users.userId, userId)).limit(1);
         if (existingUser.length > 0) {
-            // User exists, return profile
+            // Keep the mirrored email in step with Neon Auth after a
+            // completed email change. A unique-email conflict means the
+            // new address belongs to another row; keep the old mirror
+            // rather than failing sign-in.
+            let profile = existingUser[0];
+            if (email && profile.email !== email) {
+                try {
+                    const updated = await db.update(schema.users)
+                        .set({ email, updatedAt: new Date() })
+                        .where((0, drizzle_orm_1.eq)(schema.users.userId, userId))
+                        .returning();
+                    if (updated[0])
+                        profile = updated[0];
+                }
+                catch (e) {
+                    if (e.code !== "23505")
+                        throw e;
+                    console.error("Email mirror update skipped (address in use).");
+                }
+            }
+            const entitlement = await (0, entitlement_1.fetchEntitlement)(db, userId);
             return {
                 statusCode: 200,
-                body: JSON.stringify({ user: existingUser[0] }),
+                body: JSON.stringify({ user: { ...profile, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+                headers: { "Content-Type": "application/json", ...rl.headers },
             };
         }
-        // 3. Create new user
+        // 3. A still-valid JWT from a deleted account must not resurrect
+        // a profile: only create when the Neon Auth user still exists.
+        try {
+            const authRows = await db.execute((0, drizzle_orm_1.sql) `SELECT 1 AS hit FROM neon_auth."user" WHERE id = ${userId}::uuid LIMIT 1`);
+            const rows = Array.isArray(authRows) ? authRows : authRows?.rows ?? [];
+            if (rows.length === 0) {
+                return {
+                    statusCode: 401,
+                    body: JSON.stringify({ message: "Account no longer exists." }),
+                    headers: { "Content-Type": "application/json" },
+                };
+            }
+        }
+        catch (e) {
+            // Pre-Neon-Auth-schema databases: fall through to creation.
+            if ((e?.code ?? e?.cause?.code) !== "42P01")
+                throw e;
+        }
+        // 4. Create new user
         let username = name || email.split("@")[0];
         let attempts = 0;
         // Ensure unique username
@@ -85,9 +129,15 @@ const handler = async (event) => {
                     username: finalUsername,
                     isPremiumUser: false
                 }).returning();
+                // New accounts start locked when the unlock gate is on
+                // (arcade/tutorial free); created while it is off, they are
+                // grandfathered. API/WebMCP signups sync through here too.
+                await (0, entitlement_1.markNewAccountEntitlement)(db, userId);
+                const entitlement = await (0, entitlement_1.fetchEntitlement)(db, userId);
                 return {
                     statusCode: 201,
-                    body: JSON.stringify({ user: newUser[0] }),
+                    body: JSON.stringify({ user: { ...newUser[0], accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+                    headers: { "Content-Type": "application/json", ...rl.headers },
                 };
             }
             catch (e) {

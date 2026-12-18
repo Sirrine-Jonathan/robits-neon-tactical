@@ -35,12 +35,19 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
+const drizzle_orm_1 = require("drizzle-orm");
 const boardGenerator_1 = require("../../src/game/boardGenerator");
-const constants_1 = require("../../constants");
+const defaults_1 = require("../../src/game/defaults");
+const createGameSettings_1 = require("./utils/createGameSettings");
+const rateLimit_1 = require("./utils/rateLimit");
 const types_1 = require("../../src/types");
 const nameGenerator_1 = require("./utils/nameGenerator");
+const publicId_1 = require("./utils/publicId");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const entitlement_1 = require("./utils/entitlement");
+const rollout_1 = require("./utils/rollout");
 const handler = async (event) => {
     if (event.httpMethod !== "POST") {
         return {
@@ -65,9 +72,10 @@ const handler = async (event) => {
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
+        (0, apiTokens_1.assertTokenScope)(decoded, "create-game", event.httpMethod || "GET");
         // Neon token might not have username, or it might be in 'name'. 
         // Ideally we fetch from DB if strict, but for game creation name defaults, we can use email or name claim.
-        username = decoded.name || decoded.email?.split('@')[0] || "Unknown";
+        username = decoded.name || decoded.email?.split('@')[0] || `User_${userId.slice(0, 5)}`;
     }
     catch (error) {
         console.warn("Authentication failed: Invalid token.", { error: error.message });
@@ -77,31 +85,54 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "create-game", 10, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
-        const isTest = event.queryStringParameters?.test === "true";
-        let gridSize = constants_1.GRID_SIZE;
-        if (event.queryStringParameters?.gridSize) {
-            gridSize = parseInt(event.queryStringParameters.gridSize);
+        const locked = await (0, entitlement_1.lockedResponseIfLocked)(db, userId);
+        if (locked)
+            return locked;
+        const rolloutBlocked = (0, rollout_1.rolloutResponseIfDisabled)("multiplayer");
+        if (rolloutBlocked)
+            return rolloutBlocked;
+        // Username may have changed since the JWT was issued; the users
+        // table is authoritative for robotState.name.
+        try {
+            const me = (await db.select().from(schema.users)
+                .where((0, drizzle_orm_1.eq)(schema.users.userId, userId)).limit(1))[0];
+            if (me?.username)
+                username = me.username;
         }
-        const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || undefined;
+        catch { /* fall back to JWT claim */ }
+        const isTest = event.queryStringParameters?.test === "true";
+        // Settings from query string or JSON body; any supplied value
+        // must be valid (400 otherwise), omitted values keep defaults.
+        let body = {};
+        if (event.body) {
+            try {
+                body = JSON.parse(event.body);
+            }
+            catch {
+                return {
+                    statusCode: 400,
+                    body: JSON.stringify({ message: "Request body must be valid JSON." }),
+                    headers: { "Content-Type": "application/json", ...rl.headers },
+                };
+            }
+        }
+        const parsed = (0, createGameSettings_1.parseCreateGameSettings)(event.queryStringParameters, body);
+        if (!parsed.ok) {
+            return {
+                statusCode: 400,
+                body: JSON.stringify({ message: parsed.message }),
+                headers: { "Content-Type": "application/json", ...rl.headers },
+            };
+        }
+        const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves } = parsed.settings;
+        const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...defaults_1.GAME_DEFAULTS.enabledHazards];
         // 2. Generate Board
         const { walls, coins, hazards } = (0, boardGenerator_1.generateBoardElements)(isTest, gridSize, enabledHazards);
-        // Check for coinsToWin in body or query params
-        let coinsToWin = 10;
-        try {
-            const body = JSON.parse(event.body || "{}");
-            if (body.coinsToWin)
-                coinsToWin = parseInt(body.coinsToWin);
-        }
-        catch (e) { }
-        if (event.queryStringParameters?.coinsToWin) {
-            coinsToWin = parseInt(event.queryStringParameters.coinsToWin);
-        }
-        let maxPlayers = 10;
-        if (event.queryStringParameters?.maxPlayers) {
-            maxPlayers = parseInt(event.queryStringParameters.maxPlayers);
-        }
         const boardSettings = {
             gridSize,
             walls,
@@ -111,21 +142,27 @@ const handler = async (event) => {
             coinsToWin,
             maxPlayers,
             enabledHazards,
-            turnSequencing: event.queryStringParameters?.turnSequencing === "INTERLEAVED" ? "INTERLEAVED" : "SEQUENTIAL"
+            turnSequencing: "INTERLEAVED",
+            turnDeadlineHours,
+            specialMoves
         };
         // 3. Create Game Record
         let gameId;
+        let gameName = "";
+        let publicId = "";
         let attempts = 0;
         while (true) {
             try {
                 const name = (0, nameGenerator_1.generateGameName)() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
                 const newGame = await db.insert(schema.games).values({
-                    status: 'waiting',
+                    status: 'waiting', publicId: (publicId = (0, publicId_1.generatePublicId)()),
                     currentTurn: 1,
                     settings: JSON.stringify(boardSettings),
                     name: name
-                }).returning({ gameId: schema.games.gameId, name: schema.games.name });
+                }).returning({ gameId: schema.games.gameId, name: schema.games.name, publicId: schema.games.publicId });
                 gameId = newGame[0].gameId;
+                gameName = newGame[0].name;
+                publicId = newGame[0].publicId || publicId;
                 console.log(`[CREATE GAME] New match initialized: ID ${gameId} "${newGame[0].name}" by User ${userId} (${username})`);
                 break;
             }
@@ -144,6 +181,8 @@ const handler = async (event) => {
         const playerStart = (0, boardGenerator_1.getArenaStartPositions)(gridSize, maxPlayers)[0];
         const initialRobotState = {
             id: "TEMP_ID", // Will be replaced by serial ID on fetch
+            userId,
+            role: "PLAYER_1",
             team: types_1.Team.PLAYER,
             name: username, // Use username from token
             position: playerStart,
@@ -164,9 +203,16 @@ const handler = async (event) => {
             statusCode: 201,
             body: JSON.stringify({
                 message: "Game created successfully.",
-                gameId: gameId,
+                gameId,
+                name: gameName,
+                publicId,
+                status: "waiting",
+                settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, enabledHazards },
+                appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves },
+                gameUrl: `/game/${publicId || gameId}`,
+                shareLink: `/game/${publicId || gameId}`,
             }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {
@@ -175,7 +221,6 @@ const handler = async (event) => {
             statusCode: 500,
             body: JSON.stringify({
                 message: "Internal Server Error creating game.",
-                error: error.message,
             }),
             headers: { "Content-Type": "application/json" },
         };

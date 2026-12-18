@@ -178,3 +178,11 @@ treat experiments as directional until volume says otherwise.
 | GrowthBook | Starter free, unlimited flags | No (warehouse-native) | Excellent | Needs an event warehouse we do not have |
 | Flagsmith | 50k requests/mo, 1 seat | No | Flags + remote config | Request cap is the constraint |
 | Unleash | No free hosted tier | No | Mature | Self-host ops we do not need |
+
+## Rollout stages
+
+See `docs/ROLLOUT.md`. Netlify stage is the ceiling; PostHog flags
+only narrow after consent and never raise the stage. The created
+PostHog flags are `robits_stage1_invited_multiplayer`,
+`robits_stage2_paid_unlock`, and `robits_stage3_promotion_push`
+(all off / 0% until a stage is deliberately opened).

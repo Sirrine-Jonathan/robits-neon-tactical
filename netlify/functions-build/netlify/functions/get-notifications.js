@@ -37,7 +37,9 @@ exports.handler = void 0;
 const schema = __importStar(require("../../db/schema"));
 const drizzle_orm_1 = require("drizzle-orm");
 const auth_1 = require("./utils/auth");
+const apiTokens_1 = require("./utils/apiTokens");
 const db_1 = require("./utils/db");
+const rateLimit_1 = require("./utils/rateLimit");
 const handler = async (event) => {
     if (event.httpMethod !== "GET") {
         return {
@@ -60,6 +62,7 @@ const handler = async (event) => {
     try {
         const decoded = await (0, auth_1.verifyNeonToken)(token);
         userId = decoded.userId;
+        (0, apiTokens_1.assertTokenScope)(decoded, "get-notifications", event.httpMethod || "GET");
     }
     catch (error) {
         return {
@@ -68,6 +71,9 @@ const handler = async (event) => {
             headers: { "Content-Type": "application/json" },
         };
     }
+    const rl = (0, rateLimit_1.apiRateLimit)(event, "get-notifications", 30, userId);
+    if (rl.response)
+        return rl.response;
     try {
         const db = (0, db_1.getDbClient)();
         // 2. Fetch notifications for user
@@ -82,7 +88,7 @@ const handler = async (event) => {
             body: JSON.stringify({
                 notifications: userNotifications,
             }),
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
     catch (error) {

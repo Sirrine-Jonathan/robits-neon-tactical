@@ -12,6 +12,7 @@ import {
 } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
 import { track } from "../analytics";
+import { useRolloutFeature } from "../services/rollout";
 
 /**
  * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
@@ -24,6 +25,7 @@ const UnlockPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const checkoutResult = new URLSearchParams(location.search).get("checkout");
+  const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const [status, setStatus] = useState<UnlockStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -161,13 +163,20 @@ const UnlockPage: React.FC = () => {
             <>
               <button
                 onClick={onCheckout}
-                disabled={busy || !status.checkoutConfigured}
+                disabled={busy || !status.checkoutConfigured || !paidUnlockOpen}
                 className="w-full bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-slate-950 font-orbitron font-black py-4 px-8 rounded-sm"
               >
-                {status.checkoutConfigured
+                {!paidUnlockOpen
+                  ? "PAID UNLOCK NOT OPEN YET"
+                  : status.checkoutConfigured
                   ? `UNLOCK FOR ${status.priceLabel} ONE TIME`
                   : "CHECKOUT NOT CONFIGURED ON THIS DEPLOY YET"}
               </button>
+              <p className="text-sm text-slate-400">
+                By purchasing you agree to the{' '}
+                <Link to="/terms" className="text-cyan-400 underline underline-offset-4">Terms of Service</Link>{' '}
+                and <Link to="/refunds" className="text-cyan-400 underline underline-offset-4">Refund Policy</Link>.
+              </p>
               <form onSubmit={onRedeem} className="space-y-2">
                 <label htmlFor="invite-code" className="block text-sm font-bold uppercase tracking-widest text-slate-300">
                   Have an invite code?
