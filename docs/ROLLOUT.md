@@ -45,9 +45,9 @@ checkout. Rollout stage 2 does not enable Stripe by itself.
 
 Create these boolean flags in the Robits PostHog project:
 
-- `rollout-multiplayer`
-- `rollout-paid-unlock`
-- `rollout-promotion`
+- `robits_stage1_invited_multiplayer`
+- `robits_stage2_paid_unlock`
+- `robits_stage3_promotion_push`
 
 Use release conditions for tester cohorts or percentages. Flag lookup
 is consent-gated with analytics: no consent, Do Not Track, Global

@@ -1,0 +1,109 @@
+import React, { useEffect, useState } from "react";
+import {
+  CONSENT_CHANGE_EVENT,
+  analyticsConfigured,
+  getAnalyticsConsent,
+  setAnalyticsConsent,
+} from "../analytics";
+
+/**
+ * Consent banner + profile settings toggle for product analytics.
+ * Renders nothing until analytics env vars opt in, so production is
+ * unchanged until Jonathan configures PostHog in Netlify. Declining
+ * is as easy as accepting, and either choice can be changed later
+ * in Profile > Settings > Privacy.
+ */
+export const AnalyticsConsentBanner: React.FC = () => {
+  const [visible, setVisible] = useState(
+    () => analyticsConfigured() && getAnalyticsConsent() === "unknown"
+  );
+
+  useEffect(() => {
+    const sync = () =>
+      setVisible(analyticsConfigured() && getAnalyticsConsent() === "unknown");
+    window.addEventListener(CONSENT_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
+  }, []);
+
+  if (!visible) return null;
+
+  const choose = (granted: boolean) => {
+    setAnalyticsConsent(granted);
+    setVisible(false);
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="Analytics consent"
+      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 p-4"
+    >
+      <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
+        <p className="text-sm flex-1">
+          Help improve Robits? Anonymous usage stats (screens visited,
+          matches played, unlocks) with no name, email, or session
+          recording. Change your mind anytime in Profile settings.
+        </p>
+        <div className="flex gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => choose(false)}
+            className="min-h-[44px] px-4 rounded border border-slate-600 font-bold text-sm hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          >
+            No thanks
+          </button>
+          <button
+            type="button"
+            onClick={() => choose(true)}
+            className="min-h-[44px] px-4 rounded bg-cyan-500 text-slate-950 font-black text-sm hover:bg-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+          >
+            Allow stats
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const AnalyticsSettings: React.FC = () => {
+  const [consent, setConsent] = useState(getAnalyticsConsent);
+
+  useEffect(() => {
+    const sync = () => setConsent(getAnalyticsConsent());
+    window.addEventListener(CONSENT_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
+  }, []);
+
+  if (!analyticsConfigured()) return null;
+
+  return (
+    <section
+      aria-labelledby="privacy-settings-heading"
+      className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl space-y-3"
+    >
+      <h2
+        id="privacy-settings-heading"
+        className="text-sm font-black text-slate-300 uppercase tracking-widest"
+      >
+        Privacy
+      </h2>
+      <label className="flex items-center justify-between gap-3 cursor-pointer">
+        <span className="text-sm text-slate-300">
+          Share anonymous usage stats
+          <span className="block text-xs text-slate-500">
+            Screens and match milestones only. No name, email, or
+            session recording. Turning this off deletes the anonymous
+            id on this device.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          aria-label="Share anonymous usage stats"
+          className="h-5 w-5 shrink-0 accent-cyan-500"
+          checked={consent === "granted"}
+          onChange={(e) => setAnalyticsConsent(e.target.checked)}
+        />
+      </label>
+    </section>
+  );
+};

@@ -94,6 +94,9 @@ export const handler: Handler = async (event) => {
         userId,
         email: meRow?.email ?? null,
         origin,
+        // Anonymous analytics id, sent by the browser only after
+        // consent; validated as a UUID before it reaches Stripe.
+        analyticsDistinctId: body.analyticsDistinctId ?? null,
       });
       return json(200, { url: session.url, testMode: config.testMode });
     }

@@ -11,6 +11,7 @@ import CreateGameModal from "./CreateGameModal";
 import FriendsPanel from "./FriendsPanel";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
+import { track } from "../analytics";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
@@ -56,6 +57,7 @@ const Lobby: React.FC = () => {
   };
 
   useEffect(() => {
+    track("lobby_viewed");
     fetchGames();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -121,6 +123,11 @@ const Lobby: React.FC = () => {
       }
 
       const data = await response.json();
+      track("match_created", {
+        grid_size: Number(gridSize), max_players: Number(maxPlayers),
+        coins_to_win: Number(coinsToWin), hazards_count: enabledHazards.length,
+        specials_count: specialMoves.length, turn_sequencing: String(turnSequencing),
+      });
       setIsLoading(false);
       toast.success("Match created. Waiting for combatants...");
       // Navigate to the new game room
@@ -155,6 +162,7 @@ const Lobby: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
+      track("match_joined", { source: "lobby" });
       toast.success("Joined match successfully.");
       navigate(`/game/${gameId}`);
     } catch (err: any) {

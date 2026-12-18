@@ -9,6 +9,7 @@ import { pushToDataLayer } from '../../utils/gtm';
 import { safeReturnPath } from '../../utils/returnTo';
 import { accountUnlockGateEnabled, capturePendingInvite, redeemPendingInvite } from '../../services/accountUnlock';
 import { UNLOCK_COPY } from '../../accountUnlock';
+import { track } from '../../analytics';
 
 interface RegisterFormProps {
   onRegisterSuccess?: () => void;
@@ -31,11 +32,13 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
+    track('register_started', { method: 'email', has_invite: !!inviteCode });
 
       try {
       const response = await registerUser({ username, email, password });
       
       if (response.verificationRequired) {
+          track('register_completed', { method: 'email', verification_required: true });
           // Show verification message
           setError(null);
           alert("Registration successful! Please check your email to verify your account before logging in.");
@@ -53,6 +56,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
             event: 'registration_success',
             method: 'email'
           });
+          track('register_completed', { method: 'email', invite_redeemed: redeemed });
 
           if (onRegisterSuccess) {
             onRegisterSuccess();
@@ -62,6 +66,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           }
       }
     } catch (err: any) {
+      track('register_failed', { method: 'email' });
       setError(err.message || 'Registration failed. Please try again.');
       pushToDataLayer({
         event: 'auth_error',

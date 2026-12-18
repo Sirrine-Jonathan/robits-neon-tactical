@@ -18,6 +18,12 @@ vi.mock("../../contexts/AuthContext", () => ({
   }),
 }));
 
+// Paid unlock is rollout stage 2; these tests cover the open state.
+// Stage 0 (production default) disables checkout, covered in rollout.test.ts.
+vi.mock("../../services/rollout", () => ({
+  useRolloutFeature: () => true,
+}));
+
 const renderPage = (stateOverrides: any = {}, path = "/unlock") => {
   const state = createMockState({
     unlockGateEnabled: true, accountUnlocked: false, ...stateOverrides,

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import PlayerCard from "./PlayerCard";
 import PlayerSearch from "./PlayerSearch";
 import { usePolling } from "../hooks/usePolling";
+import { track } from "../analytics";
 
 type Person = { userId: string; username: string; avatarUrl?: string | null };
 
@@ -42,7 +43,7 @@ export default function FriendsPanel() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ friendId: friend.userId }),
     }).catch(() => null);
-    if (res?.ok) toast.success(`${friend.username} removed from friends.`);
+    if (res?.ok) { track("friend_removed"); toast.success(`${friend.username} removed from friends.`); }
     else toast.error(`Could not remove ${friend.username}.`);
     load();
   };
@@ -61,6 +62,7 @@ export default function FriendsPanel() {
       if (data.friend) {
         setFriends((prev) => prev.some((f) => f.userId === data.friend.userId) ? prev : [...prev, data.friend]);
       }
+      track("friend_added", { source: "friends_panel" });
       toast.success(`${username} added to friends.`);
       load();
     } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }

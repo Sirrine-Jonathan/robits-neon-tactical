@@ -29,9 +29,9 @@ export const ROLLOUT_STAGE_NAMES: Record<RolloutStage, string> = {
 };
 
 export const ROLLOUT_POSTHOG_FLAGS: Record<Exclude<RolloutFeature, "arcade">, string> = {
-  multiplayer: "rollout-multiplayer",
-  paidUnlock: "rollout-paid-unlock",
-  promotion: "rollout-promotion",
+  multiplayer: "robits_stage1_invited_multiplayer",
+  paidUnlock: "robits_stage2_paid_unlock",
+  promotion: "robits_stage3_promotion_push",
 };
 
 const truthy = (value: unknown): boolean => value === true || value === "true" || value === "1";
