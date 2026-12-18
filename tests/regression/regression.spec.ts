@@ -213,18 +213,39 @@ test.describe("lock program and grid stability", () => {
     // Mobile programming sheet keeps its own header with an X to
     // close, as before the desktop rework.
     await expect(page.getByRole("button", { name: "Close programming panel" })).toBeVisible();
-    // Player names/coins collapse upward on mobile, giving the
-    // board the space; the bar stays to expand them again.
-    const playersToggle = page.getByRole("button", { name: "Players: collapse player list" });
-    await expect(playersToggle).toHaveAttribute("aria-expanded", "true");
-    await playersToggle.tap();
+    // Player names/coins start closed on mobile so the board gets
+    // the space; the larger Players row expands them upward again
+    // and houses the hamburger menu and header controls.
+    const playersToggle = page.getByRole("button", { name: "Players: expand player list" });
+    await expect(playersToggle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByTestId("score-display")).toBeHidden();
-    await page.getByRole("button", { name: "Players: expand player list" }).tap();
+    const toggleBox = await playersToggle.boundingBox();
+    expect(toggleBox).not.toBeNull();
+    expect(toggleBox!.height).toBeGreaterThanOrEqual(44);
+    await playersToggle.tap();
     await expect(page.getByTestId("score-display")).toBeVisible();
-    // Slim single-row mobile header.
+    // Close button sits at the panel's bottom right when opened.
+    const panelBox = await page.locator("#mobile-players-panel").boundingBox();
+    const closePlayers = page.getByRole("button", { name: "Close players" });
+    const closeBox = await closePlayers.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(closeBox).not.toBeNull();
+    expect(closeBox!.x + closeBox!.width).toBeGreaterThan(panelBox!.x + panelBox!.width - 16);
+    expect(closeBox!.y + closeBox!.height).toBeGreaterThan(panelBox!.y + panelBox!.height - 16);
+    await closePlayers.tap();
+    await expect(page.getByTestId("score-display")).toBeHidden();
+    await expect(playersToggle).toBeFocused();
+    // Single mobile header row, now the Players row itself.
     const headerBox = await page.getByTestId("arena-header").boundingBox();
     expect(headerBox).not.toBeNull();
-    expect(headerBox!.height).toBeLessThan(48);
+    expect(headerBox!.height).toBeLessThan(56);
+    // The hamburger lives in that same row.
+    const menuInHeader = await page.evaluate(() => {
+      const header = document.querySelector('[data-testid="arena-header"]');
+      const menu = document.querySelector('button[aria-label="Playback controls"]');
+      return !!header && !!menu && header.contains(menu);
+    });
+    expect(menuInHeader).toBe(true);
     // Secondary playback controls hide behind the header menu button.
     await expect(page.getByRole("button", { name: "Skip playback" })).toBeHidden();
     const menuButton = page.getByRole("button", { name: "Playback controls" });

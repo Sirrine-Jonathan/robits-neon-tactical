@@ -92,8 +92,14 @@ describe("HazardIcon", () => {
 
     expect(svg?.classList.contains("fill-black")).toBe(true);
     expect(svg?.classList.contains("stroke-white")).toBe(true);
-    // One small drip falling straight down, on repeat.
-    expect(container.querySelectorAll(".slick-drip")).toHaveLength(1);
+    // One small drip falling straight down, on repeat. It is the
+    // icon's own small drop element (exact same path), not a
+    // generic drip shape.
+    const drips = container.querySelectorAll(".slick-drip");
+    expect(drips).toHaveLength(1);
+    const iconDrop = svg?.querySelector("path")?.getAttribute("d");
+    expect(iconDrop).toBeTruthy();
+    expect(drips[0].querySelector("path")?.getAttribute("d")).toBe(iconDrop);
   });
 
   it("pulses warp nodes in succession instead of rotating", () => {
