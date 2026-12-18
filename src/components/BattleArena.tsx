@@ -32,6 +32,7 @@ import {
   Menu,
   ChevronDown,
   ChevronUp,
+  X,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -123,7 +124,9 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
-  const [playersExpanded, setPlayersExpanded] = useState(true);
+  // Mobile player list starts closed so the board gets the space;
+  // the desktop sidebar Players accordion stays open by default.
+  const [playersExpanded, setPlayersExpanded] = useState(false);
   // Desktop puts turn/phase/auto-skip in the sidebar instead of a
   // header bar above the board; render each control in one place.
   const [isDesktop, setIsDesktop] = useState(
@@ -137,6 +140,7 @@ const BattleArena: React.FC<{
     mq.addEventListener?.("change", onChange);
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
+  const playersToggleRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
   // Close the mobile playback-controls menu on Escape or outside tap.
@@ -609,71 +613,81 @@ const BattleArena: React.FC<{
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
           {!isDesktop && (
           <div className="flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => setPlayersExpanded((v) => !v)}
-              aria-expanded={playersExpanded}
-              aria-controls="mobile-players-panel"
-              aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
-              className="flex w-full items-center justify-center gap-1 bg-slate-900 border-b border-slate-800 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-cyan-400"
-            >
-              {playersExpanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
-              Players
-            </button>
-            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
+            {/* One larger mobile row: the Players toggle houses the
+                turn/phase, skip, Exit, and the hamburger menu that
+                used to sit in a separate header row below it. */}
+            <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center gap-1.5 bg-slate-900/80 px-1.5 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
+              <button
+                ref={playersToggleRef}
+                type="button"
+                onClick={() => setPlayersExpanded((v) => !v)}
+                aria-expanded={playersExpanded}
+                aria-controls="mobile-players-panel"
+                aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
+                className="flex min-h-[44px] flex-1 items-center gap-2 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
+              >
+                {playersExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+                Players
+              </button>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
+                <span className="max-w-[92px] truncate text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>
+              </div>
+              <span className="flex shrink-0">{skipOrAuto}</span>
+              <button
+                type="button"
+                onClick={onQuit}
+                className="min-h-[44px] shrink-0 rounded bg-slate-800 px-2.5 py-2 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
+              >
+                Exit
+              </button>
+              <button
+                ref={mobileControlsButtonRef}
+                type="button"
+                onClick={() => setShowMobileControls((v) => !v)}
+                aria-expanded={showMobileControls}
+                aria-controls="arena-secondary-controls"
+                aria-label="Playback controls"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-2.5 text-cyan-400 hover:bg-slate-700"
+              >
+                <Menu size={20} aria-hidden="true" />
+              </button>
+              <div
+                ref={mobileControlsMenuRef}
+                id="arena-secondary-controls"
+                className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
+              >
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                >
+                  Game Info
+                </button>
+                {shareId && (
+                  <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
+                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                >
+                  Intel
+                </button>
+                {autoSkipToggle}
+              </div>
+            </div>
+            <div id="mobile-players-panel" className={playersExpanded ? "relative block pb-11" : "hidden"}>
               <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-            </div>
-          </div>
-          )}
-          
-          {!isDesktop && (
-          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">{turnPhaseText}</span>
-            </div>
-            <span className="ml-auto flex">{skipOrAuto}</span>
-            <button
-              type="button"
-              onClick={onQuit}
-              className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
-            >
-              Exit
-            </button>
-            <button
-              ref={mobileControlsButtonRef}
-              type="button"
-              onClick={() => setShowMobileControls((v) => !v)}
-              aria-expanded={showMobileControls}
-              aria-controls="arena-secondary-controls"
-              aria-label="Playback controls"
-              className="p-2 rounded text-cyan-400 hover:bg-slate-700"
-            >
-              <Menu size={16} aria-hidden="true" />
-            </button>
-            <div
-              ref={mobileControlsMenuRef}
-              id="arena-secondary-controls"
-              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
-            >
               <button
                 type="button"
-                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                onClick={() => { setPlayersExpanded(false); playersToggleRef.current?.focus(); }}
+                aria-label="Close players"
+                className="absolute bottom-1.5 right-2 flex min-h-[36px] items-center gap-1 rounded bg-slate-800 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
               >
-                Game Info
+                <X size={14} aria-hidden="true" />
+                Close
               </button>
-              {shareId && (
-                <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-              )}
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-              >
-                Intel
-              </button>
-              {autoSkipToggle}
             </div>
           </div>
           )}
