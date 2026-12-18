@@ -33,6 +33,168 @@ interface GameBoardProps {
 
 export const DEFAULT_BOARD_SCALE = 0.9;
 
+export interface BoardGridProps {
+  battle: BattleState;
+  robotVisualDegrees?: Record<string, number>;
+  coinEffects?: { id: string; pos: Position }[];
+  activeTile?: Position | null;
+  onTileClick?: (pos: Position) => void;
+  botSpeech?: { robotId: string; name: string; text: string } | null;
+  className?: string;
+  ariaLabel?: string;
+  onPanStart?: () => void;
+}
+
+/**
+ * The one board renderer: live play, turn playback, and completed
+ * match playback all draw through this grid, so bots, hazards,
+ * walls, spawners, bullets, mines, effects, colors, and facing can
+ * never drift into a lookalike approximation.
+ */
+export const BoardGrid: React.FC<BoardGridProps> = ({
+  battle,
+  robotVisualDegrees = {},
+  coinEffects = [],
+  activeTile: controlledActiveTile,
+  onTileClick,
+  botSpeech,
+  className = "relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto",
+  ariaLabel,
+  onPanStart,
+}) => {
+  const gridSize = battle.gridSize || GRID_SIZE;
+  const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
+  const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
+  const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
+  const handleTileClick = onTileClick ?? ((pos: Position) => {
+    setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
+  });
+  const boardPointerRef = React.useRef<{ id: number; x: number; y: number; dragged: boolean } | null>(null);
+  const suppressTileClickRef = React.useRef(0);
+  const onBoardPointerDown = (e: React.PointerEvent) => {
+    if (boardPointerRef.current) {
+      boardPointerRef.current.dragged = true;
+      onPanStart?.();
+      return;
+    }
+    boardPointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
+  };
+  const onBoardPointerMove = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+      start.dragged = true;
+      onPanStart?.();
+    }
+  };
+  const onBoardPointerEnd = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (start.dragged) suppressTileClickRef.current = Date.now();
+    boardPointerRef.current = null;
+  };
+  const onBoardClickCapture = (e: React.MouseEvent) => {
+    if (Date.now() - suppressTileClickRef.current < 500) {
+      suppressTileClickRef.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  const handleGridKeyDown = (e: React.KeyboardEvent) => {
+    const moves: Record<string, Position> = {
+      ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
+      ArrowDown: { x: focusedTile.x, y: Math.min(gridSize - 1, focusedTile.y + 1) },
+      ArrowLeft: { x: Math.max(0, focusedTile.x - 1), y: focusedTile.y },
+      ArrowRight: { x: Math.min(gridSize - 1, focusedTile.x + 1), y: focusedTile.y },
+    };
+    if (moves[e.key]) {
+      e.preventDefault();
+      const next = moves[e.key];
+      setFocusedTile(next);
+      (e.currentTarget as HTMLElement)
+        .querySelector<HTMLElement>(`[data-testid="tile-${next.x}-${next.y}"]`)
+        ?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleTileClick(focusedTile);
+    }
+  };
+  const describeTile = (pos: Position) => {
+    const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
+    if (isSamePos(battle.playerRobot.position, pos))
+      parts.push(`your robit ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`);
+    const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
+    if (enemy)
+      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`);
+    const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
+    if (robotHere?.shieldActive) parts.push("shield up");
+    if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
+    if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
+    if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
+    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
+    if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
+    for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
+      parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+    if (parts.length === 1) parts.push("empty");
+    return parts.join(", ");
+  };
+  return (
+    <div
+      data-testid="game-grid"
+      data-tutorial-target="board"
+      role="grid"
+      aria-label={ariaLabel ?? `Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
+      onKeyDown={handleGridKeyDown}
+      onPointerDownCapture={onBoardPointerDown}
+      onPointerMoveCapture={onBoardPointerMove}
+      onPointerUpCapture={onBoardPointerEnd}
+      onPointerCancelCapture={onBoardPointerEnd}
+      onClickCapture={onBoardClickCapture}
+      className={className}
+      style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
+    >
+      <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
+      {Array.from({ length: gridSize }).map((_, y) => (
+        <div key={y} role="row" className="contents">
+          {Array.from({ length: gridSize }).map((__, x) => {
+            const pos = { x, y };
+            const isPlayer = isSamePos(battle.playerRobot.position, pos);
+            const enemyRobot = battle.enemies.find((e) => isSamePos(e.position, pos));
+            return (
+              <BoardTile
+                key={`${x}-${y}`}
+                pos={pos}
+                isPlayer={isPlayer}
+                playerRobot={battle.playerRobot}
+                enemyRobot={enemyRobot}
+                speechText={botSpeech && enemyRobot && botSpeech.robotId === enemyRobot.id ? botSpeech.text : undefined}
+                magnetPullRobotId={battle.activeEffect?.kind === "MAGNET" ? battle.activeEffect.robotId : null}
+                isWall={battle.walls.some((w) => isSamePos(w, pos))}
+                isCoin={battle.coins.some((c) => isSamePos(c, pos))}
+                hazardsOnTile={battle.hazards.filter((h) => isSamePos(h.pos, pos))}
+                turnCount={battle.turnCount}
+                turnSequencing={battle.turnSequencing}
+                robotVisualDegrees={robotVisualDegrees}
+                coinEffects={coinEffects}
+                hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
+                hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
+                bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
+                overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
+                activeTile={activeTile}
+                onTileClick={handleTileClick}
+                tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
+                ariaLabel={describeTile(pos)}
+                onFocus={() => setFocusedTile(pos)}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+
 const GameBoard: React.FC<GameBoardProps> = ({
   battle,
   robotVisualDegrees,
@@ -54,11 +216,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
   programPanelOpen = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
-  // Roving tabindex: one tab stop for the whole board, arrow keys
-  // move between tiles, Enter/Space selects (same as clicking).
-  const [focusedTile, setFocusedTile] = React.useState<Position>(
-    battle.playerRobot.position
-  );
   // Desktop board toolbar: orientation + drag offset. It starts in
   // a reserved strip above the grid (lg:pt-12 on the container) so
   // it never covers tiles until the player drags it somewhere.
@@ -223,87 +380,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
     setToolbarOffset({ x: drag.baseX + e.clientX - drag.startX, y: drag.baseY + e.clientY - drag.startY });
   };
   const onToolbarDragEnd = () => { toolbarDragRef.current = null; };
-  // A pan/drag (or pinch) across the board must not open the tile
-  // callout on release: track pointer travel and swallow the click
-  // that follows a drag past the threshold. Taps and keyboard
-  // Enter/Space selection are unaffected.
-  const boardPointerRef = React.useRef<{ id: number; x: number; y: number; dragged: boolean } | null>(null);
-  const suppressTileClickRef = React.useRef(0);
-  const onBoardPointerDown = (e: React.PointerEvent) => {
-    if (boardPointerRef.current) {
-      // Second finger: pinch zoom, never a tile tap.
-      boardPointerRef.current.dragged = true;
-      leaveWholeBoard();
-      return;
-    }
-    boardPointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
-  };
-  const onBoardPointerMove = (e: React.PointerEvent) => {
-    const start = boardPointerRef.current;
-    if (!start || start.id !== e.pointerId) return;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
-      start.dragged = true;
-      // A real pan leaves whole-board state immediately, and any
-      // pending settle recenter must not fight the user.
-      leaveWholeBoard();
-    }
-  };
-  const onBoardPointerEnd = (e: React.PointerEvent) => {
-    const start = boardPointerRef.current;
-    if (!start || start.id !== e.pointerId) return;
-    if (start.dragged) suppressTileClickRef.current = Date.now();
-    boardPointerRef.current = null;
-  };
-  const onBoardClickCapture = (e: React.MouseEvent) => {
-    if (Date.now() - suppressTileClickRef.current < 500) {
-      suppressTileClickRef.current = 0;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-  const handleGridKeyDown = (e: React.KeyboardEvent) => {
-    const moves: Record<string, Position> = {
-      ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
-      ArrowDown: { x: focusedTile.x, y: Math.min(gridSize - 1, focusedTile.y + 1) },
-      ArrowLeft: { x: Math.max(0, focusedTile.x - 1), y: focusedTile.y },
-      ArrowRight: { x: Math.min(gridSize - 1, focusedTile.x + 1), y: focusedTile.y },
-    };
-    if (moves[e.key]) {
-      e.preventDefault();
-      const next = moves[e.key];
-      setFocusedTile(next);
-      document
-        .querySelector<HTMLElement>(`[data-testid="tile-${next.x}-${next.y}"]`)
-        ?.focus();
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onTileClick(focusedTile);
-    }
-  };
-  const describeTile = (pos: Position) => {
-    const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
-    if (isSamePos(battle.playerRobot.position, pos))
-      parts.push(
-        `your robit ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`
-      );
-    const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
-    if (enemy)
-      parts.push(
-        `robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`
-      );
-    const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
-    if (robotHere?.shieldActive) parts.push("shield up");
-    if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
-    if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
-    if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
-    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
-    if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
-    for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
-      parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
-    if (parts.length === 1) parts.push("empty");
-    return parts.join(", ");
-  };
-
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= currentCoinsToWin
@@ -337,67 +413,15 @@ const GameBoard: React.FC<GameBoardProps> = ({
               contentClass="w-full h-full flex items-center justify-center"
               contentStyle={{ width: "100%", height: "100%" }}
             >
-              <div
-                data-testid="game-grid"
-                data-tutorial-target="board"
-                role="grid"
-                aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
-                onKeyDown={handleGridKeyDown}
-                onPointerDownCapture={onBoardPointerDown}
-                onPointerMoveCapture={onBoardPointerMove}
-                onPointerUpCapture={onBoardPointerEnd}
-                onPointerCancelCapture={onBoardPointerEnd}
-                onClickCapture={onBoardClickCapture}
-                className="relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
-                style={{
-                  gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
-                }}
-              >
-                <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
-                {Array.from({ length: gridSize }).map((_, y) => (
-                  <div key={y} role="row" className="contents">
-                    {Array.from({ length: gridSize }).map((__, x) => {
-                      const pos = { x, y };
-                      const isPlayer = isSamePos(battle.playerRobot.position, pos);
-                      const enemyRobot = battle.enemies.find((e) =>
-                        isSamePos(e.position, pos)
-                      );
-                      const isWall = battle.walls.some((w) => isSamePos(w, pos));
-                      const isCoin = battle.coins.some((c) => isSamePos(c, pos));
-                      const hazardsOnTile = battle.hazards.filter((h) =>
-                        isSamePos(h.pos, pos)
-                      );
-                      return (
-                        <BoardTile
-                          key={`${x}-${y}`}
-                          pos={pos}
-                          isPlayer={isPlayer}
-                          playerRobot={battle.playerRobot}
-                          enemyRobot={enemyRobot}
-                          speechText={botSpeech && enemyRobot && botSpeech.robotId===enemyRobot.id ? botSpeech.text : undefined}
-                          magnetPullRobotId={battle.activeEffect?.kind === "MAGNET" ? battle.activeEffect.robotId : null}
-                          isWall={isWall}
-                          isCoin={isCoin}
-                          hazardsOnTile={hazardsOnTile}
-                          turnCount={battle.turnCount}
-                          turnSequencing={battle.turnSequencing}
-                          robotVisualDegrees={robotVisualDegrees}
-                          coinEffects={coinEffects}
-                          hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
-                          hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
-                          bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
-                          overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
-                          activeTile={activeTile}
-                          onTileClick={onTileClick}
-                          tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
-                          ariaLabel={describeTile(pos)}
-                          onFocus={() => setFocusedTile(pos)}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
+              <BoardGrid
+                battle={battle}
+                robotVisualDegrees={robotVisualDegrees}
+                coinEffects={coinEffects}
+                activeTile={activeTile}
+                onTileClick={onTileClick}
+                botSpeech={botSpeech}
+                onPanStart={leaveWholeBoard}
+              />
             </TransformComponent>
           );
         }}
