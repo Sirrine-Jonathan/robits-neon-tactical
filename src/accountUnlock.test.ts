@@ -120,31 +120,20 @@ describe("invite codes", () => {
     }
   });
 
-  it("issues at most the 5-code pool", async () => {
-    let issued = 3;
-    const insertQueries: string[] = [];
+  it("issues admin batches with no lifetime pool cap", async () => {
+    let issued = 0;
     const db = {
-      execute: vi.fn(async (query: any) => {
-        const text = JSON.stringify(query);
-        if (text.includes("select code_last4")) {
-          return { rows: Array.from({ length: issued }, (_, i) => ({
-            code_last4: `AA${i}A`, created_at: new Date(), redeemed_at: null,
-          })) };
-        }
-        insertQueries.push(text);
-        if (issued >= 5) return { rows: [] };
-        issued += 1;
-        return { rows: [{ id: "x" }] };
-      }),
+      execute: vi.fn(async () => { issued += 1; return { rows: [{ id: "x" }] }; }),
     };
-    const codes = await issueInviteCodes(db as any, "owner");
-    expect(codes).toHaveLength(2);
-    expect(insertQueries).toHaveLength(2);
-    insertQueries.forEach((text) => {
-      expect(text).toContain("pg_advisory_xact_lock");
-      expect(text).toContain("select count(*) from account_invite_codes");
-    });
-    codes.forEach((c) => expect(normalizeInviteCode(c)).toBe(c));
+    const first = await issueInviteCodes(db as any, "admin", 5);
+    const second = await issueInviteCodes(db as any, "admin", 3);
+    expect(first).toHaveLength(5);
+    expect(second).toHaveLength(3);
+    expect(issued).toBe(8);
+    [...first, ...second].forEach((c) => expect(normalizeInviteCode(c)).toBe(c));
+    // Count is clamped to the max batch size.
+    const big = await issueInviteCodes(db as any, "admin", 999);
+    expect(big).toHaveLength(50);
   });
 });
 
