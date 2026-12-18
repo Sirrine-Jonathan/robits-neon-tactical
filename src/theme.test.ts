@@ -96,6 +96,7 @@ describe("theme contrast (WCAG AA)", () => {
         [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
       );
       const panels = [vars["--theme-bg"], vars["--color-slate-900"], vars["--color-slate-950"]];
+      expect(panels.every((v) => /^#[0-9a-fA-F]{6}$/.test(v ?? "")), `${theme} panels parsed`).toBe(true);
       for (const key of ["--theme-ink", "--theme-muted-text"]) {
         expect(Math.min(...panels.map((bg) => ratio(vars[key], bg))), `${theme} ${key}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -107,10 +108,11 @@ describe("theme contrast (WCAG AA)", () => {
   );
 
   it("neon default ink, muted text, focus, and danger meet contrast", () => {
-    const block = css.match(/:root \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const block = css.match(/:root \{([\s\S]*?)\}/)?.[1] ?? "";
     const vars = Object.fromEntries(
       [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
     );
+    expect(["--theme-ink", "--theme-muted-text", "--theme-focus", "--danger", "--danger-hover", "--danger-fg"].every((k) => /^#[0-9a-fA-F]{6}$/.test(vars[k] ?? ""))).toBe(true);
     for (const bg of ["#020617", "#0f172a"]) {
       expect(ratio(vars["--theme-ink"], bg)).toBeGreaterThanOrEqual(4.5);
       expect(ratio(vars["--theme-muted-text"], bg)).toBeGreaterThanOrEqual(4.5);

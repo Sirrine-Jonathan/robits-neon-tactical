@@ -153,7 +153,7 @@ test.describe("axe scans across all themes and key routes", () => {
   for (const theme of themes) {
     for (const route of routes) {
       test(`${theme} ${route.label}`, async ({ page }) => {
-        const state = makeState();
+        const state = makeState({ accountUnlocked: true, unlockGateEnabled: true });
         await page.addInitScript((selectedTheme) => {
           localStorage.setItem("robits_theme", selectedTheme);
         }, theme);
