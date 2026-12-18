@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
@@ -18,10 +18,12 @@ export function ProgramCommands({
   lastProgrammedMoves,
   isMultiplayer,
   isPending,
+  onExpandedChange,
 }) {
   // Open by default so the programming controls are visible right
   // away; the player can collapse it with the summary bar.
   const [sheetExpanded, setSheetExpanded] = useState(true);
+  useEffect(() => { onExpandedChange?.(sheetExpanded); }, [sheetExpanded, onExpandedChange]);
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
   const drained = PLAYER_MAX_COMMANDS - maxCommands;
@@ -34,11 +36,14 @@ export function ProgramCommands({
     : isLocked && lastProgrammedMoves?.length
       ? lastProgrammedMoves
       : commandQueue;
-  // Locking reopens the panel so the locked program is visible,
-  // even if it was locked from the collapsed summary bar.
+  // Locking collapses the programming panel so the board gets the
+  // space during waiting/playback. The player panel is unaffected,
+  // and the locked program is still there if the player reopens it.
+  // When the next programming phase begins, it opens back up.
   const wasLockedRef = useRef(isLocked);
   useEffect(() => {
-    if (isLocked && !wasLockedRef.current) setSheetExpanded(true);
+    if (isLocked && !wasLockedRef.current) setSheetExpanded(false);
+    if (!isLocked && wasLockedRef.current) setSheetExpanded(true);
     wasLockedRef.current = isLocked;
   }, [isLocked]);
 
@@ -89,30 +94,34 @@ export function ProgramCommands({
           onClick={() => setSheetExpanded((v) => !v)}
           aria-expanded={sheetExpanded}
           aria-controls="program-commands-sheet"
+          data-tutorial-target="program-toggle"
           aria-label={sheetExpanded ? "Program: collapse programming panel" : "Program: expand programming panel"}
           className="flex items-center gap-1 rounded px-2 py-2 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
         >
           {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
           Program
         </button>
-        <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-widest text-slate-400" role="status">
-          {isLocked
-            ? "Program locked"
-            : displayQueue.length === 0
-              ? "Buffer empty"
-              : `${displayQueue.length}/${maxCommands} queued${drained ? ` (blast drain -${drained})` : ""}`}{" "}
-          · Turn {battle.turnCount}
-        </span>
-        {!isLocked && commandQueue.length > 0 && battle.phase === "PROGRAMMING" && (
+        <span className="flex-1" />
+        {isLocked ? (
+          <span
+            role="status"
+            className="hidden lg:block shrink-0 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-fuchsia-400"
+          >
+            Program locked
+          </span>
+        ) : (
           <button
             type="button"
+            data-tutorial-target="clear-buffer"
             onClick={() => setCommandQueue([])}
-            className="shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 transition-colors uppercase tracking-widest"
+            disabled={commandQueue.length === 0}
+            className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
           >
             Clear Buffer
           </button>
         )}
         <button
+          data-tutorial-target="lock-program"
           onClick={executeTurn}
           disabled={lockDisabled}
           className="lg:hidden bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-4 rounded-md text-xs uppercase tracking-widest"
@@ -125,6 +134,38 @@ export function ProgramCommands({
         id="program-commands-sheet"
         className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl lg:rounded-t-none shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none lg:relative`}
       >
+        {/* Mobile sheet header, as before the desktop rework:
+            Clear Buffer / status, locked banner, X to close.
+            Desktop keeps Clear Buffer in the summary bar instead. */}
+        <div className="flex lg:hidden justify-between items-center mb-2 px-1 gap-2">
+          {isLocked ? (
+            <span
+              role="status"
+              className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-fuchsia-400"
+            >
+              Program locked
+            </span>
+          ) : (
+            <button
+              type="button"
+              data-tutorial-target="clear-buffer"
+              onClick={() => setCommandQueue([])}
+              disabled={commandQueue.length === 0}
+              className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
+            >
+              Clear Buffer
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setSheetExpanded(false)}
+            aria-label="Close programming panel"
+            className="shrink-0 rounded p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
         {drained > 0 && (
           <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-amber-400" role="status">
             Blast drain: {drained} fewer programmable slot{drained > 1 ? "s" : ""} this turn ({maxCommands} of {PLAYER_MAX_COMMANDS})
@@ -190,6 +231,7 @@ export function ProgramCommands({
                 return (
                 <button
                   key={cmd.id}
+                  data-tutorial-target="queue-slot"
                   aria-label={`${cmdLabel}${isLocked ? " (locked)" : ", click to remove"}`}
                   title={cmdLabel}
                   disabled={isLocked}
@@ -240,7 +282,8 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
-                onClick={() => addToQueue(CommandType.TURN_LEFT)}
+                data-tutorial-target="cmd-left"
+                onClick={(e) => addToQueue(CommandType.TURN_LEFT, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCcw size={18} /> 
@@ -252,7 +295,8 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
-                onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
+                data-tutorial-target="cmd-move"
+                onClick={(e) => addToQueue(CommandType.MOVE_FORWARD, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <ArrowUp size={18} /> 
@@ -264,7 +308,8 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
-                onClick={() => addToQueue(CommandType.TURN_RIGHT)}
+                data-tutorial-target="cmd-right"
+                onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCw size={18} /> 
@@ -276,7 +321,8 @@ export function ProgramCommands({
                   commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
-                onClick={() => addToQueue(CommandType.STAY)}
+                data-tutorial-target="cmd-stay"
+                onClick={(e) => addToQueue(CommandType.STAY, e.detail)}
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <Circle size={18} />
@@ -289,7 +335,8 @@ export function ProgramCommands({
                   <button
                     key={special}
                     disabled={isLocked || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
-                    onClick={() => addToQueue(special)}
+                    data-tutorial-target={`special-${special.toLowerCase()}`}
+                    onClick={(e) => addToQueue(special, e.detail)}
                     aria-label={`${opt.label}: ${opt.desc}`}
                     title={opt.desc}
                     className="bg-fuchsia-950/60 hover:bg-fuchsia-900/60 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-fuchsia-200 border border-fuchsia-800/50 flex flex-col items-center gap-1 transition-all active:bg-fuchsia-900/40"
@@ -301,6 +348,7 @@ export function ProgramCommands({
               })}
             </div>
             <button
+              data-tutorial-target="lock-program"
               onClick={executeTurn}
               disabled={lockDisabled}
               className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"

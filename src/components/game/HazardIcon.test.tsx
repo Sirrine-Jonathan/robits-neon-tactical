@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import HazardIcon from "../HazardIcon";
+import CoinIcon from "../CoinIcon";
 import React from "react";
 
 describe("HazardIcon", () => {
@@ -8,8 +9,17 @@ describe("HazardIcon", () => {
     const { container } = render(
       <HazardIcon type="CONVEYOR" dir={0} pos={{ x: 0, y: 0 }} />
     );
-    expect(container.querySelector(".text-emerald-400")).toBeTruthy();
-    expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
+    // SINGLE C8 scaled to the whole tile: one square riveted
+    // panel fills the tile, one arrow per panel, tile-relative
+    // SVG units so it scales with tile and zoom.
+    const belt = container.querySelector('[data-testid="conveyor-belt"]');
+    expect(belt?.getAttribute("viewBox")).toBe("0 0 100 100");
+    const panels = container.querySelectorAll('[data-testid="conveyor-panel"]');
+    expect(panels.length).toBe(3);
+    const arrows = container.querySelectorAll('[data-testid="conveyor-arrow"]');
+    expect(arrows.length).toBe(3);
+    expect(arrows[0].getAttribute("fill")).toBe("#ffd34d");
   });
 
   it("shows turns until the next spawn and explains occupancy", () => {
@@ -24,7 +34,7 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("T3")).toBeTruthy();
+    expect(container.querySelector("[data-testid=spawner-progress]")).toBeTruthy();
     expect(container.firstChild).toHaveProperty(
       "title",
       expect.stringContaining("in 3 turns")
@@ -43,7 +53,7 @@ describe("HazardIcon", () => {
         turnCount={7}
       />
     );
-    expect(getByText("CLEAR")).toBeTruthy();
+    expect(container.querySelector("[data-testid=spawner-blocked-badge]")).toBeTruthy();
     expect(container.firstChild).toHaveProperty(
       "title",
       expect.stringContaining("Waiting for this tile to clear")
@@ -82,21 +92,87 @@ describe("HazardIcon", () => {
         turnCount={1}
       />
     );
-    expect(getByTestId("spawner-pulse")).toBeTruthy();
-    expect(container.querySelector(".hazard-anim-spawner")).toBeTruthy();
+    expect(getByTestId("spawner-ring")).toBeTruthy();
+    expect(getByTestId("spawner-progress")).toBeTruthy();
   });
 
-  it("renders an oil slick with a black fill and white outline", () => {
-    const { container } = render(<HazardIcon type="SLICK" />);
-    const svg = container.querySelector("svg");
+  it("renders OD2 oil: two staggered drops, larger twice the smaller, no puddle", () => {
+    const { container, getByTestId } = render(<HazardIcon type="SLICK" />);
+    const large = getByTestId("slick-drop-large");
+    const small = getByTestId("slick-drop-small");
+    expect(large.classList.contains("fill-black")).toBe(true);
+    expect(large.classList.contains("stroke-white")).toBe(true);
+    expect((large as HTMLElement).style.width).toBe("52%");
+    expect((small as HTMLElement).style.width).toBe("26%");
+    expect((large as HTMLElement).style.animationDelay).not.toBe(
+      (small as HTMLElement).style.animationDelay
+    );
+    // Only the two drops: no puddle icon underneath.
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
+  });
 
-    expect(svg?.classList.contains("fill-black")).toBe(true);
-    expect(svg?.classList.contains("stroke-white")).toBe(true);
+  it("pulses warp nodes in succession instead of rotating", () => {
+    const { container } = render(<HazardIcon type="WARP" />);
+    const nodes = container.querySelectorAll(".hazard-anim-warp .warp-node");
+    expect(nodes.length).toBeGreaterThan(2);
+    const delays = Array.from(nodes).map((n) => (n as HTMLElement).style.animationDelay);
+    expect(new Set(delays).size).toBe(nodes.length);
+  });
+
+  it("SP15S spawner: segmented progress, one segment per reload turn", () => {
+    const { getByTestId, getAllByTestId, rerender } = render(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 3 }}
+        turnCount={1}
+      />
+    );
+    const ring = getByTestId("spawner-ring");
+    expect(ring.getAttribute("class")).toContain("-translate-x-1/2");
+    expect(ring.getAttribute("class")).toContain("-translate-y-1/2");
+    // 4 segments, 2 filled (2 elapsed), 2 unfilled = 2 turns left.
+    const segments = getAllByTestId("spawner-progress-segment");
+    expect(segments).toHaveLength(4);
+    expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
+    expect(segments[0].getAttribute("class")).toContain("stroke-slate-400");
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
+    // Coin present is the coin state: every segment filled. A due
+    // spawn (0 turns) looks exactly the same.
+    rerender(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 3 }}
+        turnCount={1}
+        hasCoin
+      />
+    );
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("4");
+    rerender(
+      <HazardIcon
+        hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 4, nextSpawnTurn: 1 }}
+        turnCount={1}
+      />
+    );
+    expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("4");
   });
 
   it("returns null for unknown hazard type", () => {
     // @ts-ignore
     const { container } = render(<HazardIcon type="UNKNOWN" />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("CoinIcon", () => {
+  it("K2: single rotating coin with a responsive shadow", () => {
+    const { container, getByTestId } = render(<CoinIcon />);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelector(".hazard-anim-coin-spin")).toBeTruthy();
+    expect(getByTestId("coin-shadow").className).toContain("hazard-anim-coin-shadow");
+  });
+
+  it("on a spawner the coin is centered and motionless, no shadow", () => {
+    const { container, queryByTestId, getByTestId } = render(<CoinIcon still />);
+    expect(container.querySelector(".hazard-anim-coin-spin")).toBeNull();
+    expect(queryByTestId("coin-shadow")).toBeNull();
+    expect(getByTestId("coin-icon").dataset.still).toBe("true");
   });
 });

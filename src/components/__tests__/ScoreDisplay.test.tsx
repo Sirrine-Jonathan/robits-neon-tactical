@@ -91,4 +91,27 @@ describe("ScoreDisplay", () => {
       expect(row?.className).toContain("justify-between");
     }
   });
+
+  it("stacks one player card per row in the sidebar variant, with lock status", () => {
+    render(
+      <ScoreDisplay
+        variant="stacked"
+        battle={{
+          playerRobot,
+          enemies: [{ ...playerRobot, id: "enemy", name: "Enemy", coins: 6 }],
+          coinsToWin: 7,
+          phase: "PROGRAMMING",
+        } as any}
+        playerLockStatus={[{ playerId: "enemy", lockedAt: new Date().toISOString() }]}
+      />
+    );
+    const stacked = screen.getByTestId("score-display-stacked");
+    expect(stacked.children).toHaveLength(2);
+    for (const row of Array.from(stacked.children)) {
+      expect(row.children).toHaveLength(1);
+    }
+    expect(screen.getByText("3/7")).toBeTruthy();
+    expect(screen.getByText("6/7")).toBeTruthy();
+    expect(screen.getByText("Locked")).toBeTruthy();
+  });
 });

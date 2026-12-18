@@ -358,7 +358,7 @@ export const MainMenuUI: React.FC<{
   const dashboardCards: { label: string; desc: string; href: string }[] = [
     { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
-    { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs 2 bots", href: tutorialUrl() },
+    { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs one bot, win in two turns", href: tutorialUrl() },
     { label: "How to play", desc: "Instructions and Intel", href: "/about" },
     { label: "Create match", desc: "Start a multiplayer game", href: "/lobby" },
     { label: "Friends", desc: "Friends and invites", href: "/lobby" },

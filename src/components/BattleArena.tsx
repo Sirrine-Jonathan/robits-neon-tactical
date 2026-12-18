@@ -30,6 +30,9 @@ import {
   Logs,
   LogOut,
   Menu,
+  ChevronDown,
+  ChevronUp,
+  X,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -55,6 +58,8 @@ import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
 import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
+import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
+import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -96,6 +101,9 @@ const BattleArena: React.FC<{
   numericGameId?: number | null;
   onReset?: () => void;
   onTerminate?: () => void;
+  /** Tutorial step from the query param; null when not in the tutorial. */
+  tutorialStep?: number | null;
+  onTutorialClose?: () => void;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -114,6 +122,8 @@ const BattleArena: React.FC<{
   numericGameId,
   onReset,
   onTerminate,
+  tutorialStep,
+  onTutorialClose,
 }) => {
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -121,6 +131,10 @@ const BattleArena: React.FC<{
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
+  // Mobile player list starts closed so the board gets the space;
+  // the desktop sidebar Players accordion stays open by default.
+  const [playersExpanded, setPlayersExpanded] = useState(false);
+  const [programPanelOpen, setProgramPanelOpen] = useState(true);
   // Desktop puts turn/phase/auto-skip in the sidebar instead of a
   // header bar above the board; render each control in one place.
   const [isDesktop, setIsDesktop] = useState(
@@ -134,6 +148,7 @@ const BattleArena: React.FC<{
     mq.addEventListener?.("change", onChange);
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
+  const playersToggleRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
   // Close the mobile playback-controls menu on Escape or outside tap.
@@ -449,11 +464,36 @@ const BattleArena: React.FC<{
     } catch { /* storage full/blocked: draft is best-effort */ }
   }, [draftKey, commandQueue]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
-  const addToQueue = (type: CommandType) => {
-    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) {
-      setCommandQueue([...commandQueue, { id: Math.random().toString(36), type }]);
-    }
+  // One physical click/tap must program exactly one move. Some
+  // devices double-fire click events for a single tap, so ignore
+  // a repeat of the same command within a few dozen milliseconds,
+  // and always append functionally so a stale queue closure can
+  // never resurrect or duplicate moves.
+  const lastAddRef = React.useRef<{ type: CommandType; at: number } | null>(null);
+  const addToQueue = (type: CommandType, clickDetail = 1) => {
+    // Keyboard activation (Enter/Space) reports click detail 0 and
+    // must always count, however fast; only pointer taps dedupe.
+    const now = Date.now();
+    if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
+    lastAddRef.current = { type, at: now };
+    const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    setCommandQueue((prev) =>
+      prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
+    );
   };
+  // Tutorial step state lives in the tutorial query param; the
+  // programmed queue follows the step, so Back unprograms moves
+  // from later steps and a reload restores the step's program.
+  const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
+    setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tutorial") !== String(step)) {
+        url.searchParams.set("tutorial", String(step));
+        window.history.replaceState(window.history.state, "", url);
+      }
+    } catch { /* URL state is best-effort */ }
+  }, []);
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
@@ -502,9 +542,13 @@ const BattleArena: React.FC<{
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
+    const isTutorialGame = parseTutorialStep(window.location.search) !== null;
     for (const enemy of battle.enemies) {
-      const res = await getEnemyMove(battle, enemy.id);
-      const moves = res.commands.map((type) => ({ id: Math.random().toString(36), type }));
+      // Tutorial bot runs a fixed script for its two turns so the
+      // lesson is deterministic; after that it plays normally.
+      const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
+      const commands = scripted ?? (await getEnemyMove(battle, enemy.id)).commands;
+      const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
       aiMoves[enemy.id] = moves;
       progMoves[enemy.id] = moves;
     }
@@ -604,56 +648,96 @@ const BattleArena: React.FC<{
       </div>
       <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
         <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-          
           {!isDesktop && (
-          <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate" data-testid="turn-phase">{turnPhaseText}</span>
+          <div className="flex-shrink-0">
+            {/* One larger mobile row: the Players toggle houses the
+                turn/phase, skip, Exit, and the hamburger menu that
+                used to sit in a separate header row below it. */}
+            <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center gap-1.5 bg-slate-900/80 px-1.5 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
+              <button
+                ref={playersToggleRef}
+                type="button"
+                onClick={() => setPlayersExpanded((v) => !v)}
+                aria-expanded={playersExpanded}
+                aria-controls="mobile-players-panel"
+                data-tutorial-target="players-toggle"
+                aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
+                className="flex min-h-[44px] flex-1 items-center gap-2 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
+              >
+                {playersExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+                Players
+              </button>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
+                <span className="max-w-[92px] truncate text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>
+              </div>
+              <span className="flex shrink-0">{skipOrAuto}</span>
+              <button
+                type="button"
+                onClick={onQuit}
+                aria-label="Exit"
+                title="Exit"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-transparent p-2.5 text-red-400"
+              >
+                <LogOut size={16} aria-hidden="true" />
+              </button>
+              <button
+                ref={mobileControlsButtonRef}
+                type="button"
+                onClick={() => setShowMobileControls((v) => !v)}
+                aria-expanded={showMobileControls}
+                aria-controls="arena-secondary-controls"
+                aria-label="Playback controls"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-2.5 text-cyan-400 hover:bg-slate-700"
+              >
+                <Menu size={20} aria-hidden="true" />
+              </button>
+              <div
+                ref={mobileControlsMenuRef}
+                id="arena-secondary-controls"
+                className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
+              >
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                >
+                  Game Info
+                </button>
+                {shareId && (
+                  <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
+                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
+                >
+                  Intel
+                </button>
+                {autoSkipToggle}
+              </div>
             </div>
-            <span className="ml-auto flex">{skipOrAuto}</span>
-            <button
-              type="button"
-              onClick={onQuit}
-              className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-red-400 hover:bg-slate-700"
-            >
-              Exit
-            </button>
-            <button
-              ref={mobileControlsButtonRef}
-              type="button"
-              onClick={() => setShowMobileControls((v) => !v)}
-              aria-expanded={showMobileControls}
-              aria-controls="arena-secondary-controls"
-              aria-label="Playback controls"
-              className="p-2 rounded text-cyan-400 hover:bg-slate-700"
-            >
-              <Menu size={16} aria-hidden="true" />
-            </button>
-            <div
-              ref={mobileControlsMenuRef}
-              id="arena-secondary-controls"
-              className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
-            >
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-              >
-                Game Info
-              </button>
-              {shareId && (
-                <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-              )}
-              <button
-                type="button"
-                onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
-                className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-              >
-                Intel
-              </button>
-              {autoSkipToggle}
+            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
+              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+              <div className="flex items-center justify-between gap-2 px-2 py-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
+                  {(() => {
+                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
+                    const top = Math.max(...robots.map((r) => r.coins));
+                    const leaders = robots.filter((r) => r.coins === top);
+                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
+                  })()}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setPlayersExpanded(false); playersToggleRef.current?.focus(); }}
+                  data-tutorial-target="players-toggle"
+                  aria-label="Close players"
+                  className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded bg-slate-800 p-1.5 text-cyan-400 hover:bg-slate-700"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
           )}
@@ -677,6 +761,7 @@ const BattleArena: React.FC<{
             isMultiplayer={isMultiplayer}
             gameName={gameName}
             onReset={handleReset}
+            programPanelOpen={programPanelOpen}
           />
         </div>
         <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
@@ -695,6 +780,11 @@ const BattleArena: React.FC<{
              <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
+          {isDesktop && (
+          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true} tutorialTarget="players-toggle">
+            <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+          </Accordion>
+          )}
           <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
               <dt className="font-bold text-slate-400">Game</dt>
@@ -780,7 +870,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -840,6 +930,19 @@ const BattleArena: React.FC<{
           </div>
         </div>
       </Modal>
+      {tutorialStep !== null && tutorialStep !== undefined && onTutorialClose && (
+        <TutorialOverlay
+          onClose={onTutorialClose}
+          initialStep={tutorialStep}
+          onStepChange={handleTutorialStepChange}
+          hidden={isReplaying || battle.phase === "EXECUTION"}
+          battleState={{
+            turnCount: battle.turnCount,
+            playerCoins: battle.playerRobot.coins,
+            coinsToWin: battle.coinsToWin,
+          }}
+        />
+      )}
       <Modal
         isOpen={showMobileIntel}
         onClose={() => setShowMobileIntel(false)}

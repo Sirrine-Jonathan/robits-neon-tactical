@@ -1,11 +1,13 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import ProfileLink from "../ProfileLink";
 import UserAvatar from "../UserAvatar";
 import HazardIcon from "../HazardIcon";
-import { getRobotSymbol, getTooltipPosition, getTileDescription } from "../../utils/gameUIUtils";
+import CoinIcon from "../CoinIcon";
+import { getRobotSymbol, getTileDescription } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
 
 interface BoardTileProps {
@@ -63,10 +65,70 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   const { x, y } = pos;
   const [calloutPage, setCalloutPage] = React.useState(0);
   React.useEffect(() => { setCalloutPage(0); }, [activeTile?.x, activeTile?.y]);
+  // Tile info callout: rendered in a body portal, anchored to the
+  // tile's on-screen rect so it points at the tile and tracks it
+  // through pan/zoom, clamped inside the viewport. Its size scales
+  // with the board zoom (tile rect vs unscaled tile size), within
+  // readable bounds. Inside the board it would be clipped by the
+  // board's overflow and could not clamp to the viewport.
+  const tileRef = React.useRef<HTMLDivElement>(null);
+  const isActive = !!activeTile && isSamePos(activeTile, pos);
+  const [calloutAnchor, setCalloutAnchor] = React.useState<{
+    left: number; top: number; width: number; fontSize: number;
+    arrowLeft: number; below: boolean;
+  } | null>(null);
+  React.useEffect(() => {
+    if (!isActive) { setCalloutAnchor(null); return; }
+    const update = () => {
+      const tile = tileRef.current;
+      if (!tile) return;
+      const rect = tile.getBoundingClientRect();
+      const grid = tile.closest<HTMLElement>('[data-testid="game-grid"]');
+      const gridSize = grid ? Math.round(Math.sqrt(grid.querySelectorAll('[role="gridcell"]').length)) : 0;
+      const unscaledTile = grid && gridSize ? grid.offsetWidth / gridSize : rect.width;
+      const scale = unscaledTile > 0 ? rect.width / unscaledTile : 1;
+      const width = Math.min(224, Math.max(112, 128 * scale));
+      const fontSize = Math.min(16, Math.max(11, 12 * scale));
+      const margin = 8;
+      const gap = 10;
+      // Decide above/below from the tile position alone (never
+      // from the callout's current height), and anchor the edge
+      // nearest the tile: above the tile the callout is
+      // bottom-anchored via translateY(-100%), below it is
+      // top-anchored. Paging between callout slides changes the
+      // height, but the anchored edge never moves, so navigating
+      // slides cannot close/reopen or flash the callout.
+      const below = rect.top < 180;
+      const left = Math.min(
+        Math.max(rect.left + rect.width / 2 - width / 2, margin),
+        Math.max(margin, window.innerWidth - width - margin)
+      );
+      const top = below ? rect.bottom + gap : rect.top - gap;
+      const arrowLeft = Math.min(Math.max(rect.left + rect.width / 2 - left, 14), width - 14);
+      setCalloutAnchor((prev) =>
+        prev &&
+        Math.abs(prev.left - left) < 1 && Math.abs(prev.top - top) < 1 &&
+        Math.abs(prev.width - width) < 1 && prev.below === below
+          ? prev
+          : { left, top, width, fontSize, arrowLeft, below }
+      );
+    };
+    update();
+    const id = window.setInterval(update, 50);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [isActive]);
 
   return (
     <div
+      ref={tileRef}
       data-testid={`tile-${x}-${y}`}
+      data-tutorial-target={`tile-${x}-${y}`}
       role="gridcell"
       tabIndex={tabIndex}
       aria-label={ariaLabel}
@@ -82,10 +144,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         />
       )}
       {isCoin && (
-        <Coins
-          size="50%"
-          className="text-yellow-400 hazard-anim-coin drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]"
-        />
+        <div
+          data-testid="tile-coin"
+          className={`absolute left-1/2 top-1/2 z-[5] -translate-x-1/2 -translate-y-1/2 ${
+            hazardsOnTile.some((h) => h.type === "COIN_SPAWNER")
+              ? "h-[42%] w-[42%]"
+              : "h-[56%] w-[56%]"
+          }`}
+        >
+          <CoinIcon still={hazardsOnTile.some((h) => h.type === "COIN_SPAWNER")} />
+        </div>
       )}
       {hazardsOnTile.length > 0 && (
         <div className="opacity-70 flex items-center justify-center w-full h-full relative">
@@ -185,12 +253,11 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           isSamePos(effect.pos, pos) && (
             <div
               key={effect.id}
-              className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center animate-out fade-out slide-out-to-top-8 duration-1000 fill-mode-forwards"
+              data-testid="coin-collect-effect"
+              aria-hidden="true"
+              className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
             >
-              <Coins
-                size="80%"
-                className="text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
-              />
+              <CoinIcon still />
             </div>
           )
       )}
@@ -198,7 +265,6 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       {activeTile &&
         isSamePos(activeTile, pos) &&
         (() => {
-          const { containerClass, arrowClass } = getTooltipPosition(x, y);
           const person = isPlayer ? playerRobot : enemyRobot;
           type Page = { label: string; body: React.ReactNode };
           const pages: Page[] = [];
@@ -234,8 +300,27 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           const page = Math.min(Math.max(calloutPage, 0), pages.length - 1);
           const advance = () => { if (page >= pages.length - 1) onTileClick(pos); else setCalloutPage(page + 1); };
           const retreat = () => { if (page <= 0) onTileClick(pos); else setCalloutPage(page - 1); };
-          return (
-            <div className={containerClass} role="group" aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}. Activate to ${page >= pages.length - 1 ? "close" : "see next"}.`} onClick={(e) => { e.stopPropagation(); advance(); }} onPointerDown={(e) => e.stopPropagation()}>
+          if (!calloutAnchor) return null;
+          return createPortal(
+            <div
+              data-testid="tile-callout"
+              data-tutorial-target={`tile-${x}-${y}`}
+              className="fixed z-[75] rounded border border-cyan-500/50 bg-slate-900/95 text-center font-bold text-cyan-100 shadow-[0_0_10px_rgba(0,0,0,0.8)] backdrop-blur-md pointer-events-auto cursor-pointer"
+              style={{
+                left: calloutAnchor.left,
+                top: calloutAnchor.top,
+                width: calloutAnchor.width,
+                fontSize: calloutAnchor.fontSize,
+                padding: Math.max(6, calloutAnchor.fontSize * 0.66),
+                transform: calloutAnchor.below ? undefined : "translateY(-100%)",
+                maxHeight: "calc(100dvh - 16px)",
+                overflowY: "auto",
+              }}
+              role="group"
+              aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}. Activate to ${page >= pages.length - 1 ? "close" : "see next"}.`}
+              onClick={(e) => { e.stopPropagation(); advance(); }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
               <div>{pages[page].body}</div>
               {pages.length > 1 && (
                 <div className="mt-1 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
@@ -248,8 +333,19 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                   </button>
                 </div>
               )}
-              <div className={arrowClass} />
-            </div>
+              <div
+                aria-hidden="true"
+                data-testid="tile-callout-arrow"
+                className="absolute h-0 w-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent"
+                style={{
+                  left: calloutAnchor.arrowLeft - 6,
+                  ...(calloutAnchor.below
+                    ? { bottom: "100%", borderBottom: "6px solid rgba(6,182,212,0.5)" }
+                    : { top: "100%", borderTop: "6px solid rgba(6,182,212,0.5)" }),
+                }}
+              />
+            </div>,
+            document.body
           );
         })()}
     </div>

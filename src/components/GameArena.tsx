@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../game/utils';
 import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
-import { TutorialOverlay } from './TutorialOverlay';
+import { parseTutorialStep } from './TutorialOverlay';
 import {
   generateBoardElements,
   getBotStartPositions,
@@ -16,6 +16,7 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
+import { createTutorialBattleForStep } from '../game/tutorial';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
@@ -52,7 +53,10 @@ const GameArena: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
-  const isTutorial = new URLSearchParams(location.search).get('tutorial') === '1';
+  // The tutorial query param carries the step index; its presence
+  // (any step) means this is the deterministic tutorial game.
+  const tutorialStep = parseTutorialStep(location.search);
+  const isTutorial = tutorialStep !== null;
   const [showTutorial, setShowTutorial] = useState(isTutorial);
   const storageKey = isTutorial ? 'tutorial_arcade_state' : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
@@ -62,6 +66,13 @@ const GameArena: React.FC = () => {
   const scenario = scenarioName ? TEST_SCENARIOS[scenarioName] : null;
 
   const createNewState = (botCount: number = 3): BattleState => {
+    if (isTutorial) {
+      // Deterministic tutorial board: 6x6, one bot, 3 coins to
+      // win, fixed hazards/coins. See src/game/tutorial.ts.
+      const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
+      const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+      return createTutorialBattleForStep(tutorialStep ?? 0, playerName, playerId);
+    }
     const isTest = queryParams.get("test") === "true";
     const currentGridSize = parseInt(queryParams.get("gridSize") || String(GRID_SIZE));
     const enabledHazardsParam = queryParams.get("enabledHazards");
@@ -132,7 +143,8 @@ const GameArena: React.FC = () => {
     const botCount = parseInt(queryParams.get("botCount") || "3");
     const newState = createNewState(botCount);
     setLocalBattle(newState);
-    localStorage.setItem(storageKey, JSON.stringify(newState));
+    // The tutorial is stateless: never saved, never restored.
+    if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(newState));
     if (queryParams.get("forceNew") === "true") {
       const params = new URLSearchParams(location.search);
       params.delete("forceNew");
@@ -149,8 +161,26 @@ const GameArena: React.FC = () => {
   };
 
   // --- 2. Auth/Init Effect ---
+  const tutorialEntryRef = React.useRef<string | null>(null);
   useEffect(() => {
     if (scenario) return;
+
+    // Stateless tutorial: entering /arcade?tutorial=N (including
+    // right after finishing, at any step) always derives the
+    // battle and overlay from N alone. Any saved tutorial state
+    // from an older build is discarded, never restored. Internal
+    // step advances use history.replaceState, so they do not
+    // re-enter here; only a real navigation (search change) does.
+    if (isTutorial) {
+      if (tutorialEntryRef.current !== location.search) {
+        tutorialEntryRef.current = location.search;
+        localStorage.removeItem('tutorial_arcade_state');
+        setShowTutorial(true);
+        setLocalBattle(createNewState());
+      }
+      return;
+    }
+    tutorialEntryRef.current = null;
 
     const forceNew = queryParams.get("forceNew") === "true";
     let cancelled = false;
@@ -256,21 +286,23 @@ const GameArena: React.FC = () => {
 
   return (
     <div className="h-[100dvh] overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
-      <BattleArena 
-        onQuit={handleQuit} 
+      <BattleArena
+        key={isTutorial ? `tutorial:${location.search}` : "arcade"}
+        onQuit={handleQuit}
         onTerminate={handleTerminate}
         battle={localBattle}
         setBattle={(val) => {
           const next = typeof val === "function" ? val(localBattle) : val;
           if (next) {
             setLocalBattle(next);
-            localStorage.setItem(storageKey, JSON.stringify(next));
+            if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(next));
           }
         }}
         isMultiplayer={false}
         onReset={initNewGame}
+        tutorialStep={showTutorial ? tutorialStep : null}
+        onTutorialClose={() => setShowTutorial(false)}
       />
-      {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}
     </div>
   );
 };

@@ -95,7 +95,7 @@ describe("ProgramCommands", () => {
     expect(screen.getByTestId("queued-readout").textContent).toContain("6 of 7");
   });
 
-  it("says Program locked (not Buffer empty) once locked, and collapses", () => {
+  it("shows no buffer state next to Lock, and locking collapses the panel", () => {
     const props = {
       commandQueue: [],
       setCommandQueue: vi.fn(),
@@ -112,11 +112,22 @@ describe("ProgramCommands", () => {
       isPending: false,
       lockedMoves: [{ id: "m1", type: CommandType.STAY }],
     };
-    render(<ProgramCommands {...props} />);
-    expect(screen.getAllByText(/Program locked/).length).toBeGreaterThan(0);
+    const { rerender } = render(
+      <ProgramCommands
+        {...props}
+        battle={{ ...props.battle, phase: "PROGRAMMING" }}
+        lockedMoves={undefined}
+        commandQueue={[{ id: "m1", type: CommandType.STAY }]}
+      />
+    );
     expect(screen.queryByText("Buffer empty")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Program: collapse programming panel" }));
+    expect(screen.queryByText(/queued/)).toBeNull();
+    expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
+    // Locking collapses the programming panel.
+    rerender(<ProgramCommands {...props} />);
     expect(document.getElementById("program-commands-sheet")?.className).toContain("hidden");
+    expect(screen.queryByText("Buffer empty")).toBeNull();
+    // It can be reopened to see the locked program.
     fireEvent.click(screen.getByRole("button", { name: "Program: expand programming panel" }));
     expect(document.getElementById("program-commands-sheet")?.className).toContain("block");
   });
@@ -148,13 +159,12 @@ describe("ProgramCommands", () => {
     expect(move.className).not.toContain("opacity");
     expect(screen.getByRole("button", { name: /Stay \(locked\)/ })).toBeTruthy();
     expect(container.innerHTML).not.toContain("opacity-80");
-    // One header only: the mobile-style summary bar, no inner
-    // Clear/X header row inside the sheet.
-    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
-    expect(screen.getAllByText(/Program locked/).length).toBe(1);
+    // Mobile sheet keeps its pre-desktop header with an X to close.
+    expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
+    expect(screen.queryByText("Buffer empty")).toBeNull();
   });
 
-  it("puts Clear Buffer in the summary bar while programming", () => {
+  it("offers Clear Buffer while programming (summary bar on desktop, sheet header on mobile)", () => {
     const props = {
       commandQueue: [{ id: "m1", type: CommandType.STAY }],
       setCommandQueue: vi.fn(),
@@ -171,8 +181,48 @@ describe("ProgramCommands", () => {
       isPending: false,
     };
     render(<ProgramCommands {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Clear Buffer" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear Buffer" })[0]);
     expect(props.setCommandQueue).toHaveBeenCalledWith([]);
-    expect(screen.queryByRole("button", { name: "Close programming panel" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close programming panel" })).toBeTruthy();
+  });
+});
+
+describe("Clear Buffer / Program locked slot", () => {
+  const base = {
+    setCommandQueue: vi.fn(),
+    addToQueue: vi.fn(),
+    executeTurn: vi.fn(),
+    battle: {
+      phase: "PROGRAMMING",
+      turnCount: 1,
+      playerRobot: { id: "p1", position: { x: 1, y: 1 }, facing: 0 },
+      enemies: [],
+    },
+    isGameOver: false,
+    isMultiplayer: false,
+    isPending: false,
+  };
+  it("Clear Buffer always shows when not locked, disabled when empty", () => {
+    const { rerender } = render(<ProgramCommands {...base} commandQueue={[]} />);
+    const buttons = screen.getAllByRole("button", { name: "Clear Buffer" });
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons.forEach((b) => expect((b as HTMLButtonElement).disabled).toBe(true));
+    rerender(
+      <ProgramCommands {...base} commandQueue={[{ id: "m1", type: CommandType.STAY }]} />
+    );
+    screen
+      .getAllByRole("button", { name: "Clear Buffer" })
+      .forEach((b) => expect((b as HTMLButtonElement).disabled).toBe(false));
+  });
+  it("shows Program locked instead of Clear Buffer when locked", () => {
+    render(
+      <ProgramCommands
+        {...base}
+        commandQueue={[]}
+        lockedMoves={[{ id: "m1", type: CommandType.STAY }]}
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Clear Buffer" })).toBeNull();
+    expect(screen.getAllByText("Program locked").length).toBeGreaterThan(0);
   });
 });

@@ -62,21 +62,112 @@ body {
 .animate-conveyor-scroll {
     animation: conveyor-scroll 1s linear infinite;
 }
+/* SINGLE C8 panel fills the whole tile and scrolls one full
+   panel period (100 SVG units) per loop, matching neighbours. */
+@keyframes conveyor-panels-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(100px); }
+}
+.conveyor-panels-scroll { animation: conveyor-panels-scroll 2.2s linear infinite; }
+/* Coin collect: a single coin appears, rises north, and fades
+   to 0 opacity only in the last 10% of the rise. */
+@keyframes coin-collect-rise {
+    0% { transform: translate(-50%, -50%); opacity: 1; }
+    90% { transform: translate(-50%, -140%); opacity: 1; }
+    100% { transform: translate(-50%, -150%); opacity: 0; }
+}
+.coin-collect-effect {
+    animation: coin-collect-rise 1s ease-out forwards;
+}
 
 /* Every hazard (and coins/spawners) animates; walls do not.
-   The reduced-motion block below stills all of these. */
-@keyframes hazard-coin { 0%, 100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.14) rotate(6deg); } }
-.hazard-anim-coin { animation: hazard-coin 1.6s ease-in-out infinite; }
-@keyframes hazard-spawner { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.1); opacity: 1; } }
-.hazard-anim-spawner { animation: hazard-spawner 1.8s ease-in-out infinite; }
-@keyframes hazard-warp { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.12); } 100% { transform: rotate(360deg) scale(1); } }
-.hazard-anim-warp { animation: hazard-warp 5s linear infinite; }
-@keyframes hazard-slick { 0%, 100% { transform: translate(-4%, 3%) scale(1); } 50% { transform: translate(4%, -3%) scale(1.08); } }
-.hazard-anim-slick { animation: hazard-slick 2.2s ease-in-out infinite; }
-@keyframes hazard-shock { 0%, 100% { transform: scale(1); opacity: 0.8; } 12% { transform: scale(1.18) rotate(-5deg); opacity: 1; } 24% { transform: scale(0.94) rotate(5deg); } 36% { transform: scale(1.1); opacity: 1; } }
-.hazard-anim-shock { animation: hazard-shock 1.4s ease-in-out infinite; }
-@keyframes hazard-magnet { 0%, 100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
+   The reduced-motion block below stills all of these, as does the
+   Profile > Settings "Hazard animations" toggle (data attribute on <html>). */
+/* K2 coin: one coin slowly rotating; the shadow beneath narrows
+   and lightens as the coin turns edge-on, in sync. A coin on a
+   spawner is centered and motionless instead (no spin class). */
+@keyframes hazard-coin-spin {
+    0%, 100% { transform: translate(-50%, -50%) scaleX(1); }
+    50% { transform: translate(-50%, -50%) scaleX(0.16); }
+}
+.hazard-anim-coin-spin {
+    transform: translate(-50%, -50%);
+    animation: hazard-coin-spin 4.6s ease-in-out infinite;
+}
+@keyframes hazard-coin-shadow {
+    0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.5; }
+    50% { transform: translateX(-50%) scaleX(0.24); opacity: 0.28; }
+}
+.hazard-anim-coin-shadow {
+    transform: translateX(-50%);
+    animation: hazard-coin-shadow 4.6s ease-in-out infinite;
+}
+/* SP15S spawner: centered wall-colored progress ring, no pulse;
+   the countdown number is the signal. */
+/* Warp: no rotation; each node pulses in succession, a wave over
+   the line, and the active (scaled-up) node is a little lighter
+   while it is scaled. */
+@keyframes hazard-warp-node {
+    0%, 100% { transform: scale(1); filter: brightness(1); }
+    18% { transform: scale(1.28); filter: brightness(1.65); }
+    36% { transform: scale(1); filter: brightness(1); }
+}
+.hazard-anim-warp .warp-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hazard-warp-node 2s ease-in-out infinite;
+}
+/* OD2 oil slick: no puddle. Two drops (larger twice the smaller)
+   fall in from off the top of the tile, land at the top of the
+   bottom third (--slick-land), flatten fast, and fade. Subtle
+   stretch on the way down. Short overlapping cycle, so the tile
+   is rarely empty. Base transform is the landed pose, so turning
+   animations off leaves a visible drop instead of a blank tile. */
+@keyframes hazard-slick-drip {
+    0% { transform: translate(-50%, -115%) scale(0.94, 1.1); opacity: 1; }
+    42% { transform: translate(-50%, var(--slick-land, 52%)) scale(1, 1); opacity: 1; }
+    50% { transform: translate(-50%, var(--slick-land, 52%)) scale(1.35, 0.45); opacity: 1; }
+    62% { transform: translate(-50%, var(--slick-land, 52%)) scale(1.5, 0.3); opacity: 0; }
+    100% { transform: translate(-50%, var(--slick-land, 52%)) scale(1.5, 0.3); opacity: 0; }
+}
+.hazard-anim-slick .slick-drip {
+    transform: translate(-50%, var(--slick-land, 52%));
+    transform-origin: 50% 100%;
+    animation: hazard-slick-drip 1.7s linear infinite;
+}
+/* S2R Electric Flicker: the original bolt sits quiet, then a
+   short flicker burst with a slight jitter, then a long pause
+   before the next burst. */
+@keyframes hazard-shock {
+    0% { opacity: 1; transform: translate(0, 0); }
+    3% { opacity: 0.3; transform: translate(-1.5px, 1px); }
+    6% { opacity: 1; transform: translate(1.5px, -1px); }
+    9% { opacity: 0.5; transform: translate(-1px, -1px); }
+    12% { opacity: 1; transform: translate(1px, 1px); }
+    15% { opacity: 0.65; transform: translate(-0.5px, 0); }
+    18%, 100% { opacity: 1; transform: translate(0, 0); }
+}
+.hazard-anim-shock { animation: hazard-shock 5s linear infinite; }
+/* Magnet: keeps its tilt/grow, and its lines blur while larger and tilted. */
+@keyframes hazard-magnet {
+    0%, 100% { transform: rotate(-7deg) scale(1); filter: blur(0); }
+    35%, 65% { filter: blur(0.35px); }
+    50% { transform: rotate(7deg) scale(1.1); filter: blur(0.7px); }
+}
 .hazard-anim-magnet { animation: hazard-magnet 1.8s ease-in-out infinite; }
+
+/* Settings toggle off: still every hazard/coin/spawner animation. */
+html[data-hazard-animations="off"] .hazard-anim-coin-spin,
+html[data-hazard-animations="off"] .hazard-anim-coin-shadow,
+html[data-hazard-animations="off"] .hazard-anim-warp .warp-node,
+html[data-hazard-animations="off"] .hazard-anim-slick .slick-drip,
+html[data-hazard-animations="off"] .hazard-anim-shock,
+html[data-hazard-animations="off"] .hazard-anim-magnet,
+html[data-hazard-animations="off"] .hazard-anim-rotator,
+html[data-hazard-animations="off"] .animate-conveyor-scroll,
+html[data-hazard-animations="off"] .conveyor-panels-scroll {
+    animation: none !important;
+}
 
 
 /* Custom Scrollbar */

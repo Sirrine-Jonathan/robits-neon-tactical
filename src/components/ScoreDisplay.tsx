@@ -25,6 +25,8 @@ interface ScoreDisplayProps {
   completedPlayerIds?: string[];
   executedMoveCounts?: Record<string, number>;
   linkProfiles?: boolean;
+  /** "stacked" puts one full-width card per row (desktop sidebar). */
+  variant?: "rows" | "stacked";
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
@@ -36,6 +38,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   completedPlayerIds = [],
   executedMoveCounts = {},
   linkProfiles = false,
+  variant = "rows",
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
@@ -88,7 +91,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     // Always reserve the moves-row height, even outside playback:
     // rendering it only during EXECUTION grew the score bar and
     // shrank the board grid below it between play states.
-    const reserved = <div className="mt-0.5 w-full h-6 lg:h-3" aria-hidden="true" />;
+    const reserved = <div className="w-full h-4 lg:h-3" aria-hidden="true" />;
     if (battle.phase !== "EXECUTION" || !programmedMoves) return reserved;
 
     const progMovesObj = Array.isArray(programmedMoves) ? {} : programmedMoves;
@@ -100,7 +103,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
     const isCompleted = completedPlayerIds.includes(robotId);
 
     return (
-      <div className="mt-1.5 pb-1 w-full">
+      <div className="w-full">
         {/* Desktop: Full move list */}
         {!isActiveRobot && (
           <div className="hidden md:block text-center text-[9px] font-black text-slate-400 uppercase tracking-wider" aria-label={`Next move: move ${(executedMoveCounts[robotId] ?? 0) + 1}`}>
@@ -134,7 +137,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         </div>
 
         {/* Mobile: Active move with context */}
-        <div className="flex md:hidden justify-center items-center h-6 gap-1.5">
+        <div className="flex md:hidden justify-center items-center h-4 gap-1.5">
           {isActiveRobot && currentCommandIndex >= 0 ? (
             <>
               {/* Previous Move */}
@@ -174,7 +177,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   // Balanced rows, at most 4 per row, every row full width with equal
   // shares: 5 players render 2 over 3 (50% then 33% each), never 4 + 1.
-  const rowCount = Math.max(1, Math.ceil(robots.length / 4));
+  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 4));
   const baseRowSize = Math.floor(robots.length / rowCount);
   const largerRows = robots.length % rowCount;
   const rows: (typeof robots)[] = [];
@@ -189,7 +192,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-2 py-1.5 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-1.5 py-1 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -217,12 +220,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         patternBg={robot.patternBg}
         patternFg={robot.patternFg}
         color={robot.color}
-        avatarSizeClass="h-6 w-6"
+        avatarSizeClass="h-5 w-5"
         linkProfile={linkProfiles}
         nameClassName="text-[10px] lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100"
         centerContent
       >
-        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-xs lg:text-sm font-bold leading-none">
+        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-[11px] lg:text-sm font-bold leading-none">
           <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
           {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
         </span>
@@ -232,7 +235,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   );
 
   return (
-    <div className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
+    <div data-tutorial-target="players" data-testid={variant === "stacked" ? "score-display-stacked" : "score-display"} className="flex w-full flex-col gap-0.5 md:gap-1 flex-shrink-0">
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}

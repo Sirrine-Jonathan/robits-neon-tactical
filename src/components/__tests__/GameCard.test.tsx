@@ -79,3 +79,50 @@ describe('GameCard', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('GameCard host indication', () => {
+  const base = {
+    gameId: 2,
+    name: 'Hosted Match',
+    status: 'waiting',
+    currentTurn: 1,
+    playersCount: 2,
+    createdAt: new Date().toISOString(),
+    hostName: 'HostUser',
+  };
+
+  it('labels the host and says Ready to start when you host a waiting match with 2+ players', () => {
+    const game = {
+      ...base,
+      players: [
+        { username: 'HostUser', coins: 0, hasLockedMoves: false, isYou: true },
+        { username: 'Guest', coins: 0, hasLockedMoves: false },
+      ],
+    };
+    render(<MemoryRouter><GameCard game={game} isJoined onAction={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('Host')).toBeTruthy();
+    expect(screen.getByText(/\(host\)/)).toBeTruthy();
+    expect(screen.getByText('Ready to start')).toBeTruthy();
+    expect(screen.queryByText('waiting')).toBeNull();
+  });
+
+  it('still says waiting when you host alone or someone else hosts', () => {
+    const alone = {
+      ...base,
+      playersCount: 1,
+      players: [{ username: 'HostUser', coins: 0, hasLockedMoves: false, isYou: true }],
+    };
+    const { rerender } = render(<MemoryRouter><GameCard game={alone} isJoined onAction={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('waiting')).toBeTruthy();
+    const guest = {
+      ...base,
+      players: [
+        { username: 'HostUser', coins: 0, hasLockedMoves: false },
+        { username: 'Guest', coins: 0, hasLockedMoves: false, isYou: true },
+      ],
+    };
+    rerender(<MemoryRouter><GameCard game={guest} isJoined onAction={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('waiting')).toBeTruthy();
+    expect(screen.queryByText('Ready to start')).toBeNull();
+  });
+});

@@ -82,7 +82,7 @@ describe("getBotStartPositions", () => {
     ).toBe(false);
   });
 
-  it("distributes hazards evenly among enabled types and always includes spawners", () => {
+  it("gives spawners double density among enabled types", () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0.314159);
     try {
       const { hazards } = generateBoardElements(false, 12, ["CONVEYOR", "SLICK"]);
@@ -92,8 +92,8 @@ describe("getBotStartPositions", () => {
       }, {});
 
       expect(Object.keys(counts).sort()).toEqual(["COIN_SPAWNER", "CONVEYOR", "SLICK"]);
-      expect(counts.COIN_SPAWNER).toBeGreaterThan(0);
-      expect(Math.max(...Object.values(counts)) - Math.min(...Object.values(counts))).toBeLessThanOrEqual(1);
+      expect(counts.COIN_SPAWNER).toBeGreaterThan(counts.SLICK);
+      expect(counts.COIN_SPAWNER).toBeGreaterThanOrEqual(counts.CONVEYOR);
     } finally {
       random.mockRestore();
     }
@@ -124,7 +124,7 @@ describe("getBotStartPositions", () => {
     }
   });
 
-  it("places conveyors in chains of 3 or 4 chained belts", () => {
+  it("places conveyors in larger chains that turn and never point head-on", () => {
     const deltas = [
       { dx: 0, dy: -1 },
       { dx: 1, dy: 0 },
@@ -134,6 +134,7 @@ describe("getBotStartPositions", () => {
     let chained = 0;
     let total = 0;
     let longest = 0;
+    let turnsSeen = 0;
     for (let board = 0; board < 25; board++) {
       const conveyors = generateBoardElements(false, 12).hazards.filter(
         ({ type }) => type === "CONVEYOR"
@@ -141,29 +142,71 @@ describe("getBotStartPositions", () => {
       total += conveyors.length;
       const byPos = new Map(conveyors.map((c) => [`${c.pos.x},${c.pos.y}`, c]));
       for (const conveyor of conveyors) {
-        // Follow the belt forward while the next tile is a conveyor
-        // pointing the same way.
+        const delta = deltas[conveyor.dir!];
+        const next = byPos.get(`${conveyor.pos.x + delta.dx},${conveyor.pos.y + delta.dy}`);
+        // Never head-on: the belt ahead never points back at us.
+        if (next) {
+          const nextDelta = deltas[next.dir!];
+          expect(
+            next.pos.x + nextDelta.dx === conveyor.pos.x &&
+              next.pos.y + nextDelta.dy === conveyor.pos.y
+          ).toBe(false);
+          chained++;
+          if (next.dir !== conveyor.dir) turnsSeen++;
+        }
+        // Follow the chain forward through turns.
         let length = 1;
         let pos = conveyor.pos;
+        let dir = conveyor.dir!;
+        const seen = new Set([`${pos.x},${pos.y}`]);
         for (;;) {
-          const delta = deltas[conveyor.dir!];
-          const next = byPos.get(`${pos.x + delta.dx},${pos.y + delta.dy}`);
-          if (!next || next.dir !== conveyor.dir) break;
+          const d = deltas[dir];
+          const ahead = byPos.get(`${pos.x + d.dx},${pos.y + d.dy}`);
+          if (!ahead || seen.has(`${ahead.pos.x},${ahead.pos.y}`)) break;
+          seen.add(`${ahead.pos.x},${ahead.pos.y}`);
           length++;
-          pos = next.pos;
+          pos = ahead.pos;
+          dir = ahead.dir!;
         }
         longest = Math.max(longest, length);
-        // In a chain if it points into a same-direction belt or is
-        // pointed into by one.
-        const delta = deltas[conveyor.dir!];
-        const prev = byPos.get(`${conveyor.pos.x - delta.dx},${conveyor.pos.y - delta.dy}`);
-        if (length > 1 || (prev && prev.dir === conveyor.dir)) chained++;
       }
     }
     expect(total).toBeGreaterThan(0);
-    expect(longest).toBeGreaterThanOrEqual(3);
-    // Nearly every belt belongs to a chain (board validation may
-    // rarely clear a tile).
-    expect(chained / total).toBeGreaterThan(0.8);
+    expect(longest).toBeGreaterThanOrEqual(5);
+    expect(turnsSeen).toBeGreaterThan(0);
+    expect(chained / total).toBeGreaterThan(0.6);
+  });
+
+  it("spawner reload intervals are 3-7 turns", () => {
+    for (let board = 0; board < 10; board++) {
+      const spawners = generateBoardElements(false, 12).hazards.filter(
+        ({ type }) => type === "COIN_SPAWNER"
+      );
+      expect(spawners.length).toBeGreaterThan(3);
+      for (const spawner of spawners) {
+        expect(spawner.interval).toBeGreaterThanOrEqual(3);
+        expect(spawner.interval).toBeLessThanOrEqual(7);
+      }
+    }
+  });
+});
+
+describe("coin economy", () => {
+  it("all coins come from spawners, some start spawned and some count down", () => {
+    for (let board = 0; board < 10; board++) {
+      const { coins, hazards } = generateBoardElements(false, 12);
+      const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
+      expect(spawners.length).toBeGreaterThan(1);
+      for (const coin of coins) {
+        expect(spawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
+      }
+      expect(coins.length).toBeGreaterThan(0);
+      expect(coins.length).toBeLessThan(spawners.length);
+    }
+    const testBoard = generateBoardElements(true, 12);
+    const testSpawners = testBoard.hazards.filter((h) => h.type === "COIN_SPAWNER");
+    for (const coin of testBoard.coins) {
+      expect(testSpawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
+    }
   });
 });

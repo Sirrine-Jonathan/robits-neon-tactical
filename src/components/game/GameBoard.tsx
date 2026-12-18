@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, LogOut, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
@@ -27,6 +27,8 @@ interface GameBoardProps {
   gameName?: string | null;
   onReset?: () => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
+  /** Programming panel open: board centers in the space above it. */
+  programPanelOpen?: boolean;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -49,6 +51,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   gameName,
   onReset,
   botSpeech,
+  programPanelOpen = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Roving tabindex: one tab stop for the whole board, arrow keys
@@ -62,6 +65,154 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const [toolbarVertical, setToolbarVertical] = React.useState(false);
   const [toolbarOffset, setToolbarOffset] = React.useState({ x: 0, y: 0 });
   const toolbarDragRef = React.useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  // The toolbar renders outside the zoom wrapper (so it centers on
+  // the board container, not the shrink-wrapped transform box);
+  // it reaches the zoom controls through this ref.
+  const zoomUtilsRef = React.useRef<any>(null);
+  // Board centering. "Centered" means the state after pressing
+  // "Show whole board" in the zoom toolbar: whole board at the
+  // default scale, centered horizontally and towards the top of
+  // the available space while the programming panel is open (the
+  // same position whether you press Show whole board with the
+  // panel open, or center first and then open the panel). Opening
+  // or closing the panel, or resizing, recenters only from that
+  // state; any pan or zoom away from it is preserved exactly.
+  const boardContainerRef = React.useRef<HTMLDivElement>(null);
+  const showWholeBoardRef = React.useRef(true);
+  const programmaticTransformUntilRef = React.useRef(0);
+  const settleTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Only a real user pan/zoom leaves whole-board state. Layout
+  // shifts (panel open/close, resize) emit transform events too
+  // and must not clear it, or the board stops recentering.
+  const leaveWholeBoard = React.useCallback(() => {
+    showWholeBoardRef.current = false;
+    settleTimersRef.current.forEach(clearTimeout);
+    settleTimersRef.current = [];
+  }, []);
+  // The whole-board transform for the current layout: scale that
+  // fits the board in the available space (capped at the default
+  // scale), centered horizontally, and towards the top of the
+  // available space while the programming panel is open. On
+  // desktop the panel is in flow below the board, so opening it
+  // shrinks the wrapper; the fit scale shrinks with it instead of
+  // leaving the board overflowing behind the panel. On mobile the
+  // panel overlays the board's bottom, so the available height
+  // ends where the sheet starts.
+  const desiredWholeBoard = React.useCallback((panelOpen: boolean) => {
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const content = utils?.instance?.contentComponent as HTMLElement | undefined;
+    if (!wrapper || !content) return null;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    if (wrapperRect.width === 0 || wrapperRect.height === 0) return null;
+    const grid = wrapper.querySelector<HTMLElement>('[data-testid="game-grid"]');
+    const gridWidth = grid?.offsetWidth ?? content.offsetWidth;
+    const gridHeight = grid?.offsetHeight ?? content.offsetHeight;
+    if (gridWidth === 0 || gridHeight === 0) return null;
+    let availHeight = wrapperRect.height;
+    if (panelOpen) {
+      const sheet = document.getElementById("program-commands-sheet");
+      const sheetRect = sheet?.getBoundingClientRect();
+      if (
+        sheetRect &&
+        sheetRect.height > 0 &&
+        sheetRect.top < wrapperRect.bottom &&
+        sheetRect.bottom > wrapperRect.top
+      ) {
+        availHeight = Math.max(0, sheetRect.top - wrapperRect.top);
+      }
+    }
+    const margin = 8;
+    // The zoom toolbar floats over the board's top edge; the
+    // whole board sits below it, not under it.
+    const toolbar = document.querySelector<HTMLElement>('[data-testid="board-toolbar"]');
+    const toolbarRect = toolbar?.getBoundingClientRect();
+    const topInset =
+      toolbarRect && toolbarRect.bottom > wrapperRect.top
+        ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
+        : margin;
+    const scale = Math.min(
+      DEFAULT_BOARD_SCALE,
+      (wrapperRect.width - margin * 2) / gridWidth,
+      (availHeight - topInset - margin) / gridHeight
+    );
+    if (!(scale > 0)) return null;
+    const gridLeftInContent = (content.offsetWidth - gridWidth) / 2;
+    const gridTopInContent = (content.offsetHeight - gridHeight) / 2;
+    const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
+    const y = panelOpen
+      ? topInset - gridTopInContent * scale
+      : topInset + (availHeight - topInset) / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
+    return { x, y, scale };
+  }, []);
+  const applyWholeBoard = React.useCallback(
+    (panelOpen: boolean, animationTime = 0) => {
+      const utils = zoomUtilsRef.current;
+      if (!utils) return false;
+      const desired = desiredWholeBoard(panelOpen);
+      if (!desired) return false;
+      programmaticTransformUntilRef.current = Date.now() + animationTime + 250;
+      utils.setTransform(desired.x, desired.y, desired.scale, animationTime);
+      return true;
+    },
+    [desiredWholeBoard]
+  );
+  const didInitialCenterRef = React.useRef(false);
+  const recenterIfWholeBoard = React.useCallback(() => {
+    if (!didInitialCenterRef.current) {
+      // Only mark initial centering done once it actually
+      // applied; zoom utils/layout may not be ready on first try.
+      if (applyWholeBoard(programPanelOpen)) {
+        didInitialCenterRef.current = true;
+      }
+      return;
+    }
+    if (!showWholeBoardRef.current) return;
+    applyWholeBoard(programPanelOpen);
+  }, [applyWholeBoard, programPanelOpen]);
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(recenterIfWholeBoard);
+    // The programming sheet and sidebar can settle a beat after
+    // first paint (fonts, tutorial card); re-apply once so the
+    // initial whole-board position matches the settled layout.
+    const timer = setTimeout(recenterIfWholeBoard, 400);
+    // Panel open/close animates layout; re-apply as it settles so
+    // the final position matches the settled available space.
+    // Capture whole-board state now: layout animation can emit
+    // transform events that would otherwise clear the flag before
+    // the settle re-applies run. A user pan cancels these timers.
+    const wasWholeBoard = showWholeBoardRef.current || !didInitialCenterRef.current;
+    const settleTimers = [100, 300, 600].map((ms) =>
+      setTimeout(() => {
+        if (wasWholeBoard) applyWholeBoard(programPanelOpen);
+      }, ms)
+    );
+    settleTimersRef.current = settleTimers;
+    const retry = setInterval(() => {
+      if (didInitialCenterRef.current) {
+        clearInterval(retry);
+        return;
+      }
+      recenterIfWholeBoard();
+    }, 100);
+    const stopRetry = setTimeout(() => clearInterval(retry), 3000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      settleTimers.forEach(clearTimeout);
+      clearInterval(retry);
+      clearTimeout(stopRetry);
+    };
+  }, [programPanelOpen, recenterIfWholeBoard, applyWholeBoard]);
+  React.useEffect(() => {
+    const el = boardContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => recenterIfWholeBoard());
+    observer.observe(el);
+    const sheet = document.getElementById("program-commands-sheet");
+    if (sheet) observer.observe(sheet);
+    return () => observer.disconnect();
+  }, [recenterIfWholeBoard, programPanelOpen]);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -72,6 +223,44 @@ const GameBoard: React.FC<GameBoardProps> = ({
     setToolbarOffset({ x: drag.baseX + e.clientX - drag.startX, y: drag.baseY + e.clientY - drag.startY });
   };
   const onToolbarDragEnd = () => { toolbarDragRef.current = null; };
+  // A pan/drag (or pinch) across the board must not open the tile
+  // callout on release: track pointer travel and swallow the click
+  // that follows a drag past the threshold. Taps and keyboard
+  // Enter/Space selection are unaffected.
+  const boardPointerRef = React.useRef<{ id: number; x: number; y: number; dragged: boolean } | null>(null);
+  const suppressTileClickRef = React.useRef(0);
+  const onBoardPointerDown = (e: React.PointerEvent) => {
+    if (boardPointerRef.current) {
+      // Second finger: pinch zoom, never a tile tap.
+      boardPointerRef.current.dragged = true;
+      leaveWholeBoard();
+      return;
+    }
+    boardPointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
+  };
+  const onBoardPointerMove = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+      start.dragged = true;
+      // A real pan leaves whole-board state immediately, and any
+      // pending settle recenter must not fight the user.
+      leaveWholeBoard();
+    }
+  };
+  const onBoardPointerEnd = (e: React.PointerEvent) => {
+    const start = boardPointerRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    if (start.dragged) suppressTileClickRef.current = Date.now();
+    boardPointerRef.current = null;
+  };
+  const onBoardClickCapture = (e: React.MouseEvent) => {
+    if (Date.now() - suppressTileClickRef.current < 500) {
+      suppressTileClickRef.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
     const moves: Record<string, Position> = {
       ArrowUp: { x: focusedTile.x, y: Math.max(0, focusedTile.y - 1) },
@@ -128,7 +317,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   }, [battle, currentCoinsToWin]);
 
   return (
-    <div className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -139,8 +328,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
         limitToBounds={false}
         centerOnInit
       >
-        {(utils) => (
-          <>
+        {(utils) => {
+          zoomUtilsRef.current = utils;
+          return (
             <TransformComponent
               wrapperClass="w-full flex-1 min-h-0"
               wrapperStyle={{ width: "100%", flex: "1 1 auto", minHeight: 0 }}
@@ -149,9 +339,15 @@ const GameBoard: React.FC<GameBoardProps> = ({
             >
               <div
                 data-testid="game-grid"
+                data-tutorial-target="board"
                 role="grid"
                 aria-label={`Game board, ${gridSize} by ${gridSize}. Use arrow keys to move between tiles, Enter to select a tile.`}
                 onKeyDown={handleGridKeyDown}
+                onPointerDownCapture={onBoardPointerDown}
+                onPointerMoveCapture={onBoardPointerMove}
+                onPointerUpCapture={onBoardPointerEnd}
+                onPointerCancelCapture={onBoardPointerEnd}
+                onClickCapture={onBoardClickCapture}
                 className="relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto"
                 style={{
                   gridTemplateColumns: `repeat(${battle.gridSize || GRID_SIZE}, minmax(0, 1fr))`,
@@ -203,7 +399,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 ))}
               </div>
             </TransformComponent>
-            <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] -translate-x-1/2" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+          );
+        }}
+      </TransformWrapper>
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45]" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>
@@ -233,21 +432,24 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
                 <button
-                  onClick={() => utils.zoomIn()}
+                  onClick={() => { leaveWholeBoard(); zoomUtilsRef.current?.zoomIn(); }}
                   aria-label="Zoom in"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomIn size={16} />
                 </button>
                 <button
-                  onClick={() => utils.zoomOut()}
+                  onClick={() => { leaveWholeBoard(); zoomUtilsRef.current?.zoomOut(); }}
                   aria-label="Zoom out"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  onClick={() => utils.centerView(DEFAULT_BOARD_SCALE, 300)}
+                  onClick={() => {
+                    showWholeBoardRef.current = true;
+                    applyWholeBoard(programPanelOpen, 300);
+                  }}
                   aria-label="Show whole board"
                   title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
@@ -256,6 +458,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <button
                   onClick={() => {
+                    leaveWholeBoard();
                     // Center my robit, keeping the current zoom
                     // (the Maximize button above shows the whole board).
                     const pos = battle.playerRobot.position;
@@ -263,10 +466,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
                       `[data-testid="tile-${pos.x}-${pos.y}"]`
                     );
                     const currentScale =
-                      (utils as any).instance?.transformState?.scale ??
-                      (utils as any).state?.scale;
-                    if (tile) utils.zoomToElement(tile, currentScale, 300);
-                    else utils.centerView(currentScale, 300);
+                      zoomUtilsRef.current?.instance?.transformState?.scale ??
+                      zoomUtilsRef.current?.state?.scale;
+                    if (tile) zoomUtilsRef.current?.zoomToElement(tile, currentScale, 300);
+                    else zoomUtilsRef.current?.centerView(currentScale, 300);
                   }}
                   aria-label="Center on my player"
                   title="Center on my player"
@@ -287,13 +490,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   className="p-1.5 hover:bg-slate-700 rounded text-cyan-400 lg:hidden"
                 >
                   <Info size={16} />
-                </button>
-                <button
-                  onClick={onQuit}
-                  aria-label="Quit"
-                  className="p-2 hover:bg-red-900/50 rounded text-red-400 lg:hidden"
-                >
-                  <LogOut size={16} />
                 </button>
                 {!toolbarVertical && (
                   <>
@@ -323,9 +519,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
               </div>
-            </div>          </>
-        )}
-      </TransformWrapper>
+      </div>
       {isGameOver && winningRobot && (
         <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm p-6 text-center transition:all duration-300">
           <h2 className="text-4xl font-orbitron font-black text-white mb-4 px-4 py-2 uppercase tracking-widest">

@@ -478,7 +478,12 @@ export function updateSpawners(
         }
       } else {
         if (nextTurn >= h.nextSpawnTurn) {
-          if (!hasCoin) {
+          if (hasCoin) {
+            // A coin is already waiting here; roll the schedule
+            // forward so collecting it starts a real countdown
+            // instead of an instant respawn next turn.
+            h.nextSpawnTurn = nextTurn + h.interval;
+          } else {
             // Try to spawn
             if (isOccupied) {
               // Collect immediately

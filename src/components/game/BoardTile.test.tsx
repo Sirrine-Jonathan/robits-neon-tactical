@@ -47,8 +47,29 @@ describe("BoardTile", () => {
   });
 
   it("renders a coin", () => {
-    const { container } = render(<BoardTile {...defaultProps} isCoin={true} />);
-    expect(container.querySelector(".text-yellow-400.hazard-anim-coin")).toBeTruthy();
+    const { container, getByTestId } = render(<BoardTile {...defaultProps} isCoin={true} />);
+    expect(container.querySelector(".hazard-anim-coin")).toBeTruthy();
+    // K2: one rotating coin with a shadow, not a pair.
+    expect(container.querySelector(".hazard-anim-coin-spin")).toBeTruthy();
+    expect(getByTestId("coin-shadow")).toBeTruthy();
+    expect(getByTestId("tile-coin").className).toContain("-translate-x-1/2");
+    expect(getByTestId("tile-coin").className).toContain("-translate-y-1/2");
+  });
+
+  it("centers coins inside a spawner circle, smaller than the ring", () => {
+    const { getByTestId } = render(
+      <BoardTile
+        {...defaultProps}
+        isCoin={true}
+        hazardsOnTile={[{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 5, nextSpawnTurn: 3 } as any]}
+      />
+    );
+    const coin = getByTestId("tile-coin");
+    expect(coin.className).toContain("left-1/2");
+    expect(coin.className).toContain("top-1/2");
+    expect(coin.className).toContain("h-[42%]");
+    // On a spawner the coin is centered and motionless.
+    expect(getByTestId("coin-icon").dataset.still).toBe("true");
   });
 
   it("renders hazards with the shared hazard icon", () => {
@@ -60,8 +81,8 @@ describe("BoardTile", () => {
         ]}
       />
     );
-    expect(container.querySelector(".text-emerald-400")).toBeTruthy();
-    expect(container.querySelector(".animate-conveyor-scroll")).toBeTruthy();
+    expect(container.querySelector('[data-testid="conveyor-belt"]')).toBeTruthy();
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
   });
 
   it("renders the player robot", () => {
@@ -105,5 +126,13 @@ describe("BoardTile", () => {
       />
     );
     expect(getByText(/WALL/)).toBeTruthy();
+    // Callout is a viewport-clamped portal anchored to the tile,
+    // with an arrow pointing back at it.
+    const callout = document.querySelector('[data-testid="tile-callout"]') as HTMLElement;
+    expect(callout).toBeTruthy();
+    expect(callout.className).toContain("fixed");
+    expect(parseFloat(callout.style.left)).toBeGreaterThanOrEqual(8);
+    expect(parseFloat(callout.style.left) + parseFloat(callout.style.width)).toBeLessThanOrEqual(window.innerWidth - 8);
+    expect(document.querySelector('[data-testid="tile-callout-arrow"]')).toBeTruthy();
   });
 });

@@ -137,7 +137,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                Spawner tiles count down the turns until a coin appears. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run.
+                All coins come from spawner tiles: some start with a coin already spawned, and the rest count down the turns until a coin appears, shown by the segmented square around the tile, one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run.
               </p>
             </div>
           </div>
