@@ -125,7 +125,13 @@ body {
 @keyframes hazard-slick-drip {
     0%, 34% { transform: translate(-50%, var(--slick-rest, 46.2%)); opacity: 1; }
     52% { transform: translate(-50%, var(--slick-exit, 215%)); opacity: 1; }
-    53% { transform: translate(-50%, var(--slick-enter, -115%)); opacity: 1; }
+    /* Teleport while fully off-tile: fade out below the tile, jump
+       to above it invisible, fade back in still off-tile. Without
+       the opacity gate the 52%->53% interpolation sweeps back
+       through center and the drip flashes there. */
+    52.5% { transform: translate(-50%, var(--slick-exit, 215%)); opacity: 0; }
+    53% { transform: translate(-50%, var(--slick-enter, -115%)); opacity: 0; }
+    53.5% { transform: translate(-50%, var(--slick-enter, -115%)); opacity: 1; }
     76%, 100% { transform: translate(-50%, var(--slick-rest, 46.2%)); opacity: 1; }
 }
 .hazard-anim-slick .slick-drip {

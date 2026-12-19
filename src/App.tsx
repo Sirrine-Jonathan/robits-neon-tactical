@@ -58,6 +58,11 @@ const AnalyticsPageViews: React.FC = () => {
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
+  const { pathname } = useLocation();
+  // Full-height game views size themselves to 100dvh; a footer
+  // below them adds its height to the page and forces scrolling.
+  // Legal links stay on every other route (home, lobby, profile).
+  const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
     <div
@@ -116,7 +121,7 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
-      <LegalFooter />
+      {!isGameView && <LegalFooter />}
     </div>
   );
 };
