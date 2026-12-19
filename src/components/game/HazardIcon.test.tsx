@@ -96,19 +96,26 @@ describe("HazardIcon", () => {
     expect(getByTestId("spawner-progress")).toBeTruthy();
   });
 
-  it("renders OD2 oil: two staggered drops, larger twice the smaller, no puddle", () => {
+  it("renders oil with a persistent icon and frequent drops landing at the tile bottom", () => {
     const { container, getByTestId } = render(<HazardIcon type="SLICK" />);
+    const icon = getByTestId("slick-icon-static");
     const large = getByTestId("slick-drop-large");
     const small = getByTestId("slick-drop-small");
+    expect(icon.classList.contains("fill-black")).toBe(true);
+    expect(icon.classList.contains("stroke-white")).toBe(true);
     expect(large.classList.contains("fill-black")).toBe(true);
     expect(large.classList.contains("stroke-white")).toBe(true);
     expect((large as HTMLElement).style.width).toBe("52%");
     expect((small as HTMLElement).style.width).toBe("26%");
-    expect((large as HTMLElement).style.animationDelay).not.toBe(
-      (small as HTMLElement).style.animationDelay
-    );
-    // Only the two drops: no puddle icon underneath.
-    expect(container.querySelectorAll("svg")).toHaveLength(2);
+    expect((large as HTMLElement).style.animationDelay).toBe("0s");
+    expect((small as HTMLElement).style.animationDelay).toBe("-0.48s");
+    // Translate percentages are relative to each drop's own height,
+    // and the drop path ends at 81.25% of its square SVG box:
+    // both values put the visible drop bottom at 98% of the tile,
+    // instead of the old landing line one third up.
+    expect((large as HTMLElement).style.getPropertyValue("--slick-land")).toBe("107.2%");
+    expect((small as HTMLElement).style.getPropertyValue("--slick-land")).toBe("295.7%");
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
   });
 
   it("pulses warp nodes in succession instead of rotating", () => {
