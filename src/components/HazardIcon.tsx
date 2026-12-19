@@ -235,16 +235,18 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       );
     }
     case "SLICK": {
-      // A persistent drop icon is always visible, including when
-      // hazard animations are off or reduced motion stills the
-      // drips. Two animated drops, the larger twice the size of
-      // the smaller, fall frequently from off the top of the tile
-      // and land with their bottoms at 98% of the tile height.
+      // No stationary icon: a big drip sits just left of center
+      // with a half-size drip just right of center, overlapping
+      // it. Both rest at center, then the big drip falls off the
+      // bottom of the tile with the little one following, wraps
+      // around in from the top, and settles back at center.
+      // With animations off / reduced motion both drips simply
+      // rest static at center (see index.css).
       const dropPath =
         "M12 2.5c.8 3.4 5.6 7.2 5.6 11.4a5.6 5.6 0 1 1-11.2 0C6.4 9.7 11.2 5.9 12 2.5z";
       const drops = [
-        { testId: "slick-drop-large", left: "38%", width: "52%", land: "107.2%", delay: "0s" },
-        { testId: "slick-drop-small", left: "70%", width: "26%", land: "295.7%", delay: "-0.48s" },
+        { testId: "slick-drop-large", left: "44%", width: "52%", rest: "46.2%", exit: "215%", enter: "-115%", delay: "0s" },
+        { testId: "slick-drop-small", left: "60%", width: "26%", rest: "142.3%", exit: "415%", enter: "-120%", delay: "0.4s" },
       ];
       return (
         <span
@@ -252,19 +254,6 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           className="hazard-anim-slick relative block overflow-hidden"
           style={{ width: size === "60%" ? "100%" : size, height: size === "60%" ? "100%" : size }}
         >
-          <svg
-            data-testid="slick-icon-static"
-            viewBox="0 0 24 24"
-            fill="black"
-            stroke="white"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="slick-icon-static absolute bottom-[-6.3%] left-1/2 fill-black stroke-white"
-            style={{ width: "44%", transform: "translateX(-50%)" }}
-          >
-            <path d={dropPath} />
-          </svg>
           {drops.map((drop) => (
             <svg
               key={drop.testId}
@@ -281,7 +270,9 @@ const HazardIcon: React.FC<HazardIconProps> = ({
                   left: drop.left,
                   width: drop.width,
                   animationDelay: drop.delay,
-                  "--slick-land": drop.land,
+                  "--slick-rest": drop.rest,
+                  "--slick-exit": drop.exit,
+                  "--slick-enter": drop.enter,
                 } as React.CSSProperties
               }
             >

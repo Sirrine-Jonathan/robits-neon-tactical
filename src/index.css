@@ -117,25 +117,23 @@ body {
     transform-origin: center;
     animation: hazard-warp-node 2s ease-in-out infinite;
 }
-/* Oil slick: a persistent drop icon always marks the tile. Two
-   drops (larger twice the smaller) fall in from off the top of
-   the tile on a short staggered cycle, land with their bottoms
-   at the bottom of the tile (--slick-land), flatten fast, and
-   fade. Subtle stretch on the way down. */
+/* Oil slick: no stationary icon. A big drip just off center
+   and a half-size drip off center the other way, overlapping,
+   rest at center, fall off the bottom of the tile (big first,
+   little following via animation-delay), wrap in from the top,
+   and settle back at center. Slow cycle. */
 @keyframes hazard-slick-drip {
-    0% { transform: translate(-50%, -115%) scale(0.94, 1.1); opacity: 1; }
-    38% { transform: translate(-50%, var(--slick-land, 107.2%)) scale(1, 1); opacity: 1; }
-    46% { transform: translate(-50%, var(--slick-land, 107.2%)) scale(1.35, 0.45); opacity: 1; }
-    58% { transform: translate(-50%, var(--slick-land, 107.2%)) scale(1.5, 0.3); opacity: 0; }
-    100% { transform: translate(-50%, var(--slick-land, 107.2%)) scale(1.5, 0.3); opacity: 0; }
+    0%, 34% { transform: translate(-50%, var(--slick-rest, 46.2%)); opacity: 1; }
+    52% { transform: translate(-50%, var(--slick-exit, 215%)); opacity: 1; }
+    53% { transform: translate(-50%, var(--slick-enter, -115%)); opacity: 1; }
+    76%, 100% { transform: translate(-50%, var(--slick-rest, 46.2%)); opacity: 1; }
 }
 .hazard-anim-slick .slick-drip {
-    transform: translate(-50%, var(--slick-land, 107.2%));
-    transform-origin: 50% 100%;
-    animation: hazard-slick-drip 0.95s linear infinite;
+    transform: translate(-50%, var(--slick-rest, 46.2%));
+    animation: hazard-slick-drip 4.8s ease-in-out infinite backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-    .hazard-anim-slick .slick-drip { opacity: 0 !important; }
+    .hazard-anim-slick .slick-drip { animation: none !important; }
 }
 /* S2R Electric Flicker: the original bolt sits quiet, then a
    short flicker burst with a slight jitter, then a long pause
@@ -159,10 +157,9 @@ body {
 .hazard-anim-magnet { animation: hazard-magnet 1.8s ease-in-out infinite; }
 
 /* Settings toggle off: still every hazard/coin/spawner animation.
-   Oil keeps its persistent static icon; only the drips hide. */
+   Oil drips rest static at center. */
 html[data-hazard-animations="off"] .hazard-anim-slick .slick-drip {
     animation: none !important;
-    opacity: 0 !important;
 }
 html[data-hazard-animations="off"] .hazard-anim-coin-spin,
 html[data-hazard-animations="off"] .hazard-anim-coin-shadow,
