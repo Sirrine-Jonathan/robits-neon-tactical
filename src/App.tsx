@@ -59,9 +59,9 @@ const AnalyticsPageViews: React.FC = () => {
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
   const { pathname } = useLocation();
-  // Full-height game views size themselves to 100dvh; a footer
-  // below them adds its height to the page and forces scrolling.
-  // Legal links stay on every other route (home, lobby, profile).
+  // Game views are exactly 100dvh including the compact legal
+  // footer: main flexes to the remaining space, so the footer is
+  // reachable and never forces page scroll.
   const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
@@ -121,7 +121,7 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
-      {!isGameView && <LegalFooter />}
+      <LegalFooter compact={isGameView} />
     </div>
   );
 };

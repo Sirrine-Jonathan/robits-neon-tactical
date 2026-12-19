@@ -287,8 +287,8 @@ export const RefundsPage: React.FC = () => (
   />
 );
 
-export const LegalFooter: React.FC = () => (
-  <footer className="border-t border-slate-800 bg-[#020617] px-4 py-3 text-center text-sm text-slate-400">
+export const LegalFooter: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+  <footer className={`shrink-0 border-t border-slate-800 bg-[#020617] px-4 text-center text-slate-400 ${compact ? "py-1 text-xs" : "py-3 text-sm"}`}>
     <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
       <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms</Link>
       <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy</Link>

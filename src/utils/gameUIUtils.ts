@@ -1,6 +1,7 @@
 import { RobotState, Position, Hazard, TurnSequencingMode } from "../types";
 import { GRID_SIZE } from "../game/utils";
 import { getHazardInfo } from "../game/hazardInfo";
+import { getWarpPairInfo } from "../game/warps";
 
 export const getRobotSymbol = (robot: RobotState) => {
   const name = robot.name.toUpperCase();
@@ -36,7 +37,8 @@ export const getTileDescription = (
   isCoin: boolean,
   hazard?: Hazard,
   turnSequencing?: TurnSequencingMode,
-  turnCount?: number
+  turnCount?: number,
+  allHazards?: Hazard[]
 ) => {
   if (isWall) return "WALL: Blocks movement.";
   if (hazard) {
@@ -60,6 +62,12 @@ export const getTileDescription = (
           ? "Waiting for this tile to clear; its spawn interval restarts when empty."
           : `Checks every ${hazard.interval} turns. Next coin in ${countdown}.`
       } If occupied when due, the robot collects the coin automatically.`;
+    }
+    if (hazard.type === "WARP") {
+      const pair = allHazards ? getWarpPairInfo(allHazards, hazard) : null;
+      return pair
+        ? `WARP ${pair.label}${pair.symbol} (${info.timing}): Teleports to its paired warp ${pair.label}${pair.symbol} at column ${pair.destination.x + 1}, row ${pair.destination.y + 1}.`
+        : `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;
     }
     return `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;
   }

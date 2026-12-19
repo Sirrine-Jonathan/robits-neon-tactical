@@ -6,6 +6,7 @@ import {
   Magnet,
 } from "lucide-react";
 import { Hazard, Direction, Position } from "../types";
+import type { WarpPairInfo } from "../game/warps";
 
 interface HazardIconProps {
   type?: Hazard["type"];
@@ -18,6 +19,7 @@ interface HazardIconProps {
   isOccupied?: boolean;
   pos?: Position;
   size?: string | number;
+  warpPair?: WarpPairInfo | null;
 }
 
 const HazardIcon: React.FC<HazardIconProps> = ({
@@ -30,6 +32,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
   isOccupied: _isOccupied,
   pos,
   size = "60%",
+  warpPair,
 }) => {
   const effectiveType = hazard?.type ?? type;
   const effectiveDir = hazard?.dir ?? dir;
@@ -152,6 +155,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             {/* Segmented progress: one segment per reload turn.
                 Filled segments are turns already elapsed; the
                 unfilled segments are exactly the turns left. */}
+            <path d={squarePath} fill="none" stroke="#0f172a" strokeWidth="7" opacity="0.55" data-testid="spawner-progress-outline" />
             <g data-testid="spawner-progress" data-filled-segments={filledSegments} data-segment-count={segmentCount}>
               {Array.from({ length: segmentCount }, (_, i) => {
                 const segmentLength = 100 / segmentCount;
@@ -168,8 +172,9 @@ const HazardIcon: React.FC<HazardIconProps> = ({
                     pathLength={100}
                     strokeDasharray={`${Math.max(0, segmentLength - gap)} ${100 - Math.max(0, segmentLength - gap)}`}
                     strokeDashoffset={-i * segmentLength}
-                    className="stroke-slate-400"
-                    opacity={i < filledSegments ? 1 : 0.18}
+                    stroke={i < filledSegments ? "#FFFFFF" : "#94a3b8"}
+                    data-stroke={i < filledSegments ? "#FFFFFF" : undefined}
+                    opacity={i < filledSegments ? 1 : 0.35}
                   />
                 );
               })}
@@ -217,9 +222,13 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="text-indigo-500 hazard-anim-warp"
+          className="hazard-anim-warp"
+          style={{ color: warpPair?.color ?? "#6366f1" }}
+          data-warp-pair={warpPair?.label}
+          data-warp-symbol={warpPair?.symbol}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
+          {warpPair && <text x="12" y="12" textAnchor="middle" dominantBaseline="central" fontSize="7" fontWeight="900" fill="currentColor" stroke="#020617" strokeWidth="0.7" data-testid="warp-pair-label">{warpPair.label}{warpPair.symbol}</text>}
           {nodes.map(([x, y], i) => (
             <circle
               key={i}

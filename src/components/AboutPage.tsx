@@ -68,7 +68,7 @@ const AboutPage: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <ArrowUp size={20} className="text-cyan-400" />
-                  <span className="text-[10px] font-bold">MOVE</span>
+                  <span className="text-[10px] font-bold">FORWARD</span>
                 </div>
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCcw size={20} className="text-fuchsia-400" />

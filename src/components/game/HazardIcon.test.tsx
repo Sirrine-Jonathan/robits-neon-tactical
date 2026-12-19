@@ -138,7 +138,8 @@ describe("HazardIcon", () => {
     const segments = getAllByTestId("spawner-progress-segment");
     expect(segments).toHaveLength(4);
     expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
-    expect(segments[0].getAttribute("class")).toContain("stroke-slate-400");
+    expect(segments[0].getAttribute("stroke")).toBe("#FFFFFF");
+    expect(getByTestId("spawner-progress-outline")).toBeTruthy();
     expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
     // Coin present is the coin state: every segment filled. A due
     // spawn (0 turns) looks exactly the same.

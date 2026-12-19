@@ -114,7 +114,7 @@ const ProgrammingPanel: React.FC<ProgrammingPanelProps> = ({
               onClick={() => addToQueue(CommandType.MOVE_FORWARD)}
               className="bg-slate-800 hover:bg-slate-700 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40"
             >
-              <ArrowUp size={18} /> MOVE
+              <ArrowUp size={18} /> FORWARD
             </button>
             <button
               disabled={commandQueue.length >= playerMaxCommands || isExecuting}

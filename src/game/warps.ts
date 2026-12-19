@@ -1,0 +1,52 @@
+import { Hazard, Position } from "../types";
+
+export interface WarpPairInfo {
+  pairIndex: number;
+  label: string;
+  symbol: string;
+  color: string;
+  destination: Position;
+}
+
+const COLORS = ["#22d3ee", "#f472b6", "#facc15", "#4ade80", "#fb923c", "#a78bfa", "#f87171", "#2dd4bf"];
+const SYMBOLS = ["●", "▲", "■", "◆", "★", "✚", "⬟", "⬢"];
+const key = (p: Position) => `${p.x},${p.y}`;
+const sortPos = (a: Position, b: Position) => a.y - b.y || a.x - b.x;
+
+/**
+ * Deterministic warp pairing. Generated boards carry reciprocal
+ * targetPos pairs; legacy even-count boards without targets pair
+ * adjacent warps in reading order. Odd/unpaired boards return null
+ * so resolution keeps the existing fallback behavior.
+ */
+export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo | null {
+  if (hazard.type !== "WARP") return null;
+  const warps = hazards.filter((h) => h.type === "WARP");
+  const pairs = new Map<string, [Hazard, Hazard]>();
+  for (const warp of warps) {
+    if (!warp.targetPos) continue;
+    const target = warps.find((h) => key(h.pos) === key(warp.targetPos!));
+    if (!target || key(warp.targetPos!) === key(warp.pos)) continue;
+    const ordered = [warp, target].sort((a, b) => sortPos(a.pos, b.pos)) as [Hazard, Hazard];
+    pairs.set(ordered.map((h) => key(h.pos)).join("|"), ordered);
+  }
+  if (pairs.size === 0) {
+    if (warps.length % 2 !== 0) return null;
+    const sorted = [...warps].sort((a, b) => sortPos(a.pos, b.pos));
+    for (let i = 0; i < sorted.length; i += 2) {
+      pairs.set(`${key(sorted[i].pos)}|${key(sorted[i + 1].pos)}`, [sorted[i], sorted[i + 1]]);
+    }
+  }
+  const orderedPairs = [...pairs.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  const pairIndex = orderedPairs.findIndex(([, pair]) => pair.some((h) => key(h.pos) === key(hazard.pos)));
+  if (pairIndex < 0) return null;
+  const pair = orderedPairs[pairIndex][1];
+  const destination = pair.find((h) => key(h.pos) !== key(hazard.pos))!.pos;
+  return {
+    pairIndex,
+    label: String.fromCharCode(65 + (pairIndex % 26)),
+    symbol: SYMBOLS[pairIndex % SYMBOLS.length],
+    color: COLORS[pairIndex % COLORS.length],
+    destination: { ...destination },
+  };
+}
