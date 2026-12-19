@@ -15,11 +15,14 @@
     }
 }
 
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+}
 body {
     background-color: var(--theme-bg, #020617);
     color: var(--theme-ink, #f8fafc);
     font-family: 'Rajdhani', sans-serif;
-    overflow-x: hidden;
 }
 
 .font-orbitron {

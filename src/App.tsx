@@ -67,7 +67,7 @@ const AppRoutesContent: React.FC = () => {
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className="min-h-[100dvh] flex flex-col"
+      className={isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}
     >
       <a
         href="#main-content"
@@ -77,7 +77,7 @@ const AppRoutesContent: React.FC = () => {
       </a>
       <main id="main-content" className="flex min-h-0 flex-col flex-grow">
       {isLoading ? (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
+        <div className="flex-1 min-h-0 flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
         </div>
       ) : (
@@ -186,7 +186,7 @@ export default function RootApp() {
       <Toaster position="top-center" theme="dark" />
       <Router>
         {showInstallBanner && (
-          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+          <div className="fixed inset-x-0 top-0 p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full max-w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
             <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
             <div className="flex items-center gap-2">
               <button

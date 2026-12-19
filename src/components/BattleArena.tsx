@@ -579,7 +579,7 @@ const BattleArena: React.FC<{
   };
 
   if (!battle) {
-    return <div className="h-screen flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
+    return <div className="h-full min-h-0 flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
   }
 
   const handleReset = () => {
@@ -630,7 +630,7 @@ const BattleArena: React.FC<{
   ) : null;
 
   return (
-    <div className="h-[100dvh] w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div className="h-full min-h-0 w-full max-w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;

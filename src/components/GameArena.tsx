@@ -255,7 +255,7 @@ const GameArena: React.FC = () => {
     };
 
     return (
-      <div className="min-h-screen text-slate-100 font-rajdhani bg-[#020617]">
+      <div className="h-full min-h-0 overflow-hidden text-slate-100 font-rajdhani bg-[#020617]">
         <ErrorBoundary>
           <BattleArena 
             onQuit={handleQuit} 
@@ -275,7 +275,7 @@ const GameArena: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-white p-4">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-white p-4">
         <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
           <p>Error: {error}</p>
           <button onClick={() => navigate("/")} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
@@ -287,7 +287,7 @@ const GameArena: React.FC = () => {
   if (!localBattle) return null;
 
   return (
-    <div className="h-[100dvh] overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
+    <div className="h-full min-h-0 w-full max-w-full overflow-hidden text-slate-100 selection:bg-cyan-500 selection:text-white font-rajdhani bg-[#020617]">
       <BattleArena
         key={isTutorial ? `tutorial:${location.search}` : "arcade"}
         onQuit={handleQuit}
