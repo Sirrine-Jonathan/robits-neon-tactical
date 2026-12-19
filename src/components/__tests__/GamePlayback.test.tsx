@@ -65,3 +65,12 @@ describe("GamePlayback", () => {
     expect(screen.getByTestId("laser-beam")).toBeTruthy();
   });
 });
+
+describe("spectator playback", () => {
+  it("does not call the first recorded robot 'your robit' without a viewer roster", () => {
+    const { walls, hazards, gridSize, coinsToWin } = board;
+    render(<GamePlayback history={history} gridSize={4} board={{ walls, hazards, gridSize, coinsToWin }} />);
+    expect(screen.getByTestId("tile-0-0").getAttribute("aria-label")).toMatch(/robit Alpha/i);
+    expect(screen.getByTestId("tile-0-0").getAttribute("aria-label")).not.toMatch(/your robit/i);
+  });
+});

@@ -43,6 +43,9 @@ export interface BoardGridProps {
   className?: string;
   ariaLabel?: string;
   onPanStart?: () => void;
+  /** False for spectator playback: playerRobot is just the first
+   * recorded robot, so tiles must not call it "your robit". */
+  isViewerPlayer?: boolean;
 }
 
 /**
@@ -61,6 +64,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   className = "relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto",
   ariaLabel,
   onPanStart,
+  isViewerPlayer = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
@@ -122,7 +126,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const describeTile = (pos: Position) => {
     const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
     if (isSamePos(battle.playerRobot.position, pos))
-      parts.push(`your robit ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`);
+      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`);
     const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
     if (enemy)
       parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`);

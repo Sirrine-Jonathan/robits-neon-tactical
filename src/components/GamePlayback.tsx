@@ -68,6 +68,11 @@ export default function GamePlayback({
     });
     const playerRobot =
       robots.find((r) => board?.playerRobot && String(r.id) === String(board.playerRobot.id)) ?? robots[0];
+    // Team is a viewer-relative rendering role, not recorded truth:
+    // assign it deterministically from the selected player robot so
+    // spectator snapshots without a team field cannot mark everyone
+    // as Team.PLAYER.
+    for (const r of robots) r.team = r === playerRobot ? Team.PLAYER : Team.ENEMY;
     return {
       gridSize: board?.gridSize || gridSize,
       coinsToWin: board?.coinsToWin || 10,
@@ -129,6 +134,7 @@ export default function GamePlayback({
         <BoardGrid
           battle={battle}
           robotVisualDegrees={robotVisualDegrees}
+          isViewerPlayer={!!board?.playerRobot}
           ariaLabel={`Playback board at turn ${turn?.turnNumber ?? safeTurnIdx + 1} step ${safeSnapIdx + 1}. Use arrow keys to move between tiles, Enter to select a tile.`}
           className="relative grid gap-0.5 w-full max-w-md aspect-square mx-auto"
         />
