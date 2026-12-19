@@ -15,6 +15,7 @@ import {
   Mine,
 } from "../types";
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
+import { getWarpPairInfo } from "./warps";
 import { REMOVED_HAZARD_TYPES } from "../types";
 
 export const GRID_SIZE = 12;
@@ -291,12 +292,18 @@ function handleSlick(hazard: Hazard, context: InstantHazardContext) {
 
 function handleWarp(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-  const availableWarps = hazards.filter(
-    (h) =>
-      h.type === "WARP" &&
-      !isSamePos(h.pos, robot.position) &&
-      !allRobots.some((r) => isSamePos(r.position, h.pos))
-  );
+  const pair = getWarpPairInfo(hazards, hazard);
+  const pairedDestination = pair
+    ? hazards.find((h) => h.type === "WARP" && isSamePos(h.pos, pair.destination))
+    : undefined;
+  const availableWarps = pairedDestination
+    ? (allRobots.some((r) => isSamePos(r.position, pairedDestination.pos)) ? [] : [pairedDestination])
+    : hazards.filter(
+        (h) =>
+          h.type === "WARP" &&
+          !isSamePos(h.pos, robot.position) &&
+          !allRobots.some((r) => isSamePos(r.position, h.pos))
+      );
   if (availableWarps.length === 0) {
     onSnapshot(`Warp blocked: no available warp tile`, robot.id, "WARP", phase);
   }

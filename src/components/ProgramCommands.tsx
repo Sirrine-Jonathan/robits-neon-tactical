@@ -62,26 +62,16 @@ export function ProgramCommands({
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
             if (!displayQueue.length) return "No commands queued yet.";
-            let { x, y } = battle.playerRobot.position ?? { x: 0, y: 0 };
-            let facing = battle.playerRobot.facing ?? 0;
             const steps = displayQueue.map((cmd: any, i: number) => {
-              if (cmd.type === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
-              else if (cmd.type === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
-              else if (cmd.type === CommandType.MOVE_FORWARD) {
-                const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][facing];
-                const max = (battle.gridSize || 12) - 1;
-                x = Math.min(max, Math.max(0, x + d[0]));
-                y = Math.min(max, Math.max(0, y + d[1]));
-              }
-              const label = cmd.type === CommandType.MOVE_FORWARD ? `Move ${DIRECTION_NAMES[facing]}`
+              const label = cmd.type === CommandType.MOVE_FORWARD ? "Forward"
                 : cmd.type === CommandType.TURN_LEFT ? "Turn left"
                 : cmd.type === CommandType.TURN_RIGHT ? "Turn right"
-                : cmd.type === CommandType.SHOOT ? `Shoot ${DIRECTION_NAMES[facing]}`
+                : cmd.type === CommandType.SHOOT ? "Shoot"
                 : cmd.type === CommandType.SHIELD ? "Shield"
                 : cmd.type === CommandType.BLAST ? "Blast"
                 : cmd.type === CommandType.MINE ? "Place mine"
-                : cmd.type === CommandType.LASER ? `Laser ${DIRECTION_NAMES[facing]}` : "Stay";
-              return `${i + 1}: ${label}, ending at column ${x + 1}, row ${y + 1}, facing ${DIRECTION_NAMES[facing]}`;
+                : cmd.type === CommandType.LASER ? "Laser" : "Stay";
+              return `${i + 1}: ${label}`;
             });
             return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
           })()}
@@ -202,23 +192,15 @@ export function ProgramCommands({
           <div className="relative">
             <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]`}>
               {displayQueue.map((cmd, cmdIdx) => {
-                // Facing when this command runs, given earlier turns in
-                // the queue, so MOVE arrows point where the robit will
-                // actually travel instead of always up.
-                let facingAtCmd = battle.playerRobot.facing;
-                for (const prior of displayQueue.slice(0, cmdIdx)) {
-                  if (prior.type === CommandType.TURN_LEFT) facingAtCmd = (facingAtCmd + 3) % 4;
-                  if (prior.type === CommandType.TURN_RIGHT) facingAtCmd = (facingAtCmd + 1) % 4;
-                }
                 const cmdLabel =
                   cmd.type === CommandType.MOVE_FORWARD
-                    ? `Move ${DIRECTION_NAMES[facingAtCmd]}`
+                    ? "Forward"
                     : cmd.type === CommandType.TURN_LEFT
-                      ? `Turn left to face ${DIRECTION_NAMES[(facingAtCmd + 3) % 4]}`
+                      ? "Turn left"
                       : cmd.type === CommandType.TURN_RIGHT
-                        ? `Turn right to face ${DIRECTION_NAMES[(facingAtCmd + 1) % 4]}`
+                        ? "Turn right"
                         : cmd.type === CommandType.SHOOT
-                          ? `Shoot ${DIRECTION_NAMES[facingAtCmd]}`
+                          ? "Shoot"
                           : cmd.type === CommandType.SHIELD
                             ? "Shield"
                             : cmd.type === CommandType.BLAST
@@ -226,7 +208,7 @@ export function ProgramCommands({
                               : cmd.type === CommandType.MINE
                                 ? "Place mine"
                                 : cmd.type === CommandType.LASER
-                                  ? `Laser ${DIRECTION_NAMES[facingAtCmd]}`
+                                  ? "Laser"
                                   : "Stay";
                 return (
                 <button
@@ -241,7 +223,7 @@ export function ProgramCommands({
                   className={`flex-1 min-h-full flex-shrink-0 border rounded-md flex items-center justify-center text-white transition-all transform ${isLocked ? "bg-slate-800 border-fuchsia-700/70 cursor-default" : "bg-slate-800 hover:bg-rose-900/50 border-slate-700 hover:border-rose-500 active:scale-90"}`}
                 >
                   {cmd.type === CommandType.MOVE_FORWARD && (
-                    <ArrowUp size={20} style={{ transform: `rotate(${facingAtCmd * 90}deg)` }} />
+                    <ArrowUp size={20} aria-hidden="true" data-testid="forward-arrow" />
                   )}
                   {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={20} />}
                   {cmd.type === CommandType.TURN_RIGHT && <RotateCw size={20} />}
@@ -300,7 +282,7 @@ export function ProgramCommands({
                 className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <ArrowUp size={18} /> 
-                MOVE
+                FORWARD
               </button>
               <button
                 disabled={

@@ -91,7 +91,7 @@ describe("ProgramCommands", () => {
     expect(screen.getByRole("button", { name: /Blast:/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Shield:/ })).toBeNull();
     expect(screen.getAllByText(/Blast drain: 1 fewer programmable slot/).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("queued-readout").textContent).toContain("Shoot East");
+    expect(screen.getByTestId("queued-readout").textContent).toContain("1: Shoot");
     expect(screen.getByTestId("queued-readout").textContent).toContain("6 of 7");
   });
 
@@ -155,7 +155,7 @@ describe("ProgramCommands", () => {
       ],
     };
     const { container } = render(<ProgramCommands {...props} />);
-    const move = screen.getByRole("button", { name: /Move North \(locked\)/ });
+    const move = screen.getByRole("button", { name: /Forward \(locked\)/ });
     expect(move.className).not.toContain("opacity");
     expect(screen.getByRole("button", { name: /Stay \(locked\)/ })).toBeTruthy();
     expect(container.innerHTML).not.toContain("opacity-80");

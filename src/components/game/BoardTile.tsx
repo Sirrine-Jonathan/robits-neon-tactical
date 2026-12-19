@@ -9,6 +9,7 @@ import HazardIcon from "../HazardIcon";
 import CoinIcon from "../CoinIcon";
 import { getRobotSymbol, getTileDescription } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
+import { getWarpPairInfo } from "../../game/warps";
 
 interface BoardTileProps {
   pos: Position;
@@ -18,6 +19,7 @@ interface BoardTileProps {
   isWall: boolean;
   isCoin: boolean;
   hazardsOnTile: Hazard[];
+  allHazards?: Hazard[];
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
@@ -46,6 +48,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   isWall,
   isCoin,
   hazardsOnTile,
+  allHazards,
   turnCount,
   turnSequencing,
   robotVisualDegrees,
@@ -83,12 +86,9 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       const tile = tileRef.current;
       if (!tile) return;
       const rect = tile.getBoundingClientRect();
-      const grid = tile.closest<HTMLElement>('[data-testid="game-grid"]');
-      const gridSize = grid ? Math.round(Math.sqrt(grid.querySelectorAll('[role="gridcell"]').length)) : 0;
-      const unscaledTile = grid && gridSize ? grid.offsetWidth / gridSize : rect.width;
-      const scale = unscaledTile > 0 ? rect.width / unscaledTile : 1;
-      const width = Math.min(224, Math.max(112, 128 * scale));
-      const fontSize = Math.min(16, Math.max(11, 12 * scale));
+      // Constant readable size at every board zoom/pan.
+      const width = Math.min(240, Math.max(160, window.innerWidth - 16));
+      const fontSize = 14;
       const margin = 8;
       const gap = 10;
       // Decide above/below from the tile position alone (never
@@ -98,12 +98,14 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       // top-anchored. Paging between callout slides changes the
       // height, but the anchored edge never moves, so navigating
       // slides cannot close/reopen or flash the callout.
-      const below = rect.top < 180;
+      const below = rect.top < 240 && window.innerHeight - rect.bottom > rect.top;
       const left = Math.min(
         Math.max(rect.left + rect.width / 2 - width / 2, margin),
         Math.max(margin, window.innerWidth - width - margin)
       );
-      const top = below ? rect.bottom + gap : rect.top - gap;
+      const top = below
+        ? Math.min(rect.bottom + gap, Math.max(margin, window.innerHeight - 260 - margin))
+        : Math.max(rect.top - gap, Math.min(window.innerHeight - margin, 260 + margin));
       const arrowLeft = Math.min(Math.max(rect.left + rect.width / 2 - left, 14), width - 14);
       setCalloutAnchor((prev) =>
         prev &&
@@ -170,6 +172,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 hasCoin={isCoin}
                 isOccupied={isPlayer || !!enemyRobot}
                 pos={pos}
+                warpPair={h.type === "WARP" ? getWarpPairInfo(allHazards ?? hazardsOnTile, h) : undefined}
               />
             </div>
           ))}
@@ -293,7 +296,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
           if (hasMine) pages.push({ label: "Mine", body: "MINE: Landing here costs 1 coin and spends the mine (shield blocks)." });
           if (isWall) pages.push({ label: "Wall", body: "WALL: Blocks movement." });
           for (const h of hazardsOnTile) {
-            pages.push({ label: h.type, body: getTileDescription(pos, false, false, h, turnSequencing, turnCount) });
+            pages.push({ label: h.type, body: getTileDescription(pos, false, false, h, turnSequencing, turnCount, allHazards ?? hazardsOnTile) });
           }
           if (isCoin && !isWall) pages.push({ label: "Coin", body: "COIN: Collect for points." });
           if (pages.length === 0) pages.push({ label: "Clear", body: "CLEAR: Safe to move." });
@@ -313,8 +316,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 fontSize: calloutAnchor.fontSize,
                 padding: Math.max(6, calloutAnchor.fontSize * 0.66),
                 transform: calloutAnchor.below ? undefined : "translateY(-100%)",
-                maxHeight: "calc(100dvh - 16px)",
-                overflowY: "auto",
+                overflow: "visible",
               }}
               role="group"
               aria-label={`Tile details, ${page + 1} of ${pages.length}: ${pages[page].label}. Activate to ${page >= pages.length - 1 ? "close" : "see next"}.`}

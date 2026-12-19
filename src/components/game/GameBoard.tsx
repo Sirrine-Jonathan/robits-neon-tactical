@@ -61,7 +61,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,54dvh)] lg:w-full max-w-[700px] max-h-full aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] max-h-full aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
@@ -176,6 +176,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 isWall={battle.walls.some((w) => isSamePos(w, pos))}
                 isCoin={battle.coins.some((c) => isSamePos(c, pos))}
                 hazardsOnTile={battle.hazards.filter((h) => isSamePos(h.pos, pos))}
+                allHazards={battle.hazards}
                 turnCount={battle.turnCount}
                 turnSequencing={battle.turnSequencing}
                 robotVisualDegrees={robotVisualDegrees}
@@ -412,7 +413,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           zoomUtilsRef.current = utils;
           return (
             <TransformComponent
-              wrapperClass="w-full flex-1 min-h-0"
+              wrapperClass="w-full flex-1 min-h-0 [container-type:size]"
               wrapperStyle={{ width: "100%", flex: "1 1 auto", minHeight: 0 }}
               contentClass="w-full h-full flex items-center justify-center"
               contentStyle={{ width: "100%", height: "100%" }}

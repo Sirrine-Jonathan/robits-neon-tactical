@@ -134,5 +134,8 @@ describe("BoardTile", () => {
     expect(parseFloat(callout.style.left)).toBeGreaterThanOrEqual(8);
     expect(parseFloat(callout.style.left) + parseFloat(callout.style.width)).toBeLessThanOrEqual(window.innerWidth - 8);
     expect(document.querySelector('[data-testid="tile-callout-arrow"]')).toBeTruthy();
+    expect(callout.style.overflow).toBe("visible");
+    expect(callout.style.width).toBe("240px");
+    expect(callout.style.fontSize).toBe("14px");
   });
 });

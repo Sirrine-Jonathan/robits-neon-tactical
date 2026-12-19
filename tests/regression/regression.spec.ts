@@ -317,7 +317,7 @@ test.describe("lock program and grid stability", () => {
 
     // No EXECUTE button anywhere; locking in is the wording.
     await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: /MOVE/ }).click();
+    await page.getByRole("button", { name: /FORWARD/ }).click();
     const lockButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
     await expect(lockButton).toBeEnabled();
     await lockButton.click();
@@ -462,10 +462,10 @@ test.describe("draft autosave + no preview", () => {
     await page.goto("/game/42");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/preview/i)).toHaveCount(0);
-    await page.getByRole("button", { name: "MOVE", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible({ timeout: 15000 });
   });
 });
 
@@ -531,7 +531,7 @@ test.describe("friends + rematch", () => {
     await expect(page.getByLabel("Final standings")).toContainText("10 coins");
     await expect(page.getByLabel("Final standings")).toContainText("8 coins");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "MOVE", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "FORWARD", exact: true })).toHaveCount(0);
     await expect(page.getByText(/Programming phase/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
   });
@@ -588,12 +588,12 @@ test.describe("friends + rematch", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "MOVE", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
     await expect(page.getByRole("alert")).toContainText("Opt in to the rematch", { timeout: 15000 });
     // Queue preserved, still programming.
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
     // Clearing the failure lets the same queue lock.
     state.submitMovesError = null;
@@ -661,17 +661,18 @@ test.describe("blind playability", () => {
     await expect(page.getByText(/Your robit: column 2, row 2, facing North, 0 coins/)).toBeAttached();
     await expect(page.getByText(/HostBot: column 4, row 4/)).toBeAttached();
 
-    // Program by keyboard: focus MOVE, activate with Enter twice, turn right.
-    await page.getByRole("button", { name: "MOVE", exact: true }).focus();
+    // Program by keyboard: focus FORWARD, activate with Enter twice, turn right.
+    await page.getByRole("button", { name: "FORWARD", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "RIGHT", exact: true }).focus();
     await page.keyboard.press("Enter");
 
-    // Queued program read back slot by slot with projected position/facing.
+    // Queued program read back slot by slot without outcome prediction.
     const readout = page.getByTestId("queued-readout");
-    await expect(readout).toContainText("1: Move North, ending at column 2, row 1, facing North");
-    await expect(readout).toContainText("3: Turn right, ending at column 2, row 1, facing East");
+    await expect(readout).toContainText("1: Forward");
+    await expect(readout).toContainText("3: Turn right");
+    await expect(readout).not.toContainText("ending at");
 
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
@@ -768,7 +769,7 @@ test.describe("tutorial", () => {
     // highlighted, and incorrect moves cannot be programmed.
     await expect(page.getByText("Inspect the conveyor")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Welcome to Robits")).toBeHidden();
-    const move = page.getByRole("button", { name: "MOVE", exact: true });
+    const move = page.getByRole("button", { name: "FORWARD", exact: true });
     await move.tap();
     await expect(page.getByText("Inspect the conveyor")).toBeVisible();
     await page.getByTestId("tile-1-0").tap();
@@ -779,12 +780,12 @@ test.describe("tutorial", () => {
     await expect(page.getByText("Program a wrong move")).toBeVisible();
     await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
     await expect(page.getByText("Remove that move")).toBeVisible();
-    await page.getByRole("button", { name: /Turn right to face South, click to remove/ }).tap();
+    await page.getByRole("button", { name: /Turn right, click to remove/ }).tap();
     await expect(page.getByText("Ride the conveyor")).toBeVisible();
     await move.tap();
     await expect(page.getByText("Drive east")).toBeVisible();
     await move.tap();
-    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
     await move.tap();
     await expect(page.getByText("Turn south")).toBeVisible();
     await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
@@ -798,7 +799,7 @@ test.describe("tutorial", () => {
     await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible();
     await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
     await move.tap();
-    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
     await move.tap();
     await expect(page.getByText("Lock turn 2")).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();

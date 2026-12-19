@@ -39,7 +39,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Warp Node",
     timing: "On move",
     description:
-      "After a robot moves onto this tile, it teleports to an available warp tile. The destination can vary when multiple warps are available.",
+      "Warps come in matched pairs with the same color and label. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
     group: "onMove",
   },
   SHOCK: {

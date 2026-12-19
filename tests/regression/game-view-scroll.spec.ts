@@ -34,6 +34,9 @@ for (const viewport of [
         expect(m.bSW).toBeLessThanOrEqual(m.iw);
         expect(m.deSH).toBeLessThanOrEqual(m.ih);
         expect(m.bSH).toBeLessThanOrEqual(m.ih);
+        for (const label of ["Terms", "Privacy", "Refunds", "Support"]) {
+          await expect(page.getByRole("link", { name: label, exact: true })).toBeVisible();
+        }
       });
     }
   });
