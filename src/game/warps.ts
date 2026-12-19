@@ -26,7 +26,7 @@ export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo
   for (const warp of warps) {
     if (!warp.targetPos) continue;
     const target = warps.find((h) => key(h.pos) === key(warp.targetPos!));
-    if (!target || key(target.pos) === key(warp.pos)) continue;
+    if (!target || key(warp.targetPos!) === key(warp.pos)) continue;
     const ordered = [warp, target].sort((a, b) => sortPos(a.pos, b.pos)) as [Hazard, Hazard];
     pairs.set(ordered.map((h) => key(h.pos)).join("|"), ordered);
   }

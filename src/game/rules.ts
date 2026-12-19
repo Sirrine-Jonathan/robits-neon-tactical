@@ -296,8 +296,8 @@ function handleWarp(hazard: Hazard, context: InstantHazardContext) {
   const pairedDestination = pair
     ? hazards.find((h) => h.type === "WARP" && isSamePos(h.pos, pair.destination))
     : undefined;
-  const availableWarps = pairedDestination
-    ? (allRobots.some((r) => isSamePos(r.position, pairedDestination.pos)) ? [] : [pairedDestination])
+  const availableWarps = pair
+    ? (pairedDestination && !allRobots.some((r) => isSamePos(r.position, pairedDestination.pos)) ? [pairedDestination] : [])
     : hazards.filter(
         (h) =>
           h.type === "WARP" &&
