@@ -198,10 +198,50 @@ export const generateBoardElements = (
     hazardTypes.forEach((type, typeIndex) => {
         const requestedCount = hazardCounts[typeIndex];
         if (type === "WARP") {
+            // Warp pairs (same color/label) should be spread far
+            // apart so teleporting actually crosses the board.
+            // Taking consecutive shuffled tiles often landed a
+            // pair near itself, so pick the first tile at random
+            // from the remaining pool, then choose its partner
+            // from the far end of that pool: at least three
+            // quarters of the board span away when the pool
+            // allows it, and always within a few tiles of the
+            // farthest available partner.
             const warpCount = requestedCount - (requestedCount % 2);
+            const minPairDistance = Math.ceil((gridSize - 1) * 0.75);
             for (let i = 0; i < warpCount && nextTile + 1 < openTiles.length; i += 2) {
-                const firstPos = openTiles[nextTile++];
-                const secondPos = openTiles[nextTile++];
+                const remaining = openTiles.length - nextTile;
+                const firstIndex =
+                    nextTile + Math.floor(Math.random() * remaining);
+                const firstPos = openTiles[firstIndex];
+                const candidates = openTiles
+                    .map((pos, index) => ({
+                        pos,
+                        index,
+                        distance:
+                            Math.abs(pos.x - firstPos.x) +
+                            Math.abs(pos.y - firstPos.y),
+                    }))
+                    .filter(({ index }) => index >= nextTile && index !== firstIndex)
+                    .sort((a, b) => b.distance - a.distance);
+                if (!candidates.length) break;
+                const farthest = candidates[0].distance;
+                const cutoff = Math.max(minPairDistance, farthest - 3);
+                const farCandidates = candidates.filter(
+                    ({ distance }) => distance >= cutoff
+                );
+                const partner =
+                    farCandidates[
+                        Math.floor(Math.random() * farCandidates.length)
+                    ] ?? candidates[0];
+                const secondPos = partner.pos;
+                // Remove both tiles from the pool (higher index
+                // first so the lower index stays valid); nextTile
+                // itself does not move, so later hazard types
+                // still draw from the remaining pool.
+                [firstIndex, partner.index]
+                    .sort((a, b) => b - a)
+                    .forEach((index) => openTiles.splice(index, 1));
                 hazards.push(
                     { type: "WARP", pos: firstPos, targetPos: secondPos },
                     { type: "WARP", pos: secondPos, targetPos: firstPos }

@@ -9,6 +9,16 @@ describe("warp pairing",()=>{
   expect(a.color).toBe(b.color); expect(a.label).toBe(b.label); expect(a.symbol).toBe(b.symbol);
   expect(getWarpPairInfo(hazards,hazards[2])!.label).not.toBe(a.label);
  });
+ it("legacy warps without targets pair farthest apart, spreading like colors",()=>{
+  // Reading-order pairing would pair (0,0)-(1,0) and (10,11)-(11,11),
+  // both adjacent. Farthest-first must cross the board instead.
+  const hazards=[warp(0,0),warp(1,0),warp(10,11),warp(11,11)];
+  const a=getWarpPairInfo(hazards,hazards[0])!;
+  expect(Math.abs(a.destination.x-0)+Math.abs(a.destination.y-0)).toBeGreaterThanOrEqual(20);
+  const b=getWarpPairInfo(hazards,hazards[1])!;
+  expect(Math.abs(b.destination.x-1)+Math.abs(b.destination.y-0)).toBeGreaterThanOrEqual(19);
+  expect(a.label).not.toBe(b.label);
+ });
  it("odd legacy warps use fallback (no pair)",()=>{
   expect(getWarpPairInfo([warp(1,1),warp(2,2),warp(3,3)],warp(1,1))).toBeNull();
  });

@@ -234,6 +234,46 @@ describe("getBotStartPositions", () => {
     }
   });
 
+  it("spreads warp pairs far apart so like colors cross the board", () => {
+    let pairs = 0;
+    let minDistance = Infinity;
+    let totalDistance = 0;
+    for (let board = 0; board < 300; board++) {
+      const warps = generateBoardElements(false, 12).hazards.filter(
+        ({ type }) => type === "WARP"
+      );
+      expect(warps.length % 2).toBe(0);
+      const seen = new Set<string>();
+      for (const warp of warps) {
+        const key = `${warp.pos.x},${warp.pos.y}`;
+        if (seen.has(key)) continue;
+        expect(warp.targetPos).toBeDefined();
+        const target = warp.targetPos!;
+        seen.add(key);
+        seen.add(`${target.x},${target.y}`);
+        // Reciprocal pair exists.
+        expect(
+          warps.some(
+            (other) =>
+              other.pos.x === target.x &&
+              other.pos.y === target.y &&
+              other.targetPos?.x === warp.pos.x &&
+              other.targetPos?.y === warp.pos.y
+          )
+        ).toBe(true);
+        const distance =
+          Math.abs(target.x - warp.pos.x) + Math.abs(target.y - warp.pos.y);
+        pairs++;
+        totalDistance += distance;
+        minDistance = Math.min(minDistance, distance);
+      }
+    }
+    expect(pairs).toBeGreaterThan(0);
+    // Three quarters of the 11-tile board span, rounded up.
+    expect(minDistance).toBeGreaterThanOrEqual(9);
+    expect(totalDistance / pairs).toBeGreaterThanOrEqual(12);
+  });
+
   it("spawner reload intervals are 3-7 turns", () => {
     for (let board = 0; board < 10; board++) {
       const spawners = generateBoardElements(false, 12).hazards.filter(

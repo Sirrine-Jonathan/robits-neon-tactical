@@ -16,8 +16,9 @@ const sortPos = (a: Position, b: Position) => a.y - b.y || a.x - b.x;
 /**
  * Deterministic warp pairing. Generated boards carry reciprocal
  * targetPos pairs; legacy even-count boards without targets pair
- * adjacent warps in reading order. Odd/unpaired boards return null
- * so resolution keeps the existing fallback behavior.
+ * the farthest-apart warps first so like colors are spread across
+ * the board instead of landing near each other. Odd/unpaired
+ * boards return null so resolution keeps the existing fallback.
  */
 export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo | null {
   if (hazard.type !== "WARP") return null;
@@ -32,9 +33,34 @@ export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo
   }
   if (pairs.size === 0) {
     if (warps.length % 2 !== 0) return null;
-    const sorted = [...warps].sort((a, b) => sortPos(a.pos, b.pos));
-    for (let i = 0; i < sorted.length; i += 2) {
-      pairs.set(`${key(sorted[i].pos)}|${key(sorted[i + 1].pos)}`, [sorted[i], sorted[i + 1]]);
+    // Greedy farthest-first matching: repeatedly pair the two
+    // unpaired warps with the greatest Manhattan distance (ties
+    // broken in reading order for determinism). This spreads
+    // each color/label across the board on legacy boards that
+    // were generated before reciprocal targets were recorded.
+    const unpaired = [...warps].sort((a, b) => sortPos(a.pos, b.pos));
+    while (unpaired.length > 1) {
+      let bestI = 0;
+      let bestJ = 1;
+      let bestDistance = -1;
+      for (let i = 0; i < unpaired.length; i++) {
+        for (let j = i + 1; j < unpaired.length; j++) {
+          const distance =
+            Math.abs(unpaired[i].pos.x - unpaired[j].pos.x) +
+            Math.abs(unpaired[i].pos.y - unpaired[j].pos.y);
+          if (distance > bestDistance) {
+            bestDistance = distance;
+            bestI = i;
+            bestJ = j;
+          }
+        }
+      }
+      const pair = [unpaired[bestI], unpaired[bestJ]].sort((a, b) =>
+        sortPos(a.pos, b.pos)
+      ) as [Hazard, Hazard];
+      pairs.set(pair.map((h) => key(h.pos)).join("|"), pair);
+      unpaired.splice(bestJ, 1);
+      unpaired.splice(bestI, 1);
     }
   }
   const orderedPairs = [...pairs.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
