@@ -107,6 +107,7 @@ const GameRoom: React.FC = () => {
           name: data.gameName, status: data.gameStatus,
           players: data.players || [], history: data.history || [],
           gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves,
+          walls: data.walls || [], hazards: data.hazards || [], coinsToWin: data.coinsToWin,
           currentTurn: data.currentTurn,
         });
         setPublicId(data.publicId || null);
@@ -515,7 +516,8 @@ const GameRoom: React.FC = () => {
                             </li>
                         ))}
                     </ol>
-                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
+                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12}
+                      board={{ gridSize: publicGameInfo.gridSize, coinsToWin: publicGameInfo.coinsToWin, walls: publicGameInfo.walls || [], hazards: publicGameInfo.hazards || [], specialMoves: publicGameInfo.specialMoves }} />
                 </div>
             ) : (
                 <div className="space-y-3 text-center">
@@ -781,7 +783,7 @@ const GameRoom: React.FC = () => {
               </li>
             ))}
           </ol>
-          <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} />
+          <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} board={gameState} />
           <button onClick={handleCreateRematch} disabled={rematchBusy}
             className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
             {rematchBusy ? "Opening rematch..." : "Rematch"}

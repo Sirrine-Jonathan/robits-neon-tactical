@@ -609,6 +609,11 @@ test.describe("share link + playback", () => {
         spectator: true, gameId: 42, publicId: "AbC123xYz9Qq",
         gameName: "Regression Match", gameStatus: "completed", currentTurn: 3,
         maxPlayers: 4, gridSize: 4, coinsToWin: 10,
+        walls: [{ x: 1, y: 1 }],
+        hazards: [
+          { type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: 1 },
+          { type: "COIN_SPAWNER", pos: { x: 2, y: 2 }, interval: 5, nextSpawnTurn: 4 },
+        ],
         players: [
           { username: "Enirrisky", coins: 10, team: "PLAYER_1" },
           { username: "Mica", coins: 7, team: "PLAYER_2" },
@@ -616,8 +621,8 @@ test.describe("share link + playback", () => {
         history: [{
           turnNumber: 1,
           executionLog: [
-            { reason: "INITIAL", robots: [{ name: "Enirrisky", position: { x: 0, y: 0 }, facing: 1, coins: 0 }], coins: [{ x: 2, y: 2 }] },
-            { reason: "MOVE_FORWARD", robots: [{ name: "Enirrisky", position: { x: 1, y: 0 }, facing: 1, coins: 1 }], coins: [] },
+            { reason: "INITIAL", robots: [{ id: "1", name: "Enirrisky", position: { x: 0, y: 0 }, facing: 1, coins: 0, color: "cyan" }, { id: "2", name: "Mica", position: { x: 3, y: 3 }, facing: 3, coins: 0, color: "fuchsia" }], coins: [{ x: 2, y: 2 }], bullets: [], mines: [] },
+            { reason: "MOVE_FORWARD", robots: [{ id: "1", name: "Enirrisky", position: { x: 1, y: 0 }, facing: 1, coins: 1, color: "cyan" }, { id: "2", name: "Mica", position: { x: 3, y: 2 }, facing: 3, coins: 0, color: "fuchsia" }], coins: [], bullets: [{ id: "b1", ownerId: "1", pos: { x: 2, y: 0 }, direction: 1 }], mines: [{ id: "m1", ownerId: "2", pos: { x: 3, y: 0 } }] },
           ],
           movesData: [],
         }],
@@ -629,8 +634,17 @@ test.describe("share link + playback", () => {
     await expect(page.getByRole("list", { name: "Standings" }).getByRole("listitem").filter({ hasText: "Enirrisky" }).first()).toContainText("10");
     await expect(page.getByRole("heading", { name: "Playback" })).toBeVisible();
     await expect(page.getByText(/Turn 1, step 1 of 2/)).toBeVisible();
+    // Playback uses the real board renderer, not a letter grid.
+    await expect(page.getByTestId("game-grid")).toBeVisible();
+    await expect(page.getByTestId("tile-1-1")).toHaveAttribute("aria-label", /wall/i);
+    await expect(page.getByTestId("tile-0-1")).toHaveAttribute("aria-label", /conveyor/i);
+    await expect(page.getByTestId("tile-2-2")).toHaveAttribute("aria-label", /coin spawner/i);
+    await expect(page.getByTestId("robot-1")).toBeVisible();
+    await expect(page.getByTestId("robot-2")).toBeVisible();
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(page.getByText(/step 2 of 2.*Enirrisky at column 2, row 1/)).toBeVisible();
+    await expect(page.getByTestId("bullet-tile")).toBeVisible();
+    await expect(page.getByTestId("mine")).toBeVisible();
   });
 });
 

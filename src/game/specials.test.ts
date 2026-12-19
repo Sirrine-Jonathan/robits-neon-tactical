@@ -51,6 +51,26 @@ describe("interleaved turns", () => {
   });
 });
 
+describe("playback snapshots", () => {
+  it("records walls and hazards on every snapshot for exact playback", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const walls = [{ x: 1, y: 1 }];
+    const hazards = [
+      { type: "CONVEYOR" as const, pos: { x: 0, y: 1 }, dir: Direction.EAST },
+      { type: "COIN_SPAWNER" as const, pos: { x: 2, y: 2 }, interval: 5, nextSpawnTurn: 9 },
+    ];
+    const { snapshots } = executeTurn(
+      battle([a], [], { walls, hazards }),
+      { a: [cmd(CommandType.MOVE_FORWARD)] }
+    );
+    expect(snapshots.length).toBeGreaterThan(0);
+    for (const snap of snapshots) {
+      expect(snap.walls).toEqual(walls);
+      expect(snap.hazards).toEqual(hazards);
+    }
+  });
+});
+
 describe("temporal shoot", () => {
   it("enters next tile now, advances one tile per round, hits on entry", () => {
     const a = robot("a", 0, 5, Direction.EAST, 3);
