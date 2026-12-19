@@ -126,6 +126,14 @@ const AppRoutesContent: React.FC = () => {
   );
 };
 
+// The fixed install banner would cover game controls, so it never
+// renders on full-height game views.
+const InstallBannerGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { pathname } = useLocation();
+  if (pathname === "/arcade" || pathname.startsWith("/game/")) return null;
+  return <>{children}</>;
+};
+
 // Main App Entry
 export default function RootApp() {
   const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
@@ -185,7 +193,7 @@ export default function RootApp() {
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
-        {showInstallBanner && (
+        <InstallBannerGate>{showInstallBanner && (
           <div className="fixed inset-x-0 top-0 p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full max-w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
             <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
             <div className="flex items-center gap-2">
@@ -211,7 +219,7 @@ export default function RootApp() {
               </button>
             </div>
           </div>
-        )}
+        )}</InstallBannerGate>
         <AnalyticsPageViews />
         <AppRoutesContent />
         <AnalyticsConsentBanner />
