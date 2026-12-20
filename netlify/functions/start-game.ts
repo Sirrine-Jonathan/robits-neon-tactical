@@ -8,6 +8,7 @@ import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
+import { mpBotsEnabled, addBotToGame } from "./utils/multiplayerBots";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -70,20 +71,32 @@ export const handler: Handler = async (event) => {
         return { statusCode: 400, body: JSON.stringify({ message: "Game is already started or finished." }) };
     }
 
-    const players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    let players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    const gameSettings = JSON.parse(game.settings || "{}");
     const host = players.find(p => p.team === "PLAYER_1" && p.userId === userId);
+    // Bot-hosted matches: any human participant may start.
+    const humanParticipant = players.find(p => p.userId === userId);
 
-    if (!host) {
+    if (!host && !(gameSettings.botHosted && humanParticipant)) {
         return { statusCode: 403, body: JSON.stringify({ message: "Forbidden. Only the host can start the game." }) };
     }
 
+    // Fill remaining slots with clearly-labeled bots when the match
+    // was advertised that way (bot-hosted or host chose fill).
+    if (mpBotsEnabled() && (gameSettings.fillWithBots || gameSettings.botHosted) && !gameSettings.rematchOf) {
+        const maxPlayers = gameSettings.maxPlayers || 4;
+        while (players.length < maxPlayers && await addBotToGame(db, game, players)) {
+            players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+        }
+    }
+
     // Rematch lobbies: only opted-in players play. Starting removes
-    // everyone who never opted in; at least 2 must be in.
-    const gameSettings = JSON.parse(game.settings || "{}");
+    // everyone who never opted in; at least 2 must be in. Bots stay
+    // when at least one human opted in.
     let startingPlayers = players;
     if (gameSettings.rematchOf) {
         const optIns: string[] = gameSettings.rematchOptIns || [];
-        startingPlayers = players.filter(p => p.userId && optIns.includes(p.userId));
+        startingPlayers = players.filter(p => (p.userId && optIns.includes(p.userId)) || (!p.userId && optIns.length > 0));
         if (startingPlayers.length < 2) {
             return { statusCode: 400, body: JSON.stringify({ message: "At least 2 operators must opt in to the rematch before starting." }) };
         }

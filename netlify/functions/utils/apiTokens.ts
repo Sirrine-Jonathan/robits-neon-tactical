@@ -79,7 +79,7 @@ export function scopeForEndpoint(name: string, method = "GET"): TokenScope | "de
   if (name === "friends") return method === "GET" ? "read" : "social";
   if (name === "invite-player") return "social";
   if ([
-    "create-game", "join-game", "start-game", "submit-moves",
+    "create-game", "join-game", "start-game", "submit-moves", "manage-bots",
     "create-rematch", "rematch-opt-in", "leave-game", "terminate-game",
   ].includes(name)) return "play";
   return null;

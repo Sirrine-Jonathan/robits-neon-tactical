@@ -9,7 +9,7 @@ import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } fr
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[] }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[]; humansOnly: boolean; fillWithBots: boolean }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -24,10 +24,12 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(true);
     const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
+    const [humansOnly, setHumansOnly] = useState(false);
+    const [fillWithBots, setFillWithBots] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves, humansOnly, fillWithBots });
         onClose();
     };
 
@@ -133,6 +135,21 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         Operators who have not locked in by the deadline auto-STAY for that turn. A reminder goes out before expiry.
                     </span>
                 </label>
+
+                <fieldset className="space-y-2">
+                    <legend className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Bots</legend>
+                    <label className="flex items-center gap-2 text-sm text-slate-300">
+                        <input type="checkbox" checked={fillWithBots} disabled={humansOnly}
+                            onChange={(e) => setFillWithBots(e.target.checked)} className="accent-amber-400" />
+                        Fill empty slots with bots when the match starts
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-slate-300">
+                        <input type="checkbox" checked={humansOnly}
+                            onChange={(e) => { setHumansOnly(e.target.checked); if (e.target.checked) setFillWithBots(false); }} className="accent-cyan-400" />
+                        Humans only, no bots
+                    </label>
+                    <span className="block text-[9px] text-slate-500">Bots are always labeled BOT and plan from the public board only. They never see programmed moves.</span>
+                </fieldset>
 
                 <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
 

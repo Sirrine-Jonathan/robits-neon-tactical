@@ -12,6 +12,8 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { mpBotsEnabled } from "./utils/multiplayerBots";
+import { lockBotMoves } from "./utils/botMoves";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -145,7 +147,7 @@ export const handler: Handler = async (event) => {
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = JSON.parse(p.robotState);
-            return { username: rs.name, coins: rs.coins || 0, team: p.team };
+            return { username: rs.name, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -156,6 +158,13 @@ export const handler: Handler = async (event) => {
     console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
 
     let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+
+    // Bot pre-lock: after each bot's seeded delay, its program locks
+    // from public state, before/independent of human programs.
+    if (mpBotsEnabled() && game.status === 'active' && !game.isSingleplayer) {
+        try { await lockBotMoves(db, game, gamePlayers, game.currentTurn, { respectDelay: true }); }
+        catch (e) { console.error('bot pre-lock failed', e); }
+    }
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
@@ -224,6 +233,7 @@ export const handler: Handler = async (event) => {
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             dbId: p.id,
             userId: p.userId || undefined,
+            isBot: !p.userId,
             name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team,
             ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
@@ -312,6 +322,9 @@ export const handler: Handler = async (event) => {
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
                     maxPlayers: gameSettings.maxPlayers || 10,
+                    botHosted: !!gameSettings.botHosted,
+                    humansOnly: !!gameSettings.humansOnly,
+                    fillWithBots: !!gameSettings.fillWithBots,
                     rematch: gameSettings.rematchOf ? {
                         of: gameSettings.rematchOf,
                         optIns: gameSettings.rematchOptIns || [],
