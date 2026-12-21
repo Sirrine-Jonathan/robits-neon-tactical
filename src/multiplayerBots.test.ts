@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   mpBotsEnabled, botHostedToCreate, botsToJoinHumanGame,
   isStaleBotHosted, isOrphanedActiveBotGame, botLockDelayMs, BOT_GRACE_MS, addBotToGame,
+  shouldAutoStartBotHosted, shouldCancelBotOnlyWaiting, BOT_AUTOSTART_MS,
 } from "../netlify/functions/utils/multiplayerBots";
 import { lockBotMoves } from "../netlify/functions/utils/botMoves";
 import { getEnemyMove } from "../services/geminiService";
@@ -47,6 +48,37 @@ describe("multiplayer bot policy", () => {
     expect(isOrphanedActiveBotGame(active)).toBe(true);
     expect(isOrphanedActiveBotGame({ ...active, humans: 1 })).toBe(false);
     expect(isOrphanedActiveBotGame({ ...active, status: "waiting" })).toBe(false);
+  });
+  it("bot-hosted auto-starts 30m after first human joins, or when full", () => {
+    const now = Date.now();
+    const g = { ...base, botHosted: true, humans: 1, bots: 2,
+      firstHumanJoinedAt: new Date(now - BOT_AUTOSTART_MS + 1000) };
+    expect(BOT_AUTOSTART_MS).toBe(30 * 60 * 1000);
+    expect(shouldAutoStartBotHosted(g, now)).toBe(false);
+    expect(shouldAutoStartBotHosted(
+      { ...g, firstHumanJoinedAt: new Date(now - BOT_AUTOSTART_MS) }, now)).toBe(true);
+    // Full starts immediately, even inside the timeout.
+    expect(shouldAutoStartBotHosted({ ...g, humans: 2 }, now)).toBe(true);
+    // No human yet: never auto-starts (starter inventory, stale-cancelled later).
+    expect(shouldAutoStartBotHosted(
+      { ...g, humans: 0, bots: 2, firstHumanJoinedAt: null }, now)).toBe(false);
+    expect(shouldAutoStartBotHosted(
+      { ...g, humans: 0, bots: 4, firstHumanJoinedAt: null }, now)).toBe(false);
+    // Human-hosted, rematch, humans-only, and non-waiting are untouched.
+    expect(shouldAutoStartBotHosted({ ...g, botHosted: false, humans: 2 }, now)).toBe(false);
+    expect(shouldAutoStartBotHosted({ ...g, rematchOf: 5, humans: 2 }, now)).toBe(false);
+    expect(shouldAutoStartBotHosted({ ...g, humansOnly: true, humans: 2 }, now)).toBe(false);
+    expect(shouldAutoStartBotHosted({ ...g, status: "active", humans: 2 }, now)).toBe(false);
+    // Missing join time cannot prove the timeout elapsed.
+    expect(shouldAutoStartBotHosted({ ...g, firstHumanJoinedAt: null }, now)).toBe(false);
+  });
+  it("full bot-only waiting match cancels quietly; open starter does not", () => {
+    const full = { ...base, botHosted: true, humans: 0, bots: 4 };
+    expect(shouldCancelBotOnlyWaiting(full)).toBe(true);
+    expect(shouldCancelBotOnlyWaiting({ ...full, bots: 2 })).toBe(false); // joinable starter
+    expect(shouldCancelBotOnlyWaiting({ ...full, humans: 1, bots: 3 })).toBe(false);
+    expect(shouldCancelBotOnlyWaiting({ ...full, status: "active" })).toBe(false);
+    expect(shouldCancelBotOnlyWaiting({ ...full, bots: 0 })).toBe(false);
   });
   it("lock delay is seeded, human-like, inside deadline", () => {
     const a = botLockDelayMs("game1-turn1-bot1", 24);
