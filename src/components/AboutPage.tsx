@@ -154,15 +154,19 @@ const AboutPage: React.FC = () => {
         <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
           <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-6 flex items-center gap-3">
             <Cpu className="text-cyan-400 flex-shrink-0" size={28} />
-            ARCADE BOTS
+            BOTS
           </h2>
           <p className="text-slate-400 text-sm md:text-base">
-            Arcade bots plan from the public board only: positions, facing,
+            Bots in Arcade and multiplayer plan from the public board only: positions, facing,
             and coins. They never see your programmed moves. Each bot has a
             style: hunters go after the leader and anyone close to winning,
             defenders play for coins and shield when threatened or leading,
             and balanced bots mix both. They use whichever two special
-            moves the game was set up with.
+            moves the game was set up with. Multiplayer bots are always
+            labeled BOT, may host starter matches or join a waiting match
+            that has been open a while, and lock their program from the
+            public board. Hosts can add or remove bots, fill empty slots
+            with bots, or set a match to humans only.
           </p>
         </section>
 

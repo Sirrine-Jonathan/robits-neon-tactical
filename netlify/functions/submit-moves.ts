@@ -5,14 +5,15 @@ import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { processTurnExecution } from "./gameEngine";
-import { getEnemyMove } from "../../services/geminiService";
-import { CommandType, Team } from "../../src/types";
+import { CommandType } from "../../src/types";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
+import { mpBotsEnabled } from "./utils/multiplayerBots";
+import { lockBotMoves } from "./utils/botMoves";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -41,7 +42,15 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "submit-moves", event.httpMethod || "GET");
-  } catch (error) {
+  } catch (error: any) {
+    // Token scope violations are 403, not a bad-token 401.
+    if (error?.statusCode === 403) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: error.message }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -143,51 +152,12 @@ export const handler: Handler = async (event) => {
 
     const allPlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
     
-    // --- SINGLEPLAYER AI LOGIC ---
-    if (game.isSingleplayer) {
-        const bots = allPlayers.filter(p => p.userId === null);
-        const gameSettings = JSON.parse(game.settings);
-        
-        // Construct a pseudo-battle state for the AI service
-        const robots = allPlayers.map(p => ({
-            ...JSON.parse(p.robotState),
-            id: p.id.toString()
-        }));
-
-        for (const bot of bots) {
-            // Only generate moves if they don't already exist for this turn (to prevent duplicates on retry)
-            const botMoves = await db.select().from(schema.gameMoves).where(
-                and(eq(schema.gameMoves.playerId, bot.id), eq(schema.gameMoves.turnNumber, turnNumber))
-            );
-
-            if (botMoves.length === 0) {
-                const res = await getEnemyMove({
-                    gridSize: gameSettings.gridSize,
-                    playerRobot: robots.find(r => r.id === gamePlayer.id.toString()) as any, 
-                    enemies: robots as any, // Include all robots so bot can find itself
-                    walls: gameSettings.walls,
-                    coins: gameSettings.coins,
-                    hazards: gameSettings.hazards,
-                    turnCount: game.currentTurn,
-                    coinsToWin: gameSettings.coinsToWin || 10,
-                    phase: 'PROGRAMMING',
-                    turn: Team.PLAYER,
-                    isThinking: false,
-                    isTest: gameSettings.isTest,
-                    specialMoves: normalizeSpecialMoves(gameSettings.specialMoves)
-                } as any, bot.id.toString());
-
-                await db.insert(schema.gameMoves).values({
-                    gameId,
-                    playerId: bot.id,
-                    turnNumber,
-                    moves: JSON.stringify(res.commands.map(c => ({ id: Math.random().toString(36), type: c }))),
-                    lockedAt: new Date()
-                });
-            }
-        }
+    // On a multiplayer timeout the turn executes with auto-STAY for
+    // anyone who never locked, bots included; do not lock fresh bot
+    // programs into a timed-out turn.
+    if (game.isSingleplayer || (mpBotsEnabled() && !isTimeout)) {
+        await lockBotMoves(db, game, allPlayers, turnNumber);
     }
-    // ------------------------------
 
     const submittedMoves = await db.select().from(schema.gameMoves).where(
         and(eq(schema.gameMoves.gameId, gameId), eq(schema.gameMoves.turnNumber, turnNumber))

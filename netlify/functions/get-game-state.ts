@@ -12,6 +12,8 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { mpBotsEnabled } from "./utils/multiplayerBots";
+import { lockBotMoves } from "./utils/botMoves";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -45,7 +47,15 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "get-game-state", event.httpMethod || "GET");
-  } catch (error) {
+  } catch (error: any) {
+    // Token scope violations are 403, not a bad-token 401.
+    if (error?.statusCode === 403) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: error.message }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -113,7 +123,7 @@ export const handler: Handler = async (event) => {
       const publicId = await ensurePublicId(db, game);
       const players = await db.select().from(schema.gamePlayers)
         .where(eq(schema.gamePlayers.gameId, gameId));
-      const settings = JSON.parse(game.settings || "{}");
+      const settings = safeJsonParse(game.settings) ?? {};
       let history: any[] = [];
       if (game.status === 'completed') {
         const rows = await db.select().from(schema.turnResults)
@@ -121,8 +131,8 @@ export const handler: Handler = async (event) => {
           .orderBy(schema.turnResults.turnNumber);
         history = rows.map((h: any) => ({
           turnNumber: h.turnNumber,
-          executionLog: JSON.parse(h.executionLog),
-          movesData: h.movesData ? JSON.parse(h.movesData) : [],
+          executionLog: safeJsonParse(h.executionLog),
+          movesData: safeJsonParse(h.movesData) ?? [],
         }));
       }
       return {
@@ -144,8 +154,8 @@ export const handler: Handler = async (event) => {
           walls: settings.walls || [],
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
-            const rs = JSON.parse(p.robotState);
-            return { username: rs.name, coins: rs.coins || 0, team: p.team };
+            const rs = safeJsonParse(p.robotState) ?? {};
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -156,6 +166,13 @@ export const handler: Handler = async (event) => {
     console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
 
     let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+
+    // Bot pre-lock: after each bot's seeded delay, its program locks
+    // from public state, before/independent of human programs.
+    if (mpBotsEnabled() && game.status === 'active' && !game.isSingleplayer) {
+        try { await lockBotMoves(db, game, gamePlayers, game.currentTurn, { respectDelay: true }); }
+        catch (e) { console.error('bot pre-lock failed', e); }
+    }
 
     // --- PROACTIVE EXECUTION CHECK ---
     // Check if the current turn is actually "ready" but hasn't executed yet.
@@ -224,6 +241,7 @@ export const handler: Handler = async (event) => {
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             dbId: p.id,
             userId: p.userId || undefined,
+            isBot: !p.userId,
             name: robotState.name ? robotState.name : `Robot ${p.id}`,
             role: p.team,
             ...(p.userId ? imageUrlsByUser.get(p.userId) : undefined),
@@ -312,16 +330,19 @@ export const handler: Handler = async (event) => {
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
                     maxPlayers: gameSettings.maxPlayers || 10,
+                    botHosted: !!gameSettings.botHosted,
+                    humansOnly: !!gameSettings.humansOnly,
+                    fillWithBots: !!gameSettings.fillWithBots,
                     rematch: gameSettings.rematchOf ? {
                         of: gameSettings.rematchOf,
                         optIns: gameSettings.rematchOptIns || [],
                         playerUserIds: gamePlayers.map((p: any) => p.userId),
                     } : null,
-                    executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
+                    executionLog: safeJsonParse(game.executionLog),
                     history: history.map(h => ({
                         turnNumber: h.turnNumber,
-                        executionLog: JSON.parse(h.executionLog),
-                        movesData: h.movesData ? JSON.parse(h.movesData) : []
+                        executionLog: safeJsonParse(h.executionLog),
+                        movesData: safeJsonParse(h.movesData) ?? []
                     }))
                 }),
                 headers: { "Content-Type": "application/json", ...rl.headers },

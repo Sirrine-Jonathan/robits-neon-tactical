@@ -8,6 +8,7 @@ import { apiRateLimit } from "./utils/rateLimit";
 import { turnDeadlineAt } from "./utils/turnDeadline";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { profileImageUrls } from "./utils/s3";
+import { ensureMultiplayerBots } from "./utils/multiplayerBots";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -58,6 +59,7 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    try { await ensureMultiplayerBots(db); } catch (e) { console.error('mp bots ensure failed', e); }
 
     // 1.5 Auto-terminate games older than 3 days
     const threeDaysAgo = new Date();
@@ -194,6 +196,7 @@ export const handler: Handler = async (event) => {
             robotShape: p.userId ? appearanceShapes.get(p.userId) ?? null : null,
             ...(p.userId ? appearanceStyles.get(p.userId) : undefined),
             coins,
+            isBot: !p.userId,
             hasLockedMoves: lockedPlayerIds.has(p.playerId),
             isYou: p.userId === userId,
           };
@@ -208,8 +211,13 @@ export const handler: Handler = async (event) => {
           rematchOptInCount = (parsed.rematchOptIns || []).length;
         }
       } catch(e) {}
+      const hostPlayer = players.find((p: any) => p.username === game.hostName) || players[0];
       return {
         ...game,
+        hostName: game.hostName || hostPlayer?.username,
+        hostIsBot: !game.hostName && !!hostPlayer?.isBot,
+        humanCount: players.filter((p: any) => !p.isBot).length,
+        botCount: players.filter((p: any) => p.isBot).length,
         isRematch: rematchOf != null,
         rematchOf,
         rematchOptInCount,

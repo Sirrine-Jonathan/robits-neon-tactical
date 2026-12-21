@@ -99,7 +99,7 @@ export const handler: Handler = async (event) => {
           headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
-    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves } = parsed.settings;
+    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, humansOnly, fillWithBots } = parsed.settings;
 
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
@@ -117,7 +117,9 @@ export const handler: Handler = async (event) => {
         enabledHazards,
         turnSequencing: "INTERLEAVED",
         turnDeadlineHours,
-        specialMoves
+        specialMoves,
+        humansOnly,
+        fillWithBots
     };
 
     // 3. Create Game Record

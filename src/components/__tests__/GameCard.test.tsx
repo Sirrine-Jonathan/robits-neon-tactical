@@ -125,4 +125,16 @@ describe('GameCard host indication', () => {
     expect(screen.getByText('waiting')).toBeTruthy();
     expect(screen.queryByText('Ready to start')).toBeNull();
   });
+
+  it('labels bots with text BOT badge and human/bot counts', () => {
+    const botGame = { gameId: 9, name: 'Bot Match', status: 'waiting', currentTurn: 1, playersCount: 2, createdAt: new Date().toISOString(), hostName: 'SIGMA', hostIsBot: true, humanCount: 1, botCount: 1,
+      players: [
+        { username: 'SIGMA', coins: 0, hasLockedMoves: false, isBot: true },
+        { username: 'Human', coins: 0, hasLockedMoves: false },
+      ] };
+    render(<MemoryRouter><GameCard game={botGame} onAction={vi.fn()} /></MemoryRouter>);
+    expect(screen.getAllByText('BOT').length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 human · 1 bot/)).toBeTruthy();
+    expect(screen.getAllByLabelText('SIGMA, bot player')[0]).toBeTruthy();
+  });
 });

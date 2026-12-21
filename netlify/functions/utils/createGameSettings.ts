@@ -15,6 +15,8 @@ export interface CreateGameSettings {
   maxPlayers: number;
   turnDeadlineHours: number;
   specialMoves: SpecialMove[];
+  humansOnly: boolean;
+  fillWithBots: boolean;
 }
 
 type Result =
@@ -123,9 +125,30 @@ export function parseCreateGameSettings(
     specialMoves = parsed;
   }
 
+  const boolField = (name: string): boolean | null => {
+    let value = false;
+    for (const supplied of [b[name], q[name]]) {
+      if (supplied === undefined) continue;
+      if (supplied === true || supplied === "true") value = true;
+      else if (supplied === false || supplied === "false") value = false;
+      else return null;
+    }
+    return value;
+  };
+  const humansOnly = boolField("humansOnly");
+  const fillWithBots = boolField("fillWithBots");
+  if (humansOnly === null || fillWithBots === null) {
+    return { ok: false, message: "humansOnly and fillWithBots must be true or false." };
+  }
+  if (humansOnly && fillWithBots) {
+    return { ok: false, message: "humansOnly and fillWithBots cannot both be true." };
+  }
+
   return {
     ok: true,
     settings: {
+      humansOnly,
+      fillWithBots,
       gridSize: gridSize.value,
       coinsToWin: coinsToWin.value,
       maxPlayers: maxPlayers.value,

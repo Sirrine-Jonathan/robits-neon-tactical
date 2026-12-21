@@ -197,6 +197,11 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ success: true });
     }),
 
+    http.post(`${FN}/manage-bots`, () => {
+      track("manage-bots");
+      return HttpResponse.json({ success: true, humanCount: 1, botCount: 1 });
+    }),
+
     http.post(`${FN}/terminate-game`, () => {
       track("terminate-game");
       return HttpResponse.json({ success: true });
