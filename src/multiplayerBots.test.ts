@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   mpBotsEnabled, botHostedToCreate, botsToJoinHumanGame,
-  isStaleBotHosted, botLockDelayMs, BOT_GRACE_MS,
+  isStaleBotHosted, isOrphanedActiveBotGame, botLockDelayMs, BOT_GRACE_MS, addBotToGame,
 } from "../netlify/functions/utils/multiplayerBots";
+import { lockBotMoves } from "../netlify/functions/utils/botMoves";
 import { getEnemyMove } from "../services/geminiService";
 import { CommandType, Team } from "./types";
 
@@ -37,6 +38,15 @@ describe("multiplayer bot policy", () => {
     const old = { ...base, botHosted: true, humans: 0, bots: 1, createdAt: new Date(Date.now() - 61 * 60000) };
     expect(isStaleBotHosted(old)).toBe(true);
     expect(isStaleBotHosted({ ...old, humans: 1 })).toBe(false);
+    // Human host left a bot match: also stale once bots are alone.
+    expect(isStaleBotHosted({ ...old, botHosted: false })).toBe(true);
+    expect(isStaleBotHosted({ ...old, bots: 0 })).toBe(false);
+  });
+  it("active bot-only match is orphaned, human match is not", () => {
+    const active = { ...base, status: "active", humans: 0, bots: 2 };
+    expect(isOrphanedActiveBotGame(active)).toBe(true);
+    expect(isOrphanedActiveBotGame({ ...active, humans: 1 })).toBe(false);
+    expect(isOrphanedActiveBotGame({ ...active, status: "waiting" })).toBe(false);
   });
   it("lock delay is seeded, human-like, inside deadline", () => {
     const a = botLockDelayMs("game1-turn1-bot1", 24);
@@ -64,5 +74,58 @@ describe("secret-blind planner", () => {
     const a = await getEnemyMove(state([CommandType.SHOOT]), "b1");
     const b = await getEnemyMove(state([CommandType.STAY, CommandType.STAY]), "b1");
     expect(a.commands).toEqual(b.commands);
+  });
+});
+
+describe("addBotToGame caps and naming", () => {
+  const game = { gameId: 1, settings: JSON.stringify({ maxPlayers: 4, gridSize: 12 }) };
+  const fakeDb = (inserted: any[]) => ({
+    insert: () => ({ values: async (v: any) => { inserted.push(v); } }),
+  });
+  it("maxBots re-checks bots <= humans on every insert", async () => {
+    const inserted: any[] = [];
+    const players: any[] = [{ userId: "u1", robotState: JSON.stringify({ name: "Human" }) }];
+    const first = await addBotToGame(fakeDb(inserted), game, players, { maxBots: 1 });
+    expect(first).toBeTruthy();
+    players.push({ userId: null, robotState: first });
+    expect(await addBotToGame(fakeDb(inserted), game, players, { maxBots: 1 })).toBeNull();
+    expect(inserted).toHaveLength(1);
+  });
+  it("successive bots tracked locally get distinct names", async () => {
+    const inserted: any[] = [];
+    const players: any[] = [{ userId: "u1", robotState: JSON.stringify({ name: "Human" }) }];
+    for (let i = 0; i < 2; i++) {
+      const state = await addBotToGame(fakeDb(inserted), game, players);
+      expect(state).toBeTruthy();
+      players.push({ userId: null, robotState: state });
+    }
+    const names = inserted.map(v => JSON.parse(v.robotState).name);
+    expect(new Set(names).size).toBe(2);
+  });
+});
+
+describe("lockBotMoves robustness", () => {
+  it("one malformed robotState does not stall bot locking", async () => {
+    const inserted: any[] = [];
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [] }) }),
+      insert: () => ({ values: async (v: any) => { inserted.push(v); } }),
+    };
+    const game = {
+      gameId: 1, currentTurn: 1, createdAt: new Date(), lastTurnAt: new Date(),
+      settings: JSON.stringify({
+        gridSize: 12, coinsToWin: 10, walls: [], coins: [{ x: 5, y: 5 }],
+        hazards: [], specialMoves: [], turnDeadlineHours: 24,
+      }),
+    };
+    const players = [
+      { id: 10, userId: "u1", robotState: "not-json{" },
+      { id: 11, userId: null, robotState: JSON.stringify({
+        name: "SIGMA", position: { x: 11, y: 0 }, facing: 3, coins: 0,
+      }) },
+    ];
+    await expect(lockBotMoves(db, game, players, 1)).resolves.toBe(1);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].playerId).toBe(11);
   });
 });

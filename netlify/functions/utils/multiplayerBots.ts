@@ -50,8 +50,15 @@ export function botsToJoinHumanGame(g: WaitingGameInfo, now = Date.now()): numbe
 }
 
 export function isStaleBotHosted(g: WaitingGameInfo, now = Date.now()): boolean {
-  return !!g.botHosted && g.status === "waiting" && g.humans === 0 &&
+  // Any waiting match left with bots and no human (bot-hosted starter,
+  // or the human host left/deleted) is stale after the window.
+  return g.status === "waiting" && g.humans === 0 && g.bots > 0 &&
     now - new Date(g.createdAt).getTime() > BOT_STALE_MS;
+}
+
+/** Active match with bots but no human left can never progress usefully. */
+export function isOrphanedActiveBotGame(g: WaitingGameInfo): boolean {
+  return g.status === "active" && g.humans === 0 && g.bots > 0;
 }
 
 /** Deterministic human-like lock delay, scaled to the turn deadline. */
@@ -94,21 +101,32 @@ function botRobotState(profileIndex: number, slot: number, gridSize: number, max
   };
 }
 
-/** Insert a bot player into a waiting game at the next free slot. */
-export async function addBotToGame(db: any, game: any, players: any[]): Promise<boolean> {
+/**
+ * Insert a bot player into a waiting game at the next free slot.
+ * Returns the inserted robotState JSON (so callers tracking players
+ * locally keep name/slot accounting exact), or null when no bot was
+ * added. `maxBots` caps total bots (auto-join keeps bots <= humans);
+ * host add/fill passes no cap.
+ */
+export async function addBotToGame(
+  db: any, game: any, players: any[], opts: { maxBots?: number } = {},
+): Promise<string | null> {
   const settings = parseSettings(game.settings);
   const maxPlayers = settings.maxPlayers || GAME_DEFAULTS.maxPlayers;
-  if (players.length >= maxPlayers) return false;
+  if (players.length >= maxPlayers) return null;
+  if (opts.maxBots !== undefined &&
+      players.filter(p => !p.userId).length >= opts.maxBots) return null;
   const usedNames = new Set(players.map(p => { try { return JSON.parse(p.robotState).name; } catch { return ""; } }));
   const idx = BOT_PROFILES.findIndex(b => !usedNames.has(b.name));
-  if (idx === -1) return false;
+  if (idx === -1) return null;
   const slot = players.length;
   const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers);
+  const robotState = JSON.stringify(state);
   await db.insert(schema.gamePlayers).values({
     gameId: game.gameId, userId: null, team: `PLAYER_${slot + 1}`,
-    robotState: JSON.stringify(state),
+    robotState,
   });
-  return true;
+  return robotState;
 }
 
 async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
@@ -162,6 +180,27 @@ export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<
   if (!mpBotsEnabled()) return;
   const waiting = await db.select().from(schema.games).where(and(
     eq(schema.games.status, "waiting"), eq(schema.games.isSingleplayer, false)));
+  // Cancel active matches orphaned with bots only (e.g. the sole
+  // human deleted their account mid-match).
+  const active = await db.select().from(schema.games).where(and(
+    eq(schema.games.status, "active"), eq(schema.games.isSingleplayer, false)));
+  if (active.length) {
+    const activePlayers = await db.select().from(schema.gamePlayers)
+      .where(inArray(schema.gamePlayers.gameId, active.map((g: any) => g.gameId)));
+    for (const game of active) {
+      const players = activePlayers.filter((p: any) => p.gameId === game.gameId);
+      const info: WaitingGameInfo = {
+        status: game.status, createdAt: game.createdAt,
+        maxPlayers: parseSettings(game.settings).maxPlayers || GAME_DEFAULTS.maxPlayers,
+        humans: players.filter((p: any) => p.userId).length,
+        bots: players.filter((p: any) => !p.userId).length,
+      };
+      if (isOrphanedActiveBotGame(info)) {
+        await db.update(schema.games).set({ status: "cancelled", updatedAt: new Date() })
+          .where(eq(schema.games.gameId, game.gameId));
+      }
+    }
+  }
   if (!waiting.length && botHostedToCreate([]) === 0) return;
   const ids = waiting.map((g: any) => g.gameId);
   const playerRows = ids.length
@@ -190,8 +229,11 @@ export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<
     let toAdd = botsToJoinHumanGame(info, now);
     const players = [...info.players];
     while (toAdd-- > 0) {
-      if (!(await addBotToGame(db, info.game, players))) break;
-      players.push({ userId: null, robotState: "{}" });
+      // Re-check bots <= humans on every insert, and track the real
+      // inserted state so the next bot gets a distinct name/slot.
+      const inserted = await addBotToGame(db, info.game, players, { maxBots: info.humans });
+      if (!inserted) break;
+      players.push({ userId: null, robotState: inserted });
     }
   }
   const toCreate = botHostedToCreate([...infos.values()]);

@@ -17,7 +17,11 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(authHeader.split(" ")[1]);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "manage-bots", "POST");
-  } catch { return { statusCode: 401, body: JSON.stringify({ message: "Unauthorized. Invalid token." }) }; }
+  } catch (err: any) {
+    // Scope violations are 403, not a bad-token 401.
+    if (err?.statusCode === 403) return { statusCode: 403, body: JSON.stringify({ message: err.message }) };
+    return { statusCode: 401, body: JSON.stringify({ message: "Unauthorized. Invalid token." }) };
+  }
   const rl = apiRateLimit(event, "manage-bots", 20, userId);
   if (rl.response) return rl.response;
   if (!mpBotsEnabled()) return { statusCode: 403, body: JSON.stringify({ message: "Multiplayer bots are not enabled." }) };

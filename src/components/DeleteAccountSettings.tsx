@@ -68,7 +68,7 @@ const DeleteAccountSettings: React.FC<{
           htmlFor="delete-account-confirm"
           className="block text-xs font-bold text-slate-400 uppercase tracking-wider"
         >
-          Type your callsign ({username}) to confirm
+          Type your callsign (<span className="normal-case">{username}</span>) to confirm
         </label>
         <input
           id="delete-account-confirm"
