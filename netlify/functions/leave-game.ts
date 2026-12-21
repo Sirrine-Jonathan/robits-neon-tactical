@@ -104,6 +104,21 @@ export const handler: Handler = async (event) => {
         eq(schema.gamePlayers.userId, userId)
     ));
 
+    // Last human leaving a bot-hosted waiting match: cancel it
+    // quietly (no notifications) instead of leaving bots alone in
+    // the lobby until the stale window.
+    let settings: any = {};
+    try { settings = JSON.parse(game.settings || "{}"); } catch { settings = {}; }
+    if (settings.botHosted) {
+        const remaining = await db.select().from(schema.gamePlayers)
+            .where(eq(schema.gamePlayers.gameId, gameId));
+        if (remaining.length > 0 && remaining.every((p: any) => !p.userId)) {
+            await db.update(schema.games)
+                .set({ status: "cancelled", updatedAt: new Date() })
+                .where(and(eq(schema.games.gameId, gameId), eq(schema.games.status, "waiting")));
+        }
+    }
+
     console.log(`[LEAVE GAME] User ${userId} left Match ${gameId}.`);
 
     return {

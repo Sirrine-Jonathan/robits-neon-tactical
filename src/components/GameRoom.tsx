@@ -582,7 +582,7 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
-            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : "The board opens once the host initializes the battle."}</p>
+            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
             <p className="text-slate-400 text-sm mt-2">
               Special moves: {specialMovesLabel(gameState?.specialMoves)}
             </p>
@@ -706,7 +706,7 @@ const GameRoom: React.FC = () => {
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
-                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. You can start it when ready." : "Waiting for host to initialize..."}
+                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "Waiting for host to initialize..."}
               </div>
             )}
           </div>
