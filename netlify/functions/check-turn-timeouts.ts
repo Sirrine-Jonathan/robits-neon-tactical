@@ -6,6 +6,7 @@ import { getDbClient } from "./utils/db";
 import { inReminderWindow, turnDeadlineAt } from "./utils/turnDeadline";
 import { sendPushToUsers } from "./utils/push";
 import { withoutPresentViewers } from "./utils/presence";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
@@ -18,7 +19,12 @@ export const handler = schedule("@hourly", async (event) => {
       where: eq(schema.games.status, "active"),
     });
 
+    // Kill switch / stage drop pauses existing multiplayer matches
+    // (submit-moves is gated), so do not nag players to lock moves
+    // they cannot submit. Arcade singleplayer reminders continue.
+    const multiplayerPaused = rolloutResponseIfDisabled("multiplayer") !== null;
     for (const game of activeGames) {
+      if (multiplayerPaused && !game.isSingleplayer) continue;
       // Reminder window: last 3 hours before the per-game deadline
       // (last quarter for short deadlines). See utils/turnDeadline.
       if (inReminderWindow(game, now)) {
@@ -101,7 +107,7 @@ export const handler = schedule("@hourly", async (event) => {
                         message: `About 1 hour left to submit your move for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
                         payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
                     });
-                    await sendPushToUsers(db, await withoutPresentViewers(db, game.gameId, [player.userId]), "deadline", {
+                    await sendPushToUsers(db, await withoutPresentViewers(db, game.gameId, [player.userId!]), "deadline", {
                         title: "1 hour left to submit your move",
                         body: `${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}: about 1 hour until the deadline.`,
                         url: `/game/${game.publicId || game.gameId}`,

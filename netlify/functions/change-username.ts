@@ -3,7 +3,6 @@ import * as schema from "../../db/schema";
 import { eq, ilike, ne, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
-import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { validateUsername, nextUsernameChangeAt } from "./utils/username";

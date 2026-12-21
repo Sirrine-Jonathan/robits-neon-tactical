@@ -15,11 +15,19 @@
  * username/email/account id, deleted on opt-out. Properties pass
  * sanitizeAnalyticsProps, which drops identifying keys and
  * free-text values so a careless call site cannot leak PII.
+ *
+ * Attribution (UTM / ref / referrer host) follows the same gates:
+ * it is read into memory only on the landing page view, never
+ * persisted or sent before consent, discarded on denial, and
+ * stored (first-touch) only after a grant. See
+ * docs/ANALYTICS_FLAGS.md for the consent-denominator limits this
+ * model deliberately accepts.
  */
 
 export const ANALYTICS_EVENTS = [
   "landing_viewed", "page_viewed",
   "register_started", "register_completed", "register_failed",
+  "login_completed",
   "tutorial_started", "tutorial_completed", "tutorial_skipped",
   "arcade_started", "arcade_completed",
   "unlock_viewed", "unlock_checkout_started",
@@ -67,18 +75,190 @@ export function getAnalyticsConsent(): AnalyticsConsent {
   return "unknown";
 }
 
-export function setAnalyticsConsent(granted: boolean): void {
+/**
+ * First-touch acquisition attribution, privacy-safe by allowlist.
+ *
+ * Only utm_source/medium/campaign/content/term and a ref slug are
+ * read from the landing URL, and only when the value is a short
+ * lowercase slug (no free text, emails, or click ids such as
+ * gclid/fbclid/utm_id, which are never read). The referrer is
+ * reduced to its host ("itch.io"); path and query are dropped and
+ * same-host referrers count as internal navigation, not a source.
+ *
+ * Lifecycle: captureAttribution() runs on the first page view and
+ * holds the result in memory only. Nothing is persisted or sent
+ * while consent is unknown. On grant it is stored in localStorage
+ * (robits_attribution, first-touch wins across sessions) and
+ * attached to every event; on denial/opt-out both the in-memory
+ * and stored copies are deleted with the anonymous id.
+ */
+export const ATTRIBUTION_STORAGE_KEY = "robits_attribution";
+const UTM_KEYS = [
+  "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
+] as const;
+const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const HOST_RE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/;
+
+export type AttributionProps = Record<string, string>;
+
+function slugValue(raw: string | null): string | null {
+  if (!raw) return null;
+  const value = raw.trim().toLowerCase();
+  return SLUG_RE.test(value) ? value : null;
+}
+
+function referrerHost(referrer: string, currentHost?: string): string | null {
+  if (!referrer) return null;
+  try {
+    const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, "");
+    if (!host || host.length > 64 || !HOST_RE.test(host)) return null;
+    const own = (currentHost ?? "").toLowerCase().replace(/^www\./, "");
+    return host === own ? null : host;
+  } catch {
+    return null;
+  }
+}
+
+/** Pure parser so the allowlist is unit-testable without a browser. */
+export function attributionFromUrl(
+  search: string,
+  referrer: string,
+  currentHost?: string
+): AttributionProps {
+  const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  const out: AttributionProps = {};
+  for (const key of UTM_KEYS) {
+    const value = slugValue(params.get(key));
+    if (value) out[key] = value;
+  }
+  const ref = slugValue(params.get("ref"));
+  const host = referrerHost(referrer, currentHost);
+  if (host) out.referrer_host = host;
+  // One coarse channel label for funnel breakdowns, best signal first.
+  if (out.utm_source) {
+    out.acquisition_source = out.utm_source;
+    out.attribution_kind = "utm";
+  } else if (ref) {
+    out.acquisition_source = ref;
+    out.attribution_kind = "ref";
+  } else if (host) {
+    out.acquisition_source = host;
+    out.attribution_kind = "referrer";
+  } else {
+    out.acquisition_source = "direct";
+    out.attribution_kind = "direct";
+  }
+  return out;
+}
+
+let sessionAttribution: AttributionProps | null = null;
+
+function storedAttribution(): AttributionProps | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ATTRIBUTION_STORAGE_KEY) ?? "null");
+    if (!parsed || typeof parsed !== "object") return null;
+    // Re-run the allowlist on read so a tampered/legacy value
+    // cannot smuggle arbitrary properties into events.
+    const clean: AttributionProps = {};
+    for (const key of [...UTM_KEYS, "referrer_host", "acquisition_source", "attribution_kind"]) {
+      const value = slugValue(typeof parsed[key] === "string" ? parsed[key] : null);
+      if (value) clean[key] = value;
+    }
+    return clean.acquisition_source ? clean : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read attribution from the landing URL/referrer, once per page
+ * load. In-memory only until consent is granted; a no-op for
+ * DNT/GPC browsers, which have already said no.
+ */
+export function captureAttribution(): void {
+  // Denied (including DNT/GPC) means do not even hold it in memory:
+  // a denial discards the capture and later page views must not
+  // quietly re-capture it.
+  if (sessionAttribution || getAnalyticsConsent() === "denied") return;
+  try {
+    sessionAttribution = attributionFromUrl(
+      window.location.search,
+      document.referrer,
+      window.location.hostname
+    );
+  } catch {}
+  if (getAnalyticsConsent() === "granted") persistAttribution();
+}
+
+function persistAttribution(): void {
+  // Storage is a post-consent act only (DNT/GPC overrides a stored
+  // grant in getAnalyticsConsent, so this also covers that case).
+  if (getAnalyticsConsent() !== "granted") return;
+  // First-touch wins: an existing stored attribution is the
+  // channel that originally brought this browser, keep it.
+  const existing = storedAttribution();
+  if (existing) {
+    sessionAttribution = existing;
+    return;
+  }
+  if (!sessionAttribution) captureAttribution();
+  if (!sessionAttribution) return;
+  try {
+    localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(sessionAttribution));
+  } catch {}
+}
+
+/**
+ * Attribution properties for consented events; empty otherwise, so
+ * a pre-consent in-memory capture can never leak through a stray
+ * track() call (track() is consent-gated too, defense in depth).
+ */
+export function getAttributionProps(): AttributionProps {
+  if (getAnalyticsConsent() !== "granted") return {};
+  return storedAttribution() ?? sessionAttribution ?? {};
+}
+
+export type ConsentSurface = "banner" | "settings";
+
+/** Denominator props for the granted side; see setAnalyticsConsent. */
+export function consentGrantedProps(
+  surface: ConsentSurface,
+  pathname: string
+): Props {
+  return { consent_surface: surface, route: routeTemplateForPath(pathname) };
+}
+
+export function setAnalyticsConsent(
+  granted: boolean,
+  surface: ConsentSurface = "banner"
+): void {
   try {
     localStorage.setItem(CONSENT_STORAGE_KEY, granted ? "granted" : "denied");
-    if (!granted) localStorage.removeItem(ANON_ID_KEY);
+    if (!granted) {
+      localStorage.removeItem(ANON_ID_KEY);
+      localStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
+      sessionAttribution = null;
+    }
   } catch {}
+  if (granted) persistAttribution();
   try {
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
   } catch {}
   // Record a grant only; a denial must not generate the traffic it
-  // refuses. (analytics_consent_denied exists in the taxonomy for
-  // server-side/aggregate counting, never sent from a denying client.)
-  if (granted) track("analytics_consent_granted");
+  // refuses, so there is deliberately no client-side denied count
+  // (analytics_consent_denied stays taxonomy-only). The granted
+  // event is the measurable side of the consent denominator: it
+  // carries the surface, the route template where consent was
+  // given, and (via track) the acquisition attribution, so grant
+  // volume can be broken down by channel even though the decline
+  // total is unknowable by design. See docs/ANALYTICS_FLAGS.md.
+  if (granted) {
+    let pathname = "/";
+    try {
+      pathname = window.location.pathname;
+    } catch {}
+    track("analytics_consent_granted", consentGrantedProps(surface, pathname));
+  }
 }
 
 const BLOCKED_KEY =
@@ -144,6 +324,24 @@ function anonymousDistinctId(): string | null {
  */
 export const getAnalyticsDistinctId = (): string | null => anonymousDistinctId();
 
+/**
+ * Properties for one event: first-touch attribution underneath the
+ * call site's own props (explicit props win), both sanitized.
+ * Exported pure-ish for unit tests, since the test env cannot
+ * configure a provider (env is inlined at build time).
+ */
+export function analyticsEventProperties(
+  props?: Props
+): Record<string, string | number | boolean> {
+  return {
+    ...sanitizeAnalyticsProps(getAttributionProps()),
+    ...sanitizeAnalyticsProps(props),
+    $lib: "robits-internal",
+    $process_person_profile: false,
+    $geoip_disable: true,
+  };
+}
+
 export function track(event: AnalyticsEvent, props?: Props): void {
   try {
     const distinctId = anonymousDistinctId();
@@ -156,12 +354,7 @@ export function track(event: AnalyticsEvent, props?: Props): void {
         api_key: posthogKey,
         event,
         distinct_id: distinctId,
-        properties: {
-          ...sanitizeAnalyticsProps(props),
-          $lib: "robits-internal",
-          $process_person_profile: false,
-          $geoip_disable: true,
-        },
+        properties: analyticsEventProperties(props),
       }),
     }).catch(() => {});
   } catch {}
@@ -169,9 +362,64 @@ export function track(event: AnalyticsEvent, props?: Props): void {
 
 /** Landing is its own funnel step; other routes are page_viewed. */
 export function trackPageView(pathname: string): void {
+  captureAttribution();
   const route = routeTemplateForPath(pathname);
   if (route === "/") track("landing_viewed", { route });
   else track("page_viewed", { route });
+}
+
+/**
+ * Arcade completion detection for arcade_completed. Mirrors the
+ * win rule BattleArena renders with (first robot at coinsToWin,
+ * player checked first, so a tie counts as a player win) but lives
+ * here as a pure function so GameArena can fire the event from a
+ * deduped effect and the rule is unit-testable. Structural input
+ * keeps analytics free of game-type imports. dedupeKey is a board
+ * fingerprint for local dedupe only; it is never sent as a
+ * property (it would fail the sanitizer's length rule anyway).
+ */
+export interface ArcadeCompletionInput {
+  coinsToWin?: number;
+  turnCount: number;
+  playerRobot: { coins: number; position?: { x: number; y: number } };
+  enemies: { coins: number; position?: { x: number; y: number } }[];
+  coins?: { x: number; y: number }[];
+}
+
+export interface ArcadeCompletion {
+  won: boolean;
+  turns: number;
+  bot_count: number;
+  player_coins: number;
+  winner_coins: number;
+  dedupeKey: string;
+}
+
+export function arcadeCompletion(
+  battle: ArcadeCompletionInput | null | undefined
+): ArcadeCompletion | null {
+  if (!battle?.playerRobot || !Array.isArray(battle.enemies)) return null;
+  // 10 mirrors COINS_TO_WIN (src/game/constants.ts) for legacy
+  // saved states that predate the field, as in BattleArena.
+  const coinsToWin = battle.coinsToWin || 10;
+  const robots = [battle.playerRobot, ...battle.enemies];
+  const winner = robots.find((r) => r.coins >= coinsToWin);
+  if (!winner) return null;
+  const won = winner === battle.playerRobot;
+  const fingerprint = [
+    won ? "won" : "lost",
+    battle.turnCount,
+    robots.map((r) => `${r.coins}@${r.position?.x ?? "?"},${r.position?.y ?? "?"}`).join(";"),
+    (battle.coins ?? []).map((c) => `${c.x},${c.y}`).join(";"),
+  ].join("|");
+  return {
+    won,
+    turns: battle.turnCount,
+    bot_count: battle.enemies.length,
+    player_coins: battle.playerRobot.coins,
+    winner_coins: winner.coins,
+    dedupeKey: fingerprint,
+  };
 }
 
 // Local flag overrides for dev/testing: VITE_FLAGS="flag_a,flag_b"

@@ -2,10 +2,10 @@ import type { Handler } from "@netlify/functions";
 import { getDbClient } from "./utils/db";
 import { json } from "./utils/requireAuth";
 import {
-  grantUnlock,
+  grantUnlockForStripeEvent,
   isMissingEntitlementSchemaError,
   recordStripeEventOnce,
-  revokeStripeUnlock,
+  revokeUnlockForStripeEvent,
 } from "./utils/entitlement";
 import { interpretStripeEvent, stripeConfig, verifyStripeSignature } from "./utils/stripeUnlock";
 import { captureServerEvent } from "./utils/serverAnalytics";
@@ -16,7 +16,14 @@ import { captureServerEvent } from "./utils/serverAnalytics";
  * with events: checkout.session.completed,
  * checkout.session.async_payment_succeeded, charge.refunded,
  * charge.dispute.created. Set STRIPE_WEBHOOK_SECRET to its signing
- * secret. Deliveries are idempotent via stripe_unlock_events.
+ * secret.
+ *
+ * Idempotency: the stripe_unlock_events ledger row is written in the
+ * same db.batch transaction as the grant/revoke (see
+ * grantUnlockForStripeEvent), never before it. A failure therefore
+ * leaves no ledger row, the 500 makes Stripe retry, and the retry
+ * actually applies the entitlement change instead of being swallowed
+ * as a duplicate.
  */
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { message: "Method Not Allowed" });
@@ -38,35 +45,48 @@ export const handler: Handler = async (event) => {
   } catch {
     return json(400, { message: "Invalid JSON." });
   }
+  if (!stripeEvent?.id || !stripeEvent?.type) {
+    return json(400, { message: "Stripe event id and type are required." });
+  }
+  const eventRef = { id: String(stripeEvent.id), type: String(stripeEvent.type) };
 
   const db = getDbClient();
   try {
-    const firstDelivery = await recordStripeEventOnce(db, String(stripeEvent.id), String(stripeEvent.type));
-    if (!firstDelivery) return json(200, { received: true, duplicate: true });
-
     const action = interpretStripeEvent(stripeEvent);
     if (action.kind === "grant") {
-      const granted = await grantUnlock(db, action.userId, "stripe", {
+      const { firstDelivery, affected } = await grantUnlockForStripeEvent(db, eventRef, action.userId, {
         customerId: action.customerId,
         paymentIntentId: action.paymentIntentId,
         checkoutSessionId: action.checkoutSessionId,
       });
-      if (!granted) console.error(`Stripe unlock for unknown user ${action.userId} (event ${stripeEvent.id})`);
-      if (granted) {
+      if (affected === 0) {
+        // Unknown user: no ledger row was written, so 503 and let
+        // Stripe retry (the users row may land after the webhook)
+        // instead of acknowledging a paid unlock into the void.
+        console.error(`Stripe unlock for unknown user ${action.userId} (event ${eventRef.id}); asking Stripe to retry.`);
+        return json(503, { message: "Unlock target not found yet; retry." });
+      }
+      if (firstDelivery) {
         // Funnel completion, consent-joined via checkout metadata.
         // Fire-and-forget: analytics must never fail the webhook.
         await captureServerEvent("unlock_completed", action.analyticsDistinctId, {
           source: "stripe_webhook",
         }).catch(() => false);
       }
-    } else if (action.kind === "revoke") {
-      const revoked = await revokeStripeUnlock(db, action);
-      console.log(`Stripe ${stripeEvent.type} revoked ${revoked} unlock(s) (event ${stripeEvent.id})`);
+      return json(200, { received: true, duplicate: !firstDelivery });
     }
-    return json(200, { received: true });
+    if (action.kind === "revoke") {
+      const { firstDelivery, affected } = await revokeUnlockForStripeEvent(db, eventRef, action);
+      console.log(`Stripe ${eventRef.type} revoked ${affected} unlock(s) (event ${eventRef.id})`);
+      return json(200, { received: true, duplicate: !firstDelivery });
+    }
+    const firstDelivery = await recordStripeEventOnce(db, eventRef.id, eventRef.type);
+    return json(200, { received: true, duplicate: !firstDelivery });
   } catch (error: any) {
     // 503 (not 200) so Stripe retries after the migration/config lands
-    // instead of the payment being acknowledged and lost.
+    // instead of the payment being acknowledged and lost. The ledger
+    // is transactional with the grant/revoke, so the retry is not
+    // treated as a duplicate.
     console.error("stripe-webhook error:", error);
     return json(isMissingEntitlementSchemaError(error) ? 503 : 500, {
       message: "Webhook handling failed; retry.",

@@ -93,7 +93,10 @@ export const handler: Handler = async (event) => {
           code: "checkout_not_configured",
         });
       }
-      const origin = resolveUnlockOrigin();
+      // Return to the deploy the player is actually on (preview /
+      // branch / production); resolveUnlockOrigin allowlists the Host
+      // and ignores a stale APP_URL when the Host is a Robits deploy.
+      const origin = resolveUnlockOrigin(process.env, event.headers.host || event.headers.Host);
       const session = await createUnlockCheckoutSession({
         config,
         userId,
@@ -107,8 +110,8 @@ export const handler: Handler = async (event) => {
     }
 
     if (body.action === "redeem") {
-      const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
-      if (rolloutBlocked) return rolloutBlocked;
+      // Entitlement action, independent of the multiplayer kill switch
+      // and of the unlock gate: redeeming always consumes the code.
       const result = await redeemInviteCode(db, userId, body.code);
       if (!result.ok) {
         const reason = (result as { reason: string }).reason;

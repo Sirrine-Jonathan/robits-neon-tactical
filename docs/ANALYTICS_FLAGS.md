@@ -58,11 +58,12 @@ adding one is a deliberate taxonomy change, not a string literal.
 | `register_started` | register form submitted | `method`, `has_invite` |
 | `register_completed` | account created + signed in | `method`, `invite_redeemed` |
 | `register_failed` | register rejected | `method` |
+| `login_completed` | login form succeeded | `method`, `invite_redeemed` |
 | `tutorial_started` | tutorial overlay mounts | `start_step` |
 | `tutorial_completed` | Finish on last step | `step` |
 | `tutorial_skipped` | Skip tapped | `step` |
 | `arcade_started` | new arcade game initialized | `bot_count`, `authenticated` |
-| `arcade_completed` | **not wired yet** (see gaps) | planned: `turns`, `won` |
+| `arcade_completed` | a robot reaches `coinsToWin` in arcade (not tutorial/scenario) | `won`, `turns`, `bot_count`, `player_coins`, `authenticated` |
 | `unlock_viewed` | unlock screen status loaded | `already_unlocked`, `checkout_configured`, `test_mode`, `checkout_result` |
 | `unlock_checkout_started` | unlock button, before Stripe redirect | `test_mode` |
 | `unlock_checkout_returned` | back from Stripe | `result` (`success`/`cancelled`) |
@@ -77,7 +78,7 @@ adding one is a deliberate taxonomy change, not a string literal.
 | `friend_added` | friend added | `source` |
 | `friend_removed` | friend removed | - |
 | `account_deleted` | **not wired yet** (see gaps) | planned: none |
-| `analytics_consent_granted` | consent granted | - |
+| `analytics_consent_granted` | consent granted | `consent_surface` (`banner`/`settings`), `route` (template) |
 
 ### Funnels to build in PostHog
 
@@ -97,7 +98,9 @@ adding one is a deliberate taxonomy change, not a string literal.
 4. **Social:** `friend_added` per consented player; invite funnel
    is `register_completed` with `has_invite`/`invite_redeemed`.
 
-Caveats: consent rate biases every funnel (report it alongside);
+Caveats: consent rate biases every funnel and its denominator is
+unknowable by design (see Consent denominator; report grant volume
+by channel alongside);
 `match_started`/`match_completed` fire per observing player, so
 count unique distinct_ids, not raw events, for match volume;
 webhook `unlock_completed` joins only consented browsers, so
@@ -105,9 +108,6 @@ Stripe remains the revenue source of truth.
 
 ### Known gaps
 
-- `arcade_completed`: win detection is render-derived in
-  `BattleArena` (shared with multiplayer); wiring needs a
-  deduped effect keyed on the winning robot. Taxonomy reserved.
 - `account_deleted`: self-service deletion is a separate PR.
   When it lands, fire `account_deleted` on success, then clear
   the anonymous id and consent on that device.
@@ -115,6 +115,76 @@ Stripe remains the revenue source of truth.
   `unlock_revoked` server-side if churn analysis is ever needed.
   It cannot join a browser funnel (no metadata on charge events),
   so it would be aggregate-only.
+
+## Attribution (UTM / ref / referrer)
+
+Every consented event carries first-touch acquisition properties,
+merged under the call site's own props in `track()`:
+
+- `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`,
+  `utm_term`: read from the landing URL only when the value is a
+  short lowercase slug (`[a-z0-9][a-z0-9._-]{0,63}`). Click ids
+  (`gclid`, `fbclid`, `utm_id`) are never read; free text, emails,
+  and over-length values are dropped.
+- `referrer_host`: the referring site's host only (`itch.io`),
+  `www.` stripped, path/query dropped, same-host referrers ignored.
+- `acquisition_source` + `attribution_kind`: one coarse channel
+  label, best signal first: `utm_source` (`utm`), else a `?ref=`
+  slug (`ref`, e.g. `?ref=producthunt`), else `referrer_host`
+  (`referrer`), else `direct`.
+
+Consent lifecycle: attribution is read into memory only on the
+first page view (`captureAttribution` in `trackPageView`), never
+persisted or sent while consent is unknown, discarded on denial
+(later page views do not re-capture while denied), and stored in
+localStorage (`robits_attribution`) only after a grant.
+First-touch wins across sessions: a stored attribution is never
+overwritten by a later campaign link, and opting out deletes it
+with the anonymous id. The privacy policy and consent banner copy
+disclose this. Tag promotion links accordingly, e.g.
+`robits.fun/?utm_source=itch&utm_medium=store&utm_campaign=launch`
+or `robits.fun/?ref=producthunt`.
+
+Limits: a player who lands, declines, and later grants from
+Profile settings reports `direct` (the declined capture is gone
+by design). Attribution joins only consented browsers, so channel
+volumes are consent-biased like every other funnel.
+
+## Consent denominator (why there is no decline count)
+
+The consent rate's denominator (granted + denied) cannot be
+measured from the client without breaking the promise the banner
+and privacy policy make: declining sends no analytics events and
+declining itself is not reported. A server aggregate counter
+endpoint (POST on decline, increment a row, store nothing else)
+was considered and rejected for now:
+
+- The request itself is traffic generated by the act of refusing,
+  and it lands in Netlify function logs with an IP and timestamp
+  even if the counter row stores neither. That contradicts the
+  current privacy copy verbatim ("no analytics events are sent...
+  declining itself is not reported to us"); shipping it would
+  require rewriting that copy to disclose aggregate decline
+  counting and getting that change approved as a policy change,
+  not an analytics tweak.
+- DNT/GPC browsers never see a decision to count, so the counter
+  would still miss the most privacy-conscious segment and the
+  rate would be biased upward.
+- An unauthenticated counter is trivially forgeable/spammable and
+  needs a new table, migration, and rate limiting for a number
+  that is directional at best at current volume.
+
+What is implemented instead, the measurable side of the
+denominator: `analytics_consent_granted` carries
+`consent_surface`, the route template where consent was given,
+and the acquisition attribution above, so grant volume breaks
+down by channel and surface. To estimate a consent rate without
+new client tracking, compare unique `analytics_consent_granted`
+distinct_ids against aggregate landing page loads from hosting
+logs/analytics (operational data already collected; bots and
+repeat visits make it an estimate, and it must stay aggregate,
+never joined per-visitor). Report funnels as "of consented
+players" until/unless Jonathan approves the policy change above.
 
 ## Webhook join (how unlock_completed stays consent-safe)
 

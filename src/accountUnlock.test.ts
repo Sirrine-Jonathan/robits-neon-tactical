@@ -12,15 +12,18 @@ import {
   fetchEntitlement,
   generateInviteCode,
   grantUnlock,
+  grantUnlockForStripeEvent,
   hashInviteCode,
   issueInviteCodes,
   lockedResponseIfLocked,
   redeemInviteCode,
   revokeStripeUnlock,
+  revokeUnlockForStripeEvent,
 } from "../netlify/functions/utils/entitlement";
 import {
   createUnlockCheckoutSession,
   interpretStripeEvent,
+  isRobitsHost,
   resolveUnlockOrigin,
   stripeConfig,
   verifyStripeSignature,
@@ -118,14 +121,52 @@ describe("invite codes", () => {
     expect(env.ACCOUNT_UNLOCK_ENABLED).toBe("true");
   });
 
-  it("does not consume a code when already unlocked for any reason", async () => {
+  it("gate on: does not consume a code when already unlocked", async () => {
     const prev = process.env.ACCOUNT_UNLOCK_ENABLED;
-    delete process.env.ACCOUNT_UNLOCK_ENABLED;
-    const db = { execute: vi.fn(async () => { throw new Error("should not claim a code"); }) };
+    process.env.ACCOUNT_UNLOCK_ENABLED = "true";
+    // Only the entitlement lookup runs; no claim statement.
+    const db = fakeDb([[{ account_unlocked: true, unlock_source: "grandfathered" }]]);
     try {
       await expect(redeemInviteCode(db as any, "u1", "ROBIT-ABCD-EFGH-JKMN"))
         .resolves.toEqual({ ok: true, alreadyUnlocked: true });
-      expect(db.execute).not.toHaveBeenCalled();
+      expect(db.execute).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prev === undefined) delete process.env.ACCOUNT_UNLOCK_ENABLED;
+      else process.env.ACCOUNT_UNLOCK_ENABLED = prev;
+    }
+  });
+
+  it("gate off: redeem still consumes the single-use code", async () => {
+    const prev = process.env.ACCOUNT_UNLOCK_ENABLED;
+    delete process.env.ACCOUNT_UNLOCK_ENABLED;
+    try {
+      // Gate-off entitlement reads unlocked without querying, so the
+      // first (only) statement is the atomic claim. It must run:
+      // previously the code stayed unredeemed and reusable by anyone,
+      // including a locked account after the gate flips on.
+      const queries: string[] = [];
+      const claimDb = {
+        execute: vi.fn(async (query: any) => {
+          queries.push(JSON.stringify(query));
+          return { rows: [{ user_id: "u1" }] };
+        }),
+      };
+      await expect(redeemInviteCode(claimDb as any, "u1", "ROBIT-ABCD-EFGH-JKMN"))
+        .resolves.toEqual({ ok: true, alreadyUnlocked: false });
+      expect(claimDb.execute).toHaveBeenCalledTimes(1);
+      // A paid unlock keeps its Stripe source so a refund can revoke it.
+      expect(queries[0]).toContain("unlock_source = 'stripe'");
+      expect(queries[0]).toContain("redeemed_at is null");
+
+      // A second redemption of the same code is unavailable, not
+      // masked as success by the gate-off pseudo-unlock.
+      const usedDb = fakeDb([[], []]);
+      await expect(redeemInviteCode(usedDb as any, "u1", "ROBIT-ABCD-EFGH-JKMN"))
+        .resolves.toEqual({ ok: false, reason: "unavailable" });
+      // Own code is still own-code with the gate off.
+      const ownDb = fakeDb([[], [{ id: "c1" }]]);
+      await expect(redeemInviteCode(ownDb as any, "u1", "ROBIT-ABCD-EFGH-JKMN"))
+        .resolves.toEqual({ ok: false, reason: "own-code" });
     } finally {
       if (prev === undefined) delete process.env.ACCOUNT_UNLOCK_ENABLED;
       else process.env.ACCOUNT_UNLOCK_ENABLED = prev;
@@ -297,4 +338,126 @@ describe("stripe webhook + checkout", () => {
     expect(queries[0]).toContain("case when account_unlocked then stripe_payment_intent_id");
     expect(queries[0]).not.toContain("unlocked_at = now()");
   });
+  it("webhook ledger lands with the grant/revoke, never before it", async () => {
+    // Batch path (production neon-http): grant + ledger in ONE batch,
+    // ledger guarded on the user existing so an unknown user leaves
+    // no ledger row and Stripe retries.
+    const batched: string[] = [];
+    const batchDb = {
+      execute: vi.fn((query: any) => ({ statement: JSON.stringify(query) })),
+      batch: vi.fn(async (statements: any[]) => {
+        batched.push(...statements.map((st) => st.statement));
+        return [{ rows: [{ user_id: "u1" }] }, { rows: [{ event_id: "evt_1" }] }];
+      }),
+    };
+    await expect(grantUnlockForStripeEvent(batchDb as any, { id: "evt_1", type: "checkout.session.completed" }, "u1", {
+      customerId: "cus_1", paymentIntentId: "pi_1", checkoutSessionId: "cs_1",
+    })).resolves.toEqual({ firstDelivery: true, affected: 1 });
+    expect(batchDb.batch).toHaveBeenCalledTimes(1);
+    expect(batched).toHaveLength(2);
+    expect(batched[0]).toContain("update users set");
+    expect(batched[1]).toContain("insert into stripe_unlock_events");
+    expect(batched[1]).toContain("where exists (select 1 from users");
+
+    // Redelivery: grant re-applies idempotently, ledger conflict
+    // reports duplicate instead of swallowing a never-applied grant.
+    const dupDb = {
+      execute: vi.fn((query: any) => ({ statement: JSON.stringify(query) })),
+      batch: vi.fn(async () => [{ rows: [{ user_id: "u1" }] }, { rows: [] }]),
+    };
+    await expect(grantUnlockForStripeEvent(dupDb as any, { id: "evt_1", type: "checkout.session.completed" }, "u1"))
+      .resolves.toEqual({ firstDelivery: false, affected: 1 });
+
+    // Batch failure (DB error) rejects as one unit: no ledger row can
+    // have landed alone, so the Stripe retry redoes grant + ledger.
+    const failDb = {
+      execute: vi.fn((query: any) => ({ statement: JSON.stringify(query) })),
+      batch: vi.fn(async () => { throw new Error("neon unavailable"); }),
+    };
+    await expect(revokeUnlockForStripeEvent(failDb as any, { id: "evt_2", type: "charge.refunded" }, { paymentIntentId: "pi_1" }))
+      .rejects.toThrow("neon unavailable");
+    expect(failDb.batch).toHaveBeenCalledTimes(1);
+
+    // Sequential fallback (no db.batch): action first, ledger second.
+    // A grant failure must never reach the ledger statement.
+    const order: string[] = [];
+    const seqDb = {
+      execute: vi.fn(async (query: any) => {
+        const text = JSON.stringify(query);
+        order.push(text.includes("stripe_unlock_events") ? "ledger" : "grant");
+        if (!text.includes("stripe_unlock_events")) throw new Error("grant failed");
+        return { rows: [{ event_id: "evt_3" }] };
+      }),
+    };
+    await expect(grantUnlockForStripeEvent(seqDb as any, { id: "evt_3", type: "checkout.session.completed" }, "u1"))
+      .rejects.toThrow("grant failed");
+    expect(order).toEqual(["grant"]);
+
+    // Unknown user: no ledger write, affected 0, handler 503s for retry.
+    const unknownDb = {
+      execute: vi.fn(async (query: any) => {
+        const text = JSON.stringify(query);
+        order.push(text.includes("stripe_unlock_events") ? "ledger" : "grant");
+        return { rows: [] };
+      }),
+    };
+    order.length = 0;
+    await expect(grantUnlockForStripeEvent(unknownDb as any, { id: "evt_4", type: "checkout.session.completed" }, "ghost"))
+      .resolves.toEqual({ firstDelivery: false, affected: 0 });
+    expect(order).toEqual(["grant"]);
+
+    // Revoke with zero matched rows is final and still records.
+    const revokeDb = {
+      execute: vi.fn((query: any) => ({ statement: JSON.stringify(query) })),
+      batch: vi.fn(async () => [{ rows: [] }, { rows: [{ event_id: "evt_5" }] }]),
+    };
+    await expect(revokeUnlockForStripeEvent(revokeDb as any, { id: "evt_5", type: "charge.refunded" }, { paymentIntentId: "pi_x" }))
+      .resolves.toEqual({ firstDelivery: true, affected: 0 });
+  });
+
+  it("checkout return origin follows the Robits deploy host, ignoring stale APP_URL", () => {
+    const stale = { APP_URL: "https://deploy-preview-1--robits.netlify.app" } as any;
+    // Preview/branch/production hosts win over a stale APP_URL.
+    expect(resolveUnlockOrigin(stale, "deploy-preview-186--robits.netlify.app"))
+      .toBe("https://deploy-preview-186--robits.netlify.app");
+    expect(resolveUnlockOrigin(stale, "dev--robits.netlify.app")).toBe("https://dev--robits.netlify.app");
+    expect(resolveUnlockOrigin(stale, "robits.fun")).toBe("https://robits.fun");
+    expect(resolveUnlockOrigin(stale, "www.robits.fun")).toBe("https://www.robits.fun");
+    // Non-Robits hosts can never steer the redirect.
+    expect(resolveUnlockOrigin(stale, "evil.example")).toBe("https://deploy-preview-1--robits.netlify.app");
+    expect(resolveUnlockOrigin({} as any, "robits.fun.evil.example")).toBe("https://robits.fun");
+    expect(resolveUnlockOrigin({} as any, "evil--robits.netlify.app.evil.example")).toBe("https://robits.fun");
+    expect(resolveUnlockOrigin({} as any, "notrobits.netlify.app")).toBe("https://robits.fun");
+    expect(isRobitsHost("deploy-preview-9--robits.netlify.app")).toBe(true);
+    expect(isRobitsHost("localhost:8888")).toBe(false);
+    expect(isRobitsHost(undefined)).toBe(false);
+    // No host: APP_URL override, then Netlify URL, then production.
+    expect(resolveUnlockOrigin({ APP_URL: "https://preview.example/path" } as any)).toBe("https://preview.example");
+    expect(resolveUnlockOrigin({ URL: "https://robits.fun" } as any)).toBe("https://robits.fun");
+    expect(resolveUnlockOrigin({ URL: "https://evil.example" } as any)).toBe("https://robits.fun");
+    expect(resolveUnlockOrigin({} as any)).toBe("https://robits.fun");
+  });
+
+  it("checkout session keeps a preview return origin despite stale APP_URL", async () => {
+    const prevAppUrl = process.env.APP_URL;
+    process.env.APP_URL = "https://deploy-preview-1--robits.netlify.app";
+    try {
+      let successUrl = "";
+      const fetchImpl = vi.fn(async (_url: string, init: any) => {
+        successUrl = new URLSearchParams(init.body).get("success_url") || "";
+        return { ok: true, json: async () => ({ id: "cs_2", url: "https://checkout.stripe.test/cs_2" }) };
+      });
+      await createUnlockCheckoutSession({
+        config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },
+        userId: "u1",
+        origin: "https://deploy-preview-186--robits.netlify.app",
+        fetchImpl: fetchImpl as any,
+      });
+      expect(successUrl).toBe("https://deploy-preview-186--robits.netlify.app/unlock?checkout=success");
+    } finally {
+      if (prevAppUrl === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = prevAppUrl;
+    }
+  });
+
 });

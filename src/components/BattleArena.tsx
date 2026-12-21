@@ -662,14 +662,14 @@ const BattleArena: React.FC<{
                 aria-controls="mobile-players-panel"
                 data-tutorial-target="players-toggle"
                 aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
-                className="flex min-h-[44px] flex-1 items-center gap-2 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
+                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
               >
                 {playersExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
                 Players
               </button>
               <div className="flex min-w-0 items-center gap-1.5">
                 <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-                <span className="max-w-[92px] truncate text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>
+                <span className="min-w-0 flex-1 text-[10px] leading-tight font-black text-slate-400 uppercase tracking-wide" data-testid="turn-phase">{turnPhaseText}</span>
               </div>
               <span className="flex shrink-0">{skipOrAuto}</span>
               <button

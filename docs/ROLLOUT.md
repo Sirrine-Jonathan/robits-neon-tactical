@@ -41,6 +41,12 @@ Kill switches, all default `false`:
 - `ROLLOUT_KILL_PROMOTION` / `VITE_ROLLOUT_KILL_PROMOTION`
 
 Killing multiplayer also kills paid unlock. Arcade remains available.
+The kill switch (and dropping below stage 1) stops existing matches
+server-side, not just new lobbies: create, join, invite, rematch
+create/opt-in, start, and submit-moves all return 403 `rollout_gate`
+for multiplayer games, and turn-reminder notifications pause.
+Singleplayer arcade submits are never gated; reads and leave/terminate
+stay open so players can see the paused state and exit.
 
 The account-unlock gate remains separate: `ACCOUNT_UNLOCK_ENABLED` and
 `VITE_ACCOUNT_UNLOCK_ENABLED` must also be on for locked accounts and

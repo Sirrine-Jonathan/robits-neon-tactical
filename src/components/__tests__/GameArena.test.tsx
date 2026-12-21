@@ -1,5 +1,5 @@
 import React from "react";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GameArena from "../GameArena";
@@ -23,6 +23,12 @@ vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => authMock,
 }));
 
+const trackMock = vi.hoisted(() => vi.fn());
+vi.mock("../../analytics", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../analytics")>(),
+  track: trackMock,
+}));
+
 vi.mock("../BattleArena", () => ({
   default: (props: any) => {
     battleProps.push(props);
@@ -38,6 +44,7 @@ describe("Arcade initialization and legacy campaign recovery", () => {
     authMock.user = null;
     authMock.token = null;
     localStorage.clear();
+    trackMock.mockClear();
     vi.unstubAllGlobals();
   });
 
@@ -82,5 +89,58 @@ describe("Arcade initialization and legacy campaign recovery", () => {
       { headers: { Authorization: "Bearer " + "test-token" } }
     );
     expect(battleProps.at(-1)?.battle).toEqual(legacyBattle);
+  });
+});
+
+describe("arcade_completed analytics", () => {
+  beforeEach(() => {
+    battleProps.length = 0;
+    authMock.isAuthenticated = false;
+    authMock.user = null;
+    authMock.token = null;
+    localStorage.clear();
+    trackMock.mockClear();
+  });
+
+  const completedBattle = {
+    coinsToWin: 3,
+    turnCount: 7,
+    playerRobot: { coins: 3, position: { x: 1, y: 1 } },
+    enemies: [{ coins: 1, position: { x: 2, y: 2 } }],
+    coins: [{ x: 0, y: 0 }],
+  };
+
+  it("fires once for a restored finished arcade game", async () => {
+    localStorage.setItem("guest_arcade_state", JSON.stringify(completedBattle));
+    render(
+      <MemoryRouter initialEntries={["/arcade"]}>
+        <GameArena />
+      </MemoryRouter>
+    );
+    await waitFor(() =>
+      expect(trackMock).toHaveBeenCalledWith("arcade_completed", {
+        won: true, turns: 7, bot_count: 1, player_coins: 3, authenticated: false,
+      })
+    );
+    await act(async () => {});
+    expect(
+      trackMock.mock.calls.filter(([event]) => event === "arcade_completed")
+    ).toHaveLength(1);
+  });
+
+  it("does not fire while the game is unfinished", async () => {
+    localStorage.setItem("guest_arcade_state", JSON.stringify({
+      ...completedBattle,
+      playerRobot: { coins: 2, position: { x: 1, y: 1 } },
+    }));
+    render(
+      <MemoryRouter initialEntries={["/arcade"]}>
+        <GameArena />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(battleProps.at(-1)?.battle?.turnCount).toBe(7));
+    expect(
+      trackMock.mock.calls.filter(([event]) => event === "arcade_completed")
+    ).toHaveLength(0);
   });
 });

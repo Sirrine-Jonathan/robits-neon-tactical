@@ -17,6 +17,11 @@ vi.mock('../../services/authService', () => ({
   loginUser: vi.fn()
 }));
 
+const trackMock = vi.hoisted(() => vi.fn());
+vi.mock('../../analytics', () => ({
+  track: trackMock
+}));
+
 describe('LoginForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -71,6 +76,9 @@ describe('LoginForm', () => {
       expect(authService.loginUser).toHaveBeenCalledWith({ email: 'test@test.com', password: 'password123' });
       expect(mockLogin).toHaveBeenCalledWith('fake-token', mockResponse.user);
       expect(onLoginSuccess).toHaveBeenCalled();
+      expect(trackMock).toHaveBeenCalledWith('login_completed', {
+        method: 'email', invite_redeemed: false
+      });
     });
   });
 

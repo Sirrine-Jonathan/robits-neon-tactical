@@ -45,6 +45,15 @@ describe("HazardIcon", () => {
     );
   });
 
+  it("does not claim a 98-turn respawn for tutorial/test spawners", () => {
+    const { container, getAllByTestId } = render(
+      <HazardIcon hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 99, nextSpawnTurn: 99 }} turnCount={1} hasCoin />
+    );
+    expect(container.firstChild).toHaveProperty("title", expect.stringContaining("No replacement coin"));
+    expect((container.firstChild as HTMLElement).title).not.toContain("98");
+    expect(getAllByTestId("spawner-progress-segment").length).toBeLessThanOrEqual(7);
+  });
+
   it("shows when a spawner is waiting for its tile to clear", () => {
     const { getByText, container } = render(
       <HazardIcon

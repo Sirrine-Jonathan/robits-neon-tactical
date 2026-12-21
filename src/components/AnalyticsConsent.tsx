@@ -28,7 +28,7 @@ export const AnalyticsConsentBanner: React.FC = () => {
   if (!visible) return null;
 
   const choose = (granted: boolean) => {
-    setAnalyticsConsent(granted);
+    setAnalyticsConsent(granted, "banner");
     setVisible(false);
   };
 
@@ -41,7 +41,8 @@ export const AnalyticsConsentBanner: React.FC = () => {
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">
           Help improve Robits? Anonymous usage stats (screens visited,
-          matches played, unlocks) with no name, email, or session
+          matches played, unlocks, and how you found us, like a campaign
+          link or referring site) with no name, email, or session
           recording. Change your mind anytime in Profile settings.
         </p>
         <div className="flex gap-2 shrink-0">
@@ -91,9 +92,9 @@ export const AnalyticsSettings: React.FC = () => {
         <span className="text-sm text-slate-300">
           Share anonymous usage stats
           <span className="block text-xs text-slate-500">
-            Screens and match milestones only. No name, email, or
-            session recording. Turning this off deletes the anonymous
-            id on this device.
+            Screens, match milestones, and how you found us only. No
+            name, email, or session recording. Turning this off deletes
+            the anonymous id and saved source on this device.
           </span>
         </span>
         <input
@@ -101,7 +102,7 @@ export const AnalyticsSettings: React.FC = () => {
           aria-label="Share anonymous usage stats"
           className="h-5 w-5 shrink-0 accent-cyan-500"
           checked={consent === "granted"}
-          onChange={(e) => setAnalyticsConsent(e.target.checked)}
+          onChange={(e) => setAnalyticsConsent(e.target.checked, "settings")}
         />
       </label>
     </section>

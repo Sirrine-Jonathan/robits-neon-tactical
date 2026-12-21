@@ -3,6 +3,7 @@ import * as schema from "../../db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
@@ -22,6 +23,10 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "rematch-opt-in", 20, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  // Opting in is joining, and the final opt-in auto-starts the match:
+  // the kill switch must stop both, like join-game/start-game.
+  const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+  if (rolloutBlocked) return rolloutBlocked;
   const locked = await lockedResponseIfLocked(db, userId);
   if (locked) return locked;
   try {

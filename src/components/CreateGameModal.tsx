@@ -17,9 +17,9 @@ export { HAZARD_OPTIONS } from "./HazardPicker";
 import { HazardPicker } from "./HazardPicker";
 
 const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCreate, isLoading }) => {
-    const [gridSize, setGridSize] = useState(GAME_DEFAULTS.gridSize);
-    const [coinsToWin, setCoinsToWin] = useState(GAME_DEFAULTS.coinsToWin);
-    const [maxPlayers, setMaxPlayers] = useState(GAME_DEFAULTS.maxPlayers);
+    const [gridSize, setGridSize] = useState<number>(GAME_DEFAULTS.gridSize);
+    const [coinsToWin, setCoinsToWin] = useState<number>(GAME_DEFAULTS.coinsToWin);
+    const [maxPlayers, setMaxPlayers] = useState<number>(GAME_DEFAULTS.maxPlayers);
     const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(true);

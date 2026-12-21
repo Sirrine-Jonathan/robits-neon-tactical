@@ -40,7 +40,7 @@ export const generateBoardElements = (
     isTest: boolean = false, 
     gridSize: number = 12,
     enabledHazards?: string[]
-) => {
+): { walls: Position[]; coins: Position[]; hazards: Hazard[] } => {
     const walls: Position[] = [];
     const coins: Position[] = [];
     const hazards: Hazard[] = [];
