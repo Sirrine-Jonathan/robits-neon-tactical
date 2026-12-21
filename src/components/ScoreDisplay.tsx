@@ -208,7 +208,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             <br />
             <span className="text-slate-500 uppercase">Timestamp:</span>
             <br />
-            {new Date(getLockInfo(robot.id).lockedAt).toLocaleString()}
+            {getLockInfo(robot.id).lockedAt ? new Date(getLockInfo(robot.id).lockedAt).toLocaleString() : "Unknown"}
           </div>
         </div>
       )}
