@@ -122,5 +122,9 @@ describe("server multiplayer kill switch", () => {
     // submit-moves must stay open for singleplayer arcade games.
     const submit = readFileSync("netlify/functions/submit-moves.ts", "utf8");
     expect(submit).toMatch(/!game\.isSingleplayer[\s\S]*?rolloutResponseIfDisabled\("multiplayer"\)/);
+    // Invite redemption is an entitlement action, not a multiplayer
+    // session: the kill switch must not block redeeming a code.
+    const unlock = readFileSync("netlify/functions/account-unlock.ts", "utf8");
+    expect(unlock).not.toContain('rolloutResponseIfDisabled("multiplayer")');
   });
 });

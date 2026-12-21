@@ -110,8 +110,8 @@ export const handler: Handler = async (event) => {
     }
 
     if (body.action === "redeem") {
-      const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
-      if (rolloutBlocked) return rolloutBlocked;
+      // Entitlement action, independent of the multiplayer kill switch
+      // and of the unlock gate: redeeming always consumes the code.
       const result = await redeemInviteCode(db, userId, body.code);
       if (!result.ok) {
         const reason = (result as { reason: string }).reason;
