@@ -8,6 +8,7 @@ import RobotPiece from "../../profile/RobotPiece";
 import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
 import { pushToDataLayer } from "../../utils/gtm";
+import { track, trackOncePerPageLoad } from "../../analytics";
 
 interface GameBoardProps {
   battle: BattleState;
@@ -70,9 +71,27 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
   const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
   const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
-  const handleTileClick = onTileClick ?? ((pos: Position) => {
+  const baseTileClick = onTileClick ?? ((pos: Position) => {
     setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
   });
+  const handleTileClick = (pos: Position) => {
+    const opening = !(activeTile && isSamePos(activeTile, pos));
+    if (opening) {
+      const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+      const kind = isSamePos(battle.playerRobot.position, pos) ? "robot_self"
+        : battle.enemies.some((e) => isSamePos(e.position, pos)) ? "robot_other"
+        : (battle.bullets ?? []).some((b) => isSamePos(b.pos, pos)) ? "bullet"
+        : (battle.mines ?? []).some((m) => isSamePos(m.pos, pos)) ? "mine"
+        : battle.walls.some((w) => isSamePos(w, pos)) ? "wall"
+        : hazards.length ? String(hazards[0].type).toLowerCase()
+        : battle.coins.some((c) => isSamePos(c, pos)) ? "coin" : "clear";
+      trackOncePerPageLoad(`tile-${kind}`, "tile_callout_opened", {
+        tile_kind: kind, hazard_count: hazards.length,
+        phase: String(battle.phase).toLowerCase(), turn: battle.turnCount,
+      });
+    }
+    baseTileClick(pos);
+  };
   const boardPointerRef = React.useRef<{ id: number; x: number; y: number; dragged: boolean } | null>(null);
   const suppressTileClickRef = React.useRef(0);
   const onBoardPointerDown = (e: React.PointerEvent) => {
@@ -455,14 +474,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
                 <button
-                  onClick={() => { leaveWholeBoard(); zoomUtilsRef.current?.zoomIn(); }}
+                  onClick={() => { trackOncePerPageLoad("zoom-in", "board_zoomed", { action: "in", surface: "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomIn(); }}
                   aria-label="Zoom in"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomIn size={16} />
                 </button>
                 <button
-                  onClick={() => { leaveWholeBoard(); zoomUtilsRef.current?.zoomOut(); }}
+                  onClick={() => { trackOncePerPageLoad("zoom-out", "board_zoomed", { action: "out", surface: "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomOut(); }}
                   aria-label="Zoom out"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
@@ -470,6 +489,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <button
                   onClick={() => {
+                    trackOncePerPageLoad("board-whole", "board_centered", { action: "whole_board", surface: "toolbar" });
                     showWholeBoardRef.current = true;
                     applyWholeBoard(programPanelOpen, 300);
                   }}
@@ -481,6 +501,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 </button>
                 <button
                   onClick={() => {
+                    trackOncePerPageLoad("board-center-me", "board_centered", { action: "center_me", surface: "toolbar" });
                     leaveWholeBoard();
                     // Center my robit, keeping the current zoom
                     // (the Maximize button above shows the whole board).
@@ -503,6 +524,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 <button
                   onClick={() => {
                     setShowMobileIntel(true);
+                    track("intel_opened", { surface: "board_toolbar" });
                     pushToDataLayer({
                       event: "hazard_intel_viewed",
                       location: "mobile_modal",

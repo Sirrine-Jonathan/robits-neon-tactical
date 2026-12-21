@@ -14,6 +14,7 @@ import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
 import { useRolloutFeature } from "../services/rollout";
+import { bucketCount, track, trackOncePerPageLoad } from "../analytics";
 
 import { API_BASE_URL, COINS_TO_WIN, GRID_SIZE } from "../game/utils";
 
@@ -103,6 +104,15 @@ export const MainMenuUI: React.FC<{
   React.useEffect(() => {
     fetchArcadeStatus();
   }, [isAuthenticated, user?.userId, token]);
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+    const actionable = myGames.filter((g) => g.status === "active" && g.players?.some((pl) => pl.isYou && !pl.hasLockedMoves)).length;
+    trackOncePerPageLoad("dashboard", "dashboard_viewed", {
+      authenticated: true, my_games_bucket: bucketCount(myGames.length),
+      actionable_games_bucket: bucketCount(actionable),
+      has_actionable_game: actionable > 0,
+    });
+  }, [isAuthenticated, myGames.length]);
   const accountPitch = (compact: boolean) => (
     <section
       aria-labelledby="account-pitch-heading"
@@ -118,13 +128,13 @@ export const MainMenuUI: React.FC<{
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
         <button
-          onClick={() => navigate("/register")}
+          onClick={() => { track("cta_clicked", { cta: "register", surface: "landing", authenticated: isAuthenticated }); navigate("/register"); }}
           className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm transition-all hover:scale-105 active:scale-95"
         >
           CREATE ACCOUNT
         </button>
         <button
-          onClick={() => navigate("/login")}
+          onClick={() => { track("cta_clicked", { cta: "login", surface: "landing", authenticated: isAuthenticated }); navigate("/login"); }}
           className="border border-slate-600 hover:border-cyan-400 text-slate-200 hover:text-cyan-300 font-orbitron font-bold py-3 px-8 rounded-sm transition-colors"
         >
           LOG IN
@@ -175,7 +185,7 @@ export const MainMenuUI: React.FC<{
 
              <div className="flex flex-col gap-3">
                 <button
-                    onClick={() => navigate("/arcade")}
+                    onClick={() => { track("cta_clicked", { cta: "arcade_continue", surface: "landing", authenticated: isAuthenticated }); navigate("/arcade"); }}
                     className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
                 >
                     CONTINUE YOUR ARCADE GAME
@@ -292,6 +302,7 @@ export const MainMenuUI: React.FC<{
                   specialMoves: specialMoves.join(","),
                 });
                 params.set("forceNew", "true"); // explicit start: chosen settings win over any saved arcade state
+                track("cta_clicked", { cta: "arcade_start", surface: "landing", authenticated: isAuthenticated, bot_count: botCount, grid_size: gridSize, coins_to_win: coinsToWin, hazards_count: enabledHazards.length, specials_count: specialMoves.length });
                 navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"
@@ -350,6 +361,7 @@ export const MainMenuUI: React.FC<{
     <p className="text-center mb-8">
       <a
         href={tutorialUrl()}
+        onClick={() => track("cta_clicked", { cta: "tutorial", surface: "landing", authenticated: isAuthenticated, tutorial_done: doneTutorial })}
         className={doneTutorial
           ? "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-cyan-400 bg-cyan-400/10 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.25)] transition hover:bg-cyan-400/20 hover:text-cyan-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
           : "inline-flex min-h-12 items-center gap-2 rounded-lg border-2 border-fuchsia-300 bg-fuchsia-500 px-6 py-3 font-orbitron font-black uppercase tracking-widest text-slate-950 shadow-[0_0_22px_rgba(217,70,239,0.45)] transition hover:bg-fuchsia-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"}
@@ -378,7 +390,7 @@ export const MainMenuUI: React.FC<{
         <section aria-label="Account locked" className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3">
           <h2 className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{UNLOCK_COPY.headline}</h2>
           <p className="text-slate-200">{UNLOCK_COPY.body}</p>
-          <button onClick={() => navigate("/unlock")} className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm">
+          <button onClick={() => { track("cta_clicked", { cta: "unlock", surface: "dashboard", authenticated: true }); navigate("/unlock"); }} className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm">
             UNLOCK OR REDEEM INVITE
           </button>
         </section>
@@ -398,7 +410,7 @@ export const MainMenuUI: React.FC<{
       <section aria-label="Arcade" className="flex justify-center">{callToAction}</section>
       <nav aria-label="Dashboard" className="grid grid-cols-2 gap-3 pb-8 md:grid-cols-4">
         {dashboardCards.map((c) => (
-          <a key={c.label} href={c.href} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 hover:border-cyan-500/50">
+          <a key={c.label} href={c.href} onClick={() => track("cta_clicked", { cta: c.label.toLowerCase().replaceAll(" ", "_"), surface: "dashboard", authenticated: true })} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 hover:border-cyan-500/50">
             <span className="block font-orbitron font-black uppercase tracking-wide text-cyan-300">{c.label}</span>
             <span className="mt-1 block text-xs text-slate-400">{c.desc}</span>
           </a>

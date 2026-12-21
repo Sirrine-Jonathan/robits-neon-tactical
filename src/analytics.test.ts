@@ -8,6 +8,10 @@ import {
   analyticsEventProperties,
   arcadeCompletion,
   attributionFromUrl,
+  bucketCount,
+  bucketSeconds,
+  deviceContextProps,
+  programCompositionProps,
   getAnalyticsConsent,
   getAnalyticsDistinctId,
   routeTemplateForPath,
@@ -152,12 +156,15 @@ describe("event taxonomy", () => {
     expect(new Set(ANALYTICS_EVENTS).size).toBe(ANALYTICS_EVENTS.length);
     for (const event of ANALYTICS_EVENTS) expect(event).toMatch(/^[a-z_]+$/);
     for (const required of [
-      "landing_viewed", "register_completed", "login_completed",
-      "tutorial_completed",
+      "session_started", "landing_viewed", "cta_clicked",
+      "register_completed", "login_completed",
+      "tutorial_step_viewed", "tutorial_completed",
       "arcade_started", "arcade_completed",
       "unlock_viewed", "unlock_checkout_started",
       "unlock_completed", "lobby_viewed", "match_created",
       "match_joined", "match_started", "match_completed",
+      "program_submitted", "game_info_opened", "sidebar_section_toggled",
+      "intel_opened", "tile_callout_opened", "settings_changed",
       "friend_added", "invite_redeemed", "account_deleted",
     ]) {
       expect(ANALYTICS_EVENTS).toContain(required);
@@ -401,5 +408,41 @@ describe("arcade completion detection", () => {
     const c = arcadeCompletion(battle(3, [1], { coins: [{ x: 5, y: 5 }] }))!;
     expect(a.dedupeKey).toBe(b.dedupeKey);
     expect(a.dedupeKey).not.toBe(c.dedupeKey);
+  });
+});
+
+
+describe("expanded behavior analytics helpers", () => {
+  it("aggregates authored program composition including Stay and specials", () => {
+    expect(programCompositionProps([
+      { type: "MOVE_FORWARD" }, { type: "MOVE_FORWARD" },
+      { type: "TURN_LEFT" }, { type: "STAY" },
+      { type: "SHOOT" }, { type: "LASER" }, { type: "LASER" },
+    ])).toMatchObject({
+      command_count: 7, forward_count: 2, turn_left_count: 1,
+      turn_right_count: 0, stay_count: 1, shoot_count: 1,
+      shield_count: 0, blast_count: 0, mine_count: 0, laser_count: 2,
+      special_count: 3, used_stay: true, used_special: true,
+      first_command: "forward", last_command: "laser",
+    });
+    expect(programCompositionProps([])).toMatchObject({
+      command_count: 0, used_stay: false, first_command: "none",
+    });
+  });
+
+  it("buckets counts, time, and device context coarsely", () => {
+    expect(bucketCount(0)).toBe("0");
+    expect(bucketCount(3)).toBe("2-3");
+    expect(bucketCount(25)).toBe("21+");
+    expect(bucketSeconds(5)).toBe("0-9s");
+    expect(bucketSeconds(90)).toBe("1-2m");
+    expect(deviceContextProps(390, true, 5)).toMatchObject({
+      device_type: "mobile", viewport_bucket: "small", input_modality: "touch",
+    });
+    expect(deviceContextProps(1600, false, 0)).toMatchObject({
+      device_type: "desktop", viewport_bucket: "xlarge", input_modality: "mouse_keyboard",
+    });
+    expect(analyticsEventProperties({ device_type: "spoofed" }, "robits.fun"))
+      .not.toMatchObject({ device_type: "spoofed" });
   });
 });

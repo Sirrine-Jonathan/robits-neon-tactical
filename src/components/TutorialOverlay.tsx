@@ -195,11 +195,15 @@ export const TutorialOverlay: React.FC<{
   React.useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    track("tutorial_started", { start_step: initialStep });
+    track("tutorial_started", { start_step: initialStep, total_steps: TUTORIAL_STEPS.length });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const finish = React.useCallback((outcome: "completed" | "skipped", atStep: number) => {
-    track(outcome === "completed" ? "tutorial_completed" : "tutorial_skipped", { step: atStep });
+  React.useEffect(() => {
+    track("tutorial_step_viewed", { step, total_steps: TUTORIAL_STEPS.length, has_action: !!current.action });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const finish = React.useCallback((outcome: "completed" | "skipped" = "completed", atStep: number = TUTORIAL_STEPS.length - 1) => {
+    track(outcome === "completed" ? "tutorial_completed" : "tutorial_skipped", { step: atStep, total_steps: TUTORIAL_STEPS.length, progress_bucket: atStep >= TUTORIAL_STEPS.length - 1 ? "complete" : atStep >= 8 ? "late" : atStep >= 4 ? "middle" : "early" });
     markTutorialDone();
     onClose();
   }, [onClose]);
@@ -209,6 +213,7 @@ export const TutorialOverlay: React.FC<{
       const clamped = Math.min(Math.max(next, 0), TUTORIAL_STEPS.length - 1);
       setHint("");
       setActionProgress(0);
+      if (clamped > step) track("tutorial_step_completed", { step, total_steps: TUTORIAL_STEPS.length });
       setStep(clamped);
       onStepChange?.(clamped, TUTORIAL_STEPS[clamped].queue);
     },

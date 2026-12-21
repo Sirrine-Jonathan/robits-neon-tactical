@@ -9,7 +9,7 @@ import { BattleState } from '../types';
 import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
-import { track } from '../analytics';
+import { track, trackOncePerPageLoad } from '../analytics';
 import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
 import UserAvatar from './UserAvatar';
@@ -137,10 +137,12 @@ const GameRoom: React.FC = () => {
       prevOpponentNamesRef.current = new Set(opponentNames);
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
-        track('match_started', { role: 'player' });
+        track('match_started', { role: botHosted ? 'bot_host_joiner' : 'player', host_is_bot: botHosted, player_count: (data.gameState?.enemies?.length || 0) + 1, bot_count: (data.gameState?.enemies || []).filter((e: any) => e.isBot).length, human_count: (data.gameState?.enemies || []).filter((e: any) => !e.isBot).length + 1, grid_size: data.gameState?.gridSize, coins_to_win: data.gameState?.coinsToWin, specials_count: data.gameState?.specialMoves?.length || 0, is_rematch: !!data.rematch });
       }
       if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
-        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0 });
+        const robots = data.gameState ? [data.gameState.playerRobot, ...(data.gameState.enemies || [])] : [];
+        const top = Math.max(...robots.map((r: any) => r.coins || 0), 0);
+        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0, outcome: data.gameState?.playerRobot?.coins >= top ? (robots.filter((r: any) => r.coins === top).length > 1 ? 'tie' : 'win') : 'loss', player_coins: data.gameState?.playerRobot?.coins || 0, winner_coins: top, player_count: robots.length, bot_count: robots.filter((r: any) => r.isBot).length, host_is_bot: botHosted });
       }
       // A poll that started before the host pressed start can land
       // after it; never bounce an active game back to the waiting room.
@@ -235,6 +237,7 @@ const GameRoom: React.FC = () => {
             body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) })
         });
         if (response.ok) {
+            track('match_left', { status: gameStatus, host_is_bot: botHosted, player_count: (gameState?.enemies?.length || 0) + 1 });
             toast.success("You have left the match.");
             // Stay in the match room: refetch flips us to the join
             // view with the roster updated and Join Match restored.
@@ -280,6 +283,8 @@ const GameRoom: React.FC = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
       setRematch((prev: any) => prev ? { ...prev, optIns: data.optIns } : prev);
+      track('rematch_opted_in', { surface: 'match_room', started: !!data.started, opt_ins: data.optIns?.length || 0 });
+      if (data.started) track('rematch_started', { surface: 'match_room', opt_ins: data.optIns?.length || 0 });
       if (data.started) {
         toast.success("Everyone is in. Battle started!");
         prevStatusRef.current = 'active';
@@ -303,6 +308,7 @@ const GameRoom: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Rematch failed");
+      track('rematch_opted_in', { surface: 'completed_match', existing: !!data.existing });
       toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
       navigate(`/game/${data.publicId || data.gameId}`);
     } catch (e: any) {
@@ -330,7 +336,8 @@ const GameRoom: React.FC = () => {
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
-      track('match_started', { role: 'host' });
+      track('match_started', { role: botHosted ? 'bot_host_joiner' : 'host', host_is_bot: botHosted, player_count: (gameState?.enemies?.length || 0) + 1, bot_count: (gameState?.enemies || []).filter((e: any) => e.isBot).length, human_count: (gameState?.enemies || []).filter((e: any) => !e.isBot).length + 1, grid_size: gameState?.gridSize, coins_to_win: gameState?.coinsToWin, specials_count: gameState?.specialMoves?.length || 0, is_rematch: !!rematch });
+      if (rematch) track('rematch_started', { surface: 'match_room', opt_ins: rematch.optIns?.length || 0 });
       pushToDataLayer({
         event: 'game_started',
         game_mode: 'multiplayer',
@@ -352,6 +359,7 @@ const GameRoom: React.FC = () => {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Bot update failed");
+      track('settings_changed', { setting: 'match_bots', action, human_count: data.humanCount, bot_count: data.botCount, surface: 'match_room' });
       toast.success(`Bots updated: ${data.humanCount} human(s), ${data.botCount} bot(s).`);
       fetchGameState();
     } catch (err: any) { toast.error(err.message); }
@@ -377,6 +385,7 @@ const GameRoom: React.FC = () => {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to terminate game");
       }
+      track('match_cancelled', { status: gameStatus, player_count: (gameState?.enemies?.length || 0) + 1, host_is_bot: botHosted });
       navigate('/lobby');
     } catch (err: any) {
       setError(err.message);
@@ -396,6 +405,7 @@ const GameRoom: React.FC = () => {
         body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!), targetUserId: user.userId })
       });
       if (response.ok) {
+          track('invite_sent', { surface: 'match_room', player_count: (gameState?.enemies?.length || 0) + 1, outstanding_invites: outstandingInvites.length + 1 });
           toast.success(`Invite sent to ${user.username}`);
           setOutstandingInvites(prev => prev.includes(user.username) ? prev : [...prev, user.username]);
           fetchGameState();
@@ -439,6 +449,8 @@ const GameRoom: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
+      track('match_joined', { source: 'match_room_link', host_is_bot: !!(publicGameInfo?.hostIsBot || publicGameInfo?.botHosted), players_present: publicGameInfo?.players?.length || 0, status: publicGameInfo?.status || 'waiting' });
+      track('invite_accepted', { source: 'match_room_link' });
       toast.success("Joined match successfully.");
       // Refetch instead of reloading the page: the private game-state
       // response replaces the public join screen with the match room.
@@ -446,6 +458,7 @@ const GameRoom: React.FC = () => {
       setIsLoading(true);
       await fetchGameState();
     } catch (err: any) {
+      track('match_join_failed', { source: 'match_room_link', error_kind: 'request_failed' });
       toast.error(err.message);
       setIsLoading(false);
     }
@@ -488,7 +501,7 @@ const GameRoom: React.FC = () => {
                 <CopyShareLinkButton shareId={publicGameInfo.publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
                 <button
                   type="button"
-                  onClick={() => setShowGameInfo(true)}
+                  onClick={() => { setShowGameInfo(true); track('game_info_opened', { surface: 'match_room', status: gameStatus }); }}
                   className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
                 >
                   Game Info
@@ -591,7 +604,7 @@ const GameRoom: React.FC = () => {
                 <CopyShareLinkButton shareId={publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
                 <button
                   type="button"
-                  onClick={() => setShowGameInfo(true)}
+                  onClick={() => { setShowGameInfo(true); track('game_info_opened', { surface: 'match_room', status: gameStatus }); }}
                   className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
                 >
                   Game Info

@@ -19,6 +19,7 @@ import {
   pushSupported,
   savePushPreferences,
 } from "../push";
+import { track } from "../analytics";
 
 /**
  * Push notification settings for the profile Settings modal:
@@ -72,11 +73,13 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
   };
 
   const toggleMaster = async (next: boolean) => {
+    track("settings_changed", { setting: "push_master", enabled: next, surface: "profile_settings" });
     setEnabled(next);
     await persist(next, preferences);
   };
 
   const toggleType = async (type: PushType, next: boolean) => {
+    track("settings_changed", { setting: "push_type", push_type: type, enabled: next, surface: "profile_settings" });
     const nextPrefs = { ...preferences, [type]: next };
     setPreferences(nextPrefs);
     await persist(enabled, nextPrefs);
@@ -89,9 +92,12 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
       await enablePushOnThisDevice(token, vapidPublicKey, preferences);
       setSubscribedHere(true);
       setEnabled(true);
+      track("push_enabled", { surface: "profile_settings" });
+      track("push_permission_result", { result: "granted", surface: "profile_settings" });
       setNotice("Push notifications enabled");
       toast.success("Push notifications enabled");
     } catch (e: any) {
+      track("push_permission_result", { result: "failed", surface: "profile_settings" });
       const message = e.message || "Could not enable push notifications.";
       setError(message);
       toast.error(`Error enabling push notifications: ${message}`);
@@ -104,6 +110,7 @@ const PushNotificationSettings: React.FC<{ token: string | null }> = ({ token })
     try {
       await disablePushOnThisDevice(token);
       setSubscribedHere(false);
+      track("push_disabled", { surface: "profile_settings" });
       setNotice("Push notifications are off for this device.");
     } catch (e: any) {
       setError(e.message || "Could not disable push notifications.");
