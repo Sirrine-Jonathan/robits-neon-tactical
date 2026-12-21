@@ -6,7 +6,7 @@ import { MAX_PLAYERS } from "../game/utils";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
 import PlayerCard from "./PlayerCard";
-import BotBadge from "./BotBadge";
+import PlayerTags from "./PlayerTags";
 
 export interface GameCardPlayer {
   username: string;
@@ -157,10 +157,8 @@ const GameCard: React.FC<GameCardProps> = ({
         {game.hostName && (
           <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
             <User size={10} aria-hidden="true" />
-            <span className="font-black uppercase tracking-widest text-cyan-400">Host</span>
-            <span className="inline-flex items-center gap-1.5">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
-            {youAreHost && <span className="font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
-            {game.hostIsBot && <BotBadge name={game.hostName} />}
+            <span className="inline-flex min-w-0 flex-nowrap items-center gap-1">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<span className="min-w-0 truncate max-w-[100px]"><ProfileLink username={game.hostName} className="font-bold" /></span><PlayerTags isHost isBot={game.hostIsBot} name={game.hostName} /></span>
+            {youAreHost && <span className="shrink-0 font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
           </div>
         )}
 
@@ -218,9 +216,8 @@ const GameCard: React.FC<GameCardProps> = ({
             <ul className="flex flex-col gap-y-1.5 text-xs">
               {players.map((player, playerIndex) => (
                 <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
-                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" nameSuffix={`${player.username === game.hostName ? " (host)" : ""}${player.isYou ? " (you)" : ""}`}>
+                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" isHost={player.username === game.hostName} isBot={player.isBot} nameSuffix={player.isYou ? "(you)" : undefined}>
                     <span className="flex items-center justify-between gap-2">
-                      {player.isBot && <BotBadge name={player.username} />}
                       <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
                       {isActive && (player.hasLockedMoves ? (
                         <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]"><Lock size={10} /> Locked in</span>
