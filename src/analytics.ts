@@ -16,6 +16,12 @@
  * sanitizeAnalyticsProps, which drops identifying keys and
  * free-text values so a careless call site cannot leak PII.
  *
+ * Every event also carries host (window.location.hostname only,
+ * never a full URL/query) and environment (production/dev/
+ * preview/local/other, derived from the hostname in
+ * analyticsEnvironment.ts), so PostHog can split production from
+ * dev/preview traffic. These override any call-site values.
+ *
  * Attribution (UTM / ref / referrer host) follows the same gates:
  * it is read into memory only on the landing page view, never
  * persisted or sent before consent, discarded on denial, and
@@ -23,6 +29,15 @@
  * docs/ANALYTICS_FLAGS.md for the consent-denominator limits this
  * model deliberately accepts.
  */
+
+import { analyticsHostEnvironmentProps } from "./analyticsEnvironment";
+
+export {
+  analyticsEnvironmentForHost,
+  analyticsHostEnvironmentProps,
+  normalizeAnalyticsHost,
+  type AnalyticsEnvironment,
+} from "./analyticsEnvironment";
 
 export const ANALYTICS_EVENTS = [
   "landing_viewed", "page_viewed",
@@ -327,15 +342,28 @@ export const getAnalyticsDistinctId = (): string | null => anonymousDistinctId()
 /**
  * Properties for one event: first-touch attribution underneath the
  * call site's own props (explicit props win), both sanitized.
- * Exported pure-ish for unit tests, since the test env cannot
- * configure a provider (env is inlined at build time).
+ * host/environment are added last so every event carries the real
+ * hostname and its derived environment, whatever the call site
+ * passed. Exported pure-ish for unit tests, since the test env
+ * cannot configure a provider (env is inlined at build time);
+ * hostname is injectable for the same reason.
  */
 export function analyticsEventProperties(
-  props?: Props
+  props?: Props,
+  hostname?: string
 ): Record<string, string | number | boolean> {
+  let host = hostname;
+  if (host === undefined) {
+    try {
+      host = window.location.hostname;
+    } catch {
+      host = undefined;
+    }
+  }
   return {
     ...sanitizeAnalyticsProps(getAttributionProps()),
     ...sanitizeAnalyticsProps(props),
+    ...analyticsHostEnvironmentProps(host),
     $lib: "robits-internal",
     $process_person_profile: false,
     $geoip_disable: true,

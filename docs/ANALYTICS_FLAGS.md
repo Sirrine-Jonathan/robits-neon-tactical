@@ -116,6 +116,28 @@ Stripe remains the revenue source of truth.
   It cannot join a browser funnel (no metadata on charge events),
   so it would be aggregate-only.
 
+## Host / environment (every event)
+
+Every event, client and server, carries `host` and `environment`
+so production traffic can be split from dev/preview in PostHog
+(the capture API sends no `$host`/`$current_url` of its own).
+`host` is the hostname only (`window.location.hostname` on the
+client; the `APP_URL`/`URL` hostname for the server webhook
+event) — never a full URL, path, or query. `environment` is
+derived deterministically from the hostname in
+`src/analyticsEnvironment.ts` and overrides any call-site value:
+
+| Host | `environment` |
+|---|---|
+| `robits.fun`, `www.robits.fun` | `production` |
+| `dev--robits.netlify.app` | `dev` |
+| `deploy-preview-*--robits.netlify.app`, other `*--robits.netlify.app` branch deploys | `preview` |
+| `localhost`, `*.localhost`, `127.0.0.1`, `::1` | `local` |
+| anything else / unknown | `other` |
+
+Filter funnels on `environment = production` for launch numbers;
+events captured before this shipped have neither property.
+
 ## Attribution (UTM / ref / referrer)
 
 Every consented event carries first-touch acquisition properties,
