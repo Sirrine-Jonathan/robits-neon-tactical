@@ -155,7 +155,7 @@ export const handler: Handler = async (event) => {
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = safeJsonParse(p.robotState) ?? {};
-            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1' };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),

@@ -100,8 +100,10 @@ describe('GameCard host indication', () => {
       ],
     };
     render(<MemoryRouter><GameCard game={game} isJoined onAction={vi.fn()} /></MemoryRouter>);
-    expect(screen.getByText('Host')).toBeTruthy();
-    expect(screen.getByText(/\(host\)/)).toBeTruthy();
+    // Unified small HOST tag right after the name, in the host header
+    // line and again on the player card; no plain-text "(host)" suffix.
+    expect(screen.getAllByLabelText('HostUser, host')).toHaveLength(2);
+    expect(screen.queryByText(/\(host\)/)).toBeNull();
     expect(screen.getByText('Ready to start')).toBeTruthy();
     expect(screen.queryByText('waiting')).toBeNull();
   });

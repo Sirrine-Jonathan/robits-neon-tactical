@@ -56,7 +56,9 @@ export const handler: Handler = async (event) => {
         const fallbackName = p.team.startsWith("BOT") ? p.team : `Robot ${p.id}`;
         return {
             username: p.username || state.name || fallbackName,
-            color: state.color || "gray"
+            color: state.color || "gray",
+            isBot: !p.userId,
+            isHost: p.team === "PLAYER_1"
         };
     });
 
