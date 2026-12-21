@@ -34,11 +34,11 @@ const PlayerCard: React.FC<{
 }> = ({ username, robotShape, patternPreset, patternScale, patternBg, patternFg, color, avatarSizeClass = "h-8 w-8", linkProfile = true, nameSuffix, isHost, isBot, className = "", nameClassName = "", centerContent = false, children }) => {
   const hasChildren = React.Children.count(children) > 0;
   return (
-  <div className={`flex items-start gap-2 min-w-0 ${centerContent ? "justify-center" : ""} ${className}`}>
+  <div className={`flex w-full max-w-full items-start gap-2 min-w-0 ${centerContent ? "justify-center" : ""} ${className}`}>
     <UserAvatar username={username} robotShape={robotShape} patternPreset={patternPreset} patternScale={patternScale} patternBg={patternBg} patternFg={patternFg} color={color} sizeClass={avatarSizeClass} />
-    <div className={`flex min-w-0 ${centerContent ? "flex-none" : "flex-1"} flex-col ${hasChildren ? "" : "self-stretch justify-center"}`}>
-      <span className={`flex min-h-[24px] max-w-full flex-nowrap items-center gap-1 font-bold ${nameClassName}`}>
-        <span className="min-w-0 truncate">{linkProfile ? <ProfileLink username={username} /> : username}</span>
+    <div className={`flex min-w-0 max-w-full flex-1 flex-col ${hasChildren ? "" : "self-stretch justify-center"}`}>
+      <span className={`flex min-h-[24px] w-full min-w-0 max-w-full flex-nowrap items-center gap-1 font-bold ${nameClassName}`}>
+        <span className="min-w-0 truncate" title={username}>{linkProfile ? <ProfileLink username={username} /> : username}</span>
         <PlayerTags isHost={isHost} isBot={isBot} name={username} />
         {nameSuffix && <span className="shrink-0 whitespace-nowrap">{nameSuffix}</span>}
       </span>

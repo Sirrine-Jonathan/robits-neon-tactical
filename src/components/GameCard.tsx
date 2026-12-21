@@ -20,6 +20,7 @@ export interface GameCardPlayer {
   hasLockedMoves: boolean;
   isYou?: boolean;
   isBot?: boolean;
+  isHost?: boolean;
 }
 
 export interface GameCardData {
@@ -85,8 +86,8 @@ const GameCard: React.FC<GameCardProps> = ({
   const submittedPct =
     players.length > 0 ? Math.round((lockedCount / players.length) * 100) : 0;
   const youLocked = players.find((p) => p.isYou)?.hasLockedMoves;
-  const youAreHost = Boolean(
-    game.hostName && players.some((p) => p.isYou && p.username === game.hostName)
+  const youAreHost = players.some(
+    (p) => p.isYou && (p.isHost ?? p.username === game.hostName)
   );
   // A waiting match you host with enough players is not really
   // "waiting": it is ready for you to start it.
@@ -157,7 +158,7 @@ const GameCard: React.FC<GameCardProps> = ({
         {game.hostName && (
           <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
             <User size={10} aria-hidden="true" />
-            <span className="inline-flex min-w-0 flex-nowrap items-center gap-1">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<span className="min-w-0 truncate max-w-[100px]"><ProfileLink username={game.hostName} className="font-bold" /></span><PlayerTags isHost isBot={game.hostIsBot} name={game.hostName} /></span>
+            <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1">{(() => { const host = players.find((pl: any) => pl.isHost ?? pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<span className="min-w-0 truncate max-w-[100px]"><ProfileLink username={game.hostName} className="font-bold" /></span><PlayerTags isHost isBot={game.hostIsBot} name={game.hostName} /></span>
             {youAreHost && <span className="shrink-0 font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
           </div>
         )}
@@ -216,7 +217,7 @@ const GameCard: React.FC<GameCardProps> = ({
             <ul className="flex flex-col gap-y-1.5 text-xs">
               {players.map((player, playerIndex) => (
                 <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
-                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" isHost={player.username === game.hostName} isBot={player.isBot} nameSuffix={player.isYou ? "(you)" : undefined}>
+                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" isHost={player.isHost ?? player.username === game.hostName} isBot={player.isBot} nameSuffix={player.isYou ? "(you)" : undefined}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
                       {isActive && (player.hasLockedMoves ? (

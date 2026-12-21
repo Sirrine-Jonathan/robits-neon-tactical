@@ -62,4 +62,33 @@ describe("PlayerCard HOST/BOT tags", () => {
     const row = screen.getByLabelText("Enirrisky, host").parentElement!;
     expect(row.textContent).toBe("EnirriskyHOST(you)");
   });
+
+  it("constrains a long centered name so HOST/BOT tags cannot clip", () => {
+    const { container } = renderCard({
+      username: "ROBITS_TEST_1221C",
+      isHost: true,
+      centerContent: true,
+    });
+    const host = screen.getByLabelText("ROBITS_TEST_1221C, host");
+    const row = host.parentElement!;
+    expect(row.className).toContain("w-full");
+    expect(row.className).toContain("min-w-0");
+    expect(row.className).toContain("max-w-full");
+    // Text column is flex-1/min-w-0 even when centered (was flex-none,
+    // which sized to the full name and pushed HOST out of the card).
+    const column = row.parentElement!;
+    expect(column.className).toContain("flex-1");
+    expect(column.className).toContain("min-w-0");
+    expect(column.className).toContain("max-w-full");
+    expect(column.className).not.toContain("flex-none");
+    const name = container.querySelector(".truncate")!;
+    expect(name.getAttribute("title")).toBe("ROBITS_TEST_1221C");
+    expect(host.className).toContain("shrink-0");
+  });
+
+  it("keeps both tags for a long bot-host name", () => {
+    renderCard({ username: "A_VERY_LONG_BOT_HOST_NAME", isHost: true, isBot: true, centerContent: true });
+    expect(screen.getByLabelText("A_VERY_LONG_BOT_HOST_NAME, host").textContent).toBe("HOST");
+    expect(screen.getByLabelText("A_VERY_LONG_BOT_HOST_NAME, bot player").textContent).toBe("BOT");
+  });
 });

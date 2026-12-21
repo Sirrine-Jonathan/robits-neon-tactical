@@ -3,6 +3,7 @@ import {
   CONSENT_CHANGE_EVENT,
   analyticsConfigured,
   getAnalyticsConsent,
+  privacySignalOptOut,
   setAnalyticsConsent,
 } from "../analytics";
 
@@ -77,6 +78,16 @@ export const AnalyticsSettings: React.FC = () => {
 
   if (!analyticsConfigured()) return null;
 
+  const privacySignal = privacySignalOptOut();
+  const status =
+    consent === "granted"
+      ? "Sharing is on because you allowed it on this device."
+      : privacySignal
+        ? "Sharing is off because your browser sends Do Not Track or Global Privacy Control."
+        : consent === "denied"
+          ? "Sharing is off on this device."
+          : "Sharing is off until you allow it on this device.";
+
   return (
     <section
       aria-labelledby="privacy-settings-heading"
@@ -96,12 +107,16 @@ export const AnalyticsSettings: React.FC = () => {
             name, email, or session recording. Turning this off deletes
             the anonymous id and saved source on this device.
           </span>
+          <span className="block text-xs font-bold text-slate-400" role="status">
+            {status}
+          </span>
         </span>
         <input
           type="checkbox"
           aria-label="Share anonymous usage stats"
           className="h-5 w-5 shrink-0 accent-cyan-500"
           checked={consent === "granted"}
+          disabled={privacySignal}
           onChange={(e) => setAnalyticsConsent(e.target.checked, "settings")}
         />
       </label>

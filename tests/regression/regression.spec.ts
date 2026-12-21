@@ -180,7 +180,8 @@ test.describe("active signals detail", () => {
     await expect(page.getByText("Your Active Signals")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Turn 3")).toBeVisible();
     await expect(page.getByRole("list").getByText("HostBot", { exact: true })).toBeVisible();
-    await expect(page.getByText(/MockRobot \(you\)/)).toBeVisible();
+    await expect(page.getByRole("list").getByText("MockRobot", { exact: true })).toBeVisible();
+    await expect(page.getByText("(you)", { exact: true })).toBeVisible();
     await expect(page.getByText("Locked in")).toBeVisible();
     await expect(page.getByText("Programming")).toBeVisible();
     await expect(page.getByTestId("locked-in-donut")).toBeVisible();
