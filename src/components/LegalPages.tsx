@@ -27,7 +27,7 @@ const LegalPage: React.FC<{ title: string; intro: React.ReactNode; sections: Leg
         <h1 className="text-3xl md:text-4xl font-orbitron font-black text-cyan-300 uppercase tracking-wide">
           {title}
         </h1>
-        <p className="text-slate-400">Effective date: December 18, 2026.</p>
+        <p className="text-slate-400">Effective date: December 21, 2026.</p>
         <p className="text-slate-200 leading-relaxed">{intro}</p>
       </header>
       {sections.map((section) => (
@@ -52,12 +52,12 @@ const LegalPage: React.FC<{ title: string; intro: React.ReactNode; sections: Leg
 export const TermsPage: React.FC = () => (
   <LegalPage
     title="Terms of Service"
-    intro="These terms govern your use of Robits (robits.fun), a turn-based robot programming game."
+    intro="These terms govern your use of Robits (robits.fun), a turn-based robot programming game operated by Sirrine Games LLC, doing business as Robits."
     sections={[
       {
         heading: "1. The service",
         body: [
-          "Arcade mode and the tutorial are free. Robits is in a free beta: invited multiplayer is open to accounts with an admin-issued invite, and accounts that existed before the unlock gate are grandfathered. A one-time $1.99 account unlock (not a subscription) is planned for later; when paid unlock opens, it will enable multiplayer matches, friends and rematches, and profile customization for that account. Free unlock links are issued only by the operator; no user may sell or distribute unlock codes.",
+          "Arcade mode and the tutorial are free. Where the account-unlock gate is enabled, multiplayer matches, friends and rematches, and profile customization require an unlocked account. Where paid unlock is offered, an account can be unlocked with a one-time $1.99 purchase (not a subscription). An account can also be unlocked with a free, single-use friend or invite code issued by the operator. Accounts that existed before the unlock gate, including beta accounts, are grandfathered and remain unlocked. No user may sell or distribute unlock codes.",
         ],
       },
       {
@@ -94,10 +94,11 @@ export const TermsPage: React.FC = () => (
         heading: "7. Purchases",
         body: [
           <>
-            When paid unlock opens, the unlock will be digital, one-time, per account, and
-            non-transferable, at the price shown at checkout (planned: $1.99). Payment is processed by
-            Stripe; the operator does not receive your full card number. Prices are in USD and taxes may
-            apply. Refunds follow the <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refund Policy</Link>.
+            Where paid unlock is offered, the unlock is digital, one-time, per account, and
+            non-transferable, for $1.99 USD. Payment is processed through Stripe hosted checkout by
+            Sirrine Games LLC, doing business as Robits; the charge appears on your statement with the
+            descriptor ROBITS, and the operator does not receive your full card number. Utah sales tax
+            may apply where required by law; any tax charged will be shown at checkout before you pay. Refunds follow the <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refund Policy</Link>.
             A refund, chargeback, or dispute revokes the unlock. Deleting your account does not
             automatically refund a purchase, and an unlock does not transfer to a new account.
           </>,
@@ -150,7 +151,7 @@ export const TermsPage: React.FC = () => (
 export const PrivacyPage: React.FC = () => (
   <LegalPage
     title="Privacy Policy"
-    intro="This policy explains what data Robits collects, how it is used, and the choices you have."
+    intro="This policy explains what data Robits, operated by Sirrine Games LLC, doing business as Robits, collects, how it is used, and the choices you have."
     sections={[
       {
         heading: "What we collect",
@@ -231,7 +232,7 @@ export const PrivacyPage: React.FC = () => (
 export const RefundsPage: React.FC = () => (
   <LegalPage
     title="Refund Policy"
-    intro="Robits is currently in a free beta, so there is nothing to buy yet. When paid unlock opens, the account unlock will be a $1.99 one-time digital purchase, not a subscription, and this policy will apply to that purchase. There is no recurring charge to cancel."
+    intro="Where paid unlock is offered, the Robits account unlock is a $1.99 one-time digital purchase from Sirrine Games LLC, doing business as Robits, not a subscription. This policy applies to paid unlock purchases. There is no recurring charge to cancel. Arcade mode and the tutorial are free. Charges appear on your statement with the descriptor ROBITS."
     sections={[
       {
         heading: "If the unlock does not work",
@@ -268,7 +269,7 @@ export const RefundsPage: React.FC = () => (
       {
         heading: "Free unlocks",
         body: [
-          "Admin-issued free unlock links and grandfathered accounts have no cash value and are not refundable.",
+          "Operator-issued free friend or invite unlock codes and grandfathered accounts, including beta accounts, have no cash value and are not refundable.",
         ],
       },
       {
