@@ -4,6 +4,8 @@ import {
   ATTRIBUTION_STORAGE_KEY,
   CONSENT_STORAGE_KEY,
   analyticsConfigured,
+  analyticsEnvironmentForHost,
+  analyticsEventProperties,
   arcadeCompletion,
   attributionFromUrl,
   getAnalyticsConsent,
@@ -67,6 +69,70 @@ describe("analytics property sanitizer", () => {
       contact: "a@example.com", turns: 7, empty: null,
       error_code: "network_timeout", code: "ROBIT-XXXX",
     })).toEqual({ turns: 7, error_code: "network_timeout" });
+  });
+});
+
+describe("host/environment properties", () => {
+  it("maps hostnames to environments deterministically", () => {
+    const cases: Array<[string, string]> = [
+      ["robits.fun", "production"],
+      ["www.robits.fun", "production"],
+      ["ROBITS.FUN", "production"],
+      ["dev--robits.netlify.app", "dev"],
+      ["deploy-preview-186--robits.netlify.app", "preview"],
+      ["feature-analytics--robits.netlify.app", "preview"],
+      ["localhost", "local"],
+      ["app.localhost", "local"],
+      ["127.0.0.1", "local"],
+      ["::1", "local"],
+      ["robits.netlify.app", "other"],
+      ["example.com", "other"],
+      ["", "other"],
+    ];
+    for (const [host, environment] of cases) {
+      expect(analyticsEnvironmentForHost(host), host).toBe(environment);
+    }
+  });
+
+  it("adds host/environment to every event's properties", () => {
+    // analyticsEventProperties is the single property builder
+    // track() sends for every event in the taxonomy.
+    for (const hostname of [
+      "robits.fun",
+      "dev--robits.netlify.app",
+      "deploy-preview-186--robits.netlify.app",
+      "localhost",
+    ]) {
+      expect(analyticsEventProperties({ route: "/" }, hostname)).toMatchObject({
+        host: hostname,
+        environment: analyticsEnvironmentForHost(hostname),
+      });
+    }
+    // Default: the page's own hostname (jsdom: localhost).
+    expect(analyticsEventProperties({ route: "/" })).toMatchObject({
+      host: "localhost",
+      environment: "local",
+    });
+  });
+
+  it("call sites cannot spoof or omit host/environment", () => {
+    expect(
+      analyticsEventProperties(
+        { host: "robits.fun", environment: "production" },
+        "dev--robits.netlify.app"
+      )
+    ).toMatchObject({ host: "dev--robits.netlify.app", environment: "dev" });
+  });
+
+  it("never sends a URL, path, query, or malformed host", () => {
+    const props = analyticsEventProperties(
+      { route: "/register" },
+      "https://robits.fun/register?email=a@example.com"
+    );
+    expect(props.host).toBe("unknown");
+    expect(props.environment).toBe("other");
+    expect(JSON.stringify(props)).not.toContain("example.com");
+    expect(JSON.stringify(props)).not.toContain("?");
   });
 });
 
@@ -135,6 +201,30 @@ describe("server analytics (webhook unlock_completed)", () => {
     expect(sent.properties.$process_person_profile).toBe(false);
     expect(sent.properties.$geoip_disable).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("user");
+    // No APP_URL configured: labels still present, honestly unknown.
+    expect(sent.properties.host).toBe("unknown");
+    expect(sent.properties.environment).toBe("other");
+  });
+
+  it("derives host/environment from APP_URL, overriding caller props", async () => {
+    let sent: any = null;
+    const fetchImpl = vi.fn(async (_url: string, init: any) => {
+      sent = JSON.parse(init.body);
+      return { ok: true };
+    }) as any;
+    const ok = await captureServerEvent(
+      "unlock_completed", anon,
+      { source: "stripe_webhook", host: "spoofed.example", environment: "production" },
+      {
+        POSTHOG_PROJECT_KEY: "phc_test",
+        APP_URL: "https://dev--robits.netlify.app/some/path?x=1",
+      } as any,
+      fetchImpl
+    );
+    expect(ok).toBe(true);
+    expect(sent.properties.host).toBe("dev--robits.netlify.app");
+    expect(sent.properties.environment).toBe("dev");
+    expect(JSON.stringify(sent.properties)).not.toContain("some/path");
   });
 });
 

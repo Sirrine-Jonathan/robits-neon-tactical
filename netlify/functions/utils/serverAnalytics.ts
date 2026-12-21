@@ -12,7 +12,13 @@
  *   POSTHOG_PROJECT_KEY   phc_... project API key
  *   POSTHOG_HOST          optional, defaults to US cloud; set
  *                         https://eu.i.posthog.com for EU projects
+ *
+ * Like client events, server events carry host/environment: the
+ * hostname of APP_URL (falling back to Netlify's URL) and the
+ * environment derived from it, never a full URL or query.
  */
+
+import { analyticsHostEnvironmentPropsFromUrl } from "../../../src/analyticsEnvironment";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +53,7 @@ export async function captureServerEvent(
         distinct_id: distinctId,
         properties: {
           ...properties,
+          ...analyticsHostEnvironmentPropsFromUrl(env.APP_URL || env.URL),
           $lib: "robits-server",
           $process_person_profile: false,
           $geoip_disable: true,
