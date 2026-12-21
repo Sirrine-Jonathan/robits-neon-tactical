@@ -107,6 +107,7 @@ const GameRoom: React.FC = () => {
           name: data.gameName, status: data.gameStatus,
           players: data.players || [], history: data.history || [],
           gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves,
+          walls: data.walls || [], hazards: data.hazards || [], coinsToWin: data.coinsToWin,
           currentTurn: data.currentTurn,
         });
         setPublicId(data.publicId || null);
@@ -433,7 +434,7 @@ const GameRoom: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
         Loading game...
       </div>
     );
@@ -441,7 +442,7 @@ const GameRoom: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white p-4">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white p-4">
         <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md">
           Error: {error}
           <button onClick={() => navigate('/lobby')} className="mt-4 block w-full bg-red-700 hover:bg-red-600 px-4 py-2 rounded">
@@ -456,7 +457,7 @@ const GameRoom: React.FC = () => {
       const infoPlayers = publicGameInfo.players || [];
       const infoInvites: string[] = publicGameInfo.outstandingInvites || [];
       return (
-        <div className="min-h-[100dvh] flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+        <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
           <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
             <div className="text-center space-y-2">
               <h1 className="text-3xl font-orbitron font-black text-cyan-400">MATCH ROOM</h1>
@@ -515,7 +516,8 @@ const GameRoom: React.FC = () => {
                             </li>
                         ))}
                     </ol>
-                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12} />
+                    <GamePlayback history={publicGameInfo.history || []} gridSize={publicGameInfo.gridSize || 12}
+                      board={{ gridSize: publicGameInfo.gridSize, coinsToWin: publicGameInfo.coinsToWin, walls: publicGameInfo.walls || [], hazards: publicGameInfo.hazards || [], specialMoves: publicGameInfo.specialMoves }} />
                 </div>
             ) : (
                 <div className="space-y-3 text-center">
@@ -554,7 +556,7 @@ const GameRoom: React.FC = () => {
     const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
 
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+      <div className="h-full min-h-0 overflow-y-auto flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
           <div className="text-center">
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
@@ -738,7 +740,7 @@ const GameRoom: React.FC = () => {
   if (gameStatus === 'cancelled' || gameStatus === 'abandoned') {
     const isAbandoned = gameStatus === 'abandoned';
     return (
-        <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
+        <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
           <div className="max-w-md w-full bg-slate-900 border border-red-900/50 p-8 rounded-xl shadow-2xl space-y-6 text-center">
             <h1 className="text-3xl font-orbitron font-black text-red-500">
                 {isAbandoned ? "MATCH ABANDONED" : "MATCH TERMINATED"}
@@ -764,7 +766,7 @@ const GameRoom: React.FC = () => {
       .slice().sort((a: any, b: any) => (b.coins || 0) - (a.coins || 0));
     const winner = standings[0];
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
           <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
           <div className="text-center space-y-2">
@@ -781,7 +783,7 @@ const GameRoom: React.FC = () => {
               </li>
             ))}
           </ol>
-          <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} />
+          <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} board={gameState} />
           <button onClick={handleCreateRematch} disabled={rematchBusy}
             className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
             {rematchBusy ? "Opening rematch..." : "Rematch"}
@@ -797,7 +799,7 @@ const GameRoom: React.FC = () => {
 
   if (!gameState) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
+      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white">
         Game state not available.
       </div>
     );

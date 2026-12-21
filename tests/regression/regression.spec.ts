@@ -317,7 +317,7 @@ test.describe("lock program and grid stability", () => {
 
     // No EXECUTE button anywhere; locking in is the wording.
     await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: /MOVE/ }).click();
+    await page.getByRole("button", { name: /FORWARD/ }).click();
     const lockButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
     await expect(lockButton).toBeEnabled();
     await lockButton.click();
@@ -462,10 +462,10 @@ test.describe("draft autosave + no preview", () => {
     await page.goto("/game/42");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/preview/i)).toHaveCount(0);
-    await page.getByRole("button", { name: "MOVE", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible({ timeout: 15000 });
   });
 });
 
@@ -531,7 +531,7 @@ test.describe("friends + rematch", () => {
     await expect(page.getByLabel("Final standings")).toContainText("10 coins");
     await expect(page.getByLabel("Final standings")).toContainText("8 coins");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "MOVE", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "FORWARD", exact: true })).toHaveCount(0);
     await expect(page.getByText(/Programming phase/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
   });
@@ -588,12 +588,12 @@ test.describe("friends + rematch", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "MOVE", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
     await expect(page.getByRole("alert")).toContainText("Opt in to the rematch", { timeout: 15000 });
     // Queue preserved, still programming.
-    await expect(page.getByRole("button", { name: /Move North, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
     // Clearing the failure lets the same queue lock.
     state.submitMovesError = null;
@@ -609,6 +609,11 @@ test.describe("share link + playback", () => {
         spectator: true, gameId: 42, publicId: "AbC123xYz9Qq",
         gameName: "Regression Match", gameStatus: "completed", currentTurn: 3,
         maxPlayers: 4, gridSize: 4, coinsToWin: 10,
+        walls: [{ x: 1, y: 1 }],
+        hazards: [
+          { type: "CONVEYOR", pos: { x: 0, y: 1 }, dir: 1 },
+          { type: "COIN_SPAWNER", pos: { x: 2, y: 2 }, interval: 5, nextSpawnTurn: 4 },
+        ],
         players: [
           { username: "Enirrisky", coins: 10, team: "PLAYER_1" },
           { username: "Mica", coins: 7, team: "PLAYER_2" },
@@ -616,8 +621,8 @@ test.describe("share link + playback", () => {
         history: [{
           turnNumber: 1,
           executionLog: [
-            { reason: "INITIAL", robots: [{ name: "Enirrisky", position: { x: 0, y: 0 }, facing: 1, coins: 0 }], coins: [{ x: 2, y: 2 }] },
-            { reason: "MOVE_FORWARD", robots: [{ name: "Enirrisky", position: { x: 1, y: 0 }, facing: 1, coins: 1 }], coins: [] },
+            { reason: "INITIAL", robots: [{ id: "1", name: "Enirrisky", position: { x: 0, y: 0 }, facing: 1, coins: 0, color: "cyan" }, { id: "2", name: "Mica", position: { x: 3, y: 3 }, facing: 3, coins: 0, color: "fuchsia" }], coins: [{ x: 2, y: 2 }], bullets: [], mines: [] },
+            { reason: "MOVE_FORWARD", robots: [{ id: "1", name: "Enirrisky", position: { x: 1, y: 0 }, facing: 1, coins: 1, color: "cyan" }, { id: "2", name: "Mica", position: { x: 3, y: 2 }, facing: 3, coins: 0, color: "fuchsia" }], coins: [], bullets: [{ id: "b1", ownerId: "1", pos: { x: 2, y: 0 }, direction: 1 }], mines: [{ id: "m1", ownerId: "2", pos: { x: 3, y: 0 } }] },
           ],
           movesData: [],
         }],
@@ -629,8 +634,17 @@ test.describe("share link + playback", () => {
     await expect(page.getByRole("list", { name: "Standings" }).getByRole("listitem").filter({ hasText: "Enirrisky" }).first()).toContainText("10");
     await expect(page.getByRole("heading", { name: "Playback" })).toBeVisible();
     await expect(page.getByText(/Turn 1, step 1 of 2/)).toBeVisible();
+    // Playback uses the real board renderer, not a letter grid.
+    await expect(page.getByTestId("game-grid")).toBeVisible();
+    await expect(page.getByTestId("tile-1-1")).toHaveAttribute("aria-label", /wall/i);
+    await expect(page.getByTestId("tile-0-1")).toHaveAttribute("aria-label", /conveyor/i);
+    await expect(page.getByTestId("tile-2-2")).toHaveAttribute("aria-label", /coin spawner/i);
+    await expect(page.getByTestId("robot-1")).toBeVisible();
+    await expect(page.getByTestId("robot-2")).toBeVisible();
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(page.getByText(/step 2 of 2.*Enirrisky at column 2, row 1/)).toBeVisible();
+    await expect(page.getByTestId("bullet-tile")).toBeVisible();
+    await expect(page.getByTestId("mine")).toBeVisible();
   });
 });
 
@@ -647,17 +661,18 @@ test.describe("blind playability", () => {
     await expect(page.getByText(/Your robit: column 2, row 2, facing North, 0 coins/)).toBeAttached();
     await expect(page.getByText(/HostBot: column 4, row 4/)).toBeAttached();
 
-    // Program by keyboard: focus MOVE, activate with Enter twice, turn right.
-    await page.getByRole("button", { name: "MOVE", exact: true }).focus();
+    // Program by keyboard: focus FORWARD, activate with Enter twice, turn right.
+    await page.getByRole("button", { name: "FORWARD", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "RIGHT", exact: true }).focus();
     await page.keyboard.press("Enter");
 
-    // Queued program read back slot by slot with projected position/facing.
+    // Queued program read back slot by slot without outcome prediction.
     const readout = page.getByTestId("queued-readout");
-    await expect(readout).toContainText("1: Move North, ending at column 2, row 1, facing North");
-    await expect(readout).toContainText("3: Turn right, ending at column 2, row 1, facing East");
+    await expect(readout).toContainText("1: Forward");
+    await expect(readout).toContainText("3: Turn right");
+    await expect(readout).not.toContainText("ending at");
 
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
@@ -754,7 +769,7 @@ test.describe("tutorial", () => {
     // highlighted, and incorrect moves cannot be programmed.
     await expect(page.getByText("Inspect the conveyor")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Welcome to Robits")).toBeHidden();
-    const move = page.getByRole("button", { name: "MOVE", exact: true });
+    const move = page.getByRole("button", { name: "FORWARD", exact: true });
     await move.tap();
     await expect(page.getByText("Inspect the conveyor")).toBeVisible();
     await page.getByTestId("tile-1-0").tap();
@@ -765,12 +780,12 @@ test.describe("tutorial", () => {
     await expect(page.getByText("Program a wrong move")).toBeVisible();
     await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
     await expect(page.getByText("Remove that move")).toBeVisible();
-    await page.getByRole("button", { name: /Turn right to face South, click to remove/ }).tap();
+    await page.getByRole("button", { name: /Turn right, click to remove/ }).tap();
     await expect(page.getByText("Ride the conveyor")).toBeVisible();
     await move.tap();
     await expect(page.getByText("Drive east")).toBeVisible();
     await move.tap();
-    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
     await move.tap();
     await expect(page.getByText("Turn south")).toBeVisible();
     await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
@@ -784,12 +799,22 @@ test.describe("tutorial", () => {
     await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible();
     await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
     await move.tap();
-    await expect(page.getByText(/Your move: Press MOVE \(1 of 2\)/)).toBeVisible();
+    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
     await move.tap();
     await expect(page.getByText("Lock turn 2")).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
     // No closing slide: playback and the win screen finish it.
     await expect(page.getByText(/WINS!/)).toBeVisible({ timeout: 30000 });
     await expect(page.getByText("Lock turn 2")).toBeHidden();
+  });
+});
+
+test.describe("tutorial route", () => {
+  test("/tutorial redirects to the guided arcade tutorial, not a blank page", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/tutorial");
+    await expect(page).toHaveURL(/\/arcade\?tutorial=0/);
+    await expect(page.getByTestId("turn-phase").first()).toBeVisible({ timeout: 15000 });
   });
 });

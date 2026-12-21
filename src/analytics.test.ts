@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ANALYTICS_EVENTS,
+  ATTRIBUTION_STORAGE_KEY,
   CONSENT_STORAGE_KEY,
   analyticsConfigured,
+  arcadeCompletion,
+  attributionFromUrl,
   getAnalyticsConsent,
   getAnalyticsDistinctId,
   routeTemplateForPath,
@@ -83,8 +86,10 @@ describe("event taxonomy", () => {
     expect(new Set(ANALYTICS_EVENTS).size).toBe(ANALYTICS_EVENTS.length);
     for (const event of ANALYTICS_EVENTS) expect(event).toMatch(/^[a-z_]+$/);
     for (const required of [
-      "landing_viewed", "register_completed", "tutorial_completed",
-      "arcade_started", "unlock_viewed", "unlock_checkout_started",
+      "landing_viewed", "register_completed", "login_completed",
+      "tutorial_completed",
+      "arcade_started", "arcade_completed",
+      "unlock_viewed", "unlock_checkout_started",
       "unlock_completed", "lobby_viewed", "match_created",
       "match_joined", "match_started", "match_completed",
       "friend_added", "invite_redeemed", "account_deleted",
@@ -130,5 +135,181 @@ describe("server analytics (webhook unlock_completed)", () => {
     expect(sent.properties.$process_person_profile).toBe(false);
     expect(sent.properties.$geoip_disable).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("user");
+  });
+});
+
+describe("attribution parser (UTM / ref / referrer)", () => {
+  it("keeps allowlisted UTM slugs, lowercased, and derives the source", () => {
+    expect(attributionFromUrl(
+      "?utm_source=Itch.IO&utm_medium=Store-Page&utm_campaign=launch_dec&utm_content=hero&utm_term=robots",
+      "", "robits.fun"
+    )).toEqual({
+      utm_source: "itch.io", utm_medium: "store-page",
+      utm_campaign: "launch_dec", utm_content: "hero", utm_term: "robots",
+      acquisition_source: "itch.io", attribution_kind: "utm",
+    });
+  });
+
+  it("never reads click ids or non-slug values", () => {
+    const out = attributionFromUrl(
+      "?utm_source=a@example.com&utm_campaign=hello%20world&gclid=abc123&fbclid=xyz&utm_id=42&ref=producthunt",
+      "", "robits.fun"
+    );
+    expect(out).toEqual({
+      acquisition_source: "producthunt", attribution_kind: "ref",
+    });
+    expect(JSON.stringify(out)).not.toContain("abc123");
+  });
+
+  it("reduces the referrer to its host and drops path/query", () => {
+    expect(attributionFromUrl(
+      "", "https://www.reddit.com/r/WebGames/comments/abc/?sort=new", "robits.fun"
+    )).toEqual({
+      referrer_host: "reddit.com",
+      acquisition_source: "reddit.com", attribution_kind: "referrer",
+    });
+  });
+
+  it("treats same-host and invalid referrers as direct", () => {
+    expect(attributionFromUrl("", "https://robits.fun/lobby", "robits.fun"))
+      .toEqual({ acquisition_source: "direct", attribution_kind: "direct" });
+    expect(attributionFromUrl("", "not a url", "robits.fun"))
+      .toEqual({ acquisition_source: "direct", attribution_kind: "direct" });
+    expect(attributionFromUrl("", "", "robits.fun"))
+      .toEqual({ acquisition_source: "direct", attribution_kind: "direct" });
+  });
+
+  it("UTM beats ref beats referrer for acquisition_source", () => {
+    const out = attributionFromUrl(
+      "?ref=producthunt", "https://itch.io/game", "robits.fun"
+    );
+    expect(out.acquisition_source).toBe("producthunt");
+    expect(out.referrer_host).toBe("itch.io");
+  });
+
+  it("attribution properties pass the sanitizer", () => {
+    const props = attributionFromUrl("?utm_source=itch&utm_campaign=launch", "", "robits.fun");
+    expect(sanitizeAnalyticsProps(props)).toEqual(props);
+  });
+});
+
+describe("attribution consent lifecycle", () => {
+  // The test env has no provider configured (env is inlined at
+  // build time and cannot be stubbed per-module), so these assert
+  // the storage/property contract that track() sends from; the
+  // existing consent-gate tests cover that nothing is fetched
+  // while unconfigured or unconsented.
+  const loadFresh = async () => {
+    vi.resetModules();
+    return import("./analytics");
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.pushState({}, "", "/?utm_source=itch&utm_medium=store&utm_campaign=launch");
+  });
+  afterEach(() => {
+    window.history.pushState({}, "", "/");
+  });
+
+  it("holds attribution in memory pre-consent, persists only after grant", async () => {
+    const a = await loadFresh();
+    a.captureAttribution();
+    expect(localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+    expect(a.getAttributionProps()).toEqual({});
+    expect(a.analyticsEventProperties({ route: "/" })).not.toHaveProperty("utm_source");
+
+    a.setAnalyticsConsent(true, "banner");
+    expect(JSON.parse(localStorage.getItem(ATTRIBUTION_STORAGE_KEY)!)).toMatchObject({
+      utm_source: "itch", utm_medium: "store", utm_campaign: "launch",
+      acquisition_source: "itch", attribution_kind: "utm",
+    });
+    // Every consented event carries attribution under its own props.
+    expect(a.analyticsEventProperties({ won: true, turns: 9 })).toMatchObject({
+      won: true, turns: 9, acquisition_source: "itch", utm_source: "itch",
+      $process_person_profile: false, $geoip_disable: true,
+    });
+    expect(a.consentGrantedProps("banner", "/")).toEqual({
+      consent_surface: "banner", route: "/",
+    });
+    expect(a.consentGrantedProps("settings", "/game/12345")).toEqual({
+      consent_surface: "settings", route: "/game/:gameId",
+    });
+
+    // Opting out deletes attribution + anon id.
+    localStorage.setItem("robits_anon_id", "anon-123");
+    a.setAnalyticsConsent(false, "settings");
+    expect(localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem("robits_anon_id")).toBeNull();
+    expect(a.getAttributionProps()).toEqual({});
+  });
+
+  it("denial discards attribution and later page views do not re-capture", async () => {
+    const a = await loadFresh();
+    a.captureAttribution();
+    a.setAnalyticsConsent(false, "banner");
+    a.captureAttribution(); // denied: must stay discarded
+    expect(localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+    expect(a.getAttributionProps()).toEqual({});
+
+    // Granting later from settings, off the landing URL, reports
+    // direct rather than resurrecting the declined capture.
+    window.history.pushState({}, "", "/lobby");
+    a.setAnalyticsConsent(true, "settings");
+    expect(a.getAttributionProps()).toEqual({
+      acquisition_source: "direct", attribution_kind: "direct",
+    });
+  });
+
+  it("first-touch stored attribution wins over a later campaign link", async () => {
+    localStorage.setItem(CONSENT_STORAGE_KEY, "granted");
+    localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify({
+      utm_source: "reddit", acquisition_source: "reddit", attribution_kind: "utm",
+    }));
+    const a = await loadFresh();
+    a.captureAttribution(); // URL says itch; stored reddit must win
+    expect(a.getAttributionProps()).toMatchObject({ acquisition_source: "reddit" });
+  });
+});
+
+describe("arcade completion detection", () => {
+  const battle = (playerCoins: number, enemyCoins: number[], extra: any = {}) => ({
+    coinsToWin: 3,
+    turnCount: 7,
+    playerRobot: { coins: playerCoins, position: { x: 1, y: 1 } },
+    enemies: enemyCoins.map((coins, i) => ({ coins, position: { x: 2 + i, y: 2 } })),
+    coins: [{ x: 0, y: 0 }],
+    ...extra,
+  });
+
+  it("returns null while nobody has reached coinsToWin", () => {
+    expect(arcadeCompletion(battle(2, [2, 0]))).toBeNull();
+    expect(arcadeCompletion(null)).toBeNull();
+    expect(arcadeCompletion(undefined)).toBeNull();
+  });
+
+  it("reports a player win with coarse properties only", () => {
+    expect(arcadeCompletion(battle(3, [1, 2]))).toMatchObject({
+      won: true, turns: 7, bot_count: 2, player_coins: 3, winner_coins: 3,
+    });
+  });
+
+  it("reports a bot win as won=false; a tie counts as a player win", () => {
+    expect(arcadeCompletion(battle(1, [3]))).toMatchObject({ won: false });
+    expect(arcadeCompletion(battle(3, [3]))).toMatchObject({ won: true });
+  });
+
+  it("falls back to 10 coins for legacy states without coinsToWin", () => {
+    expect(arcadeCompletion(battle(9, [0], { coinsToWin: undefined }))).toBeNull();
+    expect(arcadeCompletion(battle(10, [0], { coinsToWin: undefined })))
+      .toMatchObject({ won: true });
+  });
+
+  it("dedupe key is stable for one board and differs across boards", () => {
+    const a = arcadeCompletion(battle(3, [1]))!;
+    const b = arcadeCompletion(battle(3, [1]))!;
+    const c = arcadeCompletion(battle(3, [1], { coins: [{ x: 5, y: 5 }] }))!;
+    expect(a.dedupeKey).toBe(b.dedupeKey);
+    expect(a.dedupeKey).not.toBe(c.dedupeKey);
   });
 });

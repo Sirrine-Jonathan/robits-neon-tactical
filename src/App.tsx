@@ -4,6 +4,7 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  Navigate,
 } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Info, X } from "lucide-react"; // Import Info and X icons
@@ -58,11 +59,16 @@ const AnalyticsPageViews: React.FC = () => {
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
+  const { pathname } = useLocation();
+  // Game views are exactly 100dvh including the compact legal
+  // footer: main flexes to the remaining space, so the footer is
+  // reachable and never forces page scroll.
+  const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className="min-h-[100dvh] flex flex-col"
+      className={isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}
     >
       <a
         href="#main-content"
@@ -72,7 +78,7 @@ const AppRoutesContent: React.FC = () => {
       </a>
       <main id="main-content" className="flex min-h-0 flex-col flex-grow">
       {isLoading ? (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
+        <div className="flex-1 min-h-0 flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
         </div>
       ) : (
@@ -90,6 +96,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
 
           {/* Protected Game Routes */}
@@ -113,12 +120,21 @@ const AppRoutesContent: React.FC = () => {
             path="/"
             element={<GameManager isAuthenticated={isAuthenticated} />}
           />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
       </main>
-      <LegalFooter />
+      <LegalFooter compact={isGameView} />
     </div>
   );
+};
+
+// The fixed install banner would cover game controls, so it never
+// renders on full-height game views.
+const InstallBannerGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { pathname } = useLocation();
+  if (pathname === "/arcade" || pathname.startsWith("/game/")) return null;
+  return <>{children}</>;
 };
 
 // Main App Entry
@@ -180,8 +196,8 @@ export default function RootApp() {
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
-        {showInstallBanner && (
-          <div className="p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+        <InstallBannerGate>{showInstallBanner && (
+          <div className="fixed inset-x-0 top-0 p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full max-w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
             <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
             <div className="flex items-center gap-2">
               <button
@@ -206,7 +222,7 @@ export default function RootApp() {
               </button>
             </div>
           </div>
-        )}
+        )}</InstallBannerGate>
         <AnalyticsPageViews />
         <AppRoutesContent />
         <AnalyticsConsentBanner />

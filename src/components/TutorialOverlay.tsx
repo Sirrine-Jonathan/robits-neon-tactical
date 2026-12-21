@@ -56,7 +56,7 @@ const INSPECT_TARGET = `tile-${TUTORIAL_INSPECT_TILE.x}-${TUTORIAL_INSPECT_TILE.
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: "Inspect the conveyor",
-    body: "You start in the top-left corner facing east, first to 3 coins wins. The highlighted tile is a conveyor belt: one MOVE forward steps onto it and it carries you east onto the coin. Click the highlighted tile to inspect it.",
+    body: "You start in the top-left corner facing east, first to 3 coins wins. The highlighted tile is a conveyor belt: one FORWARD steps onto it and it carries you east onto the coin. Click the highlighted tile to inspect it.",
     target: INSPECT_TARGET,
     action: "Click the highlighted conveyor tile",
     queue: [],
@@ -84,16 +84,16 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     title: "Ride the conveyor",
-    body: "Now the real plan. Press MOVE once: you step onto the conveyor and it carries you onto the first coin.",
+    body: "Now the real plan. Press FORWARD once: you step onto the conveyor and it carries you onto the first coin.",
     target: "cmd-move",
-    action: "Press MOVE",
+    action: "Press FORWARD",
     queue: [],
   },
   {
     title: "Drive east",
-    body: "Press MOVE twice more to collect the second coin along the top row. Execution is interleaved: your first move, the bot's first move, your second, and so on.",
+    body: "Press FORWARD twice more to collect the second coin along the top row. Execution is interleaved: your first move, the bot's first move, your second, and so on.",
     target: "cmd-move",
-    action: "Press MOVE",
+    action: "Press FORWARD",
     actionCount: 2,
     queue: [M],
   },
@@ -106,9 +106,9 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     title: "Drive south",
-    body: "Press MOVE once to head one tile south. That is five commands of seven.",
+    body: "Press FORWARD once to head one tile south. That is five commands of seven.",
     target: "cmd-move",
-    action: "Press MOVE",
+    action: "Press FORWARD",
     queue: [M, M, M, R],
   },
   {
@@ -126,9 +126,9 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     title: "Turn 2: take the win",
-    body: "Press MOVE twice. The second move collects your third coin and wins the game, one coin ahead of the bot.",
+    body: "Press FORWARD twice. The second move collects your third coin and wins the game, one coin ahead of the bot.",
     target: "cmd-move",
-    action: "Press MOVE",
+    action: "Press FORWARD",
     actionCount: 2,
     queue: [],
   },

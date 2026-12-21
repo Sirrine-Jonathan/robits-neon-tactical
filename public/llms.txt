@@ -48,7 +48,7 @@
   magnets sweep after every command; mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
-  Magnets pull adjacent robots (diagonals included) immediately after
+  Warps come in even matched pairs with the same color and label/symbol and teleport to the paired tile. Magnets pull adjacent robots (diagonals included) immediately after
   each command, acting topmost row first, then leftmost, scanning robots
   in player order: if two magnets share an adjacent tile, the first in
   that order wins unless its tile is occupied/walled, in which case the

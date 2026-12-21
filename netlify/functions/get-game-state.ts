@@ -63,7 +63,7 @@ export const handler: Handler = async (event) => {
     const pathParts = event.path.split('/');
     const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
 
-    let gameId: number;
+    let gameId = 0;
     if (gameIdParam === 'arcade') {
         // Find active singleplayer game for this user
         const activeGame = await db.query.games.findFirst({
@@ -138,6 +138,11 @@ export const handler: Handler = async (event) => {
           specialMoves: normalizeSpecialMoves(settings.specialMoves),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
+          // Board layout so completed-match playback for share-link
+          // viewers renders walls/hazards through the real board
+          // renderer, same as the player view.
+          walls: settings.walls || [],
+          hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = JSON.parse(p.robotState);
             return { username: rs.name, coins: rs.coins || 0, team: p.team };

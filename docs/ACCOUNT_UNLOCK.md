@@ -45,6 +45,11 @@ no ads or free-account claims.
   `checkout.session.completed` / `async_payment_succeeded` with
   `payment_status=paid` grants; `charge.refunded` and
   `charge.dispute.created` revoke. The success redirect only polls.
+  The `stripe_unlock_events` idempotency ledger is written in the
+  same `db.batch` transaction as the grant/revoke, never before it,
+  so a failed delivery retries and applies instead of being
+  swallowed as a duplicate. Invite codes are consumed on redeem even
+  while the gate is off (single-use means single-use in every stage).
 - Stripe is called over its REST API (`utils/stripeUnlock.ts`); no SDK
   dependency and no secret in the repo. Test-mode product
   "Robits Account Unlock (one-time)" exists
@@ -61,7 +66,7 @@ no ads or free-account claims.
 | `STRIPE_SECRET_KEY` | test key on preview (restricted `rk_test_...` with Checkout Sessions Write is enough), live key in production later |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook endpoint below |
 | `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $1.99 one-time price (required live) |
-| `APP_URL` | optional origin override for Checkout return URLs |
+| `APP_URL` | optional Checkout return-origin override; leave unset on Netlify. The return origin is derived from the request Host when it is a Robits host (`robits.fun`, `dev--robits.netlify.app`, `deploy-preview-*--robits.netlify.app`), so previews return to themselves and a stale `APP_URL` is ignored there. Netlify does not expose `DEPLOY_PRIME_URL` to functions at runtime. |
 
 Webhook endpoint: `https://<deploy>/.netlify/functions/stripe-webhook`
 with events `checkout.session.completed`,

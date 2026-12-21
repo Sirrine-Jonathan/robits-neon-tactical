@@ -21,7 +21,7 @@ export function buildRoundEvents(before:SpeechRobot[],after:SpeechRobot[],humanI
   return after.map(a=>{const b=before.find(r=>r.id===a.id)??a;return{id:a.id,name:a.name,isHuman:a.id===humanId,coinsBefore:b.coins,coinsAfter:a.coins,coinDelta:a.coins-b.coins,hpBefore:b.currentHp??0,hpAfter:a.currentHp??0,rankBefore:rb.get(a.id)??99,rankAfter:ra.get(a.id)??99,movedTiles:Math.abs(a.position.x-b.position.x)+Math.abs(a.position.y-b.position.y)};});
 }
 /** Smart selection: exactly one speaker, the bot with the most significant round. */
-export function selectBotSpeaker(events:RoundPlayerEvent[],bots:SpeechRobot[],coinsToWin:number,turn:number){
+export function selectBotSpeaker(events:RoundPlayerEvent[],bots:SpeechRobot[],coinsToWin:number,turn:number): {bot:SpeechRobot;index:number;score:number;headline:string}|null {
   let best:{bot:SpeechRobot;index:number;score:number;headline:string}|null=null;
   bots.forEach((bot,index)=>{
     const e=events.find(ev=>ev.id===bot.id); if(!e) return;

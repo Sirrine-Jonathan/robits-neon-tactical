@@ -45,6 +45,15 @@ describe("HazardIcon", () => {
     );
   });
 
+  it("does not claim a 98-turn respawn for tutorial/test spawners", () => {
+    const { container, getAllByTestId } = render(
+      <HazardIcon hazard={{ type: "COIN_SPAWNER", pos: { x: 0, y: 0 }, interval: 99, nextSpawnTurn: 99 }} turnCount={1} hasCoin />
+    );
+    expect(container.firstChild).toHaveProperty("title", expect.stringContaining("No replacement coin"));
+    expect((container.firstChild as HTMLElement).title).not.toContain("98");
+    expect(getAllByTestId("spawner-progress-segment").length).toBeLessThanOrEqual(7);
+  });
+
   it("shows when a spawner is waiting for its tile to clear", () => {
     const { getByText, container } = render(
       <HazardIcon
@@ -96,18 +105,23 @@ describe("HazardIcon", () => {
     expect(getByTestId("spawner-progress")).toBeTruthy();
   });
 
-  it("renders OD2 oil: two staggered drops, larger twice the smaller, no puddle", () => {
-    const { container, getByTestId } = render(<HazardIcon type="SLICK" />);
-    const large = getByTestId("slick-drop-large");
-    const small = getByTestId("slick-drop-small");
+  it("renders oil as big and half-size drips resting off-center, no stationary icon", () => {
+    const { container, getByTestId, queryByTestId } = render(<HazardIcon type="SLICK" />);
+    expect(queryByTestId("slick-icon-static")).toBeNull();
+    const large = getByTestId("slick-drop-large") as HTMLElement;
+    const small = getByTestId("slick-drop-small") as HTMLElement;
     expect(large.classList.contains("fill-black")).toBe(true);
-    expect(large.classList.contains("stroke-white")).toBe(true);
-    expect((large as HTMLElement).style.width).toBe("52%");
-    expect((small as HTMLElement).style.width).toBe("26%");
-    expect((large as HTMLElement).style.animationDelay).not.toBe(
-      (small as HTMLElement).style.animationDelay
-    );
-    // Only the two drops: no puddle icon underneath.
+    expect(small.classList.contains("stroke-white")).toBe(true);
+    expect(large.style.width).toBe("52%");
+    expect(small.style.width).toBe("26%");
+    expect(large.style.left).toBe("44%");
+    expect(small.style.left).toBe("60%");
+    expect(large.style.animationDelay).toBe("0s");
+    expect(small.style.animationDelay).toBe("0.4s");
+    expect(large.style.getPropertyValue("--slick-rest")).toBe("46.2%");
+    expect(small.style.getPropertyValue("--slick-rest")).toBe("142.3%");
+    expect(large.style.getPropertyValue("--slick-exit")).toBe("215%");
+    expect(small.style.getPropertyValue("--slick-enter")).toBe("-120%");
     expect(container.querySelectorAll("svg")).toHaveLength(2);
   });
 
@@ -133,7 +147,8 @@ describe("HazardIcon", () => {
     const segments = getAllByTestId("spawner-progress-segment");
     expect(segments).toHaveLength(4);
     expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
-    expect(segments[0].getAttribute("class")).toContain("stroke-slate-400");
+    expect(segments[0].getAttribute("stroke")).toBe("#FFFFFF");
+    expect(getByTestId("spawner-progress-outline")).toBeTruthy();
     expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
     // Coin present is the coin state: every segment filled. A due
     // spawn (0 turns) looks exactly the same.

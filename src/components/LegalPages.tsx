@@ -159,7 +159,7 @@ export const PrivacyPage: React.FC = () => (
             <li>Account: email, username, account creation and login timestamps, unlock status and source, and Stripe customer/payment identifiers (not your full card number). Your password is handled by our auth provider, Neon Auth, which stores it hashed; the operator does not see your plaintext password.</li>
             <li>Gameplay: games, programs and moves, scores, friends, chat messages, speech-bubble settings and content if you opt in, profile customization, and feedback or defect reports you submit.</li>
             <li>Technical: IP address, device and browser information, logs, error and performance data, your push notification subscription endpoint if you enable push, API tokens (stored hashed) and API/webhook usage, cookies and local storage for your session and preferences, and invite-code redemption.</li>
-            <li>Analytics (only with your consent): if you accept the analytics consent prompt, we send anonymous usage events to PostHog (US cloud). Events use a random anonymous identifier created after consent, never your username, email, or account id, and contain no free text. There is no autocapture and no session replay, no person profiles, and GeoIP is disabled. If you decline, or your browser sends Do Not Track or Global Privacy Control, no analytics events are sent and no anonymous identifier is created. You can change your choice in Profile settings; opting out deletes the anonymous identifier on that device.</li>
+            <li>Analytics (only with your consent): if you accept the analytics consent prompt, we send anonymous usage events to PostHog (US cloud). Events use a random anonymous identifier created after consent, never your username, email, or account id, and contain no free text. Events also include how you first found Robits, limited to campaign parameters in the link you arrived on (such as utm_source) and the referring site's host name only (never the full referring page address); that source is kept only in memory until you consent, stored on your device only after consent, and never sent if you decline. There is no autocapture and no session replay, no person profiles, and GeoIP is disabled. If you decline, or your browser sends Do Not Track or Global Privacy Control, no analytics events are sent, no anonymous identifier is created, and declining itself is not reported to us. You can change your choice in Profile settings; opting out deletes the anonymous identifier and the saved source on that device.</li>
           </ul>,
         ],
       },
@@ -178,7 +178,7 @@ export const PrivacyPage: React.FC = () => (
       {
         heading: "Cookies and local storage",
         body: [
-          "We use essential cookies and local storage for your session and preferences such as theme and settings, plus, only after analytics consent, a random anonymous analytics identifier. There are currently no advertising cookies. Clearing them in your browser may sign you out and reset preferences.",
+          "We use essential cookies and local storage for your session and preferences such as theme and settings, plus, only after analytics consent, a random anonymous analytics identifier and the campaign/referring-site source described above. There are currently no advertising cookies. Clearing them in your browser may sign you out and reset preferences.",
         ],
       },
       {
@@ -287,8 +287,8 @@ export const RefundsPage: React.FC = () => (
   />
 );
 
-export const LegalFooter: React.FC = () => (
-  <footer className="border-t border-slate-800 bg-[#020617] px-4 py-3 text-center text-sm text-slate-400">
+export const LegalFooter: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+  <footer className={`shrink-0 border-t border-slate-800 bg-[#020617] px-4 text-center text-slate-400 ${compact ? "py-1 text-xs" : "py-3 text-sm"}`}>
     <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
       <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms</Link>
       <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy</Link>

@@ -15,6 +15,7 @@ import {
   Mine,
 } from "../types";
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
+import { getWarpPairInfo } from "./warps";
 import { REMOVED_HAZARD_TYPES } from "../types";
 
 export const GRID_SIZE = 12;
@@ -291,12 +292,18 @@ function handleSlick(hazard: Hazard, context: InstantHazardContext) {
 
 function handleWarp(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-  const availableWarps = hazards.filter(
-    (h) =>
-      h.type === "WARP" &&
-      !isSamePos(h.pos, robot.position) &&
-      !allRobots.some((r) => isSamePos(r.position, h.pos))
-  );
+  const pair = getWarpPairInfo(hazards, hazard);
+  const pairedDestination = pair
+    ? hazards.find((h) => h.type === "WARP" && isSamePos(h.pos, pair.destination))
+    : undefined;
+  const availableWarps = pair
+    ? (pairedDestination && !allRobots.some((r) => isSamePos(r.position, pairedDestination.pos)) ? [pairedDestination] : [])
+    : hazards.filter(
+        (h) =>
+          h.type === "WARP" &&
+          !isSamePos(h.pos, robot.position) &&
+          !allRobots.some((r) => isSamePos(r.position, h.pos))
+      );
   if (availableWarps.length === 0) {
     onSnapshot(`Warp blocked: no available warp tile`, robot.id, "WARP", phase);
   }
@@ -595,6 +602,11 @@ export interface ExecutionSnapshot {
   commandIndex?: number;
   robots: RobotState[];
   coins: Position[];
+  // Board layout at this step, so completed-match playback can
+  // render through the real board renderer exactly as played
+  // (hazard state matters: spawner timing changes turn to turn).
+  walls?: Position[];
+  hazards?: Hazard[];
   bullets?: Bullet[];
   mines?: Mine[];
   effect?: SpecialEffect;
@@ -654,6 +666,12 @@ export function executeTurn(
       commandIndex: cmdIdx,
       robots: allRobots.map((r) => ({ ...r, position: { ...r.position } })),
       coins: [...currentCoins],
+      walls: battle.walls.map((w) => ({ ...w })),
+      hazards: currentHazards.map((h) => ({
+        ...h,
+        pos: { ...h.pos },
+        ...(h.targetPos ? { targetPos: { ...h.targetPos } } : {}),
+      })),
       bullets: currentBullets.map((b) => ({ ...b, pos: { ...b.pos } })),
       mines: currentMines.map((m) => ({ ...m, pos: { ...m.pos } })),
       ...(effect ? { effect } : {}),

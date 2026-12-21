@@ -1,3 +1,4 @@
+import { readFileSync } from "fs";
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   HAZARD_ANIMATIONS_STORAGE_KEY,
@@ -25,6 +26,13 @@ describe("hazard animations setting", () => {
     expect(document.documentElement.dataset.hazardAnimations).toBe("off");
     initHazardAnimations();
     expect(document.documentElement.dataset.hazardAnimations).toBe("off");
+  });
+
+  it("oil drip teleports off-tile invisibly so it never flashes through center", () => {
+    const css = readFileSync("src/index.css", "utf8");
+    const keyframes = css.match(/@keyframes hazard-slick-drip \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(keyframes).toMatch(/--slick-exit[^}]*opacity: 0/);
+    expect(keyframes).toMatch(/--slick-enter[^}]*opacity: 0/);
   });
 
   it("persists back on", () => {

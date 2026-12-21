@@ -9,6 +9,7 @@ import { getEnemyMove } from "../../services/geminiService";
 import { CommandType, Team } from "../../src/types";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
@@ -77,6 +78,10 @@ export const handler: Handler = async (event) => {
 
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (game && !game.isSingleplayer) {
+      // Kill switch / stage drop stops existing matches too, not just
+      // create/join. Singleplayer arcade submits are never gated.
+      const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+      if (rolloutBlocked) return rolloutBlocked;
       const locked = await lockedResponseIfLocked(db, userId);
       if (locked) return locked;
     }

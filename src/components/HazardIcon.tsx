@@ -6,6 +6,7 @@ import {
   Magnet,
 } from "lucide-react";
 import { Hazard, Direction, Position } from "../types";
+import type { WarpPairInfo } from "../game/warps";
 
 interface HazardIconProps {
   type?: Hazard["type"];
@@ -18,6 +19,7 @@ interface HazardIconProps {
   isOccupied?: boolean;
   pos?: Position;
   size?: string | number;
+  warpPair?: WarpPairInfo | null;
 }
 
 const HazardIcon: React.FC<HazardIconProps> = ({
@@ -30,6 +32,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
   isOccupied: _isOccupied,
   pos,
   size = "60%",
+  warpPair,
 }) => {
   const effectiveType = hazard?.type ?? type;
   const effectiveDir = hazard?.dir ?? dir;
@@ -114,7 +117,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
         turnsUntilSpawn === undefined
             ? undefined
             : `${turnsUntilSpawn} ${turnsUntilSpawn === 1 ? "turn" : "turns"}`;
-      const scheduleDescription = waitingForClear
+      const noRespawn = interval !== undefined && interval > 7;
+      const scheduleDescription = noRespawn
+        ? hasCoin
+          ? "Coin spawner with a coin ready to collect. No replacement coin is scheduled during this game."
+          : "Coin spawner. No replacement coin is scheduled during this game."
+        : waitingForClear
         ? "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
         : hasCoin
           ? "Coin spawner with a coin ready to collect."
@@ -122,7 +130,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             ? `Next coin spawns in ${countdown} at execution opening. A robot occupying this tile when the coin is due collects it automatically.`
             : "Coin spawner schedule unavailable.";
       const coinReady = Boolean(hasCoin) || turnsUntilSpawn === 0;
-      const segmentCount = interval && interval > 0 ? interval : 1;
+      const segmentCount = interval && interval > 0 ? Math.min(interval, 7) : 1;
       const filledSegments =
         coinReady || waitingForClear || turnsUntilSpawn === undefined
           ? segmentCount
@@ -152,6 +160,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             {/* Segmented progress: one segment per reload turn.
                 Filled segments are turns already elapsed; the
                 unfilled segments are exactly the turns left. */}
+            <path d={squarePath} fill="none" stroke="#0f172a" strokeWidth="7" opacity="0.55" data-testid="spawner-progress-outline" />
             <g data-testid="spawner-progress" data-filled-segments={filledSegments} data-segment-count={segmentCount}>
               {Array.from({ length: segmentCount }, (_, i) => {
                 const segmentLength = 100 / segmentCount;
@@ -168,8 +177,9 @@ const HazardIcon: React.FC<HazardIconProps> = ({
                     pathLength={100}
                     strokeDasharray={`${Math.max(0, segmentLength - gap)} ${100 - Math.max(0, segmentLength - gap)}`}
                     strokeDashoffset={-i * segmentLength}
-                    className="stroke-slate-400"
-                    opacity={i < filledSegments ? 1 : 0.18}
+                    stroke={i < filledSegments ? "#FFFFFF" : "#94a3b8"}
+                    data-stroke={i < filledSegments ? "#FFFFFF" : undefined}
+                    opacity={i < filledSegments ? 1 : 0.35}
                   />
                 );
               })}
@@ -217,9 +227,13 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="text-indigo-500 hazard-anim-warp"
+          className="hazard-anim-warp"
+          style={{ color: warpPair?.color ?? "#6366f1" }}
+          data-warp-pair={warpPair?.label}
+          data-warp-symbol={warpPair?.symbol}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
+          {warpPair && <text x="12" y="12" textAnchor="middle" dominantBaseline="central" fontSize="7" fontWeight="900" fill="currentColor" stroke="#020617" strokeWidth="0.7" data-testid="warp-pair-label">{warpPair.label}{warpPair.symbol}</text>}
           {nodes.map(([x, y], i) => (
             <circle
               key={i}
@@ -235,16 +249,18 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       );
     }
     case "SLICK": {
-      // OD2: no puddle, no landing puddle. Two drops, the larger
-      // twice the size of the smaller, staggered in timing, fall
-      // in from off the top of the tile and land at the top of the
-      // bottom third, flattening fast. The cycle is short and the
-      // drops overlap, so the tile is rarely empty.
+      // No stationary icon: a big drip sits just left of center
+      // with a half-size drip just right of center, overlapping
+      // it. Both rest at center, then the big drip falls off the
+      // bottom of the tile with the little one following, wraps
+      // around in from the top, and settles back at center.
+      // With animations off / reduced motion both drips simply
+      // rest static at center (see index.css).
       const dropPath =
         "M12 2.5c.8 3.4 5.6 7.2 5.6 11.4a5.6 5.6 0 1 1-11.2 0C6.4 9.7 11.2 5.9 12 2.5z";
       const drops = [
-        { testId: "slick-drop-large", left: "38%", width: "52%", land: "27%", delay: "0s" },
-        { testId: "slick-drop-small", left: "70%", width: "26%", land: "154%", delay: "-0.28s" },
+        { testId: "slick-drop-large", left: "44%", width: "52%", rest: "46.2%", exit: "215%", enter: "-115%", delay: "0s" },
+        { testId: "slick-drop-small", left: "60%", width: "26%", rest: "142.3%", exit: "415%", enter: "-120%", delay: "0.4s" },
       ];
       return (
         <span
@@ -268,7 +284,9 @@ const HazardIcon: React.FC<HazardIconProps> = ({
                   left: drop.left,
                   width: drop.width,
                   animationDelay: drop.delay,
-                  "--slick-land": drop.land,
+                  "--slick-rest": drop.rest,
+                  "--slick-exit": drop.exit,
+                  "--slick-enter": drop.enter,
                 } as React.CSSProperties
               }
             >

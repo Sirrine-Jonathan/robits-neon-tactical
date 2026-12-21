@@ -78,7 +78,7 @@ tile entered, including tiles a conveyor passes through.
   facing. No momentum means no slide. Blocked targets (wall, edge,
   occupied) stop the slide. Momentum carries through the slide, so
   consecutive slicks keep sliding the robot the same way.
-- **Warp:** teleports the robot to an available warp tile (unoccupied) and
+- **Warp:** warps are generated in even matched pairs (same color and label/symbol); teleports the robot to the other warp in its pair when unoccupied, and
   **ends instant-hazard resolution for that move**: hazards on the
   destination tile do not fire until the robot later moves onto them.
   Momentum clears. Shock on the destination tile still applies, because

@@ -136,8 +136,8 @@ export const handler: Handler = async (event) => {
             }).returning({ gameId: schema.games.gameId, name: schema.games.name, publicId: schema.games.publicId });
 
             gameId = newGame[0].gameId;
-            gameName = newGame[0].name;
-            publicId = newGame[0].publicId || publicId;
+            gameName = newGame[0].name || name;
+            publicId = newGame[0].publicId || publicId!;
             console.log(`[CREATE GAME] New match initialized: ID ${gameId} "${newGame[0].name}" by User ${userId} (${username})`);
             break;
         } catch (e: any) {
