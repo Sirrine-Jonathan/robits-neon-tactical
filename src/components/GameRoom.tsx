@@ -18,6 +18,7 @@ import NotificationDropdown from './NotificationDropdown';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 import { specialMovesLabel } from '../game/specials';
 import { HAZARD_OPTIONS } from './HazardPicker';
+import BotBadge from './BotBadge';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -38,6 +39,8 @@ const GameRoom: React.FC = () => {
   const [pendingInvites, setPendingInvites] = useState<string[]>([]);
   const [publicGameInfo, setPublicGameInfo] = useState<any | null>(null);
   const [maxPlayers, setMaxPlayers] = useState<number>(MAX_PLAYERS);
+  const [botHosted, setBotHosted] = useState(false);
+  const [humansOnly, setHumansOnly] = useState(false);
   const [rematch, setRematch] = useState<any>(null);
   const [publicId, setPublicId] = useState<string | null>(null);
   const [quickInvite, setQuickInvite] = useState<any[]>([]);
@@ -156,6 +159,8 @@ const GameRoom: React.FC = () => {
       setPlayerLockStatus(data.playerLockStatus || []);
       setOutstandingInvites(prev => [...new Set([...(data.outstandingInvites || []), ...prev.filter(n => !opponentNames.includes(n))])]);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
+      setBotHosted(!!data.botHosted);
+      setHumansOnly(!!data.humansOnly);
       setRematch(data.rematch || null);
       hasLoadedRef.current = true;
     } catch (err: any) {
@@ -336,6 +341,20 @@ const GameRoom: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleManageBots = async (action: 'add' | 'fill' | 'remove') => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/manage-bots`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ gameId, action })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Bot update failed");
+      toast.success(`Bots updated: ${data.humanCount} human(s), ${data.botCount} bot(s).`);
+      fetchGameState();
+    } catch (err: any) { toast.error(err.message); }
   };
 
   const handleTerminateGame = () => {
@@ -553,6 +572,7 @@ const GameRoom: React.FC = () => {
 
   if (gameStatus === 'waiting') {
     const isHost = gameState?.playerRobot.role === 'PLAYER_1';
+    const canStart = isHost || botHosted;
     const allPlayers = [gameState?.playerRobot, ...(gameState?.enemies || [])];
 
     return (
@@ -586,7 +606,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <span className="inline-flex items-center gap-2"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><ProfileLink username={p.name} className="font-bold" /></span>
+                <span className="inline-flex items-center gap-2"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><ProfileLink username={p.name} className="font-bold" />{(p as any).isBot && <BotBadge name={p.name} />}</span>
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -652,8 +672,15 @@ const GameRoom: React.FC = () => {
              />
           </div>
 
+          {isHost && !humansOnly && !rematch && (
+            <div className="flex flex-wrap gap-2" aria-label="Bot controls">
+              <button type="button" onClick={() => handleManageBots('add')} className="flex-1 rounded bg-amber-900/40 border border-amber-500/40 text-amber-300 font-bold py-2 px-2 uppercase tracking-wider text-[11px]">Add bot</button>
+              <button type="button" onClick={() => handleManageBots('fill')} className="flex-1 rounded bg-amber-900/40 border border-amber-500/40 text-amber-300 font-bold py-2 px-2 uppercase tracking-wider text-[11px]">Fill with bots</button>
+              <button type="button" onClick={() => handleManageBots('remove')} className="flex-1 rounded bg-slate-800 border border-slate-600 text-slate-300 font-bold py-2 px-2 uppercase tracking-wider text-[11px]">Remove bot</button>
+            </div>
+          )}
           <div className="flex flex-col gap-3">
-            {isHost ? (
+            {canStart ? (
               <>
                 <button
                   onClick={handleStartGame}
@@ -679,7 +706,7 @@ const GameRoom: React.FC = () => {
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
-                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : "Waiting for host to initialize..."}
+                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. You can start it when ready." : "Waiting for host to initialize..."}
               </div>
             )}
           </div>

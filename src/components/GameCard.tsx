@@ -6,6 +6,7 @@ import { MAX_PLAYERS } from "../game/utils";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
 import PlayerCard from "./PlayerCard";
+import BotBadge from "./BotBadge";
 
 export interface GameCardPlayer {
   username: string;
@@ -18,6 +19,7 @@ export interface GameCardPlayer {
   coins: number;
   hasLockedMoves: boolean;
   isYou?: boolean;
+  isBot?: boolean;
 }
 
 export interface GameCardData {
@@ -34,6 +36,9 @@ export interface GameCardData {
   lockedCount?: number;
   turnDeadlineAt?: string | null;
   isRematch?: boolean;
+  humanCount?: number;
+  botCount?: number;
+  hostIsBot?: boolean;
   rematchOptInCount?: number;
 }
 
@@ -155,6 +160,7 @@ const GameCard: React.FC<GameCardProps> = ({
             <span className="font-black uppercase tracking-widest text-cyan-400">Host</span>
             <span className="inline-flex items-center gap-1.5">{(() => { const host = players.find((pl: any) => pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<ProfileLink username={game.hostName} className="font-bold truncate max-w-[100px]" /></span>
             {youAreHost && <span className="font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
+            {game.hostIsBot && <BotBadge name={game.hostName} />}
           </div>
         )}
 
@@ -175,6 +181,9 @@ const GameCard: React.FC<GameCardProps> = ({
             <span className={game.playersCount >= maxPlayers ? "text-rose-400" : ""}>
                 {game.playersCount}/{maxPlayers} Ops
             </span>
+            {(game.botCount ?? 0) > 0 && (
+              <span>{game.humanCount ?? 0} human{(game.humanCount ?? 0) === 1 ? "" : "s"} · {game.botCount} bot{(game.botCount ?? 0) === 1 ? "" : "s"}</span>
+            )}
           </div>
 
           {/* Status */}
@@ -211,6 +220,7 @@ const GameCard: React.FC<GameCardProps> = ({
                 <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
                   <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" nameSuffix={`${player.username === game.hostName ? " (host)" : ""}${player.isYou ? " (you)" : ""}`}>
                     <span className="flex items-center justify-between gap-2">
+                      {player.isBot && <BotBadge name={player.username} />}
                       <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
                       {isActive && (player.hasLockedMoves ? (
                         <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]"><Lock size={10} /> Locked in</span>

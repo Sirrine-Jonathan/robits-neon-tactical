@@ -68,6 +68,7 @@ export interface RobotIdentity {
   id: string; // Serial ID string for snapshot mapping
   dbId?: number; // The numeric serial ID from game_players table
   userId?: string; // Neon Auth User ID (UUID string)
+  isBot?: boolean; // true for null-user bot players, always labeled BOT in UI
   name: string;
   team: Team;
   role?: string; // e.g., 'PLAYER_1' (host), 'PLAYER_2', 'BOT'

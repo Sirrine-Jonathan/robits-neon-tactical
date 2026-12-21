@@ -13,6 +13,8 @@ describe("create-game settings validation", () => {
         maxPlayers: 4,
         turnDeadlineHours: 24,
         specialMoves: ["SHOOT", "SHIELD"],
+        humansOnly: false,
+        fillWithBots: false,
       });
     }
   });

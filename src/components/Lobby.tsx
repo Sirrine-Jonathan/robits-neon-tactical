@@ -66,7 +66,7 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[] }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; humansOnly?: boolean; fillWithBots?: boolean }) => {
     setIsLoading(true);
     try {
       const queryParams = new URLSearchParams(window.location.search);
@@ -89,6 +89,8 @@ const Lobby: React.FC = () => {
       // Always send, even when empty: "" means the host chose no
       // specials, while omitting it would default to Shoot + Shield.
       params.append("specialMoves", specialMoves.join(","));
+      if (settings?.humansOnly) params.append("humansOnly", "true");
+      if (settings?.fillWithBots) params.append("fillWithBots", "true");
       
       if (params.toString()) {
           url += `?${params.toString()}`;
