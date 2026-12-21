@@ -47,7 +47,15 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "get-game-state", event.httpMethod || "GET");
-  } catch (error) {
+  } catch (error: any) {
+    // Token scope violations are 403, not a bad-token 401.
+    if (error?.statusCode === 403) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: error.message }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -146,8 +154,8 @@ export const handler: Handler = async (event) => {
           walls: settings.walls || [],
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
-            const rs = JSON.parse(p.robotState);
-            return { username: rs.name, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
+            const rs = safeJsonParse(p.robotState) ?? {};
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),

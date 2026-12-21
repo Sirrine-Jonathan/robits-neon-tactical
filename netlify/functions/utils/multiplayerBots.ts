@@ -201,7 +201,6 @@ export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<
       }
     }
   }
-  if (!waiting.length && botHostedToCreate([]) === 0) return;
   const ids = waiting.map((g: any) => g.gameId);
   const playerRows = ids.length
     ? await db.select().from(schema.gamePlayers).where(inArray(schema.gamePlayers.gameId, ids))
