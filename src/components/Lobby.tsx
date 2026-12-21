@@ -11,7 +11,7 @@ import CreateGameModal from "./CreateGameModal";
 import FriendsPanel from "./FriendsPanel";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
-import { track } from "../analytics";
+import { bucketCount, track, trackOncePerPageLoad } from "../analytics";
 
 const Lobby: React.FC = () => {
   const { user, token, logout } = useAuth();
@@ -49,15 +49,25 @@ const Lobby: React.FC = () => {
       const data = await response.json();
       setAvailableGames(data.availableGames || []);
       setMyGames(data.myGames || []);
+      if (!silent) {
+        const available = data.availableGames || [];
+        trackOncePerPageLoad("lobby-counts", "lobby_viewed", {
+          open_games_bucket: bucketCount(available.length),
+          my_games_bucket: bucketCount((data.myGames || []).length),
+          bot_hosted_open_bucket: bucketCount(available.filter((g: any) => g.hostIsBot).length),
+          human_hosted_open_bucket: bucketCount(available.filter((g: any) => !g.hostIsBot).length),
+          authenticated: true,
+        });
+      }
     } catch (err: any) {
-      if (!silent) setError(err.message);
+      if (!silent) { setError(err.message); track("api_error", { surface: "lobby_list", error_kind: "request_failed" }); }
     } finally {
       if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    track("lobby_viewed");
+    // lobby_viewed fires after first list load with counts (above).
     fetchGames();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -68,6 +78,7 @@ const Lobby: React.FC = () => {
 
   const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; humansOnly?: boolean; fillWithBots?: boolean }) => {
     setIsLoading(true);
+    track("match_create_started", { surface: "lobby" });
     try {
       const queryParams = new URLSearchParams(window.location.search);
       const gridSize = settings?.gridSize || queryParams.get("gridSize") || GAME_DEFAULTS.gridSize;
@@ -128,7 +139,13 @@ const Lobby: React.FC = () => {
       track("match_created", {
         grid_size: Number(gridSize), max_players: Number(maxPlayers),
         coins_to_win: Number(coinsToWin), hazards_count: enabledHazards.length,
-        specials_count: specialMoves.length, turn_sequencing: String(turnSequencing),
+        specials_count: specialMoves.length,
+        specials: specialMoves.map((m) => String(m).toLowerCase()).join("+") || "none",
+        hazards: enabledHazards.map((h) => String(h).toLowerCase()).join("+") || "none",
+        turn_sequencing: String(turnSequencing).toLowerCase(),
+        turn_deadline_hours: Number(turnDeadlineHours),
+        humans_only: !!settings?.humansOnly, fill_with_bots: !!settings?.fillWithBots,
+        source: "lobby",
       });
       setIsLoading(false);
       toast.success("Match created. Waiting for combatants...");
@@ -137,11 +154,13 @@ const Lobby: React.FC = () => {
     } catch (err: any) {
       setError(err.message);
       setIsLoading(false);
+      track("match_create_failed", { surface: "lobby", error_kind: "request_failed" });
     }
   };
 
   const handleJoinGame = async (gameId: number) => {
     if (joiningGameId !== null) return;
+    const joining = availableGames.find((g) => g.gameId === gameId);
     setJoiningGameId(gameId);
     try {
       const response = await fetch(`${API_BASE_URL}/join-game`, {
@@ -164,11 +183,17 @@ const Lobby: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
-      track("match_joined", { source: "lobby" });
+      track("match_joined", {
+        source: "lobby", host_is_bot: !!joining?.hostIsBot,
+        players_present: joining?.playersCount ?? 0,
+        human_count: joining?.humanCount ?? 0, bot_count: joining?.botCount ?? 0,
+        status: joining?.status ?? "unknown", current_turn: joining?.currentTurn ?? 0,
+      });
       toast.success("Joined match successfully.");
       navigate(`/game/${gameId}`);
     } catch (err: any) {
       setError(err.message);
+      track("match_join_failed", { source: "lobby", host_is_bot: !!joining?.hostIsBot, error_kind: "request_failed" });
       toast.error(err.message || "Failed to join game");
       setJoiningGameId(null);
       // The game may have filled up or started; refresh the list so
@@ -210,7 +235,7 @@ const Lobby: React.FC = () => {
           {/* Create Game Card */}
           <div
             className="bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-4 hover:bg-slate-800/50 transition-colors cursor-pointer group"
-            onClick={() => setIsCreateModalOpen(true)}
+            onClick={() => { track("cta_clicked", { cta: "create_match", surface: "lobby", authenticated: true }); setIsCreateModalOpen(true); }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}

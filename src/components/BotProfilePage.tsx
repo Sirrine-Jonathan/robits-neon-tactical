@@ -7,11 +7,16 @@ import { getShipShape } from "../profile/shapes";
 import RobotPiece from "../profile/RobotPiece";
 import ProfileLink from "./ProfileLink";
 import UserAvatar from "./UserAvatar";
+import { trackOncePerPageLoad } from "../analytics";
 
 /** Profile page for an arcade bot: personality and robot appearance. */
 const BotProfilePage: React.FC = () => {
   const { name } = useParams();
   const bot = getBotProfile(name ? decodeURIComponent(name) : null);
+  React.useEffect(() => {
+    trackOncePerPageLoad("bot-profile", "profile_viewed", { profile_kind: "bot", found: !!bot });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!bot) {
     return (

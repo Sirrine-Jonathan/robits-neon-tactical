@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
+import { track } from "../analytics";
 
 /** Copies the public share URL for a game, with aria-live confirmation. */
 export default function CopyShareLinkButton({
@@ -20,6 +21,7 @@ export default function CopyShareLinkButton({
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url);
+            track("invite_link_copied", { surface: "share_link" });
             setCopied(true);
             toast.success("Invite link copied");
           } catch {

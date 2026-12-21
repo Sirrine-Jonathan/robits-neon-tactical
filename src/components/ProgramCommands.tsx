@@ -3,6 +3,7 @@ import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crossh
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
+import { track } from "../analytics";
 
 const DIRECTION_NAMES = ["North", "East", "South", "West"];
 
@@ -19,7 +20,8 @@ export function ProgramCommands({
   isMultiplayer,
   isPending,
   onExpandedChange,
-}) {
+  onProgramEdit,
+}: any) {
   // Open by default so the programming controls are visible right
   // away; the player can collapse it with the summary bar.
   const [sheetExpanded, setSheetExpanded] = useState(true);
@@ -81,7 +83,7 @@ export function ProgramCommands({
       <div className="flex items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5 lg:rounded-t-xl lg:border-x">
         <button
           type="button"
-          onClick={() => setSheetExpanded((v) => !v)}
+          onClick={() => { track("program_panel_toggled", { open: !sheetExpanded, surface: "summary_bar" }); setSheetExpanded((v) => !v); }}
           aria-expanded={sheetExpanded}
           aria-controls="program-commands-sheet"
           data-tutorial-target="program-toggle"
@@ -103,7 +105,7 @@ export function ProgramCommands({
           <button
             type="button"
             data-tutorial-target="clear-buffer"
-            onClick={() => setCommandQueue([])}
+            onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); }}
             disabled={commandQueue.length === 0}
             className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
           >
@@ -139,7 +141,7 @@ export function ProgramCommands({
             <button
               type="button"
               data-tutorial-target="clear-buffer"
-              onClick={() => setCommandQueue([])}
+              onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); }}
               disabled={commandQueue.length === 0}
               className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
             >
@@ -218,7 +220,7 @@ export function ProgramCommands({
                   title={cmdLabel}
                   disabled={isLocked}
                   onClick={() =>
-                    !isLocked && setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id))
+                    !isLocked && (onProgramEdit?.("remove", 1, cmd.type), setCommandQueue(commandQueue.filter((c) => c.id !== cmd.id)))
                   }
                   className={`flex-1 min-h-full flex-shrink-0 border rounded-md flex items-center justify-center text-white transition-all transform ${isLocked ? "bg-slate-800 border-fuchsia-700/70 cursor-default" : "bg-slate-800 hover:bg-rose-900/50 border-slate-700 hover:border-rose-500 active:scale-90"}`}
                 >

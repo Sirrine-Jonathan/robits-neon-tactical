@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { track, trackOncePerPageLoad } from "../analytics";
 import { BoardGrid } from "./game/GameBoard";
 import { BattleState, Direction, RobotState, Team } from "../types";
 
@@ -29,6 +30,12 @@ export default function GamePlayback({
   board?: Partial<BattleState> | null;
 }) {
   const [turnIdx, setTurnIdx] = useState(0);
+  const playbackStartedRef = useRef(false);
+  useEffect(() => {
+    if (playbackStartedRef.current || !history.length) return;
+    playbackStartedRef.current = true;
+    track("playback_started", { mode: "completed_match", turns_recorded: history.length, spectator: !board?.playerRobot });
+  }, [history.length, board?.playerRobot]);
   const [snapIdx, setSnapIdx] = useState(0);
   const safeTurnIdx = Math.min(Math.max(turnIdx, 0), Math.max(0, history.length - 1));
   const turn = history[safeTurnIdx];
@@ -119,7 +126,7 @@ export default function GamePlayback({
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-xs text-slate-400 font-bold uppercase" htmlFor="playback-turn">Turn</label>
         <select id="playback-turn" value={safeTurnIdx}
-          onChange={(e) => { setTurnIdx(parseInt(e.target.value)); setSnapIdx(0); }}
+          onChange={(e) => { trackOncePerPageLoad("playback-turn-select", "playback_started", { mode: "completed_match", action: "select_turn" }); setTurnIdx(parseInt(e.target.value)); setSnapIdx(0); }}
           className="bg-slate-800 text-cyan-300 border border-slate-700 rounded px-2 py-1 text-sm">
           {history.map((t, i) => <option key={t.turnNumber} value={i}>Turn {t.turnNumber}</option>)}
         </select>

@@ -34,6 +34,7 @@ import { THEMES, getStoredTheme, setTheme, type ThemeId } from "../theme";
 import { hazardAnimationsEnabled, setHazardAnimationsEnabled } from "../hazardAnimations";
 import { isAccountLocked } from "../services/accountUnlock";
 import { UNLOCK_COPY } from "../accountUnlock";
+import { track, trackOncePerPageLoad } from "../analytics";
 
 interface PlayerRanking {
   username: string;
@@ -70,6 +71,10 @@ const ProfilePage: React.FC = () => {
   const isOwnProfile = !routeUsername || (user && user.username === routeUsername);
   const targetUsername = isOwnProfile ? user?.username : routeUsername;
 
+  useEffect(() => {
+    trackOncePerPageLoad("profile-viewed", "profile_viewed", { profile_kind: isOwnProfile ? "own" : "other", authenticated: !!user });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [myGames, setMyGames] = useState<GameCardData[]>([]);
   const [history, setHistory] = useState<HistoryGame[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -508,6 +513,7 @@ const ProfilePage: React.FC = () => {
                           value={option.id}
                           checked={theme === option.id}
                           onChange={() => {
+                            track("settings_changed", { setting: "theme", theme: option.id, theme_mode: option.mode, surface: "profile_settings" });
                             setThemeState(option.id);
                             setTheme(option.id);
                           }}
@@ -555,6 +561,7 @@ const ProfilePage: React.FC = () => {
                       className="sr-only peer"
                       checked={alwaysSkip}
                       onChange={(e) => {
+                        track("settings_changed", { setting: "auto_skip_playback", enabled: e.target.checked, surface: "profile_settings" });
                         setAlwaysSkip(e.target.checked);
                         localStorage.setItem("always_skip_playback", String(e.target.checked));
                         window.dispatchEvent(new Event("storage"));
@@ -580,6 +587,7 @@ const ProfilePage: React.FC = () => {
                       className="sr-only peer"
                       checked={hazardAnimations}
                       onChange={(e) => {
+                        track("settings_changed", { setting: "hazard_animations", enabled: e.target.checked, surface: "profile_settings" });
                         setHazardAnimations(e.target.checked);
                         setHazardAnimationsEnabled(e.target.checked);
                       }}

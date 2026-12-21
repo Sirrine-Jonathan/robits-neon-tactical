@@ -31,7 +31,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
-
+    track('login_started', { method: 'email', has_return_to: returnTo !== '/lobby' });
     try {
       const response = await loginUser({ email, password });
 
@@ -55,6 +55,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         navigate(returnTo, { replace: true });
       }
     } catch (err: any) {
+      track('login_failed', { method: 'email', error_kind: 'request_failed' });
       setError(err.message || "Login failed. Please check your credentials.");
       pushToDataLayer({
         event: 'auth_error',

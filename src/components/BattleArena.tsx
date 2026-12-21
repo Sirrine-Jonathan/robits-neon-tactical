@@ -60,6 +60,7 @@ import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDuratio
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
+import { bucketSeconds, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -370,7 +371,10 @@ const BattleArena: React.FC<{
             turnData.movesData.forEach((md: any) => { progMoves[md.playerId] = md.moves; });
             setLastProgrammedMoves(progMoves);
           }
+          track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated });
+          track("playback_started", { mode: "multiplayer", turn: turnFromServer - 1, auto_skip: isAlwaysSkip });
           await playTurnExecution(executionLog, serverBattle, setBattle);
+          track("playback_completed", { mode: "multiplayer", turn: turnFromServer - 1, skipped: isSkipping });
         } else {
           setBattle(serverBattle);
           lastProcessedTurnRef.current = turnFromServer;
@@ -429,6 +433,15 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  const programEditsRef = React.useRef({ adds: 0, removes: 0, clears: 0, startedAt: Date.now(), turn: -1, draftRestored: false });
+  const analyticsMode = isMultiplayer ? "multiplayer" : tutorialStep !== null && tutorialStep !== undefined ? "tutorial" : "arcade";
+  React.useEffect(() => {
+    if (battle.phase !== "PROGRAMMING") return;
+    if (programEditsRef.current.turn === battle.turnCount) return;
+    programEditsRef.current = { adds: 0, removes: 0, clears: 0, startedAt: Date.now(), turn: battle.turnCount, draftRestored: programEditsRef.current.draftRestored };
+    track("program_started", { mode: analyticsMode, turn: battle.turnCount, authenticated: isAuthenticated, player_count: battle.enemies.length + 1, bot_count: battle.enemies.filter((e: any) => e.isBot || String(e.id).startsWith("bot-")).length, grid_size: battle.gridSize, coins_to_win: battle.coinsToWin, specials_count: normalizeSpecialMoves(battle.specialMoves).length, player_coins: battle.playerRobot.coins });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battle.turnCount, battle.phase]);
   const [lockError, setLockError] = useState<string | null>(null);
   const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
@@ -451,6 +464,7 @@ const BattleArena: React.FC<{
         ]);
         if (Array.isArray(parsed) && parsed.length > 0 &&
             parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
+          programEditsRef.current.draftRestored = true;
           setCommandQueue(parsed.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
         }
       }
@@ -476,6 +490,7 @@ const BattleArena: React.FC<{
     const now = Date.now();
     if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
     lastAddRef.current = { type, at: now };
+    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) programEditsRef.current.adds += 1;
     const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
     setCommandQueue((prev) =>
       prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
@@ -497,7 +512,25 @@ const BattleArena: React.FC<{
 
   const executeTurn = async () => {
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
-    const completedMoves = fillCommandQueue(commandQueue, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS));
+    const slotLimit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    const completedMoves = fillCommandQueue(commandQueue, slotLimit);
+    const programProps = programCompositionProps(commandQueue, {
+      mode: analyticsMode, turn: battle.turnCount, authenticated: isAuthenticated,
+      authored_count: commandQueue.length, slot_limit: slotLimit,
+      drained_slots: PLAYER_MAX_COMMANDS - slotLimit,
+      empty_slots: Math.max(0, slotLimit - commandQueue.length),
+      filled_stay_count: Math.max(0, slotLimit - commandQueue.length),
+      adds: programEditsRef.current.adds, removes: programEditsRef.current.removes,
+      clears: programEditsRef.current.clears,
+      edits: programEditsRef.current.adds + programEditsRef.current.removes + programEditsRef.current.clears,
+      draft_restored: programEditsRef.current.draftRestored,
+      time_to_program_bucket: bucketSeconds((Date.now() - programEditsRef.current.startedAt) / 1000),
+      player_count: battle.enemies.length + 1,
+      bot_count: battle.enemies.filter((e: any) => e.isBot || String(e.id).startsWith("bot-")).length,
+      grid_size: battle.gridSize, coins_to_win: battle.coinsToWin,
+      specials_available: normalizeSpecialMoves(battle.specialMoves).map((m) => String(m).toLowerCase()).join("+") || "none",
+      player_coins: battle.playerRobot.coins,
+    });
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
       try {
@@ -514,10 +547,12 @@ const BattleArena: React.FC<{
           const message = data.message || `Lock failed (${response.status}). Your queued program was kept.`;
           setLockError(message);
           toast.error(message);
+          track("program_submit_failed", { ...programProps, error_kind: "http_error", status_bucket: response.status >= 500 ? "5xx" : "4xx" });
           startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "PROGRAMMING" })); });
           return;
         }
         setLockError(null);
+        track("program_submitted", { ...programProps, deadline_passed: !!data.deadlinePassed, turn_executed: !!data.turnExecuted });
         // Remember the locked program so it stays visible while
         // waiting/playback, even before the server echoes it back.
         setLastProgrammedMoves((prev) => ({ ...prev, [battle.playerRobot.id]: completedMoves }));
@@ -531,6 +566,7 @@ const BattleArena: React.FC<{
         const message = err?.message || "Lock failed. Your queued program was kept.";
         setLockError(message);
         toast.error(message);
+        track("program_submit_failed", { ...programProps, error_kind: "network_error" });
         startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "PROGRAMMING" })); });
       }
       return;
@@ -568,7 +604,19 @@ const BattleArena: React.FC<{
       },
     ].slice(-10));
     setCommandQueue([]);
+    track("program_submitted", programProps);
+    track("turn_resolved", {
+      mode: analyticsMode, turn: battle.turnCount,
+      player_coins_before: battle.playerRobot.coins,
+      player_coins_after: finalState.playerRobot.coins,
+      coins_delta: finalState.playerRobot.coins - battle.playerRobot.coins,
+      leader_coins: Math.max(finalState.playerRobot.coins, ...finalState.enemies.map((e) => e.coins)),
+      player_leading: finalState.playerRobot.coins >= Math.max(...finalState.enemies.map((e) => e.coins), 0),
+      bot_count: battle.enemies.length, authenticated: isAuthenticated,
+    });
+    track("playback_started", { mode: analyticsMode, turn: battle.turnCount, auto_skip: isAlwaysSkip });
     await playTurnExecution(snapshots, finalState, setBattle);
+    track("playback_completed", { mode: analyticsMode, turn: battle.turnCount, skipped: isSkipping });
     setServerBattle(finalState);
   };
 
@@ -606,7 +654,7 @@ const BattleArena: React.FC<{
         aria-label="Auto-skip playback"
         className="sr-only peer"
         checked={isAlwaysSkip}
-        onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); }}
+        onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); track("settings_changed", { setting: "auto_skip_playback", enabled: e.target.checked, surface: "in_game" }); }}
       />
       <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
       <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
@@ -621,7 +669,7 @@ const BattleArena: React.FC<{
   ) : isReplaying && !isSkipping ? (
     <button
       type="button"
-      onClick={() => setIsSkipping(true)}
+      onClick={() => { track("playback_skipped", { mode: analyticsMode, turn: battle.turnCount }); setIsSkipping(true); }}
       aria-label="Skip playback"
       className="shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
     >
@@ -657,7 +705,7 @@ const BattleArena: React.FC<{
               <button
                 ref={playersToggleRef}
                 type="button"
-                onClick={() => setPlayersExpanded((v) => !v)}
+                onClick={() => { track("sidebar_section_toggled", { section: "players", open: !playersExpanded, surface: "mobile" }); setPlayersExpanded((v) => !v); }}
                 aria-expanded={playersExpanded}
                 aria-controls="mobile-players-panel"
                 data-tutorial-target="players-toggle"
@@ -699,7 +747,7 @@ const BattleArena: React.FC<{
               >
                 <button
                   type="button"
-                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); }}
+                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); track("game_info_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
                   className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
                 >
                   Game Info
@@ -709,7 +757,7 @@ const BattleArena: React.FC<{
                 )}
                 <button
                   type="button"
-                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); }}
+                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); track("intel_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
                   className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
                 >
                   Intel
@@ -836,7 +884,7 @@ const BattleArena: React.FC<{
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      {winningRobot && isMultiplayer && gameId && (
+      {winningRobot && isMultiplayer && gameId && (() => { trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
         <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
@@ -854,6 +902,7 @@ const BattleArena: React.FC<{
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.message || "Rematch failed");
+                track("rematch_opted_in", { mode: "multiplayer", existing: !!data.existing, won: winningRobot.id === battle.playerRobot.id });
                 toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
                 navigate(`/game/${data.publicId || data.gameId}`);
               } catch (e: any) { toast.error(e.message || "Rematch failed"); setRematchBusy(false); }
@@ -870,7 +919,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
