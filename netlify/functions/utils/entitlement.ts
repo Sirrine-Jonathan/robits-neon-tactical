@@ -135,18 +135,18 @@ export async function markNewAccountEntitlement(
 
 export type UnlockSource = "stripe" | "invite" | "grandfathered";
 
-export async function grantUnlock(
-  db: any,
-  userId: string,
-  source: UnlockSource,
-  stripe: { customerId?: string | null; paymentIntentId?: string | null; checkoutSessionId?: string | null } = {}
-): Promise<boolean> {
-  // A duplicate grant (webhook redelivery, second payment) must not
-  // rewrite the audit trail of an already-unlocked account: the
-  // original source, unlocked_at, and Stripe ids are preserved.
-  // After a revoke (account_unlocked=false) a fresh grant records
-  // the new source and payment ids.
-  const rows = rowsOf(await db.execute(sql`
+type StripeIds = { customerId?: string | null; paymentIntentId?: string | null; checkoutSessionId?: string | null };
+
+/**
+ * Lazy grant statement (db.execute returns a QueryPromise; nothing runs
+ * until awaited or batched). A duplicate grant (webhook redelivery,
+ * second payment) must not rewrite the audit trail of an
+ * already-unlocked account: the original source, unlocked_at, and
+ * Stripe ids are preserved. After a revoke (account_unlocked=false) a
+ * fresh grant records the new source and payment ids.
+ */
+function grantUnlockStatement(db: any, userId: string, source: UnlockSource, stripe: StripeIds = {}) {
+  return db.execute(sql`
     update users set
       account_unlocked = true,
       unlock_source = case when account_unlocked then unlock_source else ${source} end,
@@ -161,7 +161,16 @@ export async function grantUnlock(
       updated_at = now()
     where user_id = ${userId}
     returning user_id
-  `));
+  `);
+}
+
+export async function grantUnlock(
+  db: any,
+  userId: string,
+  source: UnlockSource,
+  stripe: StripeIds = {}
+): Promise<boolean> {
+  const rows = rowsOf(await grantUnlockStatement(db, userId, source, stripe));
   return rows.length > 0;
 }
 
@@ -178,16 +187,15 @@ export async function grantUnlock(
  * differs. A refund event that cannot match this narrowly leaves
  * the unlock in place for manual review rather than over-revoking.
  */
-export async function revokeStripeUnlock(
-  db: any,
-  match: {
-    paymentIntentId?: string | null;
-    customerId?: string | null;
-    checkoutSessionId?: string | null;
-  }
-): Promise<number> {
-  if (!match.paymentIntentId && !match.customerId && !match.checkoutSessionId) return 0;
-  const rows = rowsOf(await db.execute(sql`
+type StripeRevokeMatch = {
+  paymentIntentId?: string | null;
+  customerId?: string | null;
+  checkoutSessionId?: string | null;
+};
+
+/** Lazy revoke statement; see revokeStripeUnlock for matching rules. */
+function revokeStripeUnlockStatement(db: any, match: StripeRevokeMatch) {
+  return db.execute(sql`
     update users set
       account_unlocked = false,
       unlock_source = 'revoked',
@@ -205,19 +213,120 @@ export async function revokeStripeUnlock(
                and stripe_customer_id = ${match.customerId ?? null}
                and stripe_payment_intent_id is null))
     returning user_id
-  `));
+  `);
+}
+
+export async function revokeStripeUnlock(db: any, match: StripeRevokeMatch): Promise<number> {
+  if (!match.paymentIntentId && !match.customerId && !match.checkoutSessionId) return 0;
+  const rows = rowsOf(await revokeStripeUnlockStatement(db, match));
   return rows.length;
+}
+
+/**
+ * Lazy idempotency-ledger statement for a Stripe webhook delivery.
+ * With `requireUserId`, the ledger row is written only if that user
+ * exists, so a grant for an unknown user stays unrecorded and Stripe
+ * keeps retrying instead of the payment being acknowledged and lost.
+ */
+function recordStripeEventStatement(db: any, eventId: string, type: string, requireUserId?: string) {
+  return requireUserId
+    ? db.execute(sql`
+        insert into stripe_unlock_events (event_id, type)
+        select ${eventId}, ${type}
+        where exists (select 1 from users where user_id = ${requireUserId})
+        on conflict (event_id) do nothing
+        returning event_id
+      `)
+    : db.execute(sql`
+        insert into stripe_unlock_events (event_id, type)
+        values (${eventId}, ${type})
+        on conflict (event_id) do nothing
+        returning event_id
+      `);
 }
 
 /** Idempotency ledger for Stripe webhook deliveries. True = first time. */
 export async function recordStripeEventOnce(db: any, eventId: string, type: string): Promise<boolean> {
-  const rows = rowsOf(await db.execute(sql`
-    insert into stripe_unlock_events (event_id, type)
-    values (${eventId}, ${type})
-    on conflict (event_id) do nothing
-    returning event_id
-  `));
+  const rows = rowsOf(await recordStripeEventStatement(db, eventId, type));
   return rows.length > 0;
+}
+
+export interface StripeEventApplyResult {
+  /** True when this delivery wrote the ledger row (not a redelivery). */
+  firstDelivery: boolean;
+  /** Grant: user row updated. Revoke: number of unlocks revoked. */
+  affected: number;
+}
+
+/**
+ * Applies a grant/revoke AND writes the webhook idempotency ledger as
+ * one unit. The ledger must never land before (or without) the
+ * entitlement change: previously a grant/revoke failure after the
+ * ledger insert returned 500, Stripe retried, and the retry was
+ * swallowed as a duplicate, losing the unlock/revoke forever.
+ *
+ * neon-http has no interactive transactions, so the two statements go
+ * through db.batch() (one server-side transaction: both land or
+ * neither, and a retry redoes the whole thing). Grant/revoke are
+ * themselves idempotent, so a redelivery that slips past the ledger
+ * check is harmless. Without db.batch (unit-test fakes), the action
+ * runs first and the ledger second, for the same retry semantics.
+ */
+async function applyStripeEventOnce(
+  db: any,
+  actionStatement: () => any,
+  ledgerStatement: () => any,
+  recordWhenNoActionRows: boolean
+): Promise<StripeEventApplyResult> {
+  if (typeof db.batch === "function") {
+    const [actionRows, ledgerRows] = await db.batch([actionStatement(), ledgerStatement()]);
+    return {
+      firstDelivery: rowsOf(ledgerRows).length > 0,
+      affected: rowsOf(actionRows).length,
+    };
+  }
+  const affected = rowsOf(await actionStatement()).length;
+  if (affected === 0 && !recordWhenNoActionRows) {
+    return { firstDelivery: false, affected };
+  }
+  const firstDelivery = rowsOf(await ledgerStatement()).length > 0;
+  return { firstDelivery, affected };
+}
+
+export async function grantUnlockForStripeEvent(
+  db: any,
+  event: { id: string; type: string },
+  userId: string,
+  stripe: StripeIds = {}
+): Promise<StripeEventApplyResult> {
+  return applyStripeEventOnce(
+    db,
+    () => grantUnlockStatement(db, userId, "stripe", stripe),
+    // Guarded on the user existing: an unknown user leaves no ledger
+    // row, so the handler can 503 and Stripe retries.
+    () => recordStripeEventStatement(db, event.id, event.type, userId),
+    false
+  );
+}
+
+export async function revokeUnlockForStripeEvent(
+  db: any,
+  event: { id: string; type: string },
+  match: StripeRevokeMatch
+): Promise<StripeEventApplyResult> {
+  if (!match.paymentIntentId && !match.customerId && !match.checkoutSessionId) {
+    // Nothing matchable: record the delivery so Stripe stops retrying
+    // an event that can never revoke anything.
+    return { firstDelivery: await recordStripeEventOnce(db, event.id, event.type), affected: 0 };
+  }
+  return applyStripeEventOnce(
+    db,
+    () => revokeStripeUnlockStatement(db, match),
+    () => recordStripeEventStatement(db, event.id, event.type),
+    // Zero revoked rows is a legitimate final state (already revoked,
+    // invite/grandfathered source, narrow match miss): record it.
+    true
+  );
 }
 
 // --- Admin-issued invite codes -------------------------------------------------
@@ -290,39 +399,69 @@ export type RedeemResult =
  * only if it is still unused and not the redeemer's own, and the
  * account unlocks in the same statement, so a code can never unlock
  * two accounts even under concurrent requests.
+ *
+ * Gate OFF still consumes the code. With the gate off everyone reads
+ * as "unlocked", so the old early return left the code unredeemed and
+ * reusable by anyone, including a locked account after the gate
+ * flips on. A redemption is a redemption: burn the single-use code
+ * and record the invite source (a Stripe source is preserved, so a
+ * later refund can still revoke the paid unlock). Only with the gate
+ * ON does an already-unlocked account skip consuming a code it does
+ * not need, leaving it for someone else.
  */
 export async function redeemInviteCode(db: any, userId: string, rawCode: unknown): Promise<RedeemResult> {
   const code = normalizeInviteCode(rawCode);
   if (!code) return { ok: false, reason: "invalid" };
 
   const status = await fetchEntitlement(db, userId);
-  if (status.unlocked) {
+  if (status.gateEnabled && status.unlocked) {
+    // Includes the pre-migration fail-open: no code table exists yet,
+    // so there is no issued code to consume.
     return { ok: true, alreadyUnlocked: true };
   }
 
-  const rows = rowsOf(await db.execute(sql`
-    with claimed as (
-      update account_invite_codes
-      set redeemed_by = ${userId}, redeemed_at = now()
-      where code_hash = ${hashInviteCode(code)}
-        and redeemed_at is null
-        and owner_id <> ${userId}
-      returning id
-    )
-    update users set
-      account_unlocked = true, unlock_source = 'invite',
-      unlocked_at = coalesce(unlocked_at, now()),
-      unlock_revoked_at = null, updated_at = now()
-    where user_id = ${userId} and exists (select 1 from claimed)
-    returning user_id
-  `));
+  let rows: any[];
+  try {
+    rows = rowsOf(await db.execute(sql`
+      with claimed as (
+        update account_invite_codes
+        set redeemed_by = ${userId}, redeemed_at = now()
+        where code_hash = ${hashInviteCode(code)}
+          and redeemed_at is null
+          and owner_id <> ${userId}
+          and exists (select 1 from users where user_id = ${userId})
+        returning id
+      )
+      update users set
+        account_unlocked = true,
+        unlock_source = case
+          when account_unlocked and unlock_source = 'stripe' then unlock_source
+          else 'invite' end,
+        unlocked_at = coalesce(unlocked_at, now()),
+        unlock_revoked_at = null, updated_at = now()
+      where user_id = ${userId} and exists (select 1 from claimed)
+      returning user_id
+    `));
+  } catch (error) {
+    // Gate off + migration 0009 not run: the invite table does not
+    // exist, so no code was ever issued to consume. Everyone is
+    // unlocked anyway; do not 500 the redeem.
+    if (!status.gateEnabled && isMissingEntitlementSchemaError(error)) {
+      return { ok: true, alreadyUnlocked: true };
+    }
+    throw error;
+  }
   if (rows.length > 0) return { ok: true, alreadyUnlocked: false };
 
   // Race: a concurrent request may have unlocked this account (same
   // code, another code, or a payment) between the pre-check above
-  // and the atomic claim. That is success, not "unavailable".
-  const after = await fetchEntitlement(db, userId);
-  if (after.unlocked) return { ok: true, alreadyUnlocked: true };
+  // and the atomic claim. That is success, not "unavailable". Only
+  // meaningful with the gate on: gate-off status is always unlocked
+  // and would mask a used/unknown/own code as success.
+  if (status.gateEnabled) {
+    const after = await fetchEntitlement(db, userId);
+    if (after.unlocked) return { ok: true, alreadyUnlocked: true };
+  }
 
   // Distinguish "your own code" from used/unknown without leaking which
   // codes exist to anyone but their owner.

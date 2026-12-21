@@ -117,7 +117,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
         turnsUntilSpawn === undefined
             ? undefined
             : `${turnsUntilSpawn} ${turnsUntilSpawn === 1 ? "turn" : "turns"}`;
-      const scheduleDescription = waitingForClear
+      const noRespawn = interval !== undefined && interval > 7;
+      const scheduleDescription = noRespawn
+        ? hasCoin
+          ? "Coin spawner with a coin ready to collect. No replacement coin is scheduled during this game."
+          : "Coin spawner. No replacement coin is scheduled during this game."
+        : waitingForClear
         ? "Waiting for this tile to clear. The spawn interval restarts after it becomes empty."
         : hasCoin
           ? "Coin spawner with a coin ready to collect."
@@ -125,7 +130,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
             ? `Next coin spawns in ${countdown} at execution opening. A robot occupying this tile when the coin is due collects it automatically.`
             : "Coin spawner schedule unavailable.";
       const coinReady = Boolean(hasCoin) || turnsUntilSpawn === 0;
-      const segmentCount = interval && interval > 0 ? interval : 1;
+      const segmentCount = interval && interval > 0 ? Math.min(interval, 7) : 1;
       const filledSegments =
         coinReady || waitingForClear || turnsUntilSpawn === undefined
           ? segmentCount

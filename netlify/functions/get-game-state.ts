@@ -63,7 +63,7 @@ export const handler: Handler = async (event) => {
     const pathParts = event.path.split('/');
     const gameIdParam = pathParts[pathParts.length - 1]; // Assuming /get-game-state/{gameId}
 
-    let gameId: number;
+    let gameId = 0;
     if (gameIdParam === 'arcade') {
         // Find active singleplayer game for this user
         const activeGame = await db.query.games.findFirst({

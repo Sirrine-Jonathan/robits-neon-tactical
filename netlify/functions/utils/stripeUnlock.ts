@@ -40,30 +40,65 @@ export function stripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig
 }
 
 /**
- * Checkout return origin comes only from server configuration. Request
- * Origin/Host headers are client-controlled and must never steer Stripe's
- * success/cancel redirects. APP_URL may include a path; only its origin
- * is used. Anything missing or non-HTTPS falls back to production.
+ * Hosts that may steer Stripe Checkout success/cancel redirects:
+ * production, and this site's own Netlify deploy hosts (branch deploys
+ * like dev--robits.netlify.app, deploy previews like
+ * deploy-preview-123--robits.netlify.app, unique deploy URLs). The
+ * `--robits` suffix is this site's namespace, so a matching host can
+ * only ever be a Robits deploy, never an attacker origin.
  */
-export function resolveUnlockOrigin(env: NodeJS.ProcessEnv = process.env): string {
+const ROBITS_HOST_PATTERN = /^(?:robits\.fun|www\.robits\.fun|robits\.netlify\.app|[a-z0-9][a-z0-9-]*--robits\.netlify\.app)$/;
+
+export function isRobitsHost(host: string | null | undefined): boolean {
+  if (!host) return false;
+  // Strip any port; Netlify hosts never carry one in practice.
+  const hostname = host.trim().toLowerCase().split(":")[0];
+  return ROBITS_HOST_PATTERN.test(hostname);
+}
+
+function httpsOriginOf(value: string | null | undefined): string | null {
   try {
-    const url = new URL(env.APP_URL || "");
-    if (url.protocol === "https:") return url.origin;
+    const url = new URL(value || "");
+    return url.protocol === "https:" ? url.origin : null;
   } catch {
-    // Fall through to the production origin.
+    return null;
   }
+}
+
+/**
+ * Checkout return origin. The request Host wins when it is a Robits
+ * host (allowlist above): on a deploy preview or branch deploy the
+ * player must return to that same deploy, and a stale APP_URL pinned
+ * in Netlify env (e.g. last PR's preview, or production) must not
+ * send them elsewhere. Netlify does not expose DEPLOY_PRIME_URL /
+ * DEPLOY_URL to functions at runtime (only URL/SITE_NAME/SITE_ID), so
+ * the routed Host is the deploy signal available here; the allowlist
+ * is what makes trusting it safe, since a spoofed Host can at worst
+ * name another Robits deploy.
+ *
+ * Without a Robits Host, APP_URL (HTTPS, origin only; a path is
+ * ignored) is the configured override, then Netlify's URL (main site
+ * address) when it is a Robits host, then production.
+ */
+export function resolveUnlockOrigin(
+  env: NodeJS.ProcessEnv = process.env,
+  requestHost?: string | null
+): string {
+  if (isRobitsHost(requestHost)) {
+    return `https://${requestHost!.trim().toLowerCase().split(":")[0]}`;
+  }
+  const configured = httpsOriginOf(env.APP_URL);
+  if (configured) return configured;
+  const siteUrl = httpsOriginOf(env.URL);
+  if (siteUrl && isRobitsHost(new URL(siteUrl).hostname)) return siteUrl;
   return "https://robits.fun";
 }
 
 function allowedCheckoutOrigin(origin: string, env: NodeJS.ProcessEnv = process.env): string {
   const configured = resolveUnlockOrigin(env);
-  try {
-    const parsed = new URL(origin);
-    if (parsed.origin === configured || parsed.origin === "https://robits.fun" || parsed.origin === "https://www.robits.fun") {
-      return parsed.origin;
-    }
-  } catch {
-    // Fall through.
+  const parsed = httpsOriginOf(origin);
+  if (parsed && (parsed === configured || isRobitsHost(new URL(parsed).hostname))) {
+    return parsed;
   }
   return configured;
 }

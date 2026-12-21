@@ -808,3 +808,13 @@ test.describe("tutorial", () => {
     await expect(page.getByText("Lock turn 2")).toBeHidden();
   });
 });
+
+test.describe("tutorial route", () => {
+  test("/tutorial redirects to the guided arcade tutorial, not a blank page", async ({ page }) => {
+    const state = makeState();
+    await mockApi(page, state);
+    await page.goto("/tutorial");
+    await expect(page).toHaveURL(/\/arcade\?tutorial=0/);
+    await expect(page.getByTestId("turn-phase").first()).toBeVisible({ timeout: 15000 });
+  });
+});

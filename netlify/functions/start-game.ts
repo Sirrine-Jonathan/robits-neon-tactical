@@ -6,6 +6,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
+import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
 
@@ -48,6 +49,11 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    // Kill switch / stage drop stops existing lobbies starting, not
+    // just create/join. (start-game is multiplayer-only; arcade games
+    // are created active and never pass through here.)
+    const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
+    if (rolloutBlocked) return rolloutBlocked;
     const locked = await lockedResponseIfLocked(db, userId);
     if (locked) return locked;
     const { gameId } = JSON.parse(event.body || "{}");

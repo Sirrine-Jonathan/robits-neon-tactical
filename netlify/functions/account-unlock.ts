@@ -93,7 +93,10 @@ export const handler: Handler = async (event) => {
           code: "checkout_not_configured",
         });
       }
-      const origin = resolveUnlockOrigin();
+      // Return to the deploy the player is actually on (preview /
+      // branch / production); resolveUnlockOrigin allowlists the Host
+      // and ignores a stale APP_URL when the Host is a Robits deploy.
+      const origin = resolveUnlockOrigin(process.env, event.headers.host || event.headers.Host);
       const session = await createUnlockCheckoutSession({
         config,
         userId,

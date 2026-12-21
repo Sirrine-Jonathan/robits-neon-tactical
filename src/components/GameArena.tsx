@@ -20,7 +20,13 @@ import { createTutorialBattleForStep } from '../game/tutorial';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
-import { track } from '../analytics';
+import {
+  CONSENT_CHANGE_EVENT,
+  analyticsConfigured,
+  arcadeCompletion,
+  getAnalyticsConsent,
+  track,
+} from '../analytics';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -235,6 +241,53 @@ const GameArena: React.FC = () => {
       cancelled = true;
     };
   }, [storageKey, !!scenario, isAuthenticated, token, location.search]);
+
+  // arcade_completed: win detection is render-derived in
+  // BattleArena (shared with multiplayer), so fire it here, in the
+  // arcade-only wrapper, from a deduped effect. The board
+  // fingerprint dedupes playback snapshots and re-renders in
+  // memory, and (once actually sent) across reloads of a restored
+  // finished game via localStorage. Tutorial and scenario games
+  // never count. If consent is granted after completion, the
+  // consent-change tick re-runs the effect so the finish still
+  // reports; the persisted dedupe is only written when track()
+  // could really send, so a pre-consent finish is not burned.
+  const arcadeCompletedKeyRef = React.useRef<string | null>(null);
+  const [consentTick, setConsentTick] = useState(0);
+  useEffect(() => {
+    const onConsent = () => {
+      arcadeCompletedKeyRef.current = null;
+      setConsentTick((t) => t + 1);
+    };
+    window.addEventListener(CONSENT_CHANGE_EVENT, onConsent);
+    return () => window.removeEventListener(CONSENT_CHANGE_EVENT, onConsent);
+  }, []);
+  useEffect(() => {
+    if (isTutorial || scenario || !localBattle) return;
+    const completion = arcadeCompletion(localBattle);
+    if (!completion) return;
+    if (arcadeCompletedKeyRef.current === completion.dedupeKey) return;
+    const dedupeStorageKey = `${storageKey}_completed_reported`;
+    try {
+      if (localStorage.getItem(dedupeStorageKey) === completion.dedupeKey) {
+        arcadeCompletedKeyRef.current = completion.dedupeKey;
+        return;
+      }
+    } catch {}
+    track("arcade_completed", {
+      won: completion.won,
+      turns: completion.turns,
+      bot_count: completion.bot_count,
+      player_coins: completion.player_coins,
+      authenticated: isAuthenticated,
+    });
+    arcadeCompletedKeyRef.current = completion.dedupeKey;
+    if (analyticsConfigured() && getAnalyticsConsent() === "granted") {
+      try {
+        localStorage.setItem(dedupeStorageKey, completion.dedupeKey);
+      } catch {}
+    }
+  }, [localBattle, isTutorial, !!scenario, storageKey, isAuthenticated, consentTick]);
 
   const handleQuit = () => navigate("/");
 

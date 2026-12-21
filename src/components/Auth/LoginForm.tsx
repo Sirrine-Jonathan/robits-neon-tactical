@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { Home, LogIn } from "lucide-react";
 import PasswordInput from "../common/PasswordInput";
 import { pushToDataLayer } from "../../utils/gtm";
+import { track } from "../../analytics";
 import { safeReturnPath } from "../../utils/returnTo";
 import { capturePendingInvite, redeemPendingInvite } from "../../services/accountUnlock";
 
@@ -42,6 +43,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess }) => {
         event: 'login_success',
         method: 'email'
       });
+      // Consent-gated PostHog funnel step (track() enforces it);
+      // no email/username, matching register_completed's shape.
+      track('login_completed', { method: 'email', invite_redeemed: redeemed });
 
       if (onLoginSuccess) {
         onLoginSuccess();

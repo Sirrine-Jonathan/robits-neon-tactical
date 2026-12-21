@@ -4,6 +4,7 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  Navigate,
 } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Info, X } from "lucide-react"; // Import Info and X icons
@@ -95,6 +96,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
 
           {/* Protected Game Routes */}
@@ -118,6 +120,7 @@ const AppRoutesContent: React.FC = () => {
             path="/"
             element={<GameManager isAuthenticated={isAuthenticated} />}
           />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
       </main>
