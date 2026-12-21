@@ -47,7 +47,15 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "get-game-state", event.httpMethod || "GET");
-  } catch (error) {
+  } catch (error: any) {
+    // Token scope violations are 403, not a bad-token 401.
+    if (error?.statusCode === 403) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: error.message }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -115,7 +123,7 @@ export const handler: Handler = async (event) => {
       const publicId = await ensurePublicId(db, game);
       const players = await db.select().from(schema.gamePlayers)
         .where(eq(schema.gamePlayers.gameId, gameId));
-      const settings = JSON.parse(game.settings || "{}");
+      const settings = safeJsonParse(game.settings) ?? {};
       let history: any[] = [];
       if (game.status === 'completed') {
         const rows = await db.select().from(schema.turnResults)
@@ -123,8 +131,8 @@ export const handler: Handler = async (event) => {
           .orderBy(schema.turnResults.turnNumber);
         history = rows.map((h: any) => ({
           turnNumber: h.turnNumber,
-          executionLog: JSON.parse(h.executionLog),
-          movesData: h.movesData ? JSON.parse(h.movesData) : [],
+          executionLog: safeJsonParse(h.executionLog),
+          movesData: safeJsonParse(h.movesData) ?? [],
         }));
       }
       return {
@@ -146,8 +154,8 @@ export const handler: Handler = async (event) => {
           walls: settings.walls || [],
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
-            const rs = JSON.parse(p.robotState);
-            return { username: rs.name, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
+            const rs = safeJsonParse(p.robotState) ?? {};
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -330,11 +338,11 @@ export const handler: Handler = async (event) => {
                         optIns: gameSettings.rematchOptIns || [],
                         playerUserIds: gamePlayers.map((p: any) => p.userId),
                     } : null,
-                    executionLog: game.executionLog ? JSON.parse(game.executionLog) : null,
+                    executionLog: safeJsonParse(game.executionLog),
                     history: history.map(h => ({
                         turnNumber: h.turnNumber,
-                        executionLog: JSON.parse(h.executionLog),
-                        movesData: h.movesData ? JSON.parse(h.movesData) : []
+                        executionLog: safeJsonParse(h.executionLog),
+                        movesData: safeJsonParse(h.movesData) ?? []
                     }))
                 }),
                 headers: { "Content-Type": "application/json", ...rl.headers },

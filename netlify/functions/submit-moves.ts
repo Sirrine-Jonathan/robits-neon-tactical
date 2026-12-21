@@ -42,7 +42,15 @@ export const handler: Handler = async (event) => {
     const decoded = await verifyNeonToken(token);
     userId = decoded.userId;
     assertTokenScope(decoded as any, "submit-moves", event.httpMethod || "GET");
-  } catch (error) {
+  } catch (error: any) {
+    // Token scope violations are 403, not a bad-token 401.
+    if (error?.statusCode === 403) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: error.message }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
     return {
       statusCode: 401,
       body: JSON.stringify({ message: "Unauthorized. Invalid token." }),
@@ -144,7 +152,10 @@ export const handler: Handler = async (event) => {
 
     const allPlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
     
-    if (game.isSingleplayer || mpBotsEnabled()) {
+    // On a multiplayer timeout the turn executes with auto-STAY for
+    // anyone who never locked, bots included; do not lock fresh bot
+    // programs into a timed-out turn.
+    if (game.isSingleplayer || (mpBotsEnabled() && !isTimeout)) {
         await lockBotMoves(db, game, allPlayers, turnNumber);
     }
 
