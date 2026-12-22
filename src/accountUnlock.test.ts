@@ -274,6 +274,9 @@ describe("stripe webhook + checkout", () => {
     expect(stripeConfig({ STRIPE_SECRET_KEY: "sk_live_x" } as any).priceId).toBeNull();
     expect(stripeConfig({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_UNLOCK_PRICE_ID: "price_live" } as any).priceId)
       .toBe("price_live");
+    expect(stripeConfig({} as any).automaticTax).toBe(false);
+    expect(stripeConfig({ STRIPE_AUTOMATIC_TAX_ENABLED: "true" } as any).automaticTax).toBe(true);
+    expect(stripeConfig({ STRIPE_AUTOMATIC_TAX_ENABLED: "1" } as any).automaticTax).toBe(false);
   });
 
   it("creates a one-time payment Checkout session tied to the user", async () => {
@@ -288,6 +291,7 @@ describe("stripe webhook + checkout", () => {
       expect(form.get("metadata[user_id]")).toBe("u1");
       expect(form.get("success_url")).toBe("https://preview.example/unlock?checkout=success");
       expect(form.get("cancel_url")).toBe("https://preview.example/unlock?checkout=cancelled");
+      expect(form.get("automatic_tax[enabled]")).toBeNull();
       idempotencyKeys.push(init.headers["Idempotency-Key"]);
       return { ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" }) };
     });
@@ -311,6 +315,21 @@ describe("stripe webhook + checkout", () => {
       if (prevAppUrl === undefined) delete process.env.APP_URL;
       else process.env.APP_URL = prevAppUrl;
     }
+  });
+
+  it("sends automatic_tax only when explicitly enabled in config", async () => {
+    let form: URLSearchParams | null = null;
+    const fetchImpl = vi.fn(async (_url: string, init: any) => {
+      form = new URLSearchParams(init.body);
+      return { ok: true, json: async () => ({ id: "cs_tax", url: "https://checkout.stripe.test/cs_tax" }) };
+    });
+    await createUnlockCheckoutSession({
+      config: { secretKey: "sk_live_x", webhookSecret: null, priceId: "price_live", testMode: false, automaticTax: true },
+      userId: "u1",
+      origin: "https://robits.fun",
+      fetchImpl: fetchImpl as any,
+    });
+    expect(form!.get("automatic_tax[enabled]")).toBe("true");
   });
 
   it("revoke predicate matches payment intent exactly, customer only as fenced fallback", async () => {
