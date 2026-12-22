@@ -515,7 +515,7 @@ const GameRoom: React.FC = () => {
                 {infoPlayers.map((pl: any, i: number) => (
                   <li key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(pl.color) }}></div>
-                    <span className="inline-flex min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold" /></span><PlayerTags isHost={pl.isHost ?? i === 0} isBot={pl.isBot} name={pl.username} /></span>
+                    <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold" /></span><PlayerTags isHost={!!pl.isHost} isBot={pl.isBot} name={pl.username} /></span>
                   </li>
                 ))}
                 {infoInvites.map((username: string, i: number) => (
@@ -542,7 +542,7 @@ const GameRoom: React.FC = () => {
                     <ol className="flex flex-col space-y-1" aria-label="Standings">
                         {infoPlayers.map((pl: any, i: number) => (
                             <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
-                                <span className="inline-flex min-w-0 flex-nowrap items-center gap-1.5"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span><PlayerTags isHost={pl.isHost ?? i === 0} isBot={pl.isBot} name={pl.username} /></span>
+                                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span><PlayerTags isHost={!!pl.isHost} isBot={pl.isBot} name={pl.username} /></span>
                                 <span className="text-cyan-300 font-bold">{pl.coins ?? 0} coins</span>
                             </li>
                         ))}
@@ -575,8 +575,7 @@ const GameRoom: React.FC = () => {
             gridSize={publicGameInfo.gridSize}
             coinsToWin={publicGameInfo.coinsToWin}
             maxPlayers={publicGameInfo.maxPlayers}
-            players={infoPlayers.map((pl: any) => pl.username)}
-            hostName={infoPlayers.find((pl: any) => pl.isHost)?.username}
+            players={infoPlayers.map((pl: any) => ({ username: pl.username, isHost: !!pl.isHost, isBot: !!pl.isBot }))}
             invites={infoInvites}
           />
         </div>
@@ -619,7 +618,7 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <span className="inline-flex min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={p.name} className="font-bold" /></span><PlayerTags isHost={p.role === 'PLAYER_1'} isBot={(p as any).isBot} name={p.name} /></span>
+                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={p.name} className="font-bold" /></span><PlayerTags isHost={p.role === 'PLAYER_1'} isBot={(p as any).isBot} name={p.name} /></span>
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
@@ -744,7 +743,7 @@ const GameRoom: React.FC = () => {
           gridSize={gameState?.gridSize}
           coinsToWin={gameState?.coinsToWin}
           maxPlayers={maxPlayers}
-          players={allPlayers.filter(Boolean).map((pl: any) => pl.name)}
+          players={allPlayers.filter(Boolean).map((pl: any) => ({ username: pl.name, isHost: pl.role === 'PLAYER_1', isBot: !!pl.isBot }))}
           invites={outstandingInvites}
         />
         <Modal
@@ -877,7 +876,7 @@ export default GameRoom;
  */
 function MatchRoomGameInfo({
   isOpen, onClose, name, status, specialMoves, enabledHazards,
-  gridSize, coinsToWin, maxPlayers, players, hostName, invites,
+  gridSize, coinsToWin, maxPlayers, players, invites,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -888,8 +887,7 @@ function MatchRoomGameInfo({
   gridSize?: number | null;
   coinsToWin?: number | null;
   maxPlayers?: number | null;
-  players: string[];
-  hostName?: string;
+  players: { username: string; isHost?: boolean; isBot?: boolean }[];
   invites: string[];
 }) {
   const hazardLabels = enabledHazards
@@ -916,9 +914,9 @@ function MatchRoomGameInfo({
         <div>
           <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Operators</h3>
           <ul className="flex flex-col space-y-1">
-            {players.map((username, i) => (
+            {players.map((player, i) => (
               <li key={i} className="flex items-center gap-2">
-                <span className="inline-flex min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={username} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={username} className="font-bold text-slate-100" /></span><PlayerTags isHost={hostName ? username === hostName : i === 0} name={username} /></span>
+                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={player.username} sizeClass="h-6 w-6" /><span className="min-w-0 truncate" title={player.username}><ProfileLink username={player.username} className="font-bold text-slate-100" /></span><PlayerTags isHost={!!player.isHost} isBot={player.isBot} name={player.username} /></span>
               </li>
             ))}
             {invites.map((username, i) => (
