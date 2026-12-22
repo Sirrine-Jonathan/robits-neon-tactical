@@ -17,6 +17,12 @@ import { validAnalyticsDistinctId } from "./serverAnalytics";
  *                            (one-time)" ($1.99). In test mode only, the
  *                            known test price below is the fallback.
  *   ACCOUNT_UNLOCK_ENABLED   "true" turns the gate on (after migration)
+ *   STRIPE_AUTOMATIC_TAX_ENABLED  "true" sends automatic_tax[enabled]
+ *                            on Checkout. Leave unset/false until Stripe
+ *                            Tax is set up in the dashboard (head office,
+ *                            product tax code, price tax_behavior, and an
+ *                            active registration where tax is collected);
+ *                            enabling it before that can error Checkout.
  */
 
 export const STRIPE_TEST_UNLOCK_PRICE_ID = "price_1Uo26AApiliKVL0onOcs0RRb";
@@ -26,6 +32,7 @@ export interface StripeConfig {
   webhookSecret: string | null;
   priceId: string | null;
   testMode: boolean;
+  automaticTax?: boolean;
 }
 
 export function stripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig {
@@ -36,6 +43,7 @@ export function stripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig
     webhookSecret: env.STRIPE_WEBHOOK_SECRET || null,
     priceId: env.STRIPE_UNLOCK_PRICE_ID || (testMode ? STRIPE_TEST_UNLOCK_PRICE_ID : null),
     testMode,
+    automaticTax: env.STRIPE_AUTOMATIC_TAX_ENABLED === "true",
   };
 }
 
@@ -215,6 +223,7 @@ export async function createUnlockCheckoutSession(opts: {
     success_url: `${origin}/unlock?checkout=success`,
     cancel_url: `${origin}/unlock?checkout=cancelled`,
   });
+  if (config.automaticTax) form.set("automatic_tax[enabled]", "true");
   if (email) form.set("customer_email", email);
   const analyticsDistinctId = validAnalyticsDistinctId(opts.analyticsDistinctId);
   if (analyticsDistinctId) form.set("metadata[analytics_distinct_id]", analyticsDistinctId);
