@@ -26,6 +26,8 @@ describe("LegalPages", () => {
     expect(screen.getByText(/one-time \$1\.99 purchase \(not a subscription\)/i)).toBeTruthy();
     expect(screen.getByText(/at least 13 years old/i)).toBeTruthy();
     expect(screen.getAllByRole("link", { name: SUPPORT_EMAIL }).length).toBeGreaterThan(0);
+    expect(SUPPORT_EMAIL).toBe("sirrineprogramming@gmail.com");
+    expect(screen.getByText(/governed by the laws of the State of Utah/i)).toBeTruthy();
   });
 
   it("privacy covers processors, deletion, and consent-gated PostHog US analytics", () => {

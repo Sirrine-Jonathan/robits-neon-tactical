@@ -126,7 +126,7 @@ export const TermsPage: React.FC = () => (
         heading: "11. Disputes",
         body: [
           <>
-            Please contact <SupportLink /> first so we can try to resolve any dispute informally.
+            Please contact <SupportLink /> first so we can try to resolve any dispute informally. These terms are governed by the laws of the State of Utah, without regard to conflict of law principles.
           </>,
         ],
       },
