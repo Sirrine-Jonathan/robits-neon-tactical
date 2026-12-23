@@ -2,24 +2,10 @@ import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../
 
 /**
  * Cards: a private hand of movement cards dealt to every player.
- *
- * Rules (taught on /about, /developers, and /llms.txt):
- * - The host configures the hand size at setup: 0 = cards off,
- *   1-5 = on. New games default to 3 (GAME_DEFAULTS.cardHandSize);
- *   legacy games without the setting stay cards-off.
- * - Every player is dealt a private hand at seat creation. Only
- *   the owner ever sees their card types: server responses carry
- *   `cardHand` on the requesting player's robot only, and a public
- *   `cardCount` for everyone else. Playback snapshots and history
- *   never carry hands.
- * - Per turn, at most ONE card action: either play one card as a
- *   program command (it occupies one slot, and playing it reveals
- *   it), or trash one card instead (no slot, type never revealed).
- *   Not both, never two.
- * - After the turn executes, used/trashed cards are replaced:
- *   every hand refills to the configured size for the next turn.
- * - Bots play by the same rules from their own private hand; the
- *   planner never reads another player's hand.
+ * Host configures hand size 0-5 (default 3). Only owner sees types;
+ * opponents see cardCount. Per turn play ONE card in an EXTRA
+ * register (does not consume a normal slot) or trash one instead.
+ * Used/trashed cards refill after the turn. Bots use own hand only.
  */
 
 export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: string }[] = [
@@ -27,31 +13,31 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
     id: CommandType.CARD_DOUBLE_FORWARD,
     label: "Double Forward",
     short: "2× Forward",
-    desc: "Move forward two tiles in one program slot, one tile at a time (coins and hazards resolve on each tile).",
+    desc: "Extra register: move forward two tiles, one tile at a time (coins and hazards resolve on each tile).",
   },
   {
     id: CommandType.CARD_U_TURN,
     label: "U-Turn",
     short: "U-Turn",
-    desc: "Turn 180 degrees in one program slot.",
+    desc: "Extra register: turn 180 degrees.",
   },
   {
     id: CommandType.CARD_SIDESTEP_LEFT,
     label: "Sidestep Left",
     short: "Step Left",
-    desc: "Move one tile to your left without turning. Your facing does not change.",
+    desc: "Extra register: move one tile to your left without turning. Your facing does not change.",
   },
   {
     id: CommandType.CARD_SIDESTEP_RIGHT,
     label: "Sidestep Right",
     short: "Step Right",
-    desc: "Move one tile to your right without turning. Your facing does not change.",
+    desc: "Extra register: move one tile to your right without turning. Your facing does not change.",
   },
   {
     id: CommandType.CARD_BACKSTEP,
     label: "Backstep",
     short: "Backstep",
-    desc: "Move one tile backward without turning. Your facing does not change.",
+    desc: "Extra register: move one tile backward without turning. Your facing does not change.",
   },
 ];
 
@@ -214,7 +200,7 @@ function safeParse(text: string): unknown {
  * Validate one player's card action for a turn against their real
  * hand. Returns an error message, or null when legal. This is the
  * server-side gate; executeTurn re-checks so a forged program can
- * never play a card that is not in hand.
+ * never play a card that is not in queue.
  */
 export function validateCardAction(args: {
   cardHandSize: unknown;
@@ -241,12 +227,8 @@ export function validateCardAction(args: {
   if (cardCommands.length === 1) {
     const cmd = cardCommands[0];
     const card = hand.find((c) => c.id === cmd.cardId);
-    if (!card) {
-      return "That card is not in your hand. Play a card from your private hand (cardId from get-game-state).";
-    }
-    if (card.type !== cmd.type) {
-      return `Card ${cmd.cardId} is ${cardLabel(card.type)}, not ${cardLabel(cmd.type)}.`;
-    }
+    if (!card) return "That card is not in your hand.";
+    if (card.type !== cmd.type) return `Card is ${cardLabel(card.type)}, not ${cardLabel(cmd.type)}.`;
   }
   if (trashId && !hand.some((c) => c.id === trashId)) {
     return "That card is not in your hand, so it cannot be trashed.";

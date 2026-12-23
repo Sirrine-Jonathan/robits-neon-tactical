@@ -507,7 +507,7 @@ const BattleArena: React.FC<{
             draftQueue.every(validCommand) &&
             draftQueue.filter((c: any) => isCardCommand(c.type)).length <= 1) {
           programEditsRef.current.draftRestored = true;
-          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
+          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS) + 1));
           if (typeof draftTrash === "string" &&
               hand.some((card) => card.id === draftTrash) &&
               !draftQueue.some((c: any) => isCardCommand(c.type))) {
@@ -538,17 +538,16 @@ const BattleArena: React.FC<{
     const now = Date.now();
     if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
     lastAddRef.current = { type, at: now };
-    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) programEditsRef.current.adds += 1;
     const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    if (commandQueue.filter((c) => !isCardCommand(c.type)).length < limit) programEditsRef.current.adds += 1;
     setCommandQueue((prev) =>
-      prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
+      prev.filter((c) => !isCardCommand(c.type)).length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
     );
   };
   const addCardToQueue = (card: { id: string; type: CommandType }) => {
     if (cardTrashId) return;
-    const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
     setCommandQueue((prev) => {
-      if (prev.length >= limit || prev.some((c) => isCardCommand(c.type))) return prev;
+      if (prev.some((c) => isCardCommand(c.type))) return prev;
       programEditsRef.current.adds += 1;
       return [...prev, { id: Math.random().toString(36), type: card.type, cardId: card.id }];
     });
@@ -955,12 +954,12 @@ const BattleArena: React.FC<{
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
               <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Laser: instant beam until a wall stops it, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
             <ul className="flex flex-col space-y-1">
@@ -1086,12 +1085,12 @@ const BattleArena: React.FC<{
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1">
               <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Laser: instant beam until a wall stops it, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
             </ul>
           </div>
           <div>

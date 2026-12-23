@@ -26,7 +26,7 @@ export function botPersonality(robot: RobotState): BotPersonality {
 /**
  * Arcade bot planner. Uses ONLY public state: positions, facing,
  * coins, board, bullets, the bot's own hidden mines, plus the
- * bot's OWN private card hand. It never sees anyone's
+ * bot's OWN card hand. It never sees anyone's
  * programmed moves, anyone else's cards, or anyone else's mines.
  *
  * Personalities:
@@ -153,11 +153,20 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     let hits: RobotState[] = [];
     if (type === CommandType.SHOOT || type === CommandType.LASER) {
       const d = DIRECTIONS[facing];
-      hits = others.filter((o) =>
-        d.dx !== 0
+      hits = others.filter((o) => {
+        const aligned = d.dx !== 0
           ? o.position.y === pos.y && Math.sign(o.position.x - pos.x) === d.dx
-          : o.position.x === pos.x && Math.sign(o.position.y - pos.y) === d.dy
-      );
+          : o.position.x === pos.x && Math.sign(o.position.y - pos.y) === d.dy;
+        if (!aligned) return false;
+        if (type !== CommandType.LASER) return true;
+        // Laser stops at walls: no hit through a wall tile.
+        let x = pos.x + d.dx, y = pos.y + d.dy;
+        while (x !== o.position.x || y !== o.position.y) {
+          if (walls.some((w) => isSamePos(w, { x, y }))) return false;
+          x += d.dx; y += d.dy;
+        }
+        return true;
+      });
       if (type === CommandType.SHOOT && hits.length) {
         // Temporal bullet: it takes a round per tile, so distant
         // targets will likely have moved. Discount by distance to
@@ -198,7 +207,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
 
   // Score every base sequence once, keep the best few hundred, then
   // try swapping one slot for a special or for a card from the
-  // bot's own hand. (Swapping against all 4^7 sequences for every
+  // bot's own queue. (Swapping against all 4^7 sequences for every
   // special and card type would stall the turn.)
   const scored = sequences
     .map((seq) => ({ seq, ...simulate(seq) }))
@@ -211,7 +220,6 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   const hand = normalizeCardHandSize(state.cardHandSize) > 0
     ? cleanHand(robot.cardHand)
     : [];
-  // One candidate per distinct card type in hand (first instance).
   const cardCandidates = [...new Map(hand.map((c) => [c.type, c])).values()];
   // Best swap gain per card type, for the trash decision below.
   const cardGain = new Map<string, number>();
@@ -234,9 +242,9 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       }
     }
     for (const card of cardCandidates) {
-      for (let slot = 0; slot < limit; slot++) {
-        const swapped = [...seq];
-        swapped[slot] = card.type;
+      for (let slot = 0; slot <= limit; slot++) {
+        // Extra register: insert, never replace a normal command.
+        const swapped = [...seq.slice(0, slot), card.type, ...seq.slice(slot)];
         // Small bonus for spending the card: it refills next turn,
         // so a card line that ties a plain line is worth taking.
         const total = simulate(swapped).score + 3;
@@ -263,15 +271,10 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     const counts = new Map<string, number>();
     for (const c of hand) counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
     const duplicate = hand.find((c) => (counts.get(c.type) ?? 0) > 1);
-    if (duplicate) {
-      cardTrashId = duplicate.id;
-    } else if (hand.length >= 3) {
-      const worst = [...hand].sort(
-        (a, b) => (cardGain.get(a.type) ?? 0) - (cardGain.get(b.type) ?? 0)
-      )[0];
-      if (worst && (cardGain.get(worst.type) ?? 0) < -40) {
-        cardTrashId = worst.id;
-      }
+    if (duplicate) cardTrashId = duplicate.id;
+    else if (hand.length >= 3) {
+      const worst = [...hand].sort((a,b)=>(cardGain.get(a.type)??0)-(cardGain.get(b.type)??0))[0];
+      if (worst && (cardGain.get(worst.type) ?? 0) < -40) cardTrashId = worst.id;
     }
   }
 

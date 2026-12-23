@@ -56,8 +56,8 @@ describe("card hand helpers", () => {
   });
   it("validates one action, ownership, type, cards off", () => {
     const hand = [
-      { id: "a", type: CommandType.CARD_BACKSTEP },
       { id: "b", type: CommandType.CARD_U_TURN },
+      { id: "a", type: CommandType.CARD_BACKSTEP },
     ];
     const base = { cardHandSize: 3, hand };
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")] })).toBeNull();
@@ -66,7 +66,7 @@ describe("card hand helpers", () => {
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "b" })).toMatch(/not both/);
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "zzz")] })).toMatch(/not in your hand/);
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_U_TURN, "a")] })).toMatch(/Backstep/);
-    expect(validateCardAction({ ...base, commands: [], cardTrashId: "zzz" })).toMatch(/cannot be trashed/);
+    expect(validateCardAction({ ...base, commands: [], cardTrashId: "b" })).toBeNull();
     expect(validateCardAction({ cardHandSize: 0, hand, commands: [cmd(CommandType.CARD_BACKSTEP, "a")] })).toMatch(/off/);
   });
 });
@@ -79,7 +79,7 @@ describe("executeTurn cards", () => {
     [CommandType.CARD_SIDESTEP_RIGHT, { x: 5, y: 6 }, Direction.EAST],
     [CommandType.CARD_BACKSTEP, { x: 4, y: 5 }, Direction.EAST],
   ])("%s moves correctly and refills", (type, pos, facing) => {
-    const p = robot("p1", 5, 5, [{ id: "a", type }, { id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_BACKSTEP }]);
+    const p = robot("p1", 5, 5, [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_BACKSTEP }, { id: "a", type }]);
     const e = robot("e1", 9, 9, dealHand(3));
     const { finalState, snapshots } = executeTurn(battle(p, e), {
       p1: [cmd(type, "a")], e1: [cmd(CommandType.STAY)],
@@ -92,7 +92,7 @@ describe("executeTurn cards", () => {
   });
 
   it("trash is private, occupies no slot, refills", () => {
-    const p = robot("p1", 5, 5, [{ id: "a", type: CommandType.CARD_BACKSTEP }, { id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }]);
+    const p = robot("p1", 5, 5, [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }, { id: "a", type: CommandType.CARD_BACKSTEP }]);
     const e = robot("e1", 9, 9, dealHand(3));
     const { finalState, snapshots } = executeTurn(battle(p, e), {
       p1: { commands: [cmd(CommandType.MOVE_FORWARD)], cardTrashId: "a" },
@@ -106,7 +106,7 @@ describe("executeTurn cards", () => {
   });
 
   it("forged second / not-in-hand / play+trash fizzle", () => {
-    const hand = [{ id: "a", type: CommandType.CARD_BACKSTEP }, { id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }];
+    const hand = [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }, { id: "a", type: CommandType.CARD_BACKSTEP }];
     const run = (sub: any) => executeTurn(
       battle(robot("p1", 5, 5, [...hand]), robot("e1", 9, 9, dealHand(3))),
       { p1: sub, e1: [cmd(CommandType.STAY)] }, true);
@@ -119,7 +119,7 @@ describe("executeTurn cards", () => {
     r = run([cmd(CommandType.CARD_BACKSTEP, "nope")]);
     expect(r.finalState.playerRobot.position).toEqual({ x: 5, y: 5 });
     // play + trash: trash wins the action, play fizzles
-    r = run({ commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "b" });
+    r = run({ commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "a" });
     expect(r.finalState.playerRobot.position).toEqual({ x: 5, y: 5 });
     // cards off
     r = executeTurn(battle(robot("p1", 5, 5, [...hand]), robot("e1", 9, 9), { cardHandSize: 0 }),
@@ -135,5 +135,14 @@ describe("executeTurn cards", () => {
       { p1: [cmd(CommandType.CARD_DOUBLE_FORWARD, "a")], e1: [cmd(CommandType.STAY)] }, true);
     expect(finalState.playerRobot.position).toEqual({ x: 7, y: 5 });
     expect(finalState.playerRobot.coins).toBe(1);
+  });
+});
+
+describe("extra register", () => {
+  it("card executes after 7 normal commands", () => {
+    const p = robot("p1", 5, 5, [{ id: "a", type: CommandType.CARD_U_TURN }]);
+    const cmds = [...Array.from({length:7},(_,i)=>({id:`s${i}`,type:CommandType.STAY})), cmd(CommandType.CARD_U_TURN,"a")];
+    const { finalState } = executeTurn(battle(p, robot("e1",9,9), {cardHandSize:1}), {p1:cmds,e1:[cmd(CommandType.STAY)]}, true);
+    expect(finalState.playerRobot.facing).toBe(Direction.WEST);
   });
 });

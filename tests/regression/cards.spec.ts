@@ -1,21 +1,21 @@
 import { test, expect } from "@playwright/test";
 import { mockApi, makeState } from "./mock-api";
 
-/** Cards: private hand, one play/trash action, About teaching. MSW only. */
+/** Cards: card hand, one play/trash action, About teaching. MSW only. */
 test.use({ viewport: { width: 1400, height: 900 } });
 
 test.describe("cards", () => {
-  test("arcade deals a private hand; playing one card locks other card actions", async ({ page }) => {
+  test("arcade deals a card hand; playing one card locks other card actions", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
     const hand = page.getByLabel("Your private card hand");
     await expect(hand).toBeVisible({ timeout: 15000 });
-    const play = hand.getByRole("button", { name: /Play .* card in the next program slot/ });
+    const play = hand.getByRole("button", { name: /Play .* card in the extra register/ });
     await expect(play).toHaveCount(3);
     await play.first().click();
     // One card action per turn: remaining play/trash buttons disable.
-    const trash = hand.getByRole("button", { name: /Trash .* card instead/ });
+    const trash = hand.getByRole("button", { name: /Trash .* card/ });
     await expect(trash.first()).toBeDisabled();
   });
 
@@ -25,14 +25,14 @@ test.describe("cards", () => {
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
     const hand = page.getByLabel("Your private card hand");
     await expect(hand).toBeVisible({ timeout: 15000 });
-    await hand.getByRole("button", { name: /Trash .* card instead/ }).first().click();
+    await hand.getByRole("button", { name: /Trash .* card/ }).first().click();
     await expect(hand.getByText(/Card marked to trash/)).toBeVisible();
     await expect(
-      hand.getByRole("button", { name: /Play .* card in the next program slot/ }).first()
+      hand.getByRole("button", { name: /Play .* card in the extra register/ }).first()
     ).toBeDisabled();
   });
 
-  test("multiplayer mock shows own hand, never enemy card types in hand section", async ({ page }) => {
+  test("multiplayer mock shows own queue, never enemy card types in queue section", async ({ page }) => {
     const state = makeState({ gameStatus: "active" });
     await mockApi(page, state);
     await page.goto("/game/42");
