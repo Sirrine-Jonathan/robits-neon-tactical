@@ -706,7 +706,9 @@ test.describe("share link + playback", () => {
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(page.getByText(/step 2 of 2.*Enirrisky at column 2, row 1/)).toBeVisible();
     await expect(page.getByTestId("bullet-tile")).toBeVisible();
-    await expect(page.getByTestId("mine")).toBeVisible();
+    // Hidden mines never render for spectators in playback.
+    await expect(page.getByTestId("mine")).toHaveCount(0);
+    await expect(page.getByTestId("tile-3-0")).not.toHaveAttribute("aria-label", /mine/i);
   });
 });
 

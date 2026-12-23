@@ -38,9 +38,14 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
           : "No coins on the board."}</p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Mines and bullets</h3>
         <p>
-          {(battle.mines ?? []).length
-            ? "Mines at " + battle.mines.map((m: any) => at(m.pos)).join("; ") + ". "
-            : "No mines placed. "}
+          {(() => {
+            const ownMines = (battle.mines ?? []).filter(
+              (m: any) => m.ownerId === battle.playerRobot?.id
+            );
+            return ownMines.length
+              ? "Your hidden mines at " + ownMines.map((m: any) => `${at(m.pos)} (${m.armed ? "armed" : "inactive until you leave"})`).join("; ") + ". Other robits' mines are hidden until they explode. "
+              : "No mines of yours placed. Other robits' mines are hidden until they explode. ";
+          })()}
           {(battle.bullets ?? []).length
             ? "Bullets in flight at " + battle.bullets.map((b: any) =>
                 `${at(b.pos)} heading ${DIRS[b.direction]}`).join("; ") + "."
@@ -49,7 +54,7 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
         <p>{(battle.hazards ?? []).length
           ? (battle.hazards ?? []).map((h: any) =>
-              `${String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
+              `${h.type === "SHOCK" ? "lightning" : String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
           : "No hazards."}</p>
         {battle.walls?.length > 0 && (
           <>

@@ -12,6 +12,11 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import {
+  visibleMines,
+  executionLogForViewer,
+  historyForViewer,
+} from "../../src/game/mineVisibility";
 import { mpBotsEnabled, tickBotHostedGame } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
 import {
@@ -144,11 +149,14 @@ export const handler: Handler = async (event) => {
         const rows = await db.select().from(schema.turnResults)
           .where(eq(schema.turnResults.gameId, gameId))
           .orderBy(schema.turnResults.turnNumber);
-        history = rows.map((h: any) => ({
+        // Spectators are non-placers for every mine: playback
+        // filtering hides mine tiles and placement locations,
+        // while explosions stay revealed.
+        history = historyForViewer(rows.map((h: any) => ({
           turnNumber: h.turnNumber,
           executionLog: safeJsonParse(h.executionLog),
           movesData: safeJsonParse(h.movesData) ?? [],
-        }));
+        })), null);
       }
       return {
         statusCode: 200,
@@ -312,7 +320,9 @@ export const handler: Handler = async (event) => {
                 turnSequencing: "INTERLEAVED",
                 specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
                 bullets: gameSettings.bullets || [],
-                mines: gameSettings.mines || [],
+                // Hidden mines: a viewer only ever receives their
+                // own mines in programming state.
+                mines: visibleMines(gameSettings.mines || [], currentUserPlayer.id.toString()),
                 isTest: gameSettings.isTest
             };
     
@@ -369,12 +379,20 @@ export const handler: Handler = async (event) => {
                         optIns: gameSettings.rematchOptIns || [],
                         playerUserIds: gamePlayers.map((p: any) => p.userId),
                     } : null,
-                    executionLog: safeJsonParse(game.executionLog),
-                    history: history.map(h => ({
+                    // The latest turn's log is live execution (the
+                    // placement moment is shown); once the match is
+                    // completed it is playback and placement tiles
+                    // hide again. History is always playback.
+                    executionLog: executionLogForViewer(
+                        safeJsonParse(game.executionLog),
+                        currentUserPlayer.id.toString(),
+                        game.status === 'completed' ? 'playback' : 'live'
+                    ),
+                    history: historyForViewer(history.map(h => ({
                         turnNumber: h.turnNumber,
                         executionLog: safeJsonParse(h.executionLog),
                         movesData: safeJsonParse(h.movesData) ?? []
-                    }))
+                    })), currentUserPlayer.id.toString())
                 }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };

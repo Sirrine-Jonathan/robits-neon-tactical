@@ -36,7 +36,10 @@ const history = [{
       robots: [robot("1", "Alpha", 0, 2, Direction.EAST, "cyan"), robot("2", "Beta", 3, 2, Direction.WEST, "fuchsia")],
       coins: [{ x: 2, y: 2 }],
       bullets: [{ id: "b1", ownerId: "1", pos: { x: 1, y: 0 }, direction: Direction.SOUTH }],
-      mines: [{ id: "m1", ownerId: "2", pos: { x: 3, y: 0 } }],
+      mines: [
+        { id: "m1", ownerId: "2", pos: { x: 3, y: 0 }, armed: true },
+        { id: "m2", ownerId: "1", pos: { x: 0, y: 3 }, armed: true },
+      ],
       walls: board.walls, hazards: board.hazards,
       effect: { kind: "LASER", robotId: "1", from: { x: 0, y: 2 }, tiles: [{ x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }], hitIds: ["2"], blockedIds: [] },
     },
@@ -54,14 +57,18 @@ describe("GamePlayback", () => {
     expect(screen.getByTestId("robot-2")).toBeTruthy();
   });
 
-  it("shows snapshot facing, bullets, mines, and effects on later steps", () => {
+  it("shows snapshot facing, bullets, own mine marker, and effects; other mines stay hidden", () => {
     render(<GamePlayback history={history} gridSize={4} board={board} />);
     fireEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(screen.getByTestId("tile-0-2").getAttribute("aria-label")).toMatch(/Alpha, facing East/i);
     // Laser overlay redraws the shooter above the beam, facing East.
     expect(screen.getByTestId("laser-robot-1").style.transform).toContain("rotate(90deg)");
     expect(screen.getByTestId("bullet-tile")).toBeTruthy();
-    expect(screen.getByTestId("mine")).toBeTruthy();
+    // Only the viewer's own mine marker renders; Beta's hidden
+    // mine at column 4, row 1 must not appear or be announced.
+    expect(screen.getAllByTestId("mine")).toHaveLength(1);
+    expect(screen.getByTestId("tile-0-3").getAttribute("aria-label")).toMatch(/your armed hidden mine/i);
+    expect(screen.getByTestId("tile-3-0").getAttribute("aria-label")).not.toMatch(/mine/i);
     expect(screen.getByTestId("laser-beam")).toBeTruthy();
   });
 });

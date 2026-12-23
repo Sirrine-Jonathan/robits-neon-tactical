@@ -61,13 +61,13 @@ test.describe("Hazard Integrity (Scenario-Based)", () => {
     ).toHaveAttribute("data-position", "[10,10]");
   });
 
-  test("should execute system shock command skip correctly", async ({
+  test("should execute lightning shock command skip correctly", async ({
     page,
   }) => {
     await setupScenario(page, "system-shock");
 
     // Sequence:
-    // 1. MOVE -> Lands on SHOCK at (0,1). Sets skip flag.
+    // 1. MOVE -> Lands on lightning at (0,1). Sets skip flag. (Test boards do not reroll.)
     // 2. MOVE -> Should be SKIPPED due to flag. Robot stays at (0,1). Flag cleared.
     // 3. MOVE -> Should EXECUTE. Robot moves to (0,2).
     await page.getByRole("button", { name: "MOVE" }).click();

@@ -274,6 +274,55 @@ describe("getBotStartPositions", () => {
     expect(totalDistance / pairs).toBeGreaterThanOrEqual(12);
   });
 
+  it("never generates magnets within Chebyshev distance 1 of each other", () => {
+    // Deterministic seeds across board sizes, including a
+    // magnets-only board where magnets take a much larger share
+    // of the hazard budget and spacing is hardest to keep.
+    const mulberry32 = (seed: number) => () => {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let boardsWithMultipleMagnets = 0;
+    for (const gridSize of [6, 8, 12, 16, 20]) {
+      for (let seed = 1; seed <= 15; seed++) {
+        for (const enabledHazards of [undefined, ["MAGNET"]] as const) {
+          const random = vi
+            .spyOn(Math, "random")
+            .mockImplementation(mulberry32(seed * 1000 + gridSize));
+          try {
+            const magnets = generateBoardElements(
+              false,
+              gridSize,
+              enabledHazards ? [...enabledHazards] : undefined
+            ).hazards.filter(({ type }) => type === "MAGNET");
+            if (magnets.length > 1) boardsWithMultipleMagnets++;
+            for (let i = 0; i < magnets.length; i++) {
+              for (let j = i + 1; j < magnets.length; j++) {
+                const chebyshev = Math.max(
+                  Math.abs(magnets[i].pos.x - magnets[j].pos.x),
+                  Math.abs(magnets[i].pos.y - magnets[j].pos.y)
+                );
+                expect(
+                  chebyshev,
+                  `grid ${gridSize} seed ${seed} magnets at ` +
+                    `${magnets[i].pos.x},${magnets[i].pos.y} and ` +
+                    `${magnets[j].pos.x},${magnets[j].pos.y}`
+                ).toBeGreaterThan(1);
+              }
+            }
+          } finally {
+            random.mockRestore();
+          }
+        }
+      }
+    }
+    expect(boardsWithMultipleMagnets).toBeGreaterThan(75);
+    // 150 generated boards; generous timeout for shared CI CPUs.
+  }, 30000);
+
   it("spawner reload intervals are 3-7 turns", () => {
     for (let board = 0; board < 10; board++) {
       const spawners = generateBoardElements(false, 12).hazards.filter(
@@ -289,7 +338,7 @@ describe("getBotStartPositions", () => {
 });
 
 describe("coin economy", () => {
-  it("all coins come from spawners, some start spawned and some count down", () => {
+  it("all coins come from spawners, most start preloaded and at least one counts down", () => {
     for (let board = 0; board < 10; board++) {
       const { coins, hazards } = generateBoardElements(false, 12);
       const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
@@ -297,7 +346,7 @@ describe("coin economy", () => {
       for (const coin of coins) {
         expect(spawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
       }
-      expect(coins.length).toBeGreaterThan(0);
+      expect(coins.length).toBeGreaterThan(spawners.length / 2);
       expect(coins.length).toBeLessThan(spawners.length);
     }
     const testBoard = generateBoardElements(true, 12);

@@ -24,7 +24,8 @@ export function botPersonality(robot: RobotState): BotPersonality {
 
 /**
  * Arcade bot planner. Uses ONLY public state: positions, facing,
- * coins, board. It never sees anyone's programmed moves.
+ * coins, board, bullets, and the bot's own hidden mines. It never
+ * sees anyone's programmed moves or anyone else's mines.
  *
  * Personalities:
  * - hunter: offensive, shoots/blasts the leader and anyone close to
@@ -130,7 +131,9 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       // Worth placing where opponents are close enough to plausibly
       // cross this tile, or to guard a lead. Not on a coin spawner.
       if (state.hazards.some((h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos))) return -100;
-      if ((state.mines ?? []).some((m) => isSamePos(m.pos, pos))) return -100;
+      // Only this bot's own mines are visible to it; other robits'
+      // hidden mines must not influence planning (no leaks).
+      if ((state.mines ?? []).some((m) => m.ownerId === robot.id && isSamePos(m.pos, pos))) return -100;
       const nearest = others.length
         ? Math.min(...others.map((o) =>
             Math.abs(o.position.x - pos.x) + Math.abs(o.position.y - pos.y)))

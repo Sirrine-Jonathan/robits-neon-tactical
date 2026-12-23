@@ -34,3 +34,15 @@ test-results
 .env.dev
 
 playwright-report/
+
+# Environment-badged PWA icons are generated at build time
+# (scripts/pwa-icons.mjs); local copies are for inspection only.
+public/manifest-icon-*-dev.png
+public/manifest-icon-*-preview.png
+public/manifest-icon-*-local.png
+public/apple-icon-180-dev.png
+public/apple-icon-180-preview.png
+public/apple-icon-180-local.png
+public/favicon-196-dev.png
+public/favicon-196-preview.png
+public/favicon-196-local.png

@@ -24,6 +24,7 @@ import { getLocalPresetPattern, getLocalRobotShape, getLocalPatternStyle } from 
 import EmailSettings from "./EmailSettings";
 import WebhookSettings from "./WebhookSettings";
 import BotSpeechSettings from "./BotSpeechSettings";
+import SoundSettings from "./SoundSettings";
 import FriendsPanel from "./FriendsPanel";
 import { AnalyticsSettings } from "./AnalyticsConsent";
 import PushNotificationSettings from "./PushNotificationSettings";
@@ -596,6 +597,7 @@ const ProfilePage: React.FC = () => {
                   </label>
                 </div>
               </section>
+              <SoundSettings />
               <PushNotificationSettings token={token} />
               <BotSpeechSettings />
               <AnalyticsSettings />
