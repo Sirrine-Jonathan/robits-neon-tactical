@@ -41,6 +41,14 @@ export const MainMenuUI: React.FC<{
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
   const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
+  const [classicAllowed, setClassicAllowed] = React.useState(false);
+  React.useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    fetch(`${API_BASE_URL}/classic-access`, { headers: { Authorization: "Bearer " + token } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.allowed) setClassicAllowed(true); })
+      .catch(() => {});
+  }, [isAuthenticated, token]);
   React.useEffect(() => {
     if (!isAuthenticated || !token || isAccountLocked(user)) return;
     fetch(`${API_BASE_URL}/list-games`, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
@@ -383,6 +391,7 @@ export const MainMenuUI: React.FC<{
     { label: "Friends", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock friends" : "Friends and invites", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
     { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
     { label: "Arcade", desc: "Play against bots", href: "/arcade" },
+    ...(classicAllowed ? [{ label: "Classic", desc: "Program five registers, race the checkpoints", href: "/classic" }] : []),
   ];
   const dashboard = (
     <div className="w-full space-y-8">

@@ -107,7 +107,16 @@ export type HazardType =
   | "SLICK"
   | "MAGNET"
   | "COIN_SPAWNER"
-  | "SHOCK";
+  | "SHOCK"
+  // Classic mode factory-floor tiles, drawn by the same BoardGrid.
+  | "CLASSIC_PIT"
+  | "CLASSIC_EXPRESS"
+  | "CLASSIC_GEAR_CW"
+  | "CLASSIC_GEAR_CCW"
+  | "CLASSIC_PUSHER"
+  | "CLASSIC_LASER"
+  | "CLASSIC_REPAIR"
+  | "CLASSIC_CHECKPOINT";
 
 /** Hazard types removed from the game; stored boards may still carry them. */
 export const REMOVED_HAZARD_TYPES = new Set<string>([
@@ -127,6 +136,10 @@ export interface Hazard {
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic
+  /** Classic pusher: registers (1-5) on which it fires. */
+  registers?: number[];
+  /** Classic checkpoint number, touched in order. */
+  checkpoint?: number;
 }
 
 export interface Bullet {

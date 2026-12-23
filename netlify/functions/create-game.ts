@@ -17,6 +17,7 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
+import { isClassicAllowed, requestsClassicMode } from "../../src/game/classic/access";
 import {
     ensureGameEnvironmentColumn,
     resolveGameEnvironment,
@@ -99,6 +100,21 @@ export const handler: Handler = async (event) => {
               headers: { "Content-Type": "application/json", ...rl.headers },
             };
         }
+    }
+    // Secret Classic mode is arcade-only and allowlisted. Reject
+    // Classic multiplayer creation for everyone; the message does
+    // not confirm the mode exists to non-allowlisted callers.
+    if (requestsClassicMode(event.queryStringParameters, body)) {
+        const allowed = isClassicAllowed(username, process.env.CLASSIC_ALLOWLIST);
+        return {
+          statusCode: allowed ? 400 : 403,
+          body: JSON.stringify({
+            message: allowed
+              ? "Classic is not available as a multiplayer match."
+              : "That game mode is not available.",
+          }),
+          headers: { "Content-Type": "application/json", ...rl.headers },
+        };
     }
     const parsed = parseCreateGameSettings(event.queryStringParameters, body);
     if (!parsed.ok) {

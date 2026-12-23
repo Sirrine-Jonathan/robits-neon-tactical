@@ -22,6 +22,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 // --- Game Components ---
 import GameArena from "./components/GameArena";
+import ClassicGame from "./components/classic/ClassicGame";
 import AboutPage from "./components/AboutPage";
 import DevelopersPage from "./components/DevelopersPage";
 import { TermsPage, PrivacyPage, RefundsPage, LegalFooter } from "./components/LegalPages";
@@ -108,6 +109,7 @@ const AppRoutesContent: React.FC = () => {
               <Route path="/lobby" element={<Lobby />} />
               <Route path="/game/:gameId" element={<GameRoom />} />
             </Route>
+            <Route path="/classic" element={<ClassicGame />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/:username" element={<ProfilePage />} />
           </Route>

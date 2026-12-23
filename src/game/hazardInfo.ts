@@ -4,6 +4,7 @@ export type HazardTiming =
   | "Execution opening"
   | "On move"
   | "After each command"
+  | "After each register"
   | "Removed";
 
 export interface HazardInfo {
@@ -68,6 +69,14 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
       "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is blocked, in which case the next magnet may pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn.",
     group: "onMove",
   },
+  CLASSIC_PIT: { title: "Pit", timing: "On move", description: "A robot that enters or is pushed into a pit is destroyed and respawns at its archive next round.", group: "onMove" },
+  CLASSIC_EXPRESS: { title: "Express Conveyor", timing: "After each register", description: "Carries a robot two tiles per register in the arrow direction: once with the express belts, then again with all conveyors.", group: "onMove" },
+  CLASSIC_GEAR_CW: { title: "Gear (Clockwise)", timing: "After each register", description: "Turns a robot standing here 90 degrees clockwise after each register.", group: "onMove" },
+  CLASSIC_GEAR_CCW: { title: "Gear (Counter-clockwise)", timing: "After each register", description: "Turns a robot standing here 90 degrees counter-clockwise after each register.", group: "onMove" },
+  CLASSIC_PUSHER: { title: "Pusher", timing: "After each register", description: "Shoves a robot standing here one tile in the arrow direction, but only on the registers printed on the tile.", group: "onMove" },
+  CLASSIC_LASER: { title: "Board Laser", timing: "After each register", description: "Fires down the arrow line after each register. Walls block the beam and the first robot in line takes 1 damage. The emitter tile blocks movement.", group: "onMove" },
+  CLASSIC_REPAIR: { title: "Repair Tile", timing: "After each register", description: "Ending a register here repairs 1 damage (once per round) and moves your archive here.", group: "onMove" },
+  CLASSIC_CHECKPOINT: { title: "Checkpoint", timing: "After each register", description: "Register checkpoints in number order by ending a register on them. Registering one also moves your archive here. The final checkpoint wins the race.", group: "onMove" },
 };
 
 export const getHazardInfo = (
