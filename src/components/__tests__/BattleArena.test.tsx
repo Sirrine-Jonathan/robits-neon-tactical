@@ -9,6 +9,7 @@ vi.mock("react-router-dom", () => ({
 }));
 
 vi.mock("../../contexts/AuthContext", () => ({
+  useAuthOptional: () => null,
   useAuth: () => ({
     token: null,
     logout: vi.fn(),

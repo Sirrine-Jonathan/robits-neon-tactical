@@ -317,7 +317,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
               ),
             });
           }
-          if (hasBullet) pages.push({ label: "Bullet", body: "BULLET: Running into it costs 1 coin and pushes you one tile in its direction, facing preserved (shield blocks both). It advances one tile each round." });
+          if (hasBullet) pages.push({ label: "Bullet", body: "BULLET: Running into it costs 1 coin only; it never pushes a robit (shield blocks the coin loss). It advances one tile each round and pushes other bullets it runs into, which keep their own direction." });
           if (hasMine) pages.push({ label: "Your hidden mine", body: mineArmed ? "YOUR HIDDEN MINE (armed): Only you see this marker. The next robit to land here, including you, loses 1 coin and the mine is spent (shield blocks). The explosion reveals the tile." : "YOUR HIDDEN MINE (inactive): Only you see this marker. It arms permanently when you leave this tile; after that it can trigger on anyone, including you." });
           if (isWall) pages.push({ label: "Wall", body: "WALL: Blocks movement." });
           for (const h of hazardsOnTile) {

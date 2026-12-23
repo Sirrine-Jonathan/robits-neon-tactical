@@ -72,9 +72,9 @@ export interface SpecialEffect {
   tiles: Position[];
   hitIds: string[];
   blockedIds: string[];
-  /** Robots physically pushed by a bullet, direct target first. */
+  /** Bullets pushed by another bullet, nearest first. */
   pushedIds?: string[];
-  /** True when a bullet push chain was stopped by a wall or edge. */
+  /** True when a bullet chain was stopped by a wall or edge. */
   pushBlocked?: boolean;
   /** Mine lifecycle shown by this snapshot, when kind is MINE. */
   mineAction?: "placed" | "exploded" | "blocked" | "failed";

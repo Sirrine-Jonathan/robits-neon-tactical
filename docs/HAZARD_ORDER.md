@@ -28,7 +28,7 @@ document is stale; fix one of them in the same PR.
    4. **Landings resolve:** for each robot in player order, an armed
       mine on its tile triggers first, then a bullet on its tile. This
       covers robots moved onto mines/bullets by conveyors, oil, warps,
-      magnets, or bullet pushes.
+      or magnets.
 3. **Turn end.** No hazards fire. Leftover shock flags clear, landings
    resolve once more, shields expire, and blast move-drain becomes next
    turn's reduced programming limit.
@@ -53,18 +53,30 @@ document is stale; fix one of them in the same PR.
 ## Bullets and pushes
 
 A bullet hit (the bullet enters a robot's tile, or a robot lands on
-the bullet's tile) costs the direct target 1 coin and pushes it one
-tile in the bullet's direction, facing preserved. A contiguous chain
-of robots behind the target pushes together; only the direct target
-loses a coin. A wall or the board edge behind the chain blocks the
-whole push (nobody moves) but not the coin loss. A shield blocks both
-the coin loss and the push. The shooter's own bullet never hits them
-directly, but they can be pushed as part of a chain behind someone
-else. Pushed robots collect coins they land on; forced movement does
-not trigger move hazards (conveyor, oil, warp, rotator, lightning),
-matching magnet pulls, but armed-mine and bullet landings still
-resolve after the command. The push is narrated with its direction,
-chain members, or blocking wall/edge.
+the bullet's tile) costs the target 1 coin only. Robits are never
+pushed by bullets, and a shield blocks the coin loss. The shooter's
+own bullet never hits them.
+
+Bullets push other bullets. When a bullet enters a tile occupied by
+another bullet, it pushes that bullet one tile in the pushing
+bullet's direction; a contiguous chain of bullets ahead shifts
+together, resolved front-to-back so each tile vacates before the
+bullet behind enters it. Every pushed bullet keeps its own
+direction and owner, and still advances in that direction in the
+same advance phase, so a sideways push deflects its path instead of
+shoving it across the board. The exception is a head-on push,
+against the pushed bullet's direction, which cancels its advance
+that phase. A wall or the board edge behind
+the chain stops the whole chain: no bullet in the chain moves, and
+the pushing bullet is spent, as if it had hit the wall itself. A
+bullet pushed onto a robot hits that robot for 1 coin only and is
+spent (a shield blocks the coin loss; its own owner is never hit;
+stacked front bullets landing together resolve only one such hit,
+the rest are spent).
+If a bullet enters a tile holding both a robot it can hit and
+another bullet, the robot hit resolves and the other bullet is not
+pushed. Pushes and blocked pushes are narrated with their direction
+and chain size.
 
 ## Hidden mines
 
@@ -212,9 +224,11 @@ doing nothing.
 | Robot returns to its own armed mine | Triggers like anyone else | Test |
 | Mine while placer still stands on it | Inactive for everyone; arms when placer leaves | Test |
 | Mine placed on spawner or existing mine | Fizzles, narrated; a hidden mine there is never revealed | Test |
-| Bullet push chain | Whole contiguous chain moves one tile, facings preserved, only direct target loses a coin | Test |
-| Bullet push into wall/edge | Nobody moves, coin loss still lands, cause narrated | Test |
-| Shield vs bullet push | Blocks coin loss and push | Test |
+| Bullet hits robot | Coin loss only; robot never moves | Test |
+| Bullet push chain | Whole contiguous bullet chain shifts one tile front-to-back, each bullet keeps its direction | Test |
+| Bullet push into wall/edge | Chain does not move, pushing bullet is spent, cause narrated | Test |
+| Bullet pushed onto robot | Coin loss only, pushed bullet spent, robot does not move | Test |
+| Shield vs bullet | Blocks the coin loss | Test |
 | Lightning reroll | Open, unoccupied, distinct tiles just before execution; count preserved | Test |
 | Spawner spread/preload/stagger | Maximin spread, fair start distance, ~85-90% preloaded, staggered due turns, count/intervals unchanged | Property tests |
 | Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
@@ -232,6 +246,6 @@ doing nothing.
 Known deliberate choices, not bugs: laser and blast ignore walls;
 magnet rescue can pull a robot off a mine/bullet tile before landings
 resolve; a head-on belt pair on a saved board holds a robot until it
-moves off sideways; bullet pushes do not trigger move hazards;
+moves off sideways; bullets never push robots;
 lightning positions shown during programming are last turn's and
 reroll before execution.

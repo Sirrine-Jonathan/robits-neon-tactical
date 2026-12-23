@@ -242,6 +242,7 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
       case "BULLET":
         if (hit) return "bulletHit";
         if (blocked) return "shieldBlock";
+        if (effect.pushBlocked) return "bulletStop";
         return /stopped/i.test(reason) ? "bulletStop" : "bulletAdvance";
       case "MAGNET":
         return "magnet";

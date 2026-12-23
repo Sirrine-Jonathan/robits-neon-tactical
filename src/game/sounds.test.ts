@@ -89,6 +89,8 @@ describe("soundForSnapshot coverage", () => {
     expect(soundForSnapshot({ effect: { kind: "BULLET", hitIds: ["r2"] } })).toBe("bulletHit");
     expect(soundForSnapshot({ reason: "Bullet stopped at column 3, row 4", effect: { kind: "BULLET" } })).toBe("bulletStop");
     expect(soundForSnapshot({ effect: { kind: "BULLET", blockedIds: ["r2"] } })).toBe("shieldBlock");
+    expect(soundForSnapshot({ reason: "Bullet push east blocked by a wall", effect: { kind: "BULLET", pushBlocked: true } })).toBe("bulletStop");
+    expect(soundForSnapshot({ reason: "Bullet pushed a bullet east", effect: { kind: "BULLET", pushedIds: ["v"] } })).toBe("bulletAdvance");
     expect(soundForSnapshot({ effect: { kind: "MINE", mineAction: "blocked", blockedIds: ["r2"] } })).toBe("shieldBlock");
     // A failed mine placement must not leak a hidden mine by ear.
     expect(soundForSnapshot({ effect: { kind: "MINE", mineAction: "failed" } })).toBeNull();
