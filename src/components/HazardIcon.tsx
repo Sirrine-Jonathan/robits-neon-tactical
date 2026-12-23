@@ -272,12 +272,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
               key={drop.testId}
               data-testid={drop.testId}
               viewBox="0 0 24 24"
-              fill="black"
-              stroke="white"
+              fill="var(--oil-fill, #ffffff)"
+              stroke="var(--oil-stroke, #94a3b8)"
               strokeWidth={1.6}
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="slick-drip absolute top-0 fill-black stroke-white"
+              className="slick-drip absolute top-0"
               style={
                 {
                   left: drop.left,

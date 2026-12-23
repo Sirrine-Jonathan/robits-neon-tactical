@@ -170,3 +170,35 @@ test.describe("axe scans across all themes and key routes", () => {
     }
   }
 });
+
+test.describe("oil contrast across themes", () => {
+  const expected = {
+    neon: ["rgb(255, 255, 255)", "rgb(148, 163, 184)"],
+    forge: ["rgb(255, 255, 255)", "rgb(196, 178, 148)"],
+    void: ["rgb(255, 255, 255)", "rgb(147, 201, 180)"],
+    daylight: ["rgb(0, 0, 0)", "rgb(82, 99, 124)"],
+    blueprint: ["rgb(0, 0, 0)", "rgb(91, 106, 134)"],
+    solar: ["rgb(0, 0, 0)", "rgb(85, 98, 116)"],
+  } as const;
+  for (const [theme, [fill, stroke]] of Object.entries(expected)) {
+    test(`oil fill/stroke in ${theme}`, async ({ page }) => {
+      const state = makeState();
+      await page.addInitScript((selectedTheme) => {
+        localStorage.setItem("robits_theme", selectedTheme);
+      }, theme);
+      await mockApi(page, state);
+      await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1");
+      await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+      const colors = await page.evaluate(() => {
+        const drop = document.querySelector('[data-testid="slick-drop-large"]');
+        if (!drop) return null;
+        const style = getComputedStyle(drop);
+        return [style.fill, style.stroke];
+      });
+      expect(colors).toEqual([fill, stroke]);
+      const drop = page.getByTestId("slick-drop-large").first();
+      await drop.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/oil-${theme}.png` });
+    });
+  }
+});

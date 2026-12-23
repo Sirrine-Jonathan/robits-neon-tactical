@@ -110,8 +110,8 @@ describe("HazardIcon", () => {
     expect(queryByTestId("slick-icon-static")).toBeNull();
     const large = getByTestId("slick-drop-large") as HTMLElement;
     const small = getByTestId("slick-drop-small") as HTMLElement;
-    expect(large.classList.contains("fill-black")).toBe(true);
-    expect(small.classList.contains("stroke-white")).toBe(true);
+    expect(large.getAttribute("fill")).toBe("var(--oil-fill, #ffffff)");
+    expect(small.getAttribute("stroke")).toBe("var(--oil-stroke, #94a3b8)");
     expect(large.style.width).toBe("52%");
     expect(small.style.width).toBe("26%");
     expect(large.style.left).toBe("44%");

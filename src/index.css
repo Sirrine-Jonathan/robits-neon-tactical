@@ -222,6 +222,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #67e8f9; --tag-host-bg: #164e63; --tag-host-border: #22d3ee;
     --tag-bot-fg: #f0abfc; --tag-bot-bg: #701a75; --tag-bot-border: #e879f9;
+    /* Oil: white on dark tiles, outline in the wall-line color. */
+    --oil-fill: #ffffff; --oil-stroke: #94a3b8;
     color-scheme: dark;
 }
 
@@ -236,6 +238,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-accent: rgba(255, 107, 53, 0.45);
     --theme-glow-accent-soft: rgba(255, 107, 53, 0.18);
     --danger: #c2410c; --danger-hover: #9a3412; --danger-fg: #ffffff;
+    --oil-fill: #ffffff; --oil-stroke: #c4b294;
     color-scheme: dark;
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #ffd34d; --tag-host-bg: #3a2408; --tag-host-border: #ffb020;
@@ -265,6 +268,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-accent: rgba(255, 209, 102, 0.45);
     --theme-glow-accent-soft: rgba(255, 209, 102, 0.18);
     --danger: #b42318; --danger-hover: #912018; --danger-fg: #ffffff;
+    --oil-fill: #ffffff; --oil-stroke: #93c9b4;
     color-scheme: dark;
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #5ff0bd; --tag-host-bg: #04291d; --tag-host-border: #2ee6a8;
@@ -294,6 +298,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-accent: rgba(124, 58, 237, 0.35);
     --theme-glow-accent-soft: rgba(124, 58, 237, 0.15);
     --danger: #b91c1c; --danger-hover: #991b1b; --danger-fg: #ffffff;
+    --oil-fill: #000000; --oil-stroke: #52637c;
     color-scheme: light;
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #1d4ed8; --tag-host-bg: #e3edfd; --tag-host-border: #2563eb;
@@ -323,6 +328,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-accent: rgba(194, 65, 12, 0.3);
     --theme-glow-accent-soft: rgba(194, 65, 12, 0.12);
     --danger: #9f1239; --danger-hover: #be123c; --danger-fg: #ffffff;
+    --oil-fill: #000000; --oil-stroke: #5b6a86;
     color-scheme: light;
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #1e40af; --tag-host-bg: #e6ebf7; --tag-host-border: #1d4ed8;
@@ -352,6 +358,7 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
     --theme-glow-accent: rgba(233, 180, 76, 0.45);
     --theme-glow-accent-soft: rgba(233, 180, 76, 0.2);
     --danger: #a03e20; --danger-hover: #84331a; --danger-fg: #ffffff;
+    --oil-fill: #000000; --oil-stroke: #556274;
     color-scheme: light;
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #a03e20; --tag-host-bg: #fdf0e8; --tag-host-border: #b54424;
