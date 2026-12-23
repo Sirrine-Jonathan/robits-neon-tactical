@@ -33,6 +33,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -63,6 +65,7 @@ import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
+import { setSoundMuted, soundMuted } from "../game/sounds";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -192,6 +195,7 @@ const BattleArena: React.FC<{
     // Respect prefers-reduced-motion: skip playback animation by default.
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   });
+  const [isMuted, setIsMuted] = useState<boolean>(() => soundMuted());
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1);
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);
@@ -238,23 +242,6 @@ const BattleArena: React.FC<{
     Record<string, Command[]>
   >({});
   const lastProcessedTurnRef = React.useRef<number>(serverBattle?.turnCount || 0);
-
-  const playCoinSound = () => {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(800, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
-      gain.gain.setValueAtTime(0.1, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-    } catch (e) { console.error("Audio play failed", e); }
-  };
 
   const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
   const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
@@ -304,7 +291,8 @@ const BattleArena: React.FC<{
     gameId: gameId || "arcade",
     isTest: new URLSearchParams(window.location.search).get("test") === "true",
     onCoinCollect: (pos) => {
-      playCoinSound();
+      // The coin sound itself plays through game/sounds.ts in
+      // useGamePlayback, under the mute/volume settings.
       triggerCoinAnimation(pos);
     },
     onHazardEncounter: (type, activeId) => {
@@ -685,6 +673,19 @@ const BattleArena: React.FC<{
       <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
     </label>
   );
+  const muteToggle = (
+    <button
+      type="button"
+      aria-label={isMuted ? "Unmute sounds" : "Mute sounds"}
+      aria-pressed={isMuted}
+      title={isMuted ? "Unmute sounds" : "Mute sounds"}
+      onClick={() => { const next = !isMuted; setIsMuted(next); setSoundMuted(next); track("settings_changed", { setting: "sound_muted", enabled: next, surface: "in_game" }); }}
+      className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded px-2 text-cyan-400 hover:bg-slate-700"
+    >
+      {isMuted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+      <span className="text-[9px] font-bold text-slate-400 uppercase">{isMuted ? "Muted" : "Sound"}</span>
+    </button>
+  );
   const skipOrAuto = isAlwaysSkip ? (
     (battle.phase === "PROGRAMMING" || isReplaying) && (
       <span className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
@@ -788,6 +789,7 @@ const BattleArena: React.FC<{
                   Intel
                 </button>
                 {autoSkipToggle}
+                {muteToggle}
               </div>
             </div>
             <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
@@ -847,6 +849,7 @@ const BattleArena: React.FC<{
              </div>
              <div className="flex items-center justify-between gap-2">
                {isDesktop ? autoSkipToggle : <span />}
+               {isDesktop ? muteToggle : null}
                {shareId && isDesktop && (
                  <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
                )}
