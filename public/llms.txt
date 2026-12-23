@@ -101,7 +101,8 @@
 
 ## WebMCP (in-browser agents)
 
-Robits registers WebMCP tools (navigator.modelContext) on every page.
+Robits registers WebMCP tools (document.modelContext, falling back to
+navigator.modelContext) on every page.
 Tools act as the signed-in user; passwords/tokens are never returned.
 If your browser/agent has no navigator.modelContext invocation surface,
 use the in-page WebMCP tester on /developers: sign in through the normal
@@ -132,6 +133,15 @@ moves are never exposed before execution.
 - robits_invite_player {gameId, targetUserId} -> echoes recipient, game, inviteStatus
 - robits_notifications {}
 - robits_create_rematch {gameId}
+
+Arcade AI invite (spike): in an arcade game the player can explicitly
+invite their browser AI agent to play one opponent seat. Only then are
+get_arcade_state {} (public board state only: positions, facing, coins,
+hazards, turn; no programs, cards, emails, or account ids) and
+submit_arcade_program {turn, moves:[...]} registered. The page cannot
+summon an agent directly and agent identity is not exposed, so the seat
+is labeled "AI opponent via WebMCP". No WebMCP, or no answer within the
+timeout, means the regular BOT plays the seat.
 
 Typical bot loop: sign in, list games or create/join one, poll
 robits_get_game_state until status is active and you have not locked in,

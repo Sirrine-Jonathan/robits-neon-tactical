@@ -63,6 +63,8 @@ import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
+import ArcadeAiInvite from "./ArcadeAiInvite";
+import { createArcadeAiInvite, type ArcadeAiInvite as ArcadeAiInviteHandle, type ArcadeAiStatus } from "../services/webmcpArcade";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -204,6 +206,27 @@ const BattleArena: React.FC<{
   // logged, or handed to the parent is filtered to the player's
   // own mines; bots plan from their own mines only.
   const authoritativeBattleRef = React.useRef<BattleState>(serverBattle);
+  // WebMCP arcade spike: first enemy seat can be played by the
+  // user's browser AI agent after an explicit invite. Identity is
+  // not exposed, so the seat is labeled "AI opponent via WebMCP";
+  // unavailable/stalled agents fall back to the regular BOT.
+  const battleRef = React.useRef(battle);
+  battleRef.current = battle;
+  const [arcadeAiStatus, setArcadeAiStatus] = useState<ArcadeAiStatus>("idle");
+  const arcadeAiRef = React.useRef<ArcadeAiInviteHandle | null>(null);
+  const inviteArcadeAi = React.useCallback(() => {
+    const seat = battleRef.current.enemies[0];
+    if (!seat) return;
+    arcadeAiRef.current?.cancel();
+    const handle = createArcadeAiInvite({
+      getBattle: () => battleRef.current,
+      aiSeatId: seat.id,
+      onStatus: setArcadeAiStatus,
+    });
+    arcadeAiRef.current = handle;
+    handle.invite();
+  }, []);
+  React.useEffect(() => () => arcadeAiRef.current?.cancel(), []);
   // Device-local preset pattern for your own robot when the server
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
@@ -597,11 +620,24 @@ const BattleArena: React.FC<{
     const aiMoves: Record<string, Command[]> = {};
     const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
     const isTutorialGame = parseTutorialStep(window.location.search) !== null;
-    for (const enemy of battle.enemies) {
+    for (const [enemyIndex, enemy] of battle.enemies.entries()) {
       // Tutorial bot runs a fixed script for its two turns so the
       // lesson is deterministic; after that it plays normally.
       const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
-      const commands = scripted ?? (await getEnemyMove(authoritative, enemy.id)).commands;
+
+      // WebMCP spike: invited AI agent plays the first seat. Wait
+      // for its program (default 60s, ?aiTimeoutMs= for testing);
+      // on timeout the regular BOT takes over and status announces it.
+      let aiCommands: CommandType[] | null = null;
+      if (!scripted && enemyIndex === 0 && arcadeAiRef.current &&
+          (arcadeAiStatus === "waiting" || arcadeAiStatus === "connected")) {
+        const timeoutParam = parseInt(new URLSearchParams(window.location.search).get("aiTimeoutMs") || "60000", 10);
+        aiCommands = await arcadeAiRef.current.waitForProgram(
+          battle.turnCount,
+          Number.isFinite(timeoutParam) && timeoutParam > 0 ? timeoutParam : 60000,
+        );
+      }
+      const commands = scripted ?? aiCommands ?? (await getEnemyMove(authoritative, enemy.id)).commands;
       const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
       aiMoves[enemy.id] = moves;
       progMoves[enemy.id] = moves;
@@ -813,6 +849,13 @@ const BattleArena: React.FC<{
               </div>
             </div>
           </div>
+          )}
+          {!isMultiplayer && tutorialStep == null && battle.enemies.length > 0 && (
+            <ArcadeAiInvite
+              status={arcadeAiStatus}
+              onInvite={inviteArcadeAi}
+              onCancel={() => arcadeAiRef.current?.cancel()}
+            />
           )}
           <BoardSummary battle={battle} visuallyHidden />
           <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>

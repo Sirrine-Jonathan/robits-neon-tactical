@@ -212,7 +212,7 @@ export const WEBMCP_TOOLS = [
 
 let registered = false;
 export function registerWebMCP(): void {
-  if (registered || typeof navigator === "undefined") return;
+  if (registered || typeof window === "undefined") return;
   registered = true;
   // Page bridge for the Robits Chrome extension (extension/ in repo):
   // same tools, same execute path, existing session. No passwords
@@ -233,10 +233,19 @@ export function registerWebMCP(): void {
       },
     };
   } catch { /* bridge is best-effort */ }
-  const mc: any = (navigator as any).modelContext;
+  // Current WebMCP surface is document.modelContext; older drafts
+  // used navigator.modelContext. registerTool takes an AbortSignal
+  // for unregistration.
+  const mc: any =
+    (typeof document !== "undefined" ? (document as any).modelContext : undefined) ??
+    (typeof navigator !== "undefined" ? (navigator as any).modelContext : undefined);
   if (!mc) return;
   try {
-    if (typeof mc.provideContext === "function") mc.provideContext({ tools: WEBMCP_TOOLS });
-    else if (typeof mc.registerTool === "function") WEBMCP_TOOLS.forEach((t) => mc.registerTool(t));
+    if (typeof mc.registerTool === "function") {
+      const controller = new AbortController();
+      WEBMCP_TOOLS.forEach((t) => mc.registerTool(t, { signal: controller.signal }));
+    } else if (typeof mc.provideContext === "function") {
+      mc.provideContext({ tools: WEBMCP_TOOLS });
+    }
   } catch { /* WebMCP unavailable or rejected; site works normally */ }
 }

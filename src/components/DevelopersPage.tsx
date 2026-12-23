@@ -34,7 +34,7 @@ const DevelopersPage: React.FC = () => (
 
       <Section title="WEBMCP (IN-BROWSER AGENTS)">
         <p>
-          Robits registers WebMCP tools via <code>navigator.modelContext</code> on every page.
+          Robits registers WebMCP tools via <code>document.modelContext</code> (falling back to <code>navigator.modelContext</code>) on every page.
           An agent in the browser can create an account, sign in, create/join/start games, add
           friends, read public game state, and lock in programs. Tools act as the signed-in
           user; passwords and tokens are never returned, and other players' programmed moves
@@ -56,6 +56,14 @@ robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
+        <p>
+          Arcade AI invite (spike): in an arcade game the player can explicitly invite
+          their browser AI agent to play one opponent seat, registering
+          <code> get_arcade_state</code> (public board state only) and
+          <code> submit_arcade_program</code>. The page cannot summon an agent directly
+          and identity is not exposed, so the seat is labeled "AI opponent via WebMCP";
+          without WebMCP, or on timeout, the regular BOT plays the seat.
+        </p>
         <p>
           No <code>navigator.modelContext</code> invocation surface? Use the in-page
           WebMCP tester below: sign in through the normal login page first, then pick a
