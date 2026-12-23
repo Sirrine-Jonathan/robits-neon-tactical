@@ -15,7 +15,7 @@ interface ApiToken {
 
 const SCOPES = [
   { id: "read", label: "Read", hint: "List games, game state, notifications, search" },
-  { id: "play", label: "Play", hint: "Create/join/start games, submit moves, rematch" },
+  { id: "play", label: "Play", hint: "Create/join/start games, submit moves, play again" },
   { id: "social", label: "Social", hint: "Add friends, invite players" },
 ] as const;
 

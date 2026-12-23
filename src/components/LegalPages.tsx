@@ -57,7 +57,7 @@ export const TermsPage: React.FC = () => (
       {
         heading: "1. The service",
         body: [
-          "Arcade mode and the tutorial are free. Where the account-unlock gate is enabled, multiplayer matches, friends and rematches, and profile customization require an unlocked account. Where paid unlock is offered, an account can be unlocked with a one-time $1.99 purchase (not a subscription). An account can also be unlocked with a free, single-use friend or invite code issued by the operator. Accounts that existed before the unlock gate, including beta accounts, are grandfathered and remain unlocked. No user may sell or distribute unlock codes.",
+          "Arcade mode and the tutorial are free. Where the account-unlock gate is enabled, multiplayer games, friends and play-again games, and profile customization require an unlocked account. Where paid unlock is offered, an account can be unlocked with a one-time $1.99 purchase (not a subscription). An account can also be unlocked with a free, single-use friend or invite code issued by the operator. Accounts that existed before the unlock gate, including beta accounts, are grandfathered and remain unlocked. No user may sell or distribute unlock codes.",
         ],
       },
       {
@@ -107,7 +107,7 @@ export const TermsPage: React.FC = () => (
       {
         heading: "8. Availability",
         body: [
-          "Robits is provided as-is and as-available. Features may change, be suspended, or be discontinued. There is no guarantee that matches, rankings, or data will be preserved forever, though reasonable efforts are made to keep backups.",
+          "Robits is provided as-is and as-available. Features may change, be suspended, or be discontinued. There is no guarantee that games, rankings, or data will be preserved forever, though reasonable efforts are made to keep backups.",
         ],
       },
       {
@@ -158,16 +158,16 @@ export const PrivacyPage: React.FC = () => (
         body: [
           <ul className="list-disc pl-6 space-y-1" key="collect">
             <li>Account: email, username, account creation and login timestamps, unlock status and source, and Stripe customer/payment identifiers (not your full card number). Your password is handled by our auth provider, Neon Auth, which stores it hashed; the operator does not see your plaintext password.</li>
-            <li>Gameplay: games, programs and moves, scores, friends, chat messages, speech-bubble settings and content if you opt in, profile customization, and feedback or defect reports you submit.</li>
+            <li>Gameplay: games, programs and moves, scores, friends, blocks, chat messages, speech-bubble settings and content if you opt in, profile customization, and feedback or defect reports you submit.</li>
             <li>Technical: IP address, device and browser information, logs, error and performance data, your push notification subscription endpoint if you enable push, API tokens (stored hashed) and API/webhook usage, cookies and local storage for your session and preferences, and invite-code redemption.</li>
-            <li>Analytics (only with your consent): if you accept the analytics consent prompt, we send anonymous usage events to PostHog (US cloud). Events use a random anonymous identifier created after consent, never your username, email, or account id, and contain no free text. They describe coarse product use, such as pages and buttons used, device type, match settings, counts of command types in a locked program (including Stay and special moves), match outcomes, and settings categories changed; they do not include your exact command sequence, board positions, messages, or game identifiers. Events also include how you first found Robits, limited to campaign parameters in the link you arrived on (such as utm_source) and the referring site's host name only (never the full referring page address); that source is kept only in memory until you consent, stored on your device only after consent, and never sent if you decline. There is no autocapture and no session replay, no person profiles, and GeoIP is disabled. If you decline, or your browser sends Do Not Track or Global Privacy Control, no analytics events are sent, no anonymous identifier is created, and declining itself is not reported to us. You can change your choice in Profile settings; opting out deletes the anonymous identifier and the saved source on that device.</li>
+            <li>Analytics (only with your consent): if you accept the analytics consent prompt, we send anonymous usage events to PostHog (US cloud). Events use a random anonymous identifier created after consent, never your username, email, or account id, and contain no free text. They describe coarse product use, such as pages and buttons used, device type, game settings, counts of command types in a locked program (including Stay and special moves), game outcomes, and settings categories changed; they do not include your exact command sequence, board positions, messages, or game identifiers. Events also include how you first found Robits, limited to campaign parameters in the link you arrived on (such as utm_source) and the referring site's host name only (never the full referring page address); that source is kept only in memory until you consent, stored on your device only after consent, and never sent if you decline. There is no autocapture and no session replay, no person profiles, and GeoIP is disabled. If you decline, or your browser sends Do Not Track or Global Privacy Control, no analytics events are sent, no anonymous identifier is created, and declining itself is not reported to us. You can change your choice in Profile settings; opting out deletes the anonymous identifier and the saved source on that device.</li>
           </ul>,
         ],
       },
       {
         heading: "How we use it",
         body: [
-          "To operate the game and accounts, matchmaking, friends, notifications you enable, payments and unlocks, support, security and abuse prevention, debugging, and legal compliance. We do not sell personal data, and we do not use personal data for targeted advertising.",
+          "To operate the game and accounts, multiplayer games, friends, notifications you enable, payments and unlocks, support, security and abuse prevention, debugging, and legal compliance. We do not sell personal data, and we do not use personal data for targeted advertising.",
         ],
       },
       {
@@ -191,7 +191,7 @@ export const PrivacyPage: React.FC = () => (
       {
         heading: "Retention and deletion",
         body: [
-          "Account and game data are kept while your account is active. When you delete your account, your profile, auth record, friends, tokens, and notifications are deleted, and past games are anonymized as \u201cDeleted player\u201d to preserve opponents' history. Payment and tax records are retained by Stripe and the operator as the law requires. Logs and backups rotate on provider schedules.",
+          "Account and game data are kept while your account is active. When you delete your account, your profile, auth record, friends, blocks, tokens, and notifications are deleted, and past games are anonymized as \u201cDeleted player\u201d to preserve opponents' history. Payment and tax records are retained by Stripe and the operator as the law requires. Logs and backups rotate on provider schedules.",
         ],
       },
       {
@@ -288,13 +288,57 @@ export const RefundsPage: React.FC = () => (
   />
 );
 
+export const SupportPage: React.FC = () => (
+  <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center overflow-y-auto">
+    <Nav />
+    <article className="w-full max-w-3xl space-y-6 pb-12">
+      <header className="space-y-2">
+        <h1 className="text-3xl md:text-4xl font-orbitron font-black text-cyan-300 uppercase tracking-wide">
+          Support
+        </h1>
+        <p className="text-slate-200 leading-relaxed">
+          Questions, account trouble, or a game that misbehaved? Email{" "}
+          <SupportLink /> and include your account email or username so we
+          can find your account.
+        </p>
+      </header>
+      <section className="space-y-2">
+        <h2 className="text-xl font-orbitron font-bold text-slate-100">Refunds</h2>
+        <p className="text-slate-300 leading-relaxed">
+          The account unlock is a one-time purchase. If it does not work, or
+          you were charged twice, see the{" "}
+          <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">
+            Refund Policy
+          </Link>{" "}
+          for how to request a refund.
+        </p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-xl font-orbitron font-bold text-slate-100">Developers</h2>
+        <p className="text-slate-300 leading-relaxed">
+          Building a bot or integrating with Robits? Start with the{" "}
+          <Link className="text-cyan-300 underline underline-offset-4" to="/developers">
+            developer documentation
+          </Link>
+          .
+        </p>
+      </section>
+      <nav aria-label="Legal pages" className="flex flex-wrap gap-4 border-t border-slate-800 pt-4">
+        <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms of Service</Link>
+        <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy Policy</Link>
+        <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refund Policy</Link>
+      </nav>
+    </article>
+  </div>
+);
+
 export const LegalFooter: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
   <footer className={`shrink-0 border-t border-slate-800 bg-[#020617] px-4 text-center text-slate-400 ${compact ? "py-1 text-xs" : "py-3 text-sm"}`}>
     <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
       <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms</Link>
       <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy</Link>
-      <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refunds</Link>
-      <a className="text-cyan-300 underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
+      <Link className="text-cyan-300 underline underline-offset-4" to="/support">Support</Link>
+      <Link className="text-cyan-300 underline underline-offset-4" to="/developers">Developers</Link>
     </nav>
   </footer>
 );

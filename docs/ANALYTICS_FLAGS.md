@@ -76,7 +76,9 @@ adding one is a deliberate taxonomy change, not a string literal.
 | `match_started` | host starts, or player sees waiting->active | `role` (`host`/`player`) |
 | `match_completed` | player sees active->completed | `turns` |
 | `friend_added` | friend added | `source` |
-| `friend_removed` | friend removed | - |
+| `friend_removed` | friend removed | `source` |
+| `user_blocked` / `user_unblocked` | block/unblock from a profile | `source` only. Never target username/id. |
+| `active_games_toggled` | Active Games accordion on own profile opened/closed | `open`, `games_bucket` |
 | `account_deleted` | **not wired yet** (see gaps) | planned: none |
 | `analytics_consent_granted` | consent granted | `consent_surface` (`banner`/`settings`), `route` (template) |
 
@@ -103,7 +105,7 @@ New/expanded events:
 | Playback/rematch | `playback_started`, `playback_skipped`, `playback_completed`, `rematch_offered`, `rematch_opted_in`, `rematch_started` | mode, turn, auto_skip, skipped, spectator, won, existing/started |
 | UI discovery | `game_info_opened`, `sidebar_section_toggled`, `intel_opened`, `tile_callout_opened`, `board_zoomed`, `board_centered`, `program_panel_toggled` | surface (desktop_sidebar/mobile_modal/match_room/board_toolbar), section, open, tile_kind (hazard/lightning/robot/coin/wall/mine/bullet/clear; mine only for the viewer's own visible mine), action. Zoom/center/tile kinds dedupe once per page load per kind/action. Desktop sidebar sections default open, so initial visibility is not an open; toggles measure active use. |
 | Challenge links | `challenge_created`, `challenge_link_copied`, `challenge_viewed`, `challenge_accepted`, `challenge_match_started`, `challenge_match_finished`, `challenge_reshared` | kind (arcade/multiplayer), source (results/profile/bot_seed/instagram/itch/agent/reshare/direct), recipient state, target/player coins, outcome, turns. Never challenge id, username, or email. |
-| Social/invites | `invite_sent`, `invite_link_copied`, `invite_accepted`, enriched `friend_added`/`friend_removed` | surface/source, player/outstanding counts, friends bucket. Never target username/id or invite code. |
+| Social/invites | `invite_sent`, `invite_link_copied`, `invite_accepted`, enriched `friend_added`/`friend_removed`, `user_blocked`/`user_unblocked` | surface/source, player/outstanding counts, friends bucket. Never target username/id or invite code. |
 | Settings/profile | `settings_changed`, `profile_viewed`, `push_enabled`, `push_disabled`, `push_permission_result`, `notification_opened`, `notification_clicked` | setting category + coarse value (theme id/mode, enabled, push_type), profile_kind own/other/bot, notification_type, unread bucket. Analytics opt-out itself is never reported. |
 | Friction | `api_error`, create/join/program failure events | surface, error_kind, status_bucket. Never error message/free text. |
 | Arcade | enriched `arcade_started`, `arcade_exited` | bot/grid/coins/specials/hazards, turn, player coins, terminated |

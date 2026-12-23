@@ -22,7 +22,7 @@ export const makeState = createMockState;
 
 export const openGame = (overrides: Record<string, any> = {}) => ({
   gameId: 42,
-  name: "Regression Match",
+  name: "Regression Game",
   status: "waiting",
   playersCount: 1,
   maxPlayers: 4,

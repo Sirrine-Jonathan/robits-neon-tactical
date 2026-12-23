@@ -35,7 +35,7 @@ export const handler = schedule("@hourly", async (event) => {
       ),
     });
 
-    // Kill switch / stage drop pauses existing multiplayer matches
+    // Kill switch / stage drop pauses existing multiplayer games
     // (submit-moves is gated), so do not nag players to lock moves
     // they cannot submit. Arcade singleplayer reminders continue.
     const multiplayerPaused = rolloutResponseIfDisabled("multiplayer") !== null;

@@ -204,7 +204,7 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_rematch",
-    description: "Create a rematch lobby from a completed game; other players opt in.",
+    description: "Create a play-again lobby from a completed game; other players opt in.",
     inputSchema: { type: "object", properties: { gameId: { type: "integer" } }, required: ["gameId"] },
     execute: async (a: any) => { guard("robits_create_rematch", 10); requireSignedIn(); return post("create-rematch", a); },
   },

@@ -44,24 +44,24 @@ test.describe("lobby live updates", () => {
     await mockApi(page, state);
     await page.goto("/lobby");
 
-    await expect(page.getByText("No active signals detected")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("No open games")).toBeVisible({ timeout: 15000 });
 
     // A game created by someone else shows up on the next poll.
     state.availableGames = [openGame()];
-    await expect(page.getByText("Regression Match")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Regression Game")).toBeVisible({ timeout: 15000 });
   });
 
-  test("joining a game confirms and lands in the match room without refresh", async ({ page }) => {
+  test("joining a game confirms and lands in the game room without refresh", async ({ page }) => {
     const state = makeState({ availableGames: [openGame()] });
     await mockApi(page, state);
     await page.goto("/lobby");
 
-    await expect(page.getByText("Regression Match")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Regression Game")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "JOIN", exact: true }).click();
 
-    await expect(page.getByText("Joined match successfully.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Joined game successfully.")).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(/\/game\/42/);
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("join-game");
   });
 });
@@ -78,44 +78,44 @@ test.describe("notifications and invites", () => {
         id: 1,
         userId: 1,
         type: "invite",
-        title: "Match Invite",
-        message: "HostBot invited you to Regression Match",
+        title: "Mission Invite",
+        message: "HostBot invited you to Regression Game",
         payload: JSON.stringify({ gameId: 42 }),
         createdAt: new Date().toISOString(),
       },
     ];
 
     // Arrival toast + unread badge, no refresh.
-    await expect(page.getByText("Match Invite")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Mission Invite")).toBeVisible({ timeout: 15000 });
 
     // Open the bell (only icon button in the nav with a badge count).
     await page.locator("button:has(svg.lucide-bell)").first().click();
     await page.getByRole("button", { name: /Accept & Join/i }).click();
 
-    await expect(page.getByText("Invite accepted. You joined the match.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Invite accepted. You joined the game.")).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(/\/game\/42/);
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
   });
 });
 
-test.describe("match room live updates", () => {
+test.describe("game room live updates", () => {
   test("new player arrival and game start are visible without refresh", async ({ page }) => {
     const state = makeState({ gameStatus: "waiting", enemyNames: ["HostBot"] });
     await mockApi(page, state);
     await page.goto("/game/42");
 
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("HostBot")).toBeVisible();
 
     // Another operator joins; the waiting room updates on its poll.
     state.enemyNames = ["HostBot", "GuestBot"];
-    await expect(page.getByText("GuestBot joined the match.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GuestBot joined the game.")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("GuestBot", { exact: true })).toBeVisible();
 
     // Host starts; waiting player transitions with a toast, no refresh.
     state.gameStatus = "active";
     await expect(page.getByText("Battle started!")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("MATCH ROOM")).toHaveCount(0);
+    await expect(page.getByText("GAME ROOM")).toHaveCount(0);
   });
 });
 test.describe("join failure and invite sending", () => {
@@ -124,12 +124,12 @@ test.describe("join failure and invite sending", () => {
     await mockApi(page, state);
     await page.goto("/lobby");
 
-    await expect(page.getByText("Regression Match")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Regression Game")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "JOIN", exact: true }).click();
 
     // Error surfaces as both a toast and an inline lobby banner.
     await expect(
-      page.getByRole("region", { name: /Notifications/ }).getByText("Match is full")
+      page.getByRole("region", { name: /Notifications/ }).getByText("Game is full")
     ).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(/\/lobby/);
   });
@@ -142,7 +142,7 @@ test.describe("join failure and invite sending", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
 
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
     await page.getByPlaceholder("Search operator callsign...").fill("Guest");
     await page.getByRole("button", { name: "INVITE", exact: true }).click();
 
@@ -152,13 +152,13 @@ test.describe("join failure and invite sending", () => {
   });
 });
 
-test.describe("active signals detail", () => {
+test.describe("active games detail", () => {
   test("my active game shows turn, players, coins, locked-in donut and time left", async ({ page }) => {
     const state = makeState({
       myGames: [
         {
           gameId: 42,
-          name: "Regression Match",
+          name: "Regression Game",
           status: "active",
           currentTurn: 3,
           playersCount: 2,
@@ -177,7 +177,7 @@ test.describe("active signals detail", () => {
     await mockApi(page, state);
     await page.goto("/lobby");
 
-    await expect(page.getByText("Your Active Signals")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Your Active Games")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Turn 3")).toBeVisible();
     await expect(page.getByRole("list").getByText("HostBot", { exact: true })).toBeVisible();
     await expect(page.getByRole("list").getByText("MockRobot", { exact: true })).toBeVisible();
@@ -552,7 +552,7 @@ test.describe("friends + rematch", () => {
     });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Play-again lobby/)).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("OPTED IN", { exact: true })).toBeVisible();
     await expect(page.getByText("NOT IN YET", { exact: true })).toHaveCount(2);
     // No board, no programming, no way into the arena before opt-in.
@@ -560,9 +560,9 @@ test.describe("friends + rematch", () => {
     await expect(page.getByRole("button", { name: /Enter Tactical Interface/i })).toHaveCount(0);
     await expect(page.getByText(/Programming phase/)).toHaveCount(0);
     // Opting in while a third operator is still out stays in the lobby.
-    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await page.getByRole("button", { name: "Opt in to play again" }).click();
     await expect(page.getByText("OPTED IN", { exact: true })).toHaveCount(2, { timeout: 15000 });
-    await expect(page.getByText(/Rematch lobby/)).toBeVisible();
+    await expect(page.getByText(/Play-again lobby/)).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
     expect(state.calls).toContain("rematch-opt-in");
     expect(state.calls).not.toContain("submit-moves");
@@ -575,36 +575,36 @@ test.describe("friends + rematch", () => {
     });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await expect(page.getByText(/Play-again lobby/)).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "Opt in to play again" }).click();
     // Board opens without the host pressing start.
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText(/Rematch lobby/)).toHaveCount(0);
+    await expect(page.getByText(/Play-again lobby/)).toHaveCount(0);
     expect(state.calls).toContain("rematch-opt-in");
     expect(state.calls).not.toContain("start-game");
   });
 
-  test("completed game shows standings and rematch only, no programming UI", async ({ page }) => {
+  test("completed game shows standings and play again only, no programming UI", async ({ page }) => {
     const state = makeState({ gameStatus: "completed", playerCoins: 10, enemyCoins: 8, turnCount: 11 });
     await mockApi(page, state);
     await page.goto("/game/AbC123xYz9Qq");
-    await expect(page.getByRole("heading", { name: "MATCH COMPLETED" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: "GAME COMPLETED" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("MockRobot wins")).toBeVisible();
     await expect(page.getByLabel("Final standings")).toContainText("10 coins");
     await expect(page.getByLabel("Final standings")).toContainText("8 coins");
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "FORWARD", exact: true })).toHaveCount(0);
     await expect(page.getByText(/Programming phase/)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play again", exact: true })).toBeVisible();
   });
 
   test("rematch click from completed share link opens waiting lobby opted in", async ({ page }) => {
     const state = makeState({ gameStatus: "completed", playerCoins: 10, enemyCoins: 8, turnCount: 11 });
     await mockApi(page, state);
     await page.goto("/game/AbC123xYz9Qq");
-    await page.getByRole("button", { name: "Rematch", exact: true }).click();
+    await page.getByRole("button", { name: "Play again", exact: true }).click();
     await expect(page).toHaveURL(/\/game\/RematchPubId1/, { timeout: 15000 });
-    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Play-again lobby/)).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("OPTED IN", { exact: true })).toBeVisible();
     await expect(page.getByText("NOT IN YET", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
@@ -616,8 +616,8 @@ test.describe("friends + rematch", () => {
       gameStatus: "waiting",
       rematch: { of: 41, optIns: ["host-user"], playerUserIds: ["host-user", "mock-user", "guest-user"] },
       notifications: [{
-        id: 7, type: "rematch_invite", title: "Rematch?",
-        message: "HostBot wants a rematch. Opt in to play.",
+        id: 7, type: "rematch_invite", title: "Play again?",
+        message: "HostBot wants to play again. Opt in to play.",
         payload: JSON.stringify({ gameId: 42, rematchOf: 41 }),
         createdAt: new Date().toISOString(),
       }],
@@ -625,17 +625,17 @@ test.describe("friends + rematch", () => {
     await mockApi(page, state);
     await page.goto("/lobby");
     await page.getByRole("button", { name: /Notifications/ }).click();
-    await page.getByRole("button", { name: "Opt in to rematch" }).click();
+    await page.getByRole("button", { name: "Opt in to play again" }).click();
     await expect(page).toHaveURL(/\/game\/42/, { timeout: 15000 });
-    await expect(page.getByText(/Rematch lobby/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Play-again lobby/)).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("rematch-opt-in");
   });
 
-  test("host can start a waiting game from the match room", async ({ page }) => {
+  test("host can start a waiting game from the game room", async ({ page }) => {
     const state = makeState({ gameStatus: "waiting", playerIsHost: true });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
     await page.getByRole("button", { name: "INITIALIZE BATTLE" }).click();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
@@ -645,7 +645,7 @@ test.describe("friends + rematch", () => {
   test("failed lock keeps the queued program and explains why", async ({ page }) => {
     const state = makeState({
       gameStatus: "active",
-      submitMovesError: "Opt in to the rematch before locking a program.",
+      submitMovesError: "Opt in to the play-again game before locking a program.",
     });
     await mockApi(page, state);
     await page.goto("/game/42");
@@ -653,7 +653,7 @@ test.describe("friends + rematch", () => {
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
-    await expect(page.getByRole("alert")).toContainText("Opt in to the rematch", { timeout: 15000 });
+    await expect(page.getByRole("alert")).toContainText("Opt in to the play-again game", { timeout: 15000 });
     // Queue preserved, still programming.
     await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
@@ -669,7 +669,7 @@ test.describe("share link + playback", () => {
     const state = makeState({
       spectator: {
         spectator: true, gameId: 42, publicId: "AbC123xYz9Qq",
-        gameName: "Regression Match", gameStatus: "completed", currentTurn: 3,
+        gameName: "Regression Game", gameStatus: "completed", currentTurn: 3,
         maxPlayers: 4, gridSize: 4, coinsToWin: 10,
         walls: [{ x: 1, y: 1 }],
         hazards: [
@@ -692,7 +692,7 @@ test.describe("share link + playback", () => {
     });
     await mockApi(page, state);
     await page.goto("/game/AbC123xYz9Qq");
-    await expect(page.getByText("Match completed")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Game completed")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("list", { name: "Standings" }).getByRole("listitem").filter({ hasText: "Enirrisky" }).first()).toContainText("10");
     await expect(page.getByRole("heading", { name: "Playback" })).toBeVisible();
     await expect(page.getByText(/Turn 1, step 1 of 2/)).toBeVisible();

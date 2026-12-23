@@ -79,7 +79,7 @@ const GameRoom: React.FC = () => {
       if (response.status === 403) {
           // Not a player (yet)? Fetch public info so the join screen
           // stays live: new players and a game starting show up here
-          // without a refresh, and joining flips us to the match room.
+          // without a refresh, and joining flips us to the game room.
           const infoRes = await fetch(`${API_BASE_URL}/get-game-info/${gameId}`, {
               headers: { 'Authorization': `Bearer ${token}` },
               cache: "no-store",
@@ -87,7 +87,7 @@ const GameRoom: React.FC = () => {
           if (infoRes.ok) {
               const info = await infoRes.json();
               if (prevStatusRef.current === 'waiting' && info.status === 'active') {
-                  toast.info("That match has started.");
+                  toast.info("That game has started.");
               }
               prevStatusRef.current = info.status;
               setPublicGameInfo(info);
@@ -132,7 +132,7 @@ const GameRoom: React.FC = () => {
       if (prevOpponentNamesRef.current) {
         for (const name of opponentNames) {
           if (!prevOpponentNamesRef.current.has(name)) {
-            toast.info(`${name} joined the match.`);
+            toast.info(`${name} joined the game.`);
           }
         }
       }
@@ -201,7 +201,7 @@ const GameRoom: React.FC = () => {
 
   // Live updates without refreshing: player joins, invites being
   // accepted, and the host starting the game all land via this poll.
-  // Faster while waiting in the match room, slower during a battle,
+  // Faster while waiting in the game room, slower during a battle,
   // off once the game is over. Pauses in background tabs and
   // refetches on focus (see usePolling).
   // Presence heartbeat (rework of PR #65): while this game room is
@@ -243,9 +243,9 @@ const GameRoom: React.FC = () => {
         });
         if (response.ok) {
             track('match_left', { status: gameStatus, host_is_bot: botHosted, player_count: (gameState?.enemies?.length || 0) + 1 });
-            toast.success("You have left the match.");
-            // Stay in the match room: refetch flips us to the join
-            // view with the roster updated and Join Match restored.
+            toast.success("You have left the game.");
+            // Stay in the game room: refetch flips us to the join
+            // view with the roster updated and Join Game restored.
             setGameState(null);
             await fetchGameState();
         } else {
@@ -296,7 +296,7 @@ const GameRoom: React.FC = () => {
         setGameStatus('active');
         fetchGameState();
       } else {
-        toast.success("You are in for the rematch. Waiting for the other operators.");
+        toast.success("You are in to play again. Waiting for the other operators.");
       }
     } catch (e: any) { toast.error(e.message); }
   };
@@ -312,12 +312,12 @@ const GameRoom: React.FC = () => {
         body: JSON.stringify({ gameId: numericGameId ?? gameId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || "Rematch failed");
+      if (!res.ok) throw new Error(data.message || "Play again failed");
       track('rematch_opted_in', { surface: 'completed_match', existing: !!data.existing });
-      toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+      toast.success(data.existing ? "Play-again lobby is already open. You are in." : "Play-again lobby created. You are in; waiting for the other operators to opt in.");
       navigate(`/game/${data.publicId || data.gameId}`);
     } catch (e: any) {
-      toast.error(e.message || "Rematch failed");
+      toast.error(e.message || "Play again failed");
       setRematchBusy(false);
     }
   };
@@ -456,9 +456,9 @@ const GameRoom: React.FC = () => {
 
       track('match_joined', { source: 'match_room_link', host_is_bot: !!(publicGameInfo?.hostIsBot || publicGameInfo?.botHosted), players_present: publicGameInfo?.players?.length || 0, status: publicGameInfo?.status || 'waiting' });
       track('invite_accepted', { source: 'match_room_link' });
-      toast.success("Joined match successfully.");
+      toast.success("Joined game successfully.");
       // Refetch instead of reloading the page: the private game-state
-      // response replaces the public join screen with the match room.
+      // response replaces the public join screen with the game room.
       setPublicGameInfo(null);
       setIsLoading(true);
       await fetchGameState();
@@ -497,7 +497,7 @@ const GameRoom: React.FC = () => {
         <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
           <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
             <div className="text-center space-y-2">
-              <h1 className="text-3xl font-orbitron font-black text-cyan-400">MATCH ROOM</h1>
+              <h1 className="text-3xl font-orbitron font-black text-cyan-400">GAME ROOM</h1>
               <div className="text-xl font-bold uppercase tracking-widest text-fuchsia-400">{publicGameInfo.name}</div>
               <p className="text-slate-400 tracking-widest uppercase text-sm">
                 {publicGameInfo.status === 'waiting' ? "Waiting for Combatants..." : publicGameInfo.status}
@@ -537,12 +537,12 @@ const GameRoom: React.FC = () => {
                     onClick={handleJoinGame}
                     className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 rounded transition-all neon-glow-cyan"
                 >
-                    JOIN MATCH
+                    JOIN GAME
                 </button>
             ) : publicGameInfo.status === 'completed' ? (
                 <div className="space-y-4 text-left">
                     <p className="text-center text-slate-400 text-sm font-bold uppercase tracking-widest">
-                        Match completed
+                        Game completed
                     </p>
                     <ol className="flex flex-col space-y-1" aria-label="Standings">
                         {infoPlayers.map((pl: any, i: number) => (
@@ -561,7 +561,7 @@ const GameRoom: React.FC = () => {
                         This game has already started.
                     </p>
                     <p className="text-slate-400 text-sm">
-                        You are not a player in this match, so there is nothing to join here. Head to the lobby to find or start another match.
+                        You are not a player in this game, so there is nothing to join here. Head to the lobby to find or start another game.
                     </p>
                 </div>
             )}
@@ -596,10 +596,10 @@ const GameRoom: React.FC = () => {
       <div className="h-full min-h-0 overflow-y-auto flex flex-col items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-8">
           <div className="text-center">
-            <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
+            <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">GAME ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
-            <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
-            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
+            <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Play-again lobby — opt in to play" : "Waiting for Combatants..."}</p>
+            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the new game starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted game. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
             <p className="text-slate-400 text-sm mt-2">
               Special moves: {specialMovesLabel(gameState?.specialMoves)}
             </p>
@@ -614,7 +614,7 @@ const GameRoom: React.FC = () => {
                   Game Info
                 </button>
               </div>
-              <p className="text-slate-500 text-xs">Send this link to anyone you want in this match. They will land here to join before the battle starts.</p>
+              <p className="text-slate-500 text-xs">Send this link to anyone you want in this game. They will land here to join before the battle starts.</p>
             </div>
           </div>
 
@@ -646,7 +646,7 @@ const GameRoom: React.FC = () => {
 
           {rematch && !rematch.optIns?.includes(gameState?.playerRobot?.userId || user?.userId) && (
             <button onClick={handleRematchOptIn} className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
-              Opt in to rematch
+              Opt in to play again
             </button>
           )}
           {quickInvite.length > 0 && (
@@ -722,7 +722,7 @@ const GameRoom: React.FC = () => {
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
-                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "Waiting for host to initialize..."}
+                {rematch ? "Waiting for every operator to opt in — the new game starts automatically." : botHosted ? "Bot-hosted game. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "Waiting for host to initialize..."}
               </div>
             )}
           </div>
@@ -730,7 +730,7 @@ const GameRoom: React.FC = () => {
           {!isHost && (
             <div className="flex flex-col gap-3 border-t border-slate-800 pt-6">
                 <button onClick={handleLeaveGame} className="w-full bg-red-900/50 hover:bg-red-800/50 text-red-400 font-bold py-3 rounded border border-red-500/30 transition-all uppercase tracking-widest text-xs">
-                    Leave Match
+                    Leave Game
                 </button>
                 <button onClick={handleBackToLobby} className="w-full text-slate-500 hover:text-slate-300 transition-colors uppercase text-sm font-bold tracking-widest">
                     Back to Lobby
@@ -758,7 +758,7 @@ const GameRoom: React.FC = () => {
         >
           <div className="p-6 text-center space-y-4">
             <p className="text-slate-300 text-sm">
-              Are you sure you want to terminate this match? This will cancel the game for everyone and cannot be undone.
+              Are you sure you want to terminate this game? This will cancel the game for everyone and cannot be undone.
             </p>
             <div className="flex gap-2 justify-center">
               <button
@@ -783,10 +783,11 @@ const GameRoom: React.FC = () => {
   if (gameStatus === 'cancelled' || gameStatus === 'abandoned') {
     const isAbandoned = gameStatus === 'abandoned';
     return (
-        <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-8">
-          <div className="max-w-md w-full bg-slate-900 border border-red-900/50 p-8 rounded-xl shadow-2xl space-y-6 text-center">
+        <div className="h-full min-h-0 flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
+          <div className="max-w-md w-full max-h-[90dvh] min-h-0 flex flex-col bg-slate-900 border border-red-900/50 rounded-xl shadow-2xl">
+           <div className="min-h-0 flex-grow overflow-y-auto custom-scrollbar p-8 space-y-6 text-center">
             <h1 className="text-3xl font-orbitron font-black text-red-500">
-                {isAbandoned ? "MATCH ABANDONED" : "MATCH TERMINATED"}
+                {isAbandoned ? "GAME ABANDONED" : "GAME TERMINATED"}
             </h1>
             <p className="text-slate-400 uppercase tracking-widest text-sm">
                 {isAbandoned 
@@ -799,6 +800,7 @@ const GameRoom: React.FC = () => {
             >
               Return to Lobby
             </button>
+           </div>
           </div>
         </div>
       );
@@ -809,11 +811,12 @@ const GameRoom: React.FC = () => {
       .slice().sort((a: any, b: any) => (b.coins || 0) - (a.coins || 0));
     const winner = standings[0];
     return (
-      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
+      <div className="h-full min-h-0 flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
+        <div data-testid="match-completed-panel" className="max-w-md w-full max-h-[90dvh] min-h-0 flex flex-col bg-slate-900 border border-slate-800 rounded-xl shadow-2xl">
+         <div data-testid="match-completed-scroll" className="relative min-h-0 flex-grow overflow-y-auto custom-scrollbar p-8 space-y-6">
           <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
           <div className="text-center space-y-2">
-            <h1 className="text-3xl font-orbitron font-black text-fuchsia-400">MATCH COMPLETED</h1>
+            <h1 className="text-3xl font-orbitron font-black text-fuchsia-400">GAME COMPLETED</h1>
             {gameName && <div className="font-bold uppercase tracking-widest text-slate-300">{gameName}</div>}
             {winner && <p role="status" className="text-slate-400">{winner.name} wins</p>}
             <div><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
@@ -830,14 +833,15 @@ const GameRoom: React.FC = () => {
           <div className="flex flex-wrap gap-3">
             <button onClick={handleCreateRematch} disabled={rematchBusy}
               className="flex-1 bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
-              {rematchBusy ? "Opening rematch..." : "Rematch"}
+              {rematchBusy ? "Opening play-again lobby..." : "Play again"}
             </button>
             <ChallengeButton kind="multiplayer" gameId={numericGameId ?? gameId} reshared={!!challengeId} className="flex-1 py-3 text-sm" />
           </div>
-          <p className="text-slate-500 text-xs text-center">Rematch uses the same settings and everyone from this match must opt in. Challenge someone sends a link with this result and a seat against you.</p>
-          <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 uppercase text-sm font-bold tracking-widest">
+          <p className="text-slate-500 text-xs text-center">Play again uses the same settings and everyone from this game must opt in. Challenge someone sends a link with this result and a seat against you.</p>
+          <button onClick={() => navigate('/lobby')} className="w-full min-h-[44px] text-slate-500 hover:text-slate-300 uppercase text-sm font-bold tracking-widest">
             Back to Lobby
           </button>
+         </div>
         </div>
       </div>
     );
@@ -879,7 +883,7 @@ export default GameRoom;
 
 
 /**
- * Mission details for the match room: status, specials, hazards
+ * Mission details for the game room: status, specials, hazards
  * included, arena settings, and the operator/invitee roster as a
  * column (same on desktop and mobile).
  */
@@ -907,7 +911,7 @@ function MatchRoomGameInfo({
       <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
           <dt className="font-bold text-slate-400">Game</dt>
-          <dd>{name || "Multiplayer match"}</dd>
+          <dd>{name || "Multiplayer game"}</dd>
           <dt className="font-bold text-slate-400">Status</dt>
           <dd className="capitalize">{status || "waiting"}</dd>
           <dt className="font-bold text-slate-400">Special moves</dt>

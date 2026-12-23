@@ -3,7 +3,7 @@
  *
  * Every creation path must read from here: the mission-configuration
  * dialog, lobby quick-create, the create-game Netlify function (when
- * params are omitted), arcade/singleplayer setup, and rematch.
+ * params are omitted), arcade/singleplayer setup, and play again.
  * Defaults used to be re-declared per path and drifted (dialog said
  * 4 operators while the server defaulted to 10). The pinning test in
  * defaults.test.ts fails if these values change without intent.

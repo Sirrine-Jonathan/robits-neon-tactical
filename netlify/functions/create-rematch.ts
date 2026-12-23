@@ -20,9 +20,10 @@ import {
   isInEnvironment,
   resolveGameEnvironment,
 } from "./utils/gameEnvironment";
+import { fetchHiddenUserIds } from "./utils/blocks";
 
 /**
- * Rematch: creates a waiting lobby with the same settings as a
+ * Play again: creates a waiting lobby with the same settings as a
  * finished game. Every original human player gets a slot and an
  * invite; each must opt in (rematch-opt-in). The creator is host
  * (PLAYER_1) and auto-opted-in. When the host starts, players who
@@ -52,17 +53,24 @@ export const handler: Handler = async (event) => {
     if (!original || !isInEnvironment(original, environment)) {
       return json(404, { message: "Game not found." });
     }
-    if (original.isSingleplayer) return json(400, { message: "Arcade games cannot rematch." });
-    if (original.status !== "completed") return json(400, { message: "Rematch is available once the game is completed." });
+    if (original.isSingleplayer) return json(400, { message: "Arcade games cannot play again." });
+    if (original.status !== "completed") return json(400, { message: "Play again is available once the game is completed." });
 
     const originalPlayers = await db.select().from(schema.gamePlayers)
       .where(eq(schema.gamePlayers.gameId, gameId));
     const humans = originalPlayers.filter((p) => p.userId);
     if (!humans.some((p) => p.userId === userId)) {
-      return json(403, { message: "Only players from the original game can start a rematch." });
+      return json(403, { message: "Only players from the original game can start a play-again game." });
     }
 
-    // Idempotent: a rematch lobby already open for this game is
+    // Blocking stops new contact: no play-again lobby with anyone in
+    // a block relationship with the creator.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
+    if (humans.some((p) => p.userId !== userId && hiddenIds.has(p.userId!))) {
+      return json(403, { message: "A play-again game with these operators is not available." });
+    }
+
+    // Idempotent: a play-again lobby already open for this game is
     // returned instead of creating duplicates on double-click, and
     // clicking REMATCH again (or as the other player) opts you in.
     const candidates = await db.select().from(schema.games)
@@ -121,7 +129,7 @@ export const handler: Handler = async (event) => {
         if (!(e.message?.includes("unique constraint") || e.code === "23505")) throw e;
       }
     }
-    if (!newGameId) return json(500, { message: "Could not create rematch." });
+    if (!newGameId) return json(500, { message: "Could not create a play-again game." });
 
     // Creator first (host), then the rest in original order.
     const ordered = [...humans].sort((a, b) =>
@@ -146,14 +154,14 @@ export const handler: Handler = async (event) => {
 
     const hostName = nameById.get(userId) || "An operator";
     const notifications = ordered.filter((p) => p.userId !== userId).map((p) => ({
-      userId: p.userId!, type: "rematch_invite", title: "Rematch?",
-      message: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
+      userId: p.userId!, type: "rematch_invite", title: "Play again?",
+      message: `${hostName} wants to play ${original.name || `Game #${gameId}`} again. Opt in to play.`,
       payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId, environment }),
     }));
     if (notifications.length) { await db.insert(schema.notifications).values(notifications); await dispatchForNotifications(db, notifications); }
     await sendPushToUsers(db, notifications.map((n) => n.userId), "invite", {
-      title: "Rematch?",
-      body: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
+      title: "Play again?",
+      body: `${hostName} wants to play ${original.name || `Game #${gameId}`} again. Opt in to play.`,
       url: `/game/${newGameId}`,
       tag: `rematch-invite-${newGameId}`,
       environment,
@@ -161,7 +169,7 @@ export const handler: Handler = async (event) => {
 
     return json(201, { gameId: newGameId, publicId: newPublicId, rematchOf: gameId }, rl.headers);
   } catch (error: any) {
-    console.error("Create rematch error:", error);
+    console.error("Create play again error:", error);
     return json(500, { message: "Internal Server Error" });
   }
 };

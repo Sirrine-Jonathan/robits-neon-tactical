@@ -2,7 +2,7 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { TermsPage, PrivacyPage, RefundsPage, LegalFooter, SUPPORT_EMAIL } from "../LegalPages";
+import { TermsPage, PrivacyPage, RefundsPage, SupportPage, LegalFooter, SUPPORT_EMAIL } from "../LegalPages";
 
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => ({
@@ -51,11 +51,20 @@ describe("LegalPages", () => {
     expect(screen.getByText(/unlock is revoked when the refund is issued/i)).toBeTruthy();
   });
 
-  it("footer links to all legal pages and support", () => {
+  it("footer links to terms, privacy, support and developers, with no refunds link", () => {
     renderPage(<LegalFooter />);
     expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms");
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
-    expect(screen.getByRole("link", { name: "Refunds" }).getAttribute("href")).toBe("/refunds");
-    expect(screen.getByRole("link", { name: "Support" }).getAttribute("href")).toBe(`mailto:${SUPPORT_EMAIL}`);
+    expect(screen.queryByRole("link", { name: "Refunds" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Support" }).getAttribute("href")).toBe("/support");
+    expect(screen.getByRole("link", { name: "Developers" }).getAttribute("href")).toBe("/developers");
+  });
+
+  it("support page links to refunds and developer documentation", () => {
+    renderPage(<SupportPage />);
+    expect(screen.getByRole("heading", { level: 1, name: /support/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: SUPPORT_EMAIL }).getAttribute("href")).toBe(`mailto:${SUPPORT_EMAIL}`);
+    expect(screen.getAllByRole("link", { name: /refund policy/i })[0].getAttribute("href")).toBe("/refunds");
+    expect(screen.getByRole("link", { name: /developer documentation/i }).getAttribute("href")).toBe("/developers");
   });
 });

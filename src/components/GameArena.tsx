@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { syncUserWithBackend } from '../services/authService';
 import { API_BASE_URL } from '../game/utils';
 import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
@@ -61,7 +62,7 @@ class ErrorBoundary extends React.Component<
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated, user } = useAuth();
+  const { token, isAuthenticated, user, setUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
@@ -89,6 +90,20 @@ const GameArena: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challengeId]);
   const storageKey = isTutorial ? 'tutorial_arcade_state' : isChallenge ? `challenge_arcade_state_${challengeId}` : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+
+  // Signed-in arcade reads robot appearance from the database:
+  // refresh the auth copy (and its localStorage cache) on entry
+  // so a change made on another device shows here, not a stale
+  // device copy. Signed-out arcade uses the device copy.
+  useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    let cancelled = false;
+    syncUserWithBackend(token)
+      .then((data) => { if (!cancelled && data?.user) setUser(data.user); })
+      .catch(() => { /* keep the sign-in copy */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, token]);
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);

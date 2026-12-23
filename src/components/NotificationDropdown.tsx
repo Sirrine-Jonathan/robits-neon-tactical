@@ -126,7 +126,7 @@ const NotificationDropdown: React.FC = () => {
   };
 
   // Accept an invite in place: join the game, confirm, and land in
-  // the match room already joined (no refresh, no second JOIN click).
+  // the game room already joined (no refresh, no second JOIN click).
   const acceptInvite = async (e: React.MouseEvent, n: Notification) => {
     e.stopPropagation();
     let gameId: number | null = null;
@@ -153,7 +153,7 @@ const NotificationDropdown: React.FC = () => {
       }
       track("invite_accepted", { source: "notification", notification_type: n.type });
       track("match_joined", { source: "notification_invite" });
-      toast.success("Invite accepted. You joined the match.");
+      toast.success("Invite accepted. You joined the game.");
       const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
       dismissNotification(syntheticEvent, n.id);
       setIsOpen(false);
@@ -167,7 +167,7 @@ const NotificationDropdown: React.FC = () => {
     }
   };
 
-  // Rematch invitees already have a slot; accepting = opting in
+  // Play again invitees already have a slot; accepting = opting in
   // (join-game would reject them as already joined). Auto-starts
   // server-side when this was the last operator.
   const acceptRematch = async (e: React.MouseEvent, n: Notification) => {
@@ -186,7 +186,7 @@ const NotificationDropdown: React.FC = () => {
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
       track("rematch_opted_in", { surface: "notification", started: !!data.started });
       if (data.started) track("rematch_started", { surface: "notification" });
-      toast.success(data.started ? "Everyone is in. Battle started!" : "You are in for the rematch.");
+      toast.success(data.started ? "Everyone is in. Battle started!" : "You are in to play again.");
       const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
       dismissNotification(syntheticEvent, n.id);
       setIsOpen(false);
@@ -318,7 +318,7 @@ const NotificationDropdown: React.FC = () => {
                         className="inline-flex items-center gap-1 px-2 py-1 bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-white text-[10px] font-black uppercase rounded border border-fuchsia-400 transition-colors"
                       >
                         <ExternalLink size={10} />
-                        {joiningGameId !== null ? "Opting in..." : "Opt in to rematch"}
+                        {joiningGameId !== null ? "Opting in..." : "Opt in to play again"}
                       </button>
                     </div>
                   )}

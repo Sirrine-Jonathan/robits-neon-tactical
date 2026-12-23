@@ -102,12 +102,12 @@ export const handler: Handler = async (event) => {
     }
 
     // Shared transition (also used by bot-host auto-start): bot
-    // fill, rematch opt-in pruning, conditional waiting -> active
+    // fill, play-again opt-in pruning, conditional waiting -> active
     // claim, notifications/push. Only the claim winner notifies.
     const result = await startWaitingGame(db, game, players, { actorUserId: userId });
     if (!result.started) {
         const message = result.reason === "rematch_optins"
-            ? "At least 2 operators must opt in to the rematch before starting."
+            ? "At least 2 operators must opt in to the play-again game before starting."
             : result.reason === "already_started"
             ? "Game is already started or finished."
             : "At least 2 players are required to start.";

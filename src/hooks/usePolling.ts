@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 /**
  * Polling cadences for realtime-ish UI updates.
  * Kept in one place so we don't hammer the Netlify functions:
- * lobby/notifications are cheap list endpoints, the match room is
+ * lobby/notifications are cheap list endpoints, the game room is
  * where players are actively waiting on each other.
  */
 export const POLL_INTERVALS = {

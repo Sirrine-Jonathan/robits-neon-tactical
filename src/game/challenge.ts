@@ -3,14 +3,14 @@ import { getArenaStartPositions, getBotStartPositions, getFacingTowardCenter } f
 import { normalizeSpecialMoves, specialMoveLabel } from "./specials";
 
 /**
- * Challenge links: a finished match becomes a shareable challenge.
+ * Challenge links: a finished game becomes a shareable challenge.
  *
  * Two kinds, kept separate so a public link can never leak paid
  * multiplayer access:
  * - "arcade": clone the finished arcade setup (board, hazards,
  *   specials, bot personalities); the challenger's score is the
  *   target to beat. Playable by any signed-in account.
- * - "multiplayer": a real waiting match with the challenger seated
+ * - "multiplayer": a real waiting game with the challenger seated
  *   and labeled bots filling every seat except the recipient's.
  *   Accepting checks account entitlement server-side.
  *
@@ -72,7 +72,7 @@ export interface ChallengeRecordView {
   expiresAt: string;
   createdAt: string;
   snapshot: ChallengeSnapshot;
-  /** Multiplayer only: public id of the waiting match. */
+  /** Multiplayer only: public id of the waiting game. */
   targetGamePublicId?: string | null;
   targetGameStatus?: string | null;
   seatsOpen?: number | null;
@@ -196,7 +196,7 @@ function cleanRobot(value: any, gridSize: number, fallbackName: string): RobotSt
  * Validate and sanitize a finished arcade battle sent by the client.
  * Arcade runs locally, so the snapshot is client-reported: every
  * field is clamped to the game's real ranges, identity fields
- * (user ids, avatar URLs) are stripped, and the match must actually
+ * (user ids, avatar URLs) are stripped, and the game must actually
  * be finished. The score only sets a target to beat; it grants
  * nothing, so a forged snapshot cannot unlock anything.
  */
@@ -423,7 +423,7 @@ export function challengeTitle(challenge: Pick<ChallengeRecordView, "kind" | "sn
   const bot = snapshot.challengerIsBot ? " (bot)" : "";
   return challenge.kind === "arcade"
     ? `${snapshot.challengerName}${bot} scored ${snapshot.targetScore}. Beat it on Robits.`
-    : `${snapshot.challengerName}${bot} challenges you to a Robits match.`;
+    : `${snapshot.challengerName}${bot} challenges you to a Robits game.`;
 }
 
 export function challengeDescription(challenge: Pick<ChallengeRecordView, "kind" | "snapshot">): string {

@@ -219,11 +219,16 @@ const BattleArena: React.FC<{
   // logged, or handed to the parent is filtered to the player's
   // own mines; bots plan from their own mines only.
   const authoritativeBattleRef = React.useRef<BattleState>(serverBattle);
-  // Device-local preset pattern for your own robot when the server
-  // has none yet (pre-migration / pre-sync).
-  const localPreset = getLocalPresetPattern(user?.username);
-  const localShape = getLocalRobotShape(user?.username);
-  const localStyle = getLocalPatternStyle(user?.username);
+  // Robot appearance source of truth: signed in, the database
+  // (multiplayer battle fields, else the auth-sync copy) wins
+  // over any stale device copy, arcade included. Signed out,
+  // the device copy is the only copy. Pre-migration databases
+  // (appearanceAvailable=false) also keep the device copy.
+  const signedIn = isAuthenticated && !!user;
+  const dbAppearance = signedIn && user.appearanceAvailable !== false ? user : null;
+  const localPreset = getLocalPresetPattern(signedIn ? user.username : null);
+  const localShape = getLocalRobotShape(signedIn ? user.username : null);
+  const localStyle = getLocalPatternStyle(signedIn ? user.username : null);
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
@@ -236,16 +241,21 @@ const BattleArena: React.FC<{
         }),
         playerRobot: {
           ...battle.playerRobot,
-          ...(localPreset && !battle.playerRobot.patternPreset
-            ? { patternPreset: localPreset }
-            : {}),
-          // Device-local pattern style wins for your own robot.
-          patternScale: localStyle.patternScale,
-          patternBg: localStyle.patternBg ?? battle.playerRobot.patternBg,
-          patternFg: localStyle.patternFg ?? battle.playerRobot.patternFg,
-          ...(!battle.playerRobot.robotShape && localShape
-            ? { robotShape: localShape }
-            : {}),
+          patternPreset:
+            battle.playerRobot.patternPreset ??
+            (dbAppearance ? dbAppearance.patternPreset ?? null : localPreset),
+          patternScale:
+            battle.playerRobot.patternScale ??
+            (dbAppearance ? dbAppearance.patternScale ?? null : localStyle.patternScale),
+          patternBg:
+            battle.playerRobot.patternBg ??
+            (dbAppearance ? dbAppearance.patternBg ?? null : localStyle.patternBg),
+          patternFg:
+            battle.playerRobot.patternFg ??
+            (dbAppearance ? dbAppearance.patternFg ?? null : localStyle.patternFg),
+          robotShape:
+            battle.playerRobot.robotShape ??
+            (dbAppearance ? dbAppearance.robotShape ?? null : localShape),
         },
       }
     : battle;
@@ -667,7 +677,7 @@ const BattleArena: React.FC<{
       : battle.phase === "WAITING"
         ? "Waiting for other operators"
         : gameStatus === "completed"
-          ? "Match completed"
+          ? "Game completed"
           : battle.phase === "PROGRAMMING"
             ? "Programming phase"
             : "Playback"}`;
@@ -852,7 +862,7 @@ const BattleArena: React.FC<{
         </div>
         <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</h2>
+             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</h2>
              <div className="flex items-center gap-2">
                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
                {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
@@ -876,7 +886,7 @@ const BattleArena: React.FC<{
           <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
               <dt className="font-bold text-slate-400">Game</dt>
-              <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+              <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
               <dt className="font-bold text-slate-400">Status</dt>
               <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
               <dt className="font-bold text-slate-400">Turn</dt>
@@ -961,15 +971,15 @@ const BattleArena: React.FC<{
                   body: JSON.stringify({ gameId: numericGameId ?? gameId }),
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || "Rematch failed");
+                if (!res.ok) throw new Error(data.message || "Play again failed");
                 track("rematch_opted_in", { mode: "multiplayer", existing: !!data.existing, won: winningRobot.id === battle.playerRobot.id });
-                toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+                toast.success(data.existing ? "Play-again lobby is already open. You are in." : "Play-again lobby created. You are in; waiting for the other operators to opt in.");
                 navigate(`/game/${data.publicId || data.gameId}`);
-              } catch (e: any) { toast.error(e.message || "Rematch failed"); setRematchBusy(false); }
+              } catch (e: any) { toast.error(e.message || "Play again failed"); setRematchBusy(false); }
             }}
             className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
           >
-            {rematchBusy ? "Opening rematch..." : "Rematch"}
+            {rematchBusy ? "Opening play-again lobby..." : "Play again"}
           </button>
           )}
           <ChallengeButton
@@ -980,7 +990,7 @@ const BattleArena: React.FC<{
           />
           <span className="text-slate-400 text-xs">
             {isMultiplayer
-              ? "Rematch invites everyone from this match. Challenge someone sends a link with this result."
+              ? "Play again invites everyone from this game. Challenge someone sends a link with this result."
               : "Challenge someone sends a link with this board and your score to beat."}
           </span>
         </div>
@@ -1002,7 +1012,7 @@ const BattleArena: React.FC<{
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
             <dt className="font-bold text-slate-400">Game</dt>
-            <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+            <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
             <dt className="font-bold text-slate-400">Status</dt>
             <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
             <dt className="font-bold text-slate-400">Turn</dt>

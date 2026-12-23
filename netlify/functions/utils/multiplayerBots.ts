@@ -50,7 +50,7 @@ export function botHostedToCreate(games: WaitingGameInfo[]): number {
 /**
  * How many bots may join a human-hosted waiting game right now.
  * Grace period first, never take the last slot, bots <= humans,
- * never humans-only / rematch / bot-hosted games.
+ * never humans-only / play-again / bot-hosted games.
  */
 export function botsToJoinHumanGame(g: WaitingGameInfo, now = Date.now()): number {
   if (g.status !== "waiting" || g.botHosted || g.humansOnly || g.rematchOf || g.challengeId) return 0;
@@ -61,14 +61,14 @@ export function botsToJoinHumanGame(g: WaitingGameInfo, now = Date.now()): numbe
 }
 
 export function isStaleBotHosted(g: WaitingGameInfo, now = Date.now()): boolean {
-  // Any waiting match left with bots and no human (bot-hosted starter,
+  // Any waiting game left with bots and no human (bot-hosted starter,
   // or the human host left/deleted) is stale after the window.
   return g.status === "waiting" && g.humans === 0 && g.bots > 0 &&
     now - new Date(g.createdAt).getTime() > BOT_STALE_MS;
 }
 
 /**
- * Bot-hosted waiting match auto-starts when full, or BOT_AUTOSTART_MS
+ * Bot-hosted waiting game auto-starts when full, or BOT_AUTOSTART_MS
  * after the first human joined (later joins do not reset the timer).
  * A match with no human never auto-starts: it is lobby inventory and
  * is stale-cancelled instead. Manual start sooner still works.
@@ -173,14 +173,14 @@ export type StartWaitingResult =
  * Shared waiting -> active transition for manual start (start-game)
  * and bot-host auto-start (tick). Claims the transition with a
  * conditional update first, so concurrent manual/auto starts are
- * idempotent: only the winner fills bots, kicks rematch non-opt-ins,
+ * idempotent: only the winner fills bots, kicks play-again non-opt-ins,
  * and notifies. `actorUserId` (manual starter) is excluded from push.
  */
 export async function startWaitingGame(
   db: any, game: any, players: any[], opts: { actorUserId?: string } = {},
 ): Promise<StartWaitingResult> {
   const settings = parseSettings(game.settings);
-  // Rematch lobbies: only opted-in players play; at least 2 must be
+  // Play again lobbies: only opted-in players play; at least 2 must be
   // in. Bots stay when at least one human opted in.
   let startingPlayers = players;
   if (settings.rematchOf) {
@@ -205,7 +205,7 @@ export async function startWaitingGame(
       await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.id, p.id));
     }
   } else if (mpBotsEnabled() && (settings.fillWithBots || settings.botHosted)) {
-    // Fill remaining slots with clearly-labeled bots when the match
+    // Fill remaining slots with clearly-labeled bots when the game
     // was advertised that way (bot-hosted or host chose fill).
     const maxPlayers = settings.maxPlayers || GAME_DEFAULTS.maxPlayers;
     let current = [...players];
@@ -267,10 +267,10 @@ function waitingInfo(game: any, players: any[]): WaitingGameInfo {
 }
 
 /**
- * Targeted tick for one waiting match, called from the match room
+ * Targeted tick for one waiting game, called from the game room
  * (get-game-state) so a human sitting in a bot-hosted room sees it
  * auto-start (full, or 30m after first human joined) and a full
- * bot-only match is quietly cancelled. Best-effort for callers.
+ * bot-only game is quietly cancelled. Best-effort for callers.
  * Returns true when the game row changed (started or cancelled).
  */
 export async function tickBotHostedGame(

@@ -141,7 +141,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     <label className="flex items-center gap-2 text-sm text-slate-300">
                         <input type="checkbox" checked={fillWithBots} disabled={humansOnly}
                             onChange={(e) => setFillWithBots(e.target.checked)} className="accent-amber-400" />
-                        Fill empty slots with bots when the match starts
+                        Fill empty slots with bots when the game starts
                     </label>
                     <label className="flex items-center gap-2 text-sm text-slate-300">
                         <input type="checkbox" checked={humansOnly}
@@ -187,7 +187,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                         disabled={isLoading}
                         className="flex-1 px-4 py-3 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-black uppercase tracking-widest text-[10px] transition-all shadow-[0_0_15px_rgba(8,145,178,0.3)] disabled:opacity-50"
                     >
-                        {isLoading ? 'Creating match...' : 'Create Match'}
+                        {isLoading ? 'Creating game...' : 'Create Game'}
                     </button>
                 </div>
             </form>

@@ -15,8 +15,8 @@ import {
 } from "./utils/gameEnvironment";
 
 /**
- * Opt in to a rematch lobby you were invited to. When every human
- * player from the original game has opted in, the rematch starts
+ * Opt in to a play-again lobby you were invited to. When every human
+ * player from the original game has opted in, the new game starts
  * automatically (idempotent: the waiting -> active transition is a
  * single conditional UPDATE, so concurrent final opt-ins start it
  * exactly once). The host can still start earlier with >= 2 opted
@@ -30,7 +30,7 @@ export const handler: Handler = async (event) => {
   if (rl.response) return rl.response;
   const db = getDbClient();
   const environment = resolveGameEnvironment(event);
-  // Opting in is joining, and the final opt-in auto-starts the match:
+  // Opting in is joining, and the final opt-in auto-starts the game:
   // the kill switch must stop both, like join-game/start-game.
   const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
   if (rolloutBlocked) return rolloutBlocked;
@@ -45,9 +45,9 @@ export const handler: Handler = async (event) => {
       return json(404, { message: "Game not found." });
     }
     if (game.status === "active") return json(200, { optedIn: true, started: true, optIns: JSON.parse(game.settings || "{}").rematchOptIns || [] });
-    if (game.status !== "waiting") return json(400, { message: "This rematch is no longer waiting." });
+    if (game.status !== "waiting") return json(400, { message: "This play-again game is no longer waiting." });
     const settings = JSON.parse(game.settings || "{}");
-    if (!settings.rematchOf) return json(400, { message: "Not a rematch lobby." });
+    if (!settings.rematchOf) return json(400, { message: "Not a play-again lobby." });
     const player = (await db.select().from(schema.gamePlayers).where(and(
       eq(schema.gamePlayers.gameId, gameId),
       eq(schema.gamePlayers.userId, userId)
@@ -88,7 +88,7 @@ export const handler: Handler = async (event) => {
           payload: JSON.stringify({ gameId, environment: gameEnvironmentOf(game) }),
         })));
         await sendPushToUsers(db, humans.map((pl) => pl.userId), "game_start", {
-          title: "Rematch started",
+          title: "Game started",
           body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
           url: `/game/${game.publicId || gameId}`,
           tag: `game-start-${gameId}`,
@@ -101,7 +101,7 @@ export const handler: Handler = async (event) => {
     }
     return json(200, { optedIn: true, started, optIns }, rl.headers);
   } catch (error: any) {
-    console.error("Rematch opt-in error:", error);
+    console.error("Play again opt-in error:", error);
     return json(500, { message: "Internal Server Error" });
   }
 };

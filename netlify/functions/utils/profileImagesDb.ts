@@ -183,3 +183,53 @@ export async function updatePatternStyle(
   }
 }
 export { STYLE_EMPTY as EMPTY_PATTERN_STYLE };
+
+/** Full robot appearance for one user, with column availability.
+ * available=false means an appearance migration has not run on
+ * this database, so the client's device copy must stand instead
+ * of being overwritten with nulls. */
+export interface RobotAppearanceColumns {
+  patternPreset: string | null;
+  robotShape: string | null;
+  patternScale: number | null;
+  patternBg: string | null;
+  patternFg: string | null;
+}
+export async function fetchRobotAppearance(
+  db: any,
+  userId: string
+): Promise<{ appearance: RobotAppearanceColumns; available: boolean }> {
+  const empty: RobotAppearanceColumns = {
+    patternPreset: null, robotShape: null,
+    patternScale: null, patternBg: null, patternFg: null,
+  };
+  try {
+    const result: any = await db.execute(sql`
+      select pattern_preset, robot_shape, pattern_scale, pattern_bg, pattern_fg
+      from users where user_id = ${userId} limit 1
+    `);
+    const rows: any[] = Array.isArray(result) ? result : result?.rows ?? [];
+    const row = rows[0];
+    if (!row) return { appearance: empty, available: true };
+    return {
+      available: true,
+      appearance: {
+        patternPreset: row.pattern_preset ?? null,
+        robotShape: row.robot_shape ?? null,
+        patternScale: row.pattern_scale ?? null,
+        patternBg: row.pattern_bg ?? null,
+        patternFg: row.pattern_fg ?? null,
+      },
+    };
+  } catch (error: any) {
+    const code = error?.code ?? error?.cause?.code;
+    const message = String(error?.message ?? error?.cause?.message ?? "");
+    if (
+      code === "42703" ||
+      /pattern_preset|robot_shape|pattern_scale|pattern_bg|pattern_fg/.test(message)
+    ) {
+      return { appearance: empty, available: false };
+    }
+    throw error;
+  }
+}

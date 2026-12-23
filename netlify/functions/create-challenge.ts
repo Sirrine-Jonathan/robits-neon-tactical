@@ -36,7 +36,7 @@ import {
  * target and a board setup, so it can never grant multiplayer.
  * Multiplayer: the finished game is read from the database, the
  * challenger must have played in it and be unlocked, and a waiting
- * match is created with the challenger seated and labeled bots
+ * game is created with the challenger seated and labeled bots
  * filling every seat except the recipient's.
  */
 export const handler: Handler = async (event) => {
@@ -107,17 +107,17 @@ export const handler: Handler = async (event) => {
       return json(400, { message: "Arcade games use arcade challenges." });
     }
     if (original.status !== "completed") {
-      return json(400, { message: "Challenge links are created from a finished match." });
+      return json(400, { message: "Challenge links are created from a finished game." });
     }
     const originalPlayers = await db.select().from(schema.gamePlayers)
       .where(eq(schema.gamePlayers.gameId, original.gameId));
     const challengerSeat = originalPlayers.find((p: any) => p.userId === userId);
     if (!challengerSeat) {
-      return json(403, { message: "Only players from the finished match can challenge from it." });
+      return json(403, { message: "Only players from the finished game can challenge from it." });
     }
 
     // Idempotent: repeat clicks return the same open challenge and
-    // its waiting match instead of cloning another match each time.
+    // its waiting game instead of cloning another game each time.
     const existing = await findOpenChallenge(db, {
       kind: "multiplayer", challengerId: userId, sourceGameId: original.gameId,
       environment,
@@ -140,7 +140,7 @@ export const handler: Handler = async (event) => {
           existing: true,
         }, rl.headers);
       }
-      // Waiting match is gone (cancelled/completed): close the stale
+      // Waiting game is gone (cancelled/completed): close the stale
       // challenge so a fresh one can be created below.
       await expireChallenge(db, existing.id);
     }
@@ -184,7 +184,7 @@ export const handler: Handler = async (event) => {
       robotId: challengerRobot.id,
     });
 
-    // Waiting match: same settings, fresh board (like a rematch),
+    // Waiting game: same settings, fresh board (like a play-again game),
     // challenger seated as host, labeled bots in every seat except
     // the one reserved for the challenge recipient.
     const { walls, coins, hazards } = generateBoardElements(false, gridSize, old.enabledHazards);
@@ -218,7 +218,7 @@ export const handler: Handler = async (event) => {
         if (!isUniqueViolation(e)) throw e;
       }
     }
-    if (!newGame) return json(500, { message: "Could not create the challenge match. Please try again." });
+    if (!newGame) return json(500, { message: "Could not create the challenge game. Please try again." });
 
     const starts = getArenaStartPositions(gridSize, maxPlayers);
     const challengerState = {
@@ -259,7 +259,7 @@ export const handler: Handler = async (event) => {
 
     if (row.target_game_id !== newGame.gameId) {
       // Lost an idempotency race: another request's challenge won.
-      // Remove the duplicate waiting match we just made and return
+      // Remove the duplicate waiting game we just made and return
       // the winning challenge.
       await db.delete(schema.gamePlayers)
         .where(eq(schema.gamePlayers.gameId, newGame.gameId));
@@ -280,7 +280,7 @@ export const handler: Handler = async (event) => {
       path: `/challenge/${row.id}`,
     }, rl.headers);
     } catch (error) {
-      // Never strand an orphan waiting match with no challenge link.
+      // Never strand an orphan waiting game with no challenge link.
       try {
         await db.delete(schema.gamePlayers)
           .where(eq(schema.gamePlayers.gameId, newGame.gameId));

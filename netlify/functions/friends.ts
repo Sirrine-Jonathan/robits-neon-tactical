@@ -10,6 +10,7 @@ import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { dispatchWebhook } from "./utils/webhookDispatch";
 import { sendPushToUsers } from "./utils/push";
+import { fetchHiddenUserIds, isBlockedEitherWay } from "./utils/blocks";
 
 /**
  * Friends (one-directional bookmarks) + recent opponents.
@@ -39,6 +40,11 @@ export const handler: Handler = async (event) => {
         .where(ilike(schema.users.username, escaped)).limit(1))[0];
       if (!friend) return json(404, { message: "No operator with that callsign." });
       if (friend.userId === userId) return json(400, { message: "You cannot friend yourself." });
+      // Blocking is symmetric and silent: generic refusal, no hint
+      // about who blocked whom.
+      if (await isBlockedEitherWay(db, userId, friend.userId)) {
+        return json(403, { message: "You cannot add this operator as a friend." });
+      }
       const inserted = await db.insert(schema.friendships)
         .values({ userId, friendId: friend.userId })
         .onConflictDoNothing()
@@ -77,13 +83,16 @@ export const handler: Handler = async (event) => {
     }
     if (event.httpMethod !== "GET") return json(405, { message: "Method Not Allowed" });
 
+    // Blocked operators (either direction) never appear as friends
+    // or recent opponents.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
     const friendRows = await db.select().from(schema.friendships)
       .where(eq(schema.friendships.userId, userId));
     const friendIds = friendRows.map((f) => f.friendId);
-    const friendUsers = friendIds.length
+    const friendUsers = (friendIds.length
       ? await db.select({ userId: schema.users.userId, username: schema.users.username })
           .from(schema.users).where(inArray(schema.users.userId, friendIds))
-      : [];
+      : []).filter((u) => !hiddenIds.has(u.userId));
 
     // Recent opponents: distinct humans from your most recent games.
     const myGames = await db.select().from(schema.gamePlayers)
@@ -100,7 +109,7 @@ export const handler: Handler = async (event) => {
       const seen = new Set<string>();
       const opponentIds: string[] = [];
       for (const row of others) {
-        if (row.userId && !seen.has(row.userId)) { seen.add(row.userId); opponentIds.push(row.userId); }
+        if (row.userId && !hiddenIds.has(row.userId) && !seen.has(row.userId)) { seen.add(row.userId); opponentIds.push(row.userId); }
       }
       opponentUsers = opponentIds.length
         ? await db.select({ userId: schema.users.userId, username: schema.users.username })

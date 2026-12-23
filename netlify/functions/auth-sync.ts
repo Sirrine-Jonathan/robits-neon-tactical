@@ -5,6 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { fetchEntitlement, markNewAccountEntitlement } from "./utils/entitlement";
+import { fetchRobotAppearance } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -59,9 +60,13 @@ export const handler: Handler = async (event) => {
         }
       }
       const entitlement = await fetchEntitlement(db, userId);
+      // Database is the source of truth for robot appearance:
+      // the client overwrites its localStorage cache from this
+      // on sign-in / session restore (arcade included).
+      const { appearance, available } = await fetchRobotAppearance(db, userId);
       return {
         statusCode: 200,
-        body: JSON.stringify({ user: { ...profile, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+        body: JSON.stringify({ user: { ...profile, ...appearance, appearanceAvailable: available, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
         headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
@@ -105,9 +110,10 @@ export const handler: Handler = async (event) => {
             // grandfathered. API/WebMCP signups sync through here too.
             await markNewAccountEntitlement(db, userId);
             const entitlement = await fetchEntitlement(db, userId);
+            const { appearance, available } = await fetchRobotAppearance(db, userId);
             return {
                 statusCode: 201,
-                body: JSON.stringify({ user: { ...newUser[0], accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+                body: JSON.stringify({ user: { ...newUser[0], ...appearance, appearanceAvailable: available, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };
         } catch (e: any) {

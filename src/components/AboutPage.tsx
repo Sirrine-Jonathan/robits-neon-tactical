@@ -172,10 +172,10 @@ const AboutPage: React.FC = () => {
             defenders play for coins and shield when threatened or leading,
             and balanced bots mix both. They use whichever two special
             moves the game was set up with. Multiplayer bots are always
-            labeled BOT, may host starter matches or join a waiting match
+            labeled BOT, may host starter games or join a waiting game
             that has been open a while, and lock their program from the
             public board. Hosts can add or remove bots, fill empty slots
-            with bots, or set a match to humans only.
+            with bots, or set a game to humans only.
           </p>
         </section>
 
@@ -200,12 +200,20 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-300">
             You can delete your account any time in Profile &gt; Settings
             &gt; Danger Zone. Deletion removes your sign-in, profile,
-            friends, API tokens, webhooks, and notifications. Games you
+            friends, blocks, API tokens, webhooks, and notifications. Games you
             played remain in other players&apos; history with your robot
             shown as &ldquo;Deleted player&rdquo;. Deleting does not
             transfer a paid unlock to a new account or refund it
             automatically; payment records are kept by Stripe for
             tax and accounting.
+          </p>
+          <p className="text-slate-300 mt-3">
+            You can block another operator from their profile. Blocking
+            hides each of you from the other: neither of you sees the
+            other&apos;s joinable games or full profile, and neither can
+            invite or friend the other. Games you are already in
+            together stay playable, and you can unblock later from the
+            same profile.
           </p>
         </section>
 
