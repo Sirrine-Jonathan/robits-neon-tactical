@@ -359,6 +359,7 @@ export function createHandlers(state: MockApiState) {
       });
     }),
 
+
     http.get(`${FN}/get-singleplayer-game`, () => {
       track("get-singleplayer-game");
       return HttpResponse.json({ exists: false });

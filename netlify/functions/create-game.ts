@@ -17,6 +17,25 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
+// Classic is an unlinked arcade mode at /classic, open to everyone
+// who knows the path. It is not a multiplayer match type, so reject
+// Classic creation requests uniformly.
+function requestsClassicMode(
+    query: Record<string, string | undefined> | null | undefined,
+    body: unknown
+): boolean {
+    const isClassic = (value: unknown) =>
+        typeof value === "string" && value.trim().toLowerCase() === "classic";
+    if (query && (isClassic(query.mode) || isClassic(query.gameMode))) {
+        return true;
+    }
+    if (body && typeof body === "object") {
+        const record = body as Record<string, unknown>;
+        if (isClassic(record.mode) || isClassic(record.gameMode)) return true;
+        if (record.classic === true) return true;
+    }
+    return false;
+}
 import {
     ensureGameEnvironmentColumn,
     resolveGameEnvironment,
@@ -99,6 +118,15 @@ export const handler: Handler = async (event) => {
               headers: { "Content-Type": "application/json", ...rl.headers },
             };
         }
+    }
+    if (requestsClassicMode(event.queryStringParameters, body)) {
+        return {
+          statusCode: 400,
+          body: JSON.stringify({
+            message: "Classic is not available as a multiplayer match.",
+          }),
+          headers: { "Content-Type": "application/json", ...rl.headers },
+        };
     }
     const parsed = parseCreateGameSettings(event.queryStringParameters, body);
     if (!parsed.ok) {

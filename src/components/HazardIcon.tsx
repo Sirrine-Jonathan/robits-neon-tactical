@@ -307,6 +307,62 @@ const HazardIcon: React.FC<HazardIconProps> = ({
       );
     case "MAGNET":
       return <Magnet size={size} className="text-purple-400 hazard-anim-magnet" />;
+    case "CLASSIC_PIT":
+      return (
+        <span aria-hidden="true" className="block h-[78%] w-[78%] rounded-full bg-black ring-2 ring-slate-600" />
+      );
+    case "CLASSIC_EXPRESS":
+      return (
+        <span
+          aria-hidden="true"
+          className="flex h-full w-full items-center justify-center bg-blue-950/80 text-lg font-black text-sky-300"
+          style={{ transform: `rotate(${(effectiveDir ?? 0) * 90}deg)` }}
+        >
+          {"\u21D1"}
+        </span>
+      );
+    case "CLASSIC_GEAR_CW":
+      return <RefreshCw size={size} className="text-amber-400" aria-hidden="true" />;
+    case "CLASSIC_GEAR_CCW":
+      return <RefreshCcw size={size} className="text-amber-400" aria-hidden="true" />;
+    case "CLASSIC_PUSHER":
+      return (
+        <span
+          aria-hidden="true"
+          className="flex flex-col items-center justify-center text-orange-300"
+          style={{ transform: `rotate(${(effectiveDir ?? 0) * 90}deg)` }}
+        >
+          <span className="text-base font-black leading-none">{"\u25B2"}</span>
+          <span className="text-[9px] font-bold leading-none">
+            {(details?.registers ?? []).join(" ")}
+          </span>
+        </span>
+      );
+    case "CLASSIC_LASER":
+      return (
+        <span
+          aria-hidden="true"
+          className="flex h-full w-full items-center justify-center bg-red-950/70 text-red-400"
+          style={{ transform: `rotate(${(effectiveDir ?? 0) * 90}deg)` }}
+        >
+          <span className="text-lg font-black leading-none">{"\u25B2"}</span>
+        </span>
+      );
+    case "CLASSIC_REPAIR":
+      return (
+        <span aria-hidden="true" className="text-lg font-black text-emerald-400">
+          +
+        </span>
+      );
+    case "CLASSIC_CHECKPOINT":
+      return (
+        <span
+          aria-hidden="true"
+          className="flex h-[72%] w-[72%] items-center justify-center rounded-full bg-yellow-400 font-orbitron text-sm font-black text-slate-950 ring-2 ring-yellow-200"
+        >
+          {details?.checkpoint ?? "?"}
+        </span>
+      );
     default:
       return null;
   }

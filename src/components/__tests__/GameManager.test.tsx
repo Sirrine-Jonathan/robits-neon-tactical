@@ -109,4 +109,21 @@ describe("Arcade initialization settings", () => {
     expect(await screen.findByText("Turn 4")).toBeTruthy();
     expect(await screen.findByText("Legacy Bot")).toBeTruthy();
   });
+
+  it("never links to Classic from the dashboard", async () => {
+    authMock.user = { userId: "user-1", username: "Somebody Else" };
+    authMock.token = "test-token";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ exists: false, myGames: [] }),
+    }));
+    const { container } = render(
+      <MemoryRouter>
+        <MainMenuUI isAuthenticated />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("navigation", { name: "Dashboard" })).toBeTruthy();
+    expect(container.querySelector('a[href="/classic"]')).toBeNull();
+    expect(screen.queryByText(/classic/i)).toBeNull();
+  });
 });

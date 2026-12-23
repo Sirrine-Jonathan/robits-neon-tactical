@@ -21,6 +21,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 // --- Game Components ---
 import GameArena from "./components/GameArena";
+import ClassicGame from "./components/classic/ClassicGame";
 import AboutPage from "./components/AboutPage";
 import DevelopersPage from "./components/DevelopersPage";
 import { TermsPage, PrivacyPage, RefundsPage, LegalFooter } from "./components/LegalPages";
@@ -95,6 +96,8 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          {/* Classic is unlinked on purpose: reachable only by knowing the path. */}
+          <Route path="/classic" element={<ClassicGame />} />
           <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
           <Route path="/challenge/:challengeId" element={<ChallengePage />} />
