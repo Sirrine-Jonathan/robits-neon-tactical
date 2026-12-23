@@ -17,6 +17,8 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
+import { cleanHand, dealHand, normalizeCardHandSize, refillHand } from '../game/cards';
+import { GAME_DEFAULTS } from '../game/defaults';
 import { createTutorialBattleForStep } from '../game/tutorial';
 import {
   loadChallengeBattle,
@@ -128,6 +130,10 @@ const GameArena: React.FC = () => {
     const botStarts = getBotStartPositions(currentGridSize);
     const playerStart = getArenaStartPositions(currentGridSize)[0];
     
+    const cardHandSizeParam = queryParams.get("cardHandSize");
+    const cardHandSize = cardHandSizeParam === null
+        ? GAME_DEFAULTS.cardHandSize
+        : normalizeCardHandSize(Number(cardHandSizeParam));
     const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
         facing: getFacingTowardCenter(botStarts[i], currentGridSize)
@@ -150,6 +156,7 @@ const GameArena: React.FC = () => {
         patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
         patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
+        cardHand: dealHand(cardHandSize),
     }));
 
     const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
@@ -160,6 +167,7 @@ const GameArena: React.FC = () => {
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
         turnSequencing: "INTERLEAVED",
         specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
+        cardHandSize,
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -179,6 +187,7 @@ const GameArena: React.FC = () => {
             maxHp: 100,
             color: "cyan",
             skipCommandFlag: false,
+            cardHand: dealHand(cardHandSize),
         },
         enemies,
     };
@@ -247,6 +256,7 @@ const GameArena: React.FC = () => {
         const pending = loadPendingChallengeBattle();
         if (pending) {
           pending.specialMoves = normalizeSpecialMoves(pending.specialMoves);
+        pending.cardHandSize = normalizeCardHandSize(pending.cardHandSize);
           setLocalBattle(pending);
           return;
         }
@@ -256,6 +266,11 @@ const GameArena: React.FC = () => {
         try {
           const parsed = JSON.parse(saved);
           parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
+          parsed.cardHandSize = normalizeCardHandSize(parsed.cardHandSize);
+          if (parsed.cardHandSize > 0 && parsed.playerRobot) {
+            parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize);
+            parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize) }));
+          }
           setLocalBattle(parsed);
           return;
         } catch {
@@ -266,6 +281,11 @@ const GameArena: React.FC = () => {
       if (isChallenge && challengeBattle) {
         const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
         fresh.specialMoves = normalizeSpecialMoves(fresh.specialMoves);
+        fresh.cardHandSize = normalizeCardHandSize(fresh.cardHandSize);
+        if (fresh.cardHandSize > 0) {
+          fresh.playerRobot.cardHand = refillHand(fresh.playerRobot.cardHand, fresh.cardHandSize);
+          fresh.enemies = fresh.enemies.map((e) => ({ ...e, cardHand: refillHand(e.cardHand, fresh.cardHandSize) }));
+        }
         if (!cancelled) {
           setLocalBattle(fresh);
           localStorage.setItem(storageKey, JSON.stringify(fresh));
@@ -282,6 +302,7 @@ const GameArena: React.FC = () => {
             const data = await response.json();
             if (data.gameState) {
               data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
+              data.gameState.cardHandSize = normalizeCardHandSize(data.gameState.cardHandSize);
               if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));

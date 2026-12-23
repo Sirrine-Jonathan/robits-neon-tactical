@@ -5,7 +5,14 @@ import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
 import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
-import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
+import { CARD_OPTIONS, normalizeCardHandSize } from "../game/cards";
+import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation, ChevronsUp, Repeat, ArrowLeft, ArrowRight, ArrowDown } from "lucide-react";
+
+const cardIcons: Record<string, React.ReactNode> = {
+  CARD_DOUBLE_FORWARD: <ChevronsUp size={14} />, CARD_U_TURN: <Repeat size={14} />,
+  CARD_SIDESTEP_LEFT: <ArrowLeft size={14} />, CARD_SIDESTEP_RIGHT: <ArrowRight size={14} />,
+  CARD_BACKSTEP: <ArrowDown size={14} />,
+};
 
 // Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
@@ -47,7 +54,8 @@ const specialIcons: Record<string, React.ReactNode> = {
 export const HazardIntelContent: React.FC<{
   turnSequencing?: TurnSequencingMode;
   specialMoves?: unknown;
-}> = ({ turnSequencing, specialMoves }) => (
+  cardHandSize?: unknown;
+}> = ({ turnSequencing, specialMoves, cardHandSize }) => (
   <>
   <section className="space-y-2 pb-4">
     <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Special Moves</h4>
@@ -59,6 +67,26 @@ export const HazardIntelContent: React.FC<{
           <HazardInfoItem key={o.id} icon={specialIcons[o.id]} iconTextColor="text-fuchsia-400" title={o.label} description={o.desc} />
         ))}
       </div>
+    )}
+  </section>
+  <section className="space-y-2 pb-4">
+    <h4 className="text-sm font-black text-amber-400 uppercase tracking-widest border-b border-slate-800 pb-1">Cards</h4>
+    {normalizeCardHandSize(cardHandSize) === 0 ? (
+      <p className="text-xs text-slate-400">Cards are off in this game.</p>
+    ) : (
+      <>
+        <p className="text-xs text-slate-400">
+          Everyone holds a private hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
+          One card action per turn: play one card in a program slot, or trash one instead.
+          Hands refill after each turn. You see only how many cards others hold, never which ones;
+          a played card is revealed as it executes, a trashed card stays private.
+        </p>
+        <div className="space-y-3">
+          {CARD_OPTIONS.map((o) => (
+            <HazardInfoItem key={o.id} icon={cardIcons[o.id]} iconTextColor="text-amber-400" title={o.label} description={o.desc} />
+          ))}
+        </div>
+      </>
     )}
   </section>
   <div className="space-y-4 pb-4">

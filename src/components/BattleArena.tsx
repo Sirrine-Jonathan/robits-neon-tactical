@@ -53,6 +53,7 @@ import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
 import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
+import { cardHandLabel, cleanHand, isCardCommand, normalizeCardHandSize } from "../game/cards";
 import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
@@ -101,6 +102,7 @@ const BattleArena: React.FC<{
   history?: any[];
   hasLockedMoves?: boolean;
   lockedMoves?: Command[];
+  lockedCardTrashId?: string | null;
   playerLockStatus?: any[];
   gameName?: string | null;
   shareId?: string | null;
@@ -126,6 +128,7 @@ const BattleArena: React.FC<{
   history,
   hasLockedMoves,
   lockedMoves,
+  lockedCardTrashId,
   playerLockStatus,
   gameName,
   shareId,
@@ -455,6 +458,14 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  const [cardTrashId, setCardTrashId] = useState<string | null>(null);
+  const cardTrashTurnRef = React.useRef<number>(battle.turnCount);
+  React.useEffect(() => {
+    if (cardTrashTurnRef.current !== battle.turnCount) {
+      cardTrashTurnRef.current = battle.turnCount;
+      setCardTrashId(null);
+    }
+  }, [battle.turnCount]);
   const programEditsRef = React.useRef({ adds: 0, removes: 0, clears: 0, startedAt: Date.now(), turn: -1, draftRestored: false });
   const analyticsMode = isMultiplayer ? "multiplayer" : tutorialStep !== null && tutorialStep !== undefined ? "tutorial" : "arcade";
   React.useEffect(() => {
@@ -484,10 +495,24 @@ const BattleArena: React.FC<{
           CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
           CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
         ]);
-        if (Array.isArray(parsed) && parsed.length > 0 &&
-            parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
+        // Drafts are a bare queue (legacy) or {queue, cardTrashId}.
+        const draftQueue = Array.isArray(parsed) ? parsed : parsed?.queue;
+        const draftTrash = Array.isArray(parsed) ? null : parsed?.cardTrashId;
+        const hand = cleanHand(battle.playerRobot.cardHand);
+        const validCommand = (c: any) =>
+          c && typeof c.id === "string" &&
+          (validTypes.has(c.type) ||
+            (isCardCommand(c.type) && hand.some((card) => card.id === c.cardId && card.type === c.type)));
+        if (Array.isArray(draftQueue) && draftQueue.length > 0 &&
+            draftQueue.every(validCommand) &&
+            draftQueue.filter((c: any) => isCardCommand(c.type)).length <= 1) {
           programEditsRef.current.draftRestored = true;
-          setCommandQueue(parsed.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
+          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
+          if (typeof draftTrash === "string" &&
+              hand.some((card) => card.id === draftTrash) &&
+              !draftQueue.some((c: any) => isCardCommand(c.type))) {
+            setCardTrashId(draftTrash);
+          }
         }
       }
     } catch { /* corrupt draft: start fresh */ }
@@ -495,10 +520,11 @@ const BattleArena: React.FC<{
   React.useEffect(() => {
     if (!draftKey) return;
     try {
-      if (commandQueue.length > 0) localStorage.setItem(draftKey, JSON.stringify(commandQueue));
-      else localStorage.removeItem(draftKey);
+      if (commandQueue.length > 0 || cardTrashId) {
+        localStorage.setItem(draftKey, JSON.stringify({ queue: commandQueue, cardTrashId }));
+      } else localStorage.removeItem(draftKey);
     } catch { /* storage full/blocked: draft is best-effort */ }
-  }, [draftKey, commandQueue]);
+  }, [draftKey, commandQueue, cardTrashId]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   // One physical click/tap must program exactly one move. Some
   // devices double-fire click events for a single tap, so ignore
@@ -517,6 +543,15 @@ const BattleArena: React.FC<{
     setCommandQueue((prev) =>
       prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
     );
+  };
+  const addCardToQueue = (card: { id: string; type: CommandType }) => {
+    if (cardTrashId) return;
+    const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    setCommandQueue((prev) => {
+      if (prev.length >= limit || prev.some((c) => isCardCommand(c.type))) return prev;
+      programEditsRef.current.adds += 1;
+      return [...prev, { id: Math.random().toString(36), type: card.type, cardId: card.id }];
+    });
   };
   // Tutorial step state lives in the tutorial query param; the
   // programmed queue follows the step, so Back unprograms moves
@@ -552,6 +587,8 @@ const BattleArena: React.FC<{
       grid_size: battle.gridSize, coins_to_win: battle.coinsToWin,
       specials_available: normalizeSpecialMoves(battle.specialMoves).map((m) => String(m).toLowerCase()).join("+") || "none",
       player_coins: battle.playerRobot.coins,
+      card_hand_size: normalizeCardHandSize(battle.cardHandSize),
+      card_action: commandQueue.some((c) => isCardCommand(c.type)) ? "play" : cardTrashId ? "trash" : "none",
     });
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
@@ -559,7 +596,7 @@ const BattleArena: React.FC<{
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves }),
+          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves, cardTrashId }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json().catch(() => ({}));
@@ -581,6 +618,7 @@ const BattleArena: React.FC<{
         if (data.deadlinePassed) toast.info(data.message || "Turn deadline passed; your robit auto-STAYed.");
         else toast.success("Program locked in.");
         setCommandQueue([]);
+        setCardTrashId(null);
         if (!data.turnExecuted) {
           startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "WAITING" })); });
         }
@@ -603,17 +641,23 @@ const BattleArena: React.FC<{
     preRoundBattleRef.current = authoritative;
     setBotSpeech(null); speechTokenRef.current++;
     setBattle((p) => ({ ...p!, isThinking: true }));
-    const aiMoves: Record<string, Command[]> = {};
-    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
+    const progMoves: Record<string, any> = {
+      [battle.playerRobot.id]: { commands: completedMoves, cardTrashId },
+    };
     const isTutorialGame = parseTutorialStep(window.location.search) !== null;
     for (const enemy of battle.enemies) {
       // Tutorial bot runs a fixed script for its two turns so the
       // lesson is deterministic; after that it plays normally.
       const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
-      const commands = scripted ?? (await getEnemyMove(authoritative, enemy.id)).commands;
-      const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
-      aiMoves[enemy.id] = moves;
-      progMoves[enemy.id] = moves;
+      const planned = scripted
+        ? { commands: scripted, cardId: null, cardTrashId: null }
+        : await getEnemyMove(authoritative, enemy.id);
+      const moves = planned.commands.map((type) => ({
+        id: Math.random().toString(36),
+        type,
+        ...(planned.cardId && isCardCommand(type) ? { cardId: planned.cardId } : {}),
+      }));
+      progMoves[enemy.id] = { commands: moves, cardTrashId: planned.cardTrashId || null };
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
@@ -629,7 +673,8 @@ const BattleArena: React.FC<{
         movesData: [battle.playerRobot, ...battle.enemies].map((robot) => ({
           playerId: robot.id,
           name: robot.name,
-          moves: progMoves[robot.id] || [],
+          // Commands only: a trashed card's type stays private.
+          moves: progMoves[robot.id]?.commands || [],
         })),
         // History is playback: other robits' mine placements
         // hide again; explosions stay revealed.
@@ -637,6 +682,7 @@ const BattleArena: React.FC<{
       },
     ].slice(-10));
     setCommandQueue([]);
+    setCardTrashId(null);
     track("program_submitted", programProps);
     track("turn_resolved", {
       mode: analyticsMode, turn: battle.turnCount,
@@ -899,6 +945,8 @@ const BattleArena: React.FC<{
               <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
               <dt className="font-bold text-slate-400">Special moves</dt>
               <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+              <dt className="font-bold text-slate-400">Cards</dt>
+              <dd>{cardHandLabel(battle.cardHandSize)}</dd>
               <dt className="font-bold text-slate-400">Turn order</dt>
               <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
               <dt className="font-bold text-slate-400">Hazards</dt>
@@ -911,6 +959,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
             <ul className="flex flex-col space-y-1">
@@ -929,7 +979,7 @@ const BattleArena: React.FC<{
               })}
             </ul>
           </Accordion>
-          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
+          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
@@ -1000,7 +1050,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lockedCardTrashId={lockedCardTrashId} cardTrashId={cardTrashId} setCardTrashId={setCardTrashId} addCardToQueue={addCardToQueue} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -1025,6 +1075,8 @@ const BattleArena: React.FC<{
             <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
             <dt className="font-bold text-slate-400">Special moves</dt>
             <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+            <dt className="font-bold text-slate-400">Cards</dt>
+            <dd>{cardHandLabel(battle.cardHandSize)}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
             <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>
@@ -1038,6 +1090,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. One card action per turn: play one card in a program slot, or trash one instead (its type stays private). Hands refill after the turn.</li>
             </ul>
           </div>
           <div>
@@ -1080,7 +1134,7 @@ const BattleArena: React.FC<{
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
         </div>
       </Modal>
     </div>

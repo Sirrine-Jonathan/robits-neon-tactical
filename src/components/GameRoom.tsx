@@ -18,6 +18,7 @@ import ChallengeButton from './ChallengeButton';
 import NotificationDropdown from './NotificationDropdown';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 import { specialMovesLabel } from '../game/specials';
+import { cardHandLabel } from '../game/cards';
 import { HAZARD_OPTIONS } from './HazardPicker';
 import PlayerTags from './PlayerTags';
 
@@ -33,6 +34,7 @@ const GameRoom: React.FC = () => {
   const [history, setHistory] = useState<any[]>([]);
   const [hasLockedMoves, setHasLockedMoves] = useState(false);
   const [lockedMoves, setLockedMoves] = useState<any[] | null>(null);
+  const [lockedCardTrashId, setLockedCardTrashId] = useState<string | null>(null);
   const [playerLockStatus, setPlayerLockStatus] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,7 @@ const GameRoom: React.FC = () => {
         setPublicGameInfo({
           name: data.gameName, status: data.gameStatus,
           players: data.players || [], history: data.history || [],
-          gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves,
+          gridSize: data.gridSize, numericGameId: data.gameId, specialMoves: data.specialMoves, cardHandSize: data.cardHandSize,
           walls: data.walls || [], hazards: data.hazards || [], coinsToWin: data.coinsToWin,
           currentTurn: data.currentTurn,
         });
@@ -162,6 +164,7 @@ const GameRoom: React.FC = () => {
       setHistory(data.history || []);
       setHasLockedMoves(data.hasLockedMoves || false);
       setLockedMoves(data.lockedMoves || null);
+      setLockedCardTrashId(data.lockedCardTrashId || null);
       setPlayerLockStatus(data.playerLockStatus || []);
       setOutstandingInvites(prev => [...new Set([...(data.outstandingInvites || []), ...prev.filter(n => !opponentNames.includes(n))])]);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
@@ -576,6 +579,7 @@ const GameRoom: React.FC = () => {
             name={publicGameInfo.name}
             status={publicGameInfo.status}
             specialMoves={publicGameInfo.specialMoves}
+            cardHandSize={publicGameInfo.cardHandSize}
             enabledHazards={publicGameInfo.enabledHazards}
             gridSize={publicGameInfo.gridSize}
             coinsToWin={publicGameInfo.coinsToWin}
@@ -602,6 +606,7 @@ const GameRoom: React.FC = () => {
             <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the new game starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted game. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
             <p className="text-slate-400 text-sm mt-2">
               Special moves: {specialMovesLabel(gameState?.specialMoves)}
+              <br />Cards: {cardHandLabel(gameState?.cardHandSize)}
             </p>
             <div className="mt-4 space-y-2">
               <div className="flex gap-2">
@@ -744,6 +749,7 @@ const GameRoom: React.FC = () => {
           name={gameName}
           status={gameStatus}
           specialMoves={gameState?.specialMoves}
+          cardHandSize={gameState?.cardHandSize}
           enabledHazards={gameState?.hazards ? [...new Set(gameState.hazards.map((h: any) => h.type))] : null}
           gridSize={gameState?.gridSize}
           coinsToWin={gameState?.coinsToWin}
@@ -870,6 +876,7 @@ const GameRoom: React.FC = () => {
         history={history}
         hasLockedMoves={hasLockedMoves}
         lockedMoves={lockedMoves}
+        lockedCardTrashId={lockedCardTrashId}
         playerLockStatus={playerLockStatus}
         gameName={gameName}
         shareId={publicId || gameId}
@@ -888,7 +895,7 @@ export default GameRoom;
  * column (same on desktop and mobile).
  */
 function MatchRoomGameInfo({
-  isOpen, onClose, name, status, specialMoves, enabledHazards,
+  isOpen, onClose, name, status, specialMoves, cardHandSize, enabledHazards,
   gridSize, coinsToWin, maxPlayers, players, invites,
 }: {
   isOpen: boolean;
@@ -896,6 +903,7 @@ function MatchRoomGameInfo({
   name?: string | null;
   status?: string;
   specialMoves?: unknown;
+  cardHandSize?: unknown;
   enabledHazards?: string[] | null;
   gridSize?: number | null;
   coinsToWin?: number | null;
@@ -916,6 +924,8 @@ function MatchRoomGameInfo({
           <dd className="capitalize">{status || "waiting"}</dd>
           <dt className="font-bold text-slate-400">Special moves</dt>
           <dd>{specialMovesLabel(specialMoves)}</dd>
+          <dt className="font-bold text-slate-400">Cards</dt>
+          <dd>{cardHandLabel(cardHandSize)}</dd>
           <dt className="font-bold text-slate-400">Hazards included</dt>
           <dd>{hazardLabels ? (hazardLabels.length ? hazardLabels.join(", ") : "None") : "All"}</dd>
           {gridSize ? (<><dt className="font-bold text-slate-400">Grid</dt><dd>{gridSize} x {gridSize}</dd></>) : null}

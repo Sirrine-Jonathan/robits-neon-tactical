@@ -15,6 +15,8 @@ export interface CreateGameSettings {
   maxPlayers: number;
   turnDeadlineHours: number;
   specialMoves: SpecialMove[];
+  /** Private card hand size: 0 = cards off, 1-5 = on. */
+  cardHandSize: number;
   humansOnly: boolean;
   fillWithBots: boolean;
 }
@@ -98,6 +100,10 @@ export function parseCreateGameSettings(
     (n) => n >= 1 && n <= 50, "an integer between 1 and 50");
   if ("message" in coinsToWin) return { ok: false, message: coinsToWin.message };
 
+  const cardHandSize = intField("cardHandSize", q, b, GAME_DEFAULTS.cardHandSize,
+    (n) => n >= 0 && n <= 5, "an integer between 0 and 5");
+  if ("message" in cardHandSize) return { ok: false, message: cardHandSize.message };
+
   const maxPlayers = intField("maxPlayers", q, b, GAME_DEFAULTS.maxPlayers,
     (n) => n >= 2 && n <= 10, "an integer between 2 and 10");
   if ("message" in maxPlayers) return { ok: false, message: maxPlayers.message };
@@ -154,6 +160,7 @@ export function parseCreateGameSettings(
       maxPlayers: maxPlayers.value,
       turnDeadlineHours: turnDeadlineHours.value,
       specialMoves,
+      cardHandSize: cardHandSize.value,
     },
   };
 }

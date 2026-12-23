@@ -1,6 +1,7 @@
 import { BattleState, BotPersonality, CommandType, RobotState } from "../src/types";
 import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../src/game/utils";
 import { normalizeSpecialMoves, commandLimitFor } from "../src/game/specials";
+import { cleanHand, isCardCommand, normalizeCardHandSize } from "../src/game/cards";
 
 const BASE_COMMANDS = [
   CommandType.MOVE_FORWARD,
@@ -24,8 +25,9 @@ export function botPersonality(robot: RobotState): BotPersonality {
 
 /**
  * Arcade bot planner. Uses ONLY public state: positions, facing,
- * coins, board, bullets, and the bot's own hidden mines. It never
- * sees anyone's programmed moves or anyone else's mines.
+ * coins, board, bullets, the bot's own hidden mines, plus the
+ * bot's OWN private card hand. It never sees anyone's
+ * programmed moves, anyone else's cards, or anyone else's mines.
  *
  * Personalities:
  * - hunter: offensive, shoots/blasts the leader and anyone close to
@@ -37,8 +39,8 @@ export function botPersonality(robot: RobotState): BotPersonality {
 export async function getEnemyMove(state: BattleState, robotId: string) {
   const robot = state.enemies.find((e) => e.id === robotId);
   const limit = commandLimitFor(robot, BOT_MAX_COMMANDS);
-  if (!robot) return { commands: Array(limit).fill(CommandType.MOVE_FORWARD) };
-  if (state.isTest) return { commands: Array(limit).fill(CommandType.STAY) };
+  if (!robot) return { commands: Array(limit).fill(CommandType.MOVE_FORWARD), cardId: null, cardTrashId: null };
+  if (state.isTest) return { commands: Array(limit).fill(CommandType.STAY), cardId: null, cardTrashId: null };
 
   await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -86,10 +88,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     const before: { pos: { x: number; y: number }; facing: number }[] = [];
     for (const cmd of seq) {
       before.push({ pos: { ...pos }, facing });
-      if (cmd === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
-      else if (cmd === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
-      else if (cmd === CommandType.MOVE_FORWARD) {
-        const delta = DIRECTIONS[facing];
+      const stepIn = (direction: number) => {
+        const delta = DIRECTIONS[direction];
         const next = { x: pos.x + delta.dx, y: pos.y + delta.dy };
         const inBounds = next.x >= 0 && next.x < gridSize && next.y >= 0 && next.y < gridSize;
         if (inBounds && !walls.some((w) => isSamePos(w, next))) {
@@ -97,7 +97,15 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
           const idx = coinsLeft.findIndex((c) => isSamePos(c, pos));
           if (idx !== -1) { coinsCollected++; coinsLeft.splice(idx, 1); }
         }
-      }
+      };
+      if (cmd === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
+      else if (cmd === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
+      else if (cmd === CommandType.MOVE_FORWARD) stepIn(facing);
+      else if (cmd === CommandType.CARD_DOUBLE_FORWARD) { stepIn(facing); stepIn(facing); }
+      else if (cmd === CommandType.CARD_U_TURN) facing = (facing + 2) % 4;
+      else if (cmd === CommandType.CARD_SIDESTEP_LEFT) stepIn((facing + 3) % 4);
+      else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) stepIn((facing + 1) % 4);
+      else if (cmd === CommandType.CARD_BACKSTEP) stepIn((facing + 2) % 4);
     }
     let minDist = 0;
     if (coinsLeft.length) {
@@ -188,27 +196,88 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   };
   generate([]);
 
-  let best: PathResult | null = null;
-  for (const seq of sequences) {
-    const { score, before } = simulate(seq);
-    if (!best || score > best.score) best = { commands: seq, score };
-    // Consider swapping one slot for an enabled special.
+  // Score every base sequence once, keep the best few hundred, then
+  // try swapping one slot for a special or for a card from the
+  // bot's own hand. (Swapping against all 4^7 sequences for every
+  // special and card type would stall the turn.)
+  const scored = sequences
+    .map((seq) => ({ seq, ...simulate(seq) }))
+    .sort((a, b) => b.score - a.score);
+  let best: PathResult | null = scored.length
+    ? { commands: scored[0].seq, score: scored[0].score }
+    : null;
+  let bestCardId: string | null = null;
+
+  const hand = normalizeCardHandSize(state.cardHandSize) > 0
+    ? cleanHand(robot.cardHand)
+    : [];
+  // One candidate per distinct card type in hand (first instance).
+  const cardCandidates = [...new Map(hand.map((c) => [c.type, c])).values()];
+  // Best swap gain per card type, for the trash decision below.
+  const cardGain = new Map<string, number>();
+
+  for (const { seq, before } of scored.slice(0, 256)) {
     for (const special of specials) {
       for (let slot = 0; slot < limit; slot++) {
         const value = specialValue(special, before[slot].pos, before[slot].facing, slot);
         if (value <= 0) continue;
-        // Swapping out a move costs its coin-path value; approximate
-        // by resimulating the swapped sequence's base score.
         const swapped = [...seq];
         swapped[slot] = special;
         const baseScore = simulate(
           swapped.map((c) => (c === special ? CommandType.STAY : c))
         ).score;
         const total = baseScore + value;
-        if (!best || total > best.score) best = { commands: swapped, score: total };
+        if (!best || total > best.score) {
+          best = { commands: swapped, score: total };
+          bestCardId = null;
+        }
+      }
+    }
+    for (const card of cardCandidates) {
+      for (let slot = 0; slot < limit; slot++) {
+        const swapped = [...seq];
+        swapped[slot] = card.type;
+        // Small bonus for spending the card: it refills next turn,
+        // so a card line that ties a plain line is worth taking.
+        const total = simulate(swapped).score + 3;
+        const gain = total - (scored[0]?.score ?? 0);
+        if (gain > (cardGain.get(card.type) ?? -Infinity)) {
+          cardGain.set(card.type, gain);
+        }
+        if (!best || total > best.score) {
+          best = { commands: swapped, score: total };
+          bestCardId = card.id;
+        }
       }
     }
   }
 
-  return { commands: best?.commands || Array(limit).fill(CommandType.MOVE_FORWARD) };
+  const commands = best?.commands || Array(limit).fill(CommandType.MOVE_FORWARD);
+  const playedCard = commands.some((c) => isCardCommand(c));
+  // Trash decision (only when no card is played, one action per
+  // turn): cycle a duplicate, or the least useful card when every
+  // card line was clearly worse than the plain program. The
+  // replacement is dealt after the turn, same as for humans.
+  let cardTrashId: string | null = null;
+  if (!playedCard && hand.length > 0) {
+    const counts = new Map<string, number>();
+    for (const c of hand) counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
+    const duplicate = hand.find((c) => (counts.get(c.type) ?? 0) > 1);
+    if (duplicate) {
+      cardTrashId = duplicate.id;
+    } else if (hand.length >= 3) {
+      const worst = [...hand].sort(
+        (a, b) => (cardGain.get(a.type) ?? 0) - (cardGain.get(b.type) ?? 0)
+      )[0];
+      if (worst && (cardGain.get(worst.type) ?? 0) < -40) {
+        cardTrashId = worst.id;
+      }
+    }
+  }
+
+  return {
+    commands,
+    cardId: playedCard ? bestCardId : null,
+    cardTrashId,
+  };
 }

@@ -13,6 +13,10 @@ import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import {
+  cleanHand, normalizeCardHandSize, parseProgramSubmission,
+  publicRobot, redactExecutionLog, redactHistory,
+} from "../../src/game/cards";
+import {
   visibleMines,
   executionLogForViewer,
   historyForViewer,
@@ -149,14 +153,13 @@ export const handler: Handler = async (event) => {
         const rows = await db.select().from(schema.turnResults)
           .where(eq(schema.turnResults.gameId, gameId))
           .orderBy(schema.turnResults.turnNumber);
-        // Spectators are non-placers for every mine: playback
-        // filtering hides mine tiles and placement locations,
-        // while explosions stay revealed.
-        history = historyForViewer(rows.map((h: any) => ({
+        // Spectators are non-placers for every mine, and hands
+        // are private: apply both playback filters.
+        history = redactHistory(historyForViewer(rows.map((h: any) => ({
           turnNumber: h.turnNumber,
           executionLog: safeJsonParse(h.executionLog),
           movesData: safeJsonParse(h.movesData) ?? [],
-        })), null);
+        })), null));
       }
       return {
         statusCode: 200,
@@ -169,6 +172,7 @@ export const handler: Handler = async (event) => {
           currentTurn: game.currentTurn,
           maxPlayers: settings.maxPlayers || 4,
           specialMoves: normalizeSpecialMoves(settings.specialMoves),
+          cardHandSize: normalizeCardHandSize(settings.cardHandSize),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
           // Board layout so completed-match playback for share-link
@@ -178,7 +182,7 @@ export const handler: Handler = async (event) => {
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = safeJsonParse(p.robotState) ?? {};
-            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1' };
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1', cardCount: cleanHand(rs.cardHand).length };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -240,7 +244,10 @@ export const handler: Handler = async (event) => {
 
     const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
     const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? safeJsonParse(userMovesData.moves) : null;
+    const lockedProgram = userMovesData ? parseProgramSubmission(userMovesData.moves) : null;
+    const lockedMoves = lockedProgram ? lockedProgram.commands : null;
+    // Own trash choice only; its card type is never exposed to anyone.
+    const lockedCardTrashId = lockedProgram?.cardTrashId ?? null;
 
     // Map lock status for all players to display in Scoreboard
     const playerLockStatus = currentTurnMoves.map(m => ({
@@ -274,8 +281,14 @@ export const handler: Handler = async (event) => {
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
         const robotState = safeJsonParse(p.robotState) ?? {};
+        // Private hands: only the requesting player's robot carries
+        // card types. Everyone else is reduced to a public count,
+        // bots included.
+        const visibleState = p.userId === userId
+            ? { ...robotState, cardHand: cleanHand(robotState.cardHand), cardCount: cleanHand(robotState.cardHand).length }
+            : publicRobot(robotState);
         return {
-            ...robotState,
+            ...visibleState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             dbId: p.id,
             userId: p.userId || undefined,
@@ -319,6 +332,7 @@ export const handler: Handler = async (event) => {
                 turnCount: game.currentTurn,
                 turnSequencing: "INTERLEAVED",
                 specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+                cardHandSize: normalizeCardHandSize(gameSettings.cardHandSize),
                 bullets: gameSettings.bullets || [],
                 // Hidden mines: a viewer only ever receives their
                 // own mines in programming state.
@@ -366,6 +380,7 @@ export const handler: Handler = async (event) => {
                     isSingleplayer: game.isSingleplayer,
                     hasLockedMoves: hasLockedMoves,
                     lockedMoves: lockedMoves,
+                    lockedCardTrashId: lockedCardTrashId,
                     playerLockStatus: playerLockStatus,
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
@@ -379,20 +394,19 @@ export const handler: Handler = async (event) => {
                         optIns: gameSettings.rematchOptIns || [],
                         playerUserIds: gamePlayers.map((p: any) => p.userId),
                     } : null,
-                    // The latest turn's log is live execution (the
-                    // placement moment is shown); once the match is
-                    // completed it is playback and placement tiles
-                    // hide again. History is always playback.
-                    executionLog: executionLogForViewer(
+                    // Latest log is live execution; completed is
+                    // playback. History is always playback. Card
+                    // hands are stripped in both.
+                    executionLog: redactExecutionLog(executionLogForViewer(
                         safeJsonParse(game.executionLog),
                         currentUserPlayer.id.toString(),
                         game.status === 'completed' ? 'playback' : 'live'
-                    ),
-                    history: historyForViewer(history.map(h => ({
+                    )),
+                    history: redactHistory(historyForViewer(history.map(h => ({
                         turnNumber: h.turnNumber,
                         executionLog: safeJsonParse(h.executionLog),
                         movesData: safeJsonParse(h.movesData) ?? []
-                    })), currentUserPlayer.id.toString())
+                    })), currentUserPlayer.id.toString()))
                 }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };

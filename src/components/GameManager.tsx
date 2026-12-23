@@ -10,6 +10,8 @@ import { HazardPicker } from "./HazardPicker";
 import { SpecialMove } from "../types";
 import { normalizeSpecialMoves } from "../game/specials";
 import { SpecialMovePicker } from "./SpecialMovePicker";
+import { CardHandPicker } from "./CardHandPicker";
+import { GAME_DEFAULTS } from "../game/defaults";
 import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
@@ -39,6 +41,7 @@ export const MainMenuUI: React.FC<{
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
   const [showHazards, setShowHazards] = React.useState(true);
   const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
+  const [cardHandSize, setCardHandSize] = React.useState<number>(GAME_DEFAULTS.cardHandSize);
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
   const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
@@ -275,6 +278,10 @@ export const MainMenuUI: React.FC<{
                 <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
             </div>
 
+            <div className="w-full text-left">
+                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
+            </div>
+
             <div className="w-full">
                 <button
                     type="button"
@@ -301,9 +308,10 @@ export const MainMenuUI: React.FC<{
                   turnSequencing: "INTERLEAVED",
                   enabledHazards: enabledHazards.join(","),
                   specialMoves: specialMoves.join(","),
+                  cardHandSize: String(cardHandSize),
                 });
                 params.set("forceNew", "true"); // explicit start: chosen settings win over any saved arcade state
-                track("cta_clicked", { cta: "arcade_start", surface: "landing", authenticated: isAuthenticated, bot_count: botCount, grid_size: gridSize, coins_to_win: coinsToWin, hazards_count: enabledHazards.length, specials_count: specialMoves.length });
+                track("cta_clicked", { cta: "arcade_start", surface: "landing", authenticated: isAuthenticated, bot_count: botCount, grid_size: gridSize, coins_to_win: coinsToWin, hazards_count: enabledHazards.length, specials_count: specialMoves.length, card_hand_size: cardHandSize });
                 navigate(`/arcade?${params.toString()}`);
               }}
               className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-4 px-12 rounded-sm transition-all duration-300 transform hover:scale-105 active:scale-95 neon-glow-cyan"

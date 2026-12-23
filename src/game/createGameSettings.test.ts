@@ -13,4 +13,18 @@ describe("parseCreateGameSettings", () => {
       expect(r.settings.turnDeadlineHours).toBe(48);
     }
   });
+
+  it("cardHandSize defaults 3, accepts 0-5, rejects out of range, query wins", () => {
+    const d = parseCreateGameSettings({}, {});
+    expect(d.ok && d.settings.cardHandSize).toBe(3);
+    for (const v of [0, 1, 5]) {
+      const r = parseCreateGameSettings({}, { cardHandSize: v });
+      expect(r.ok && r.settings.cardHandSize).toBe(v);
+    }
+    for (const v of [-1, 6, 2.5, "x"]) {
+      expect(parseCreateGameSettings({}, { cardHandSize: v }).ok).toBe(false);
+    }
+    const q = parseCreateGameSettings({ cardHandSize: "4" }, { cardHandSize: 1 });
+    expect(q.ok && q.settings.cardHandSize).toBe(4);
+  });
 });

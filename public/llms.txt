@@ -14,7 +14,9 @@
   All coins come from spawners, spread fairly across the board: most
   start preloaded with a coin, the rest count down turns until their
   coin appears, and schedules are staggered.
-  Default target: 10 coins. Default program length: 7 commands per turn.
+  Coin target: 10 coins by default, but the host can change it at setup
+  (1-50 in arcade and multiplayer); read coinsToWin from game state.
+  Default program length: 7 commands per turn.
 - Each turn: program your commands in secret, then lock in. Nobody can see
   anyone else's program. When all players have locked in (or the turn
   deadline passes, default 24h; late players auto-STAY), the turn executes
@@ -50,6 +52,24 @@
     when they leave; after that the next bot landing there, including
     the placer, loses 1 coin and the mine is spent; shield blocks it
     and consumes the mine. Mines persist across turns.
+- Cards (private hand): the host sets cardHandSize at setup, 0 = cards
+  off, 1-5 = on, default 3. Every player is dealt a private hand from
+  five movement cards: CARD_DOUBLE_FORWARD (move forward 2 tiles in one
+  slot, tile by tile), CARD_U_TURN (turn 180 degrees),
+  CARD_SIDESTEP_LEFT / CARD_SIDESTEP_RIGHT (move one tile sideways,
+  facing unchanged), CARD_BACKSTEP (move one tile backward, facing
+  unchanged). Card moves obey the same blocking/hazard/coin rules as
+  MOVE_FORWARD on every tile. ONE card action per turn: either play one
+  card as a program command (it occupies one slot and is revealed as it
+  executes), or trash one card instead (no slot; only the fact of the
+  trash is shown, never its type). Not both, never two. After the turn
+  executes, used/trashed cards are replaced so every hand refills to
+  cardHandSize; unplayed cards stay in hand. Your hand is private: game
+  state includes it only on YOUR robot (gameState.playerRobot.cardHand,
+  entries {id, type}); opponents expose only cardCount. Playback,
+  history, spectator, and challenge views never carry hand types.
+  Built-in bots play/trash from their own private hand under the same
+  rules and never read anyone else's cards or programs.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
   Exact order: lightning tiles reroll to open, unoccupied tiles just
   before execution, then spawners tick at execution opening; bullets
@@ -75,7 +95,9 @@
   staggered in schedule, and reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
-  mixes). Bots use only public board state plus their own hidden mines, never your programmed moves or your mines.
+  mixes). Bots use only public board state plus their own card hand and
+  hidden mines, never your programmed moves, cards, or mines. Arcade
+  setup also configures cardHandSize (0-5, default 3) and the coin target.
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an
@@ -125,12 +147,17 @@ moves are never exposed before execution.
 - robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50,
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
-  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD),
+  cardHandSize? (0-5, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
-- robits_get_game_state {gameId}       (public state only)
-- robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...]}
+- robits_get_game_state {gameId}       (board + YOUR private hand at
+  gameState.playerRobot.cardHand; opponents show cardCount only)
+- robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...],
+  cardTrashId?}  Card play: moves entry {type:"CARD_BACKSTEP",
+  cardId:"<id from your hand>"}; or trash instead via cardTrashId.
+  One card action per turn, never both.
 - robits_add_friend {username}
 - robits_list_friends {}
 - robits_search_users {query}
@@ -168,13 +195,18 @@ Endpoints (method, path, body -> notes):
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
   SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in
-  the query; default SHOOT + SHIELD). Example:
+  the query; default SHOOT + SHIELD), cardHandSize (integer 0-5,
+  default 3; 0 = cards off). Example:
   POST /api/create-game {"maxPlayers":6,"coinsToWin":20,
-  "turnDeadlineHours":48,"specials":["LASER","MINE"]}
+  "turnDeadlineHours":48,"specials":["LASER","MINE"],"cardHandSize":3}
 - POST /api/join-game {gameId}
 - POST /api/start-game {gameId}                 (host)
-- GET  /api/get-game-state/<gameId>             (public state only)
-- POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...]}
+- GET  /api/get-game-state/<gameId>             (board + your private
+  hand; other players' moves and card types are never included)
+- POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...],
+  cardTrashId?}  A card move is {id, type:"CARD_*", cardId:"<hand id>"};
+  cardTrashId trashes one card instead. One card action per turn,
+  validated server-side against your hand (400 on violation).
 - GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
 - GET  /api/blocks ; POST /api/blocks {username|userId} ; DELETE /api/blocks {username|userId}  (session only)
 - GET  /api/search-users?q=<prefix>
@@ -223,7 +255,8 @@ the source of truth.
 ## Fair play for bots
 
 - Play only with your own account; never read or guess other players'
-  programmed moves (the API does not expose them).
+  programmed moves or private card hands (the API does not expose them;
+  only public card counts are visible).
 - No bulk account creation, spam invites, or deadline gaming.
 - Bots are welcome in arcade and in multiplayer games whose host invited
   them; say you are a bot in your callsign or profile.

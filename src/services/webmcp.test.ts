@@ -53,6 +53,7 @@ describe("webmcp tool set", () => {
   it("create_game schema matches server limits including gridSize and valid defaults", () => {
     const schema = tool("robits_create_game").inputSchema;
     expect(Object.keys(schema.properties).sort()).toEqual([
+      "cardHandSize",
       "coinsToWin",
       "gridSize",
       "maxPlayers",
@@ -65,6 +66,7 @@ describe("webmcp tool set", () => {
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
     expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD"]);
+    expect(schema.properties.cardHandSize).toMatchObject({ minimum: 0, maximum: 5, default: 3 });
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
@@ -93,11 +95,12 @@ describe("webmcp tool set", () => {
       gridSize: 16,
       turnDeadlineHours: 48,
       specials: ["LASER", "MINE"],
+      cardHandSize: 3,
       specialMoves: ["LASER", "MINE"],
     });
     expect(result.appliedSettings).toEqual({
       maxPlayers: 6, coinsToWin: 20, gridSize: 16, turnDeadlineHours: 48,
-      specials: ["LASER", "MINE"],
+      specials: ["LASER", "MINE"], cardHandSize: 3,
     });
     expect(result.gameUrl).toContain("/game/42");
     expect(result.shareLink).toBe(result.gameUrl);
@@ -107,7 +110,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["SHOOT", "SHIELD"],
+      specials: ["SHOOT", "SHIELD"], cardHandSize: 3,
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",
@@ -125,6 +128,8 @@ describe("webmcp tool set", () => {
     await expect(tool("robits_create_game").execute({ gridSize: 3 })).rejects.toThrow(/gridSize/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "SHOOT"] })).rejects.toThrow(/0-5/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "NOPE"] })).rejects.toThrow(/0-5/);
+    await expect(tool("robits_create_game").execute({ cardHandSize: 6 })).rejects.toThrow(/cardHandSize/);
+    await expect(tool("robits_create_game").execute({ cardHandSize: -1 })).rejects.toThrow(/cardHandSize/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -158,7 +163,39 @@ describe("webmcp tool set", () => {
         { id: "mcp-0", type: "MOVE_FORWARD" },
         { id: "mcp-1", type: "LASER" },
       ],
+      cardTrashId: null,
     });
+  });
+
+  it("submit_moves plays one card with cardId or trashes, never both", async () => {
+    await tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 4,
+      moves: ["STAY", { type: "CARD_BACKSTEP", cardId: "card-1" }],
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      gameId: 7, turnNumber: 4,
+      moves: [
+        { id: "mcp-0", type: "STAY" },
+        { id: "mcp-1", type: "CARD_BACKSTEP", cardId: "card-1" },
+      ],
+      cardTrashId: null,
+    });
+    fetchMock.mockClear();
+    await tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 5, moves: ["STAY"], cardTrashId: "card-2",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).cardTrashId).toBe("card-2");
+    await expect(tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 6,
+      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }, { type: "CARD_U_TURN", cardId: "b" }],
+    })).rejects.toThrow(/one card/);
+    await expect(tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 6, moves: ["CARD_BACKSTEP"],
+    })).rejects.toThrow(/cardId/);
+    await expect(tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 6,
+      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }], cardTrashId: "b",
+    })).rejects.toThrow(/not both/);
   });
 
   it("search_users validates the query", async () => {

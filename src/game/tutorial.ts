@@ -88,6 +88,9 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
   return {
     gridSize: TUTORIAL_GRID_SIZE,
     coinsToWin: TUTORIAL_COINS_TO_WIN,
+    // Tutorial stays cards-off so its scripted lesson is deterministic;
+    // Cards are taught on /about and in Game Info / Intel.
+    cardHandSize: 0,
     turnSequencing: "INTERLEAVED",
     specialMoves: [
       CommandType.SHOOT,

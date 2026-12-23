@@ -234,8 +234,8 @@ export default function ChallengePage() {
                   </button>
                   <p className="text-slate-300 text-sm">
                     {challenge.kind === "arcade"
-                      ? "Same board, hazards, specials, and bot personalities as the original game. Bots are labeled BOT."
-                      : "You will join the waiting game with the challenger seated. Bots filling other seats are labeled BOT."}
+                      ? "Same board, hazards, specials, card hand size, and bot personalities as the original game. Everyone is dealt a fresh private hand. Bots are labeled BOT."
+                      : "You will join the waiting game with the challenger seated and a fresh private card hand. Bots filling other seats are labeled BOT."}
                   </p>
                 </>
               )}

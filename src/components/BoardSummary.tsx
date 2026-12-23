@@ -1,5 +1,6 @@
 import React from "react";
 import { normalizeSpecialMoves, specialMoveLabel } from "../game/specials";
+import { cardLabel, cleanHand, normalizeCardHandSize } from "../game/cards";
 
 const DIRS = ["North", "East", "South", "West"];
 const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
@@ -20,6 +21,9 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
           {normalizeSpecialMoves(battle.specialMoves).length
             ? normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" and ")
             : "none"}.
+          {normalizeCardHandSize(battle.cardHandSize) > 0
+            ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}, one card action per turn (play one in a slot, or trash one). Your hand: ${cleanHand(battle.playerRobot.cardHand).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}.`
+            : " Cards are off in this game."}
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>
         <ul className="space-y-1">
@@ -28,7 +32,10 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
               {r.id === battle.playerRobot.id ? "Your robit" : r.name}: {at(r.position)},
               facing {DIRS[r.facing]}, {r.coins} coins
               {r.shieldActive ? ", shield up" : ""}
-              {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}.
+              {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}
+              {normalizeCardHandSize(battle.cardHandSize) > 0 && r.id !== battle.playerRobot.id
+                ? `, holding ${typeof r.cardCount === "number" ? r.cardCount : cleanHand(r.cardHand).length} cards`
+                : ""}.
             </li>
           ))}
         </ul>
