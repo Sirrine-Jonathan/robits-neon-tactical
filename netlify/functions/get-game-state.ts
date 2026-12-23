@@ -348,6 +348,7 @@ export const handler: Handler = async (event) => {
                     botHosted: !!gameSettings.botHosted,
                     humansOnly: !!gameSettings.humansOnly,
                     fillWithBots: !!gameSettings.fillWithBots,
+                    challengeId: gameSettings.challengeId || null,
                     rematch: gameSettings.rematchOf ? {
                         of: gameSettings.rematchOf,
                         optIns: gameSettings.rematchOptIns || [],

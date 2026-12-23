@@ -95,6 +95,15 @@ export const handler: Handler = async (event) => {
         const settings = JSON.parse(game.settings || "{}");
         if (settings.gridSize) currentGridSize = settings.gridSize;
         if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+        // Challenge matches reserve the open seat for the link
+        // recipient, who joins through accept-challenge.
+        if (settings.challengeId) {
+          return {
+            statusCode: 403,
+            body: JSON.stringify({ message: "This is a challenge match. Join through the challenge link." }),
+            headers: { "Content-Type": "application/json" },
+          };
+        }
     } catch(e) {}
 
     if (game.status !== "waiting") {

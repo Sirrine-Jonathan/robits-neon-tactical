@@ -243,13 +243,18 @@ export const handler: Handler = async (event) => {
 
     const availableGames = enrichedGames.filter(game => {
         let maxPlayers = MAX_PLAYERS;
+        let isChallengeMatch = false;
         try {
             const settings = JSON.parse(game.settings || "{}");
             if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+            // Challenge matches reserve their open seat for the link
+            // recipient; they are not lobby inventory.
+            isChallengeMatch = !!settings.challengeId;
         } catch(e) {}
-        
-        return game.status === 'waiting' && 
-               game.playersCount < maxPlayers && 
+
+        return game.status === 'waiting' &&
+               game.playersCount < maxPlayers &&
+               !isChallengeMatch &&
                !userGameIds.has(game.gameId);
     });
 

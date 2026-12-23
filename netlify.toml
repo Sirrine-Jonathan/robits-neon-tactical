@@ -103,6 +103,33 @@
   status = 200
 
 [[redirects]]
+  from = "/api/create-challenge"
+  to = "/.netlify/functions/create-challenge"
+  status = 200
+
+[[redirects]]
+  from = "/api/get-challenge"
+  to = "/.netlify/functions/get-challenge"
+  status = 200
+
+[[redirects]]
+  from = "/api/accept-challenge"
+  to = "/.netlify/functions/accept-challenge"
+  status = 200
+
+# Challenge share card image, then the landing page shell with
+# per-challenge Open Graph metadata injected by the function.
+[[redirects]]
+  from = "/challenge/:id/card.svg"
+  to = "/.netlify/functions/challenge-og?id=:id"
+  status = 200
+
+[[redirects]]
+  from = "/challenge/*"
+  to = "/.netlify/functions/challenge-page/:splat"
+  status = 200
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api-not-found"
   status = 200

@@ -67,9 +67,60 @@ export interface MockApiState {
   isAdminUser: boolean;
   /** True after the mocked delete-account endpoint succeeds. */
   accountDeleted: boolean;
+  /** Challenge view returned by get-challenge; null simulates 404. */
+  challenge: any;
+  /** HTTP status accept-challenge should fail with, or null. */
+  challengeAcceptErrorStatus: number | null;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
+
+
+export const mockChallenge = (overrides: Record<string, any> = {}) => ({
+  id: "MockChallenge1",
+  kind: "arcade",
+  source: "results",
+  status: "open",
+  expiresAt: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
+  createdAt: new Date().toISOString(),
+  targetGamePublicId: null,
+  targetGameStatus: null,
+  seatsOpen: null,
+  acceptedByYou: false,
+  isYours: false,
+  snapshot: {
+    battle: {
+      gridSize: 4, coinsToWin: 2, turn: "PLAYER", phase: "PROGRAMMING",
+      isThinking: false, turnCount: 5, turnSequencing: "INTERLEAVED",
+      specialMoves: ["SHOOT", "SHIELD"],
+      walls: [{ x: 1, y: 1 }], coins: [{ x: 2, y: 2 }],
+      hazards: [{ type: "SLICK", pos: { x: 3, y: 1 } }],
+      bullets: [], mines: [],
+      playerRobot: {
+        id: "player-challenger", name: "Challenger", team: "PLAYER",
+        position: { x: 0, y: 0 }, facing: 1, coins: 2, currentHp: 100,
+        maxHp: 100, color: "cyan", skipCommandFlag: false, isBot: false,
+      },
+      enemies: [{
+        id: "bot-0", name: "SIGMA", team: "ENEMY",
+        position: { x: 3, y: 3 }, facing: 3, coins: 1, currentHp: 100,
+        maxHp: 100, color: "fuchsia", skipCommandFlag: false, isBot: true,
+        botPersonality: "hunter",
+      }],
+    },
+    standings: [
+      { name: "Challenger", coins: 2, isBot: false, isChallenger: true },
+      { name: "SIGMA", coins: 1, isBot: true, isChallenger: false },
+    ],
+    winnerName: "Challenger",
+    targetScore: 2,
+    challengerName: "Challenger",
+    challengerIsBot: false,
+    turns: 5,
+    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield",
+  },
+  ...overrides,
+});
 
 export const createMockState = (
   overrides: Partial<MockApiState> = {}
@@ -108,6 +159,8 @@ export const createMockState = (
   redeemedInviteCodes: [],
   isAdminUser: false,
   accountDeleted: false,
+  challenge: mockChallenge(),
+  challengeAcceptErrorStatus: null,
   calls: [],
   ...overrides,
 });
@@ -583,6 +636,83 @@ export function createHandlers(state: MockApiState) {
       }
       state.accountDeleted = true;
       return HttpResponse.json({ deleted: true });
+    }),
+
+
+    http.post(`${FN}/create-challenge`, async ({ request }) => {
+      track("create-challenge");
+      const body: any = await request.json().catch(() => ({}));
+      const challenge = mockChallenge({
+        kind: body?.kind === "multiplayer" ? "multiplayer" : "arcade",
+        source: body?.source || "results",
+        isYours: true,
+        targetGamePublicId: body?.kind === "multiplayer" ? "ChallengeGame1" : null,
+        targetGameStatus: body?.kind === "multiplayer" ? "waiting" : null,
+        seatsOpen: body?.kind === "multiplayer" ? 1 : null,
+      });
+      state.challenge = challenge;
+      return HttpResponse.json(
+        { challenge, path: `/challenge/${challenge.id}` },
+        { status: 201 }
+      );
+    }),
+
+    http.get(`${FN}/get-challenge`, () => {
+      track("get-challenge");
+      if (!state.challenge) {
+        return HttpResponse.json(
+          { message: "That challenge link was not found." },
+          { status: 404 }
+        );
+      }
+      return HttpResponse.json({ challenge: state.challenge });
+    }),
+
+    http.post(`${FN}/accept-challenge`, () => {
+      track("accept-challenge");
+      if (state.challengeAcceptErrorStatus) {
+        return HttpResponse.json(
+          {
+            message: "Multiplayer challenges need an unlocked account.",
+            code: "account_locked",
+            unlockUrl: "/unlock?next=%2Fchallenge%2FMockChallenge1",
+            state: "unlock_required",
+            challenge: state.challenge,
+          },
+          { status: state.challengeAcceptErrorStatus }
+        );
+      }
+      if (!state.challenge) {
+        return HttpResponse.json(
+          { message: "That challenge link was not found." },
+          { status: 404 }
+        );
+      }
+      if (state.challenge.kind === "multiplayer") {
+        state.challenge = { ...state.challenge, status: "accepted", acceptedByYou: true };
+        state.gameStatus = "waiting";
+        return HttpResponse.json({
+          state: "ready_multiplayer",
+          challenge: state.challenge,
+          gamePublicId: state.challenge.targetGamePublicId || "ChallengeGame1",
+          path: `/game/${state.challenge.targetGamePublicId || "ChallengeGame1"}`,
+        });
+      }
+      const battle = JSON.parse(JSON.stringify(state.challenge.snapshot.battle));
+      battle.turnCount = 1;
+      battle.playerRobot = {
+        ...battle.playerRobot, id: "player-mock-user", name: "MockRobot",
+        position: { x: 0, y: 0 }, coins: 0,
+      };
+      battle.enemies = battle.enemies.map((e: any) => ({ ...e, coins: 0 }));
+      return HttpResponse.json({
+        state: "ready_arcade",
+        challenge: state.challenge,
+        battle,
+        targetScore: state.challenge.snapshot.targetScore,
+        challengerName: state.challenge.snapshot.challengerName,
+        path: `/arcade?challenge=${state.challenge.id}`,
+      });
     }),
 
     // Anything else fails loudly instead of silently reaching a real

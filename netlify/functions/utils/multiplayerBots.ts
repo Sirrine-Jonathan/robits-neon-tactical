@@ -28,6 +28,7 @@ export interface WaitingGameInfo {
   botHosted?: boolean;
   humansOnly?: boolean;
   rematchOf?: unknown;
+  challengeId?: unknown;
   firstHumanJoinedAt?: Date | string | null;
 }
 
@@ -47,7 +48,7 @@ export function botHostedToCreate(games: WaitingGameInfo[]): number {
  * never humans-only / rematch / bot-hosted games.
  */
 export function botsToJoinHumanGame(g: WaitingGameInfo, now = Date.now()): number {
-  if (g.status !== "waiting" || g.botHosted || g.humansOnly || g.rematchOf) return 0;
+  if (g.status !== "waiting" || g.botHosted || g.humansOnly || g.rematchOf || g.challengeId) return 0;
   if (now - new Date(g.createdAt).getTime() < BOT_GRACE_MS) return 0;
   const open = g.maxPlayers - g.humans - g.bots;
   // Keep at least one slot for a human; cap bots at human count.
@@ -254,7 +255,7 @@ function waitingInfo(game: any, players: any[]): WaitingGameInfo {
     maxPlayers: s.maxPlayers || GAME_DEFAULTS.maxPlayers,
     humans: players.filter((p: any) => p.userId).length,
     bots: players.filter((p: any) => !p.userId).length,
-    botHosted: !!s.botHosted, humansOnly: !!s.humansOnly, rematchOf: s.rematchOf,
+    botHosted: !!s.botHosted, humansOnly: !!s.humansOnly, rematchOf: s.rematchOf, challengeId: s.challengeId,
     firstHumanJoinedAt: humanJoins.length ? new Date(Math.min(...humanJoins)) : null,
   };
 }

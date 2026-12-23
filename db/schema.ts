@@ -225,3 +225,34 @@ export const stripeUnlockEvents = pgTable("stripe_unlock_events", {
   type: text("type").notNull(),
   processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Challenge links (migration 0010): a finished match turned into a
+ * shareable challenge. `id` is the unguessable hash in
+ * /challenge/<id>, generated like game publicIds. Arcade challenges
+ * clone `snapshot` (final board + standings + target score) for any
+ * signed-in recipient; multiplayer challenges point at a waiting
+ * game (`target_game_id`) with the challenger seated and labeled
+ * bots filling every seat except the recipient's. Accessed via raw
+ * SQL in netlify/functions/utils/challengeDb.ts so the app works
+ * before the migration runs.
+ */
+export const challenges = pgTable("challenges", {
+  id: varchar("id", { length: 16 }).primaryKey(),
+  kind: varchar("kind", { length: 20 }).notNull(), // 'arcade' | 'multiplayer'
+  source: varchar("source", { length: 20 }).notNull().default("direct"),
+  challengerId: text("challenger_id").notNull(),
+  challengerName: varchar("challenger_name", { length: 255 }).notNull(),
+  challengerIsBot: boolean("challenger_is_bot").default(false).notNull(),
+  // Finished game the challenge came from (null for local arcade).
+  sourceGameId: integer("source_game_id"),
+  // Multiplayer only: the waiting match the recipient joins.
+  targetGameId: integer("target_game_id"),
+  // JSON string: ChallengeSnapshot (src/game/challenge.ts).
+  snapshot: text("snapshot").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("open"),
+  acceptedBy: text("accepted_by"),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
