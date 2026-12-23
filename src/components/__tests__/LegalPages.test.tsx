@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TermsPage, PrivacyPage, RefundsPage, LegalFooter, SUPPORT_EMAIL } from "../LegalPages";
 
@@ -57,5 +57,13 @@ describe("LegalPages", () => {
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
     expect(screen.getByRole("link", { name: "Refunds" }).getAttribute("href")).toBe("/refunds");
     expect(screen.getByRole("link", { name: "Support" }).getAttribute("href")).toBe(`mailto:${SUPPORT_EMAIL}`);
+  });
+
+  it("footer What's new opens past changes without any modal by default", () => {
+    renderPage(<LegalFooter />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /what's new/i }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /what's new in robits/i })).toBeTruthy();
   });
 });

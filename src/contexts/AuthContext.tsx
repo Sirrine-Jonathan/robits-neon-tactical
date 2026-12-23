@@ -10,6 +10,13 @@ interface User {
   /** One-time account unlock (multiplayer/friends/customization). */
   accountUnlocked?: boolean;
   unlockGateEnabled?: boolean;
+  /**
+   * Newest What's new entry dismissed on production; null for
+   * accounts that predate the feature (see src/changelog.ts).
+   */
+  lastSeenChangelogVersion?: number | null;
+  /** Deployed changelog version reported by auth-sync. */
+  changelogVersion?: number;
 }
 
 interface AuthContextType {

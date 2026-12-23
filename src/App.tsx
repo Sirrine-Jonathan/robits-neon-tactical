@@ -41,6 +41,7 @@ import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
 import { trackPageView } from "./analytics";
 import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
+import ChangelogGate from "./components/ChangelogGate";
 
 // Multiplayer routes require the one-time unlock when the gate is on;
 // arcade/tutorial stay free and /unlock explains + sells the unlock.
@@ -227,6 +228,7 @@ export default function RootApp() {
         )}</InstallBannerGate>
         <AnalyticsPageViews />
         <AppRoutesContent />
+        <ChangelogGate />
         <AnalyticsConsentBanner />
         <PWAInfoModal isOpen={showPWAInfoModal} onClose={() => setShowPWAInfoModal(false)} />
       </Router>

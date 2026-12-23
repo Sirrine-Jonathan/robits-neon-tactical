@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import Nav from "./Nav";
+import ChangelogModal from "./ChangelogModal";
+import { CHANGELOG_ENTRIES } from "../changelog";
 
 export const SUPPORT_EMAIL = "sirrineprogramming@gmail.com";
 
@@ -288,13 +290,35 @@ export const RefundsPage: React.FC = () => (
   />
 );
 
-export const LegalFooter: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
-  <footer className={`shrink-0 border-t border-slate-800 bg-[#020617] px-4 text-center text-slate-400 ${compact ? "py-1 text-xs" : "py-3 text-sm"}`}>
-    <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-      <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms</Link>
-      <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy</Link>
-      <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refunds</Link>
-      <a className="text-cyan-300 underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
-    </nav>
-  </footer>
-);
+/**
+ * Site footer. What's new is here for everyone, signed in or
+ * out: past changes on demand. Opening it manually never marks
+ * anything seen; only dismissing the automatic production modal
+ * (ChangelogGate) does that.
+ */
+export const LegalFooter: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  return (
+    <footer className={`shrink-0 border-t border-slate-800 bg-[#020617] px-4 text-center text-slate-400 ${compact ? "py-1 text-xs" : "py-3 text-sm"}`}>
+      <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <Link className="text-cyan-300 underline underline-offset-4" to="/terms">Terms</Link>
+        <Link className="text-cyan-300 underline underline-offset-4" to="/privacy">Privacy</Link>
+        <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refunds</Link>
+        <a className="text-cyan-300 underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
+        <button
+          type="button"
+          onClick={() => setChangelogOpen(true)}
+          aria-haspopup="dialog"
+          className="text-cyan-300 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+        >
+          What&apos;s new
+        </button>
+      </nav>
+      <ChangelogModal
+        isOpen={changelogOpen}
+        onClose={() => setChangelogOpen(false)}
+        entries={CHANGELOG_ENTRIES}
+      />
+    </footer>
+  );
+};
