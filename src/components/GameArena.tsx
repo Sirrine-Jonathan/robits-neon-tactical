@@ -17,6 +17,11 @@ import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
 import { createTutorialBattleForStep } from '../game/tutorial';
+import {
+  loadChallengeBattle,
+  loadPendingChallengeBattle,
+  type StoredChallengeBattle,
+} from '../services/challenge';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
@@ -65,7 +70,25 @@ const GameArena: React.FC = () => {
   const tutorialStep = parseTutorialStep(location.search);
   const isTutorial = tutorialStep !== null;
   const [showTutorial, setShowTutorial] = useState(isTutorial);
-  const storageKey = isTutorial ? 'tutorial_arcade_state' : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+  // Arcade challenge mode: /arcade?challenge=<id> plays the cloned
+  // setup handed over by the challenge landing page, against the
+  // challenger's target score. Progress saves under its own key so
+  // it never overwrites the regular arcade campaign.
+  const challengeId = new URLSearchParams(location.search).get("challenge");
+  const [challengeBattle] = useState<StoredChallengeBattle | null>(() =>
+    challengeId ? loadChallengeBattle(challengeId) : null
+  );
+  const isChallenge = !!challengeId && !!challengeBattle;
+  const pendingChallenge = new URLSearchParams(location.search).get("pendingChallenge") === "1";
+  // A challenge arcade URL without the accepted clone (new device,
+  // cleared storage) goes back to the landing page to accept first.
+  useEffect(() => {
+    if (challengeId && !challengeBattle) {
+      navigate(`/challenge/${challengeId}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId]);
+  const storageKey = isTutorial ? 'tutorial_arcade_state' : isChallenge ? `challenge_arcade_state_${challengeId}` : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);
@@ -147,6 +170,14 @@ const GameArena: React.FC = () => {
   };
 
   const initNewGame = () => {
+    // Play again inside a challenge replays the cloned setup.
+    if (isChallenge && challengeBattle) {
+      const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+      setLocalBattle(fresh);
+      localStorage.setItem(storageKey, JSON.stringify(fresh));
+      track("challenge_match_started", { kind: "arcade", source: challengeBattle.source, target_score: challengeBattle.targetScore, replay: true });
+      return;
+    }
     const botCount = parseInt(queryParams.get("botCount") || "3");
     const newState = createNewState(botCount);
     setLocalBattle(newState);
@@ -194,6 +225,17 @@ const GameArena: React.FC = () => {
     let cancelled = false;
 
     const initialize = async () => {
+      // Returning from login to share a finished arcade game: restore
+      // the stashed finished board so Challenge someone can create
+      // the link under the signed-in account.
+      if (pendingChallenge && isAuthenticated) {
+        const pending = loadPendingChallengeBattle();
+        if (pending) {
+          pending.specialMoves = normalizeSpecialMoves(pending.specialMoves);
+          setLocalBattle(pending);
+          return;
+        }
+      }
       const saved = localStorage.getItem(storageKey);
       if (saved && !forceNew) {
         try {
@@ -204,6 +246,16 @@ const GameArena: React.FC = () => {
         } catch {
           localStorage.removeItem(storageKey);
         }
+      }
+
+      if (isChallenge && challengeBattle) {
+        const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+        fresh.specialMoves = normalizeSpecialMoves(fresh.specialMoves);
+        if (!cancelled) {
+          setLocalBattle(fresh);
+          localStorage.setItem(storageKey, JSON.stringify(fresh));
+        }
+        return;
       }
 
       if (!forceNew && isAuthenticated && token) {
@@ -281,6 +333,21 @@ const GameArena: React.FC = () => {
       player_coins: completion.player_coins,
       authenticated: isAuthenticated,
     });
+    if (isChallenge && challengeBattle) {
+      track("challenge_match_finished", {
+        kind: "arcade",
+        source: challengeBattle.source,
+        outcome: completion.player_coins > challengeBattle.targetScore
+          ? "beat_target"
+          : completion.player_coins === challengeBattle.targetScore
+            ? "matched_target"
+            : "missed_target",
+        player_coins: completion.player_coins,
+        target_score: challengeBattle.targetScore,
+        turns: completion.turns,
+        won: completion.won,
+      });
+    }
     arcadeCompletedKeyRef.current = completion.dedupeKey;
     if (analyticsConfigured() && getAnalyticsConsent() === "granted") {
       try {
@@ -358,6 +425,10 @@ const GameArena: React.FC = () => {
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
         onTutorialClose={() => setShowTutorial(false)}
+        challengeTarget={isChallenge && challengeBattle
+          ? { score: challengeBattle.targetScore, challengerName: challengeBattle.challengerName }
+          : null}
+        challengeReshared={isChallenge}
       />
     </div>
   );

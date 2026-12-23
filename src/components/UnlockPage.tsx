@@ -13,6 +13,7 @@ import {
 import { UNLOCK_COPY } from "../accountUnlock";
 import { track } from "../analytics";
 import { useRolloutFeature } from "../services/rollout";
+import { safeReturnPath } from "../utils/returnTo";
 
 /**
  * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
@@ -25,6 +26,10 @@ const UnlockPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const checkoutResult = new URLSearchParams(location.search).get("checkout");
+  // Challenge/invite links send locked accounts here with ?next= so
+  // unlocking returns to the same challenge, not a generic lobby.
+  const nextPath = safeReturnPath(null, location.search);
+  const hasNext = nextPath !== "/lobby";
   const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const [status, setStatus] = useState<UnlockStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,8 +157,8 @@ const UnlockPage: React.FC = () => {
             <p className="text-slate-400">Checking your account...</p>
           ) : unlocked ? (
             <div className="flex flex-wrap gap-3">
-              <button onClick={() => navigate("/lobby")} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm">
-                GO TO LOBBY
+              <button onClick={() => navigate(nextPath)} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm">
+                {hasNext ? "CONTINUE TO CHALLENGE" : "GO TO LOBBY"}
               </button>
               <Link to="/arcade" className="border border-slate-600 hover:border-cyan-400 text-slate-200 font-orbitron font-bold py-3 px-6 rounded-sm">
                 PLAY ARCADE

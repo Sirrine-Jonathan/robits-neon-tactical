@@ -58,6 +58,9 @@ export const ANALYTICS_EVENTS = [
   "turn_resolved", "playback_started", "playback_skipped",
   "playback_completed", "rematch_offered", "rematch_opted_in",
   "rematch_started",
+  "challenge_created", "challenge_link_copied", "challenge_viewed",
+  "challenge_accepted", "challenge_match_started",
+  "challenge_match_finished", "challenge_reshared",
   "game_info_opened", "sidebar_section_toggled", "intel_opened",
   "tile_callout_opened", "board_zoomed", "board_centered",
   "program_panel_toggled", "settings_changed", "profile_viewed",
@@ -330,6 +333,7 @@ export function routeTemplateForPath(pathname: string): string {
   if (head === "game" && rest.length) return "/game/:gameId";
   if (head === "profile" && rest.length) return "/profile/:username";
   if (head === "bots" && rest.length) return "/bots/:name";
+  if (head === "challenge" && rest.length) return "/challenge/:challengeId";
   if (head === "admin") return "/admin";
   return `/${head}`;
 }

@@ -38,6 +38,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
 import CopyShareLinkButton from "./CopyShareLinkButton";
+import ChallengeButton from "./ChallengeButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
@@ -105,6 +106,10 @@ const BattleArena: React.FC<{
   /** Tutorial step from the query param; null when not in the tutorial. */
   tutorialStep?: number | null;
   onTutorialClose?: () => void;
+  /** Arcade challenge: score to beat and who set it. */
+  challengeTarget?: { score: number; challengerName: string } | null;
+  /** This match came from a challenge link (reshare analytics). */
+  challengeReshared?: boolean;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -125,6 +130,8 @@ const BattleArena: React.FC<{
   onTerminate,
   tutorialStep,
   onTutorialClose,
+  challengeTarget,
+  challengeReshared,
 }) => {
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -884,11 +891,31 @@ const BattleArena: React.FC<{
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      {winningRobot && isMultiplayer && gameId && (() => { trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
+      {challengeTarget && !winningRobot && (
+        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+          <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
+            Challenge target: beat {challengeTarget.score} coins
+          </span>
+          <span className="text-slate-400 text-xs">
+            Set by {challengeTarget.challengerName}. You have {battle.playerRobot.coins} coins.
+          </span>
+        </div>
+      )}
+      {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
         <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
+          {challengeTarget && (
+            <span className="text-slate-200 text-sm font-bold">
+              {battle.playerRobot.coins > challengeTarget.score
+                ? `You beat the challenge target of ${challengeTarget.score} coins with ${battle.playerRobot.coins}.`
+                : battle.playerRobot.coins === challengeTarget.score
+                  ? `You matched the challenge target of ${challengeTarget.score} coins. Beat it to win the challenge.`
+                  : `The challenge target was ${challengeTarget.score} coins. You scored ${battle.playerRobot.coins}.`}
+            </span>
+          )}
+          {isMultiplayer && gameId && (
           <button
             disabled={rematchBusy}
             onClick={async () => {
@@ -911,7 +938,18 @@ const BattleArena: React.FC<{
           >
             {rematchBusy ? "Opening rematch..." : "Rematch"}
           </button>
-          <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
+          )}
+          <ChallengeButton
+            kind={isMultiplayer ? "multiplayer" : "arcade"}
+            battle={isMultiplayer ? undefined : battle}
+            gameId={isMultiplayer ? (numericGameId ?? gameId) : undefined}
+            reshared={!!challengeReshared}
+          />
+          <span className="text-slate-400 text-xs">
+            {isMultiplayer
+              ? "Rematch invites everyone from this match. Challenge someone sends a link with this result."
+              : "Challenge someone sends a link with this board and your score to beat."}
+          </span>
         </div>
       )}
       {lockError && (

@@ -34,6 +34,7 @@ import { isAccountLocked } from "./services/accountUnlock";
 import { useRolloutFeature } from "./services/rollout";
 import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
+import ChallengePage from "./components/ChallengePage";
 import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
@@ -98,6 +99,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/arcade" element={<GameArena />} />
           <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
+          <Route path="/challenge/:challengeId" element={<ChallengePage />} />
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>

@@ -14,6 +14,7 @@ import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
 import UserAvatar from './UserAvatar';
 import CopyShareLinkButton from './CopyShareLinkButton';
+import ChallengeButton from './ChallengeButton';
 import NotificationDropdown from './NotificationDropdown';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 import { specialMovesLabel } from '../game/specials';
@@ -48,6 +49,7 @@ const GameRoom: React.FC = () => {
   const [showGameInfo, setShowGameInfo] = useState(false);
   const [numericGameId, setNumericGameId] = useState<number | null>(null);
   const [rematchBusy, setRematchBusy] = useState(false);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
   const fetchSeqRef = useRef(0);
 
   // Previous poll's opponent names / status, to toast arrivals and
@@ -138,11 +140,13 @@ const GameRoom: React.FC = () => {
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
         track('match_started', { role: botHosted ? 'bot_host_joiner' : 'player', host_is_bot: botHosted, player_count: (data.gameState?.enemies?.length || 0) + 1, bot_count: (data.gameState?.enemies || []).filter((e: any) => e.isBot).length, human_count: (data.gameState?.enemies || []).filter((e: any) => !e.isBot).length + 1, grid_size: data.gameState?.gridSize, coins_to_win: data.gameState?.coinsToWin, specials_count: data.gameState?.specialMoves?.length || 0, is_rematch: !!data.rematch });
+        if (data.challengeId) track('challenge_match_started', { kind: 'multiplayer', source: 'direct' });
       }
       if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
         const robots = data.gameState ? [data.gameState.playerRobot, ...(data.gameState.enemies || [])] : [];
         const top = Math.max(...robots.map((r: any) => r.coins || 0), 0);
         track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0, outcome: data.gameState?.playerRobot?.coins >= top ? (robots.filter((r: any) => r.coins === top).length > 1 ? 'tie' : 'win') : 'loss', player_coins: data.gameState?.playerRobot?.coins || 0, winner_coins: top, player_count: robots.length, bot_count: robots.filter((r: any) => r.isBot).length, host_is_bot: botHosted });
+        if (data.challengeId) track('challenge_match_finished', { kind: 'multiplayer', source: 'direct', outcome: data.gameState?.playerRobot?.coins >= top ? 'win' : 'loss', player_coins: data.gameState?.playerRobot?.coins || 0, turns: data.currentTurn ?? data.gameState?.turnCount ?? 0 });
       }
       // A poll that started before the host pressed start can land
       // after it; never bounce an active game back to the waiting room.
@@ -164,6 +168,7 @@ const GameRoom: React.FC = () => {
       setBotHosted(!!data.botHosted);
       setHumansOnly(!!data.humansOnly);
       setRematch(data.rematch || null);
+      setChallengeId(data.challengeId || null);
       hasLoadedRef.current = true;
     } catch (err: any) {
       console.error("Error fetching game state:", err);
@@ -822,11 +827,14 @@ const GameRoom: React.FC = () => {
             ))}
           </ol>
           <GamePlayback history={history || []} gridSize={gameState.gridSize || 12} board={gameState} />
-          <button onClick={handleCreateRematch} disabled={rematchBusy}
-            className="w-full bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
-            {rematchBusy ? "Opening rematch..." : "Rematch"}
-          </button>
-          <p className="text-slate-500 text-xs text-center">Same settings. Everyone from this match is invited and must opt in; it starts automatically when everyone is in.</p>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={handleCreateRematch} disabled={rematchBusy}
+              className="flex-1 bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-orbitron font-black py-3 rounded uppercase tracking-widest text-sm">
+              {rematchBusy ? "Opening rematch..." : "Rematch"}
+            </button>
+            <ChallengeButton kind="multiplayer" gameId={numericGameId ?? gameId} reshared={!!challengeId} className="flex-1 py-3 text-sm" />
+          </div>
+          <p className="text-slate-500 text-xs text-center">Rematch uses the same settings and everyone from this match must opt in. Challenge someone sends a link with this result and a seat against you.</p>
           <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 uppercase text-sm font-bold tracking-widest">
             Back to Lobby
           </button>
@@ -862,6 +870,7 @@ const GameRoom: React.FC = () => {
         gameName={gameName}
         shareId={publicId || gameId}
         numericGameId={numericGameId}
+        challengeReshared={!!challengeId}
     />
   );
 };
