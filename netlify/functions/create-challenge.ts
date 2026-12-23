@@ -22,6 +22,11 @@ import {
   snapshotFromBattle,
 } from "../../src/game/challenge";
 import { BattleState, Team } from "../../src/types";
+import {
+  ensureGameEnvironmentColumn,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Create a challenge link from a finished game.
@@ -46,6 +51,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const body = JSON.parse(event.body || "{}");
     const me = (await db.select().from(schema.users)
       .where(eq(schema.users.userId, userId)).limit(1))[0];
@@ -61,7 +68,7 @@ export const handler: Handler = async (event) => {
         robotId: battle.playerRobot.id,
       });
       const existingArcade = await findOpenChallenge(db, {
-        kind: "arcade", challengerId: userId, snapshot,
+        kind: "arcade", challengerId: userId, snapshot, environment,
       });
       if (existingArcade) {
         return json(200, {
@@ -76,6 +83,7 @@ export const handler: Handler = async (event) => {
         challengerId: userId,
         challengerName,
         snapshot,
+        environment,
       });
       return json(201, {
         challenge: challengeView(row, userId),
@@ -92,7 +100,9 @@ export const handler: Handler = async (event) => {
     if (rolloutBlocked) return rolloutBlocked;
 
     const original = body.gameId == null ? null : await resolveGame(db, String(body.gameId));
-    if (!original) return json(404, { message: "Game not found." });
+    if (!original || !isInEnvironment(original, environment)) {
+      return json(404, { message: "Game not found." });
+    }
     if (original.isSingleplayer) {
       return json(400, { message: "Arcade games use arcade challenges." });
     }
@@ -110,6 +120,7 @@ export const handler: Handler = async (event) => {
     // its waiting match instead of cloning another match each time.
     const existing = await findOpenChallenge(db, {
       kind: "multiplayer", challengerId: userId, sourceGameId: original.gameId,
+      environment,
     });
     if (existing?.target_game_id != null) {
       const target = (await db.select().from(schema.games)
@@ -193,6 +204,7 @@ export const handler: Handler = async (event) => {
       try {
         const inserted = await db.insert(schema.games).values({
           status: "waiting",
+          environment,
           publicId: generatePublicId(),
           currentTurn: 1,
           settings: JSON.stringify(settings),
@@ -238,6 +250,7 @@ export const handler: Handler = async (event) => {
       sourceGameId: original.gameId,
       targetGameId: newGame.gameId,
       snapshot,
+      environment,
     });
     settings.challengeId = row.id;
     await db.update(schema.games)

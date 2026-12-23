@@ -25,6 +25,11 @@ import {
   cloneArcadeBattle,
 } from "../../src/game/challenge";
 import { Team } from "../../src/types";
+import {
+  gameEnvironmentOf,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Accept a challenge. Recipient state is derived with the same
@@ -47,7 +52,9 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
     const body = JSON.parse(event.body || "{}");
     const row = await fetchChallenge(db, String(body.id || ""));
-    if (!row) return json(404, { message: "That challenge link was not found." });
+    if (!row || !isInEnvironment(row, resolveGameEnvironment(event))) {
+      return json(404, { message: "That challenge link was not found." });
+    }
     const target = await challengeTargetInfo(db, row);
     const view = challengeView(row, userId, target);
 
@@ -176,7 +183,7 @@ export const handler: Handler = async (event) => {
       type: "challenge_accepted",
       title: "Challenge accepted",
       message: `${username} accepted your Robits challenge. Your match is waiting.`,
-      payload: JSON.stringify({ gameId: game.gameId, challengeId: row.id }),
+      payload: JSON.stringify({ gameId: game.gameId, challengeId: row.id, environment: gameEnvironmentOf(row) }),
     };
     await db.insert(schema.notifications).values(notification);
     await dispatchForNotifications(db, [notification]);
@@ -185,6 +192,7 @@ export const handler: Handler = async (event) => {
       body: `${username} accepted your Robits challenge. Your match is waiting.`,
       url: `/game/${target.publicId}`,
       tag: `challenge-${row.id}`,
+      environment: gameEnvironmentOf(row),
     });
 
     return json(200, {

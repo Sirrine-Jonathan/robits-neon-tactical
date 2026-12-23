@@ -10,6 +10,10 @@ import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "
 import { profileImageUrls } from "./utils/s3";
 import { ensureMultiplayerBots } from "./utils/multiplayerBots";
 import { deriveHost, withHostFlags } from "./utils/hostPlayer";
+import {
+  ensureGameEnvironmentColumn,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -60,7 +64,12 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
-    try { await ensureMultiplayerBots(db); } catch (e) { console.error('mp bots ensure failed', e); }
+    await ensureGameEnvironmentColumn(db);
+    // Lobby/matchmaking/active-games are per-environment: dev and
+    // previews never list (or bot-tend, or stale-cancel) production
+    // matches, and production never sees theirs.
+    const environment = resolveGameEnvironment(event);
+    try { await ensureMultiplayerBots(db, environment); } catch (e) { console.error('mp bots ensure failed', e); }
 
     // 1.5 Auto-terminate games older than 3 days
     const threeDaysAgo = new Date();
@@ -70,6 +79,7 @@ export const handler: Handler = async (event) => {
       .set({ status: 'cancelled', updatedAt: new Date() })
       .where(and(
         eq(schema.games.status, 'waiting'),
+        eq(schema.games.environment, environment),
         lt(schema.games.createdAt, threeDaysAgo)
       ));
 
@@ -78,6 +88,7 @@ export const handler: Handler = async (event) => {
       .set({ status: 'abandoned', updatedAt: new Date() })
       .where(and(
         eq(schema.games.status, 'active'),
+        eq(schema.games.environment, environment),
         lt(schema.games.lastTurnAt, threeDaysAgo)
       ));
 
@@ -89,6 +100,7 @@ export const handler: Handler = async (event) => {
       .from(schema.games)
       .where(and(
         or(eq(schema.games.status, 'cancelled'), eq(schema.games.status, 'abandoned')),
+        eq(schema.games.environment, environment),
         lt(schema.games.updatedAt, oneDayAgo)
       ));
 
@@ -117,7 +129,8 @@ export const handler: Handler = async (event) => {
       .leftJoin(schema.gamePlayers, eq(schema.games.gameId, schema.gamePlayers.gameId))
       .where(and(
         or(eq(schema.games.status, 'waiting'), eq(schema.games.status, 'active')),
-        eq(schema.games.isSingleplayer, false)
+        eq(schema.games.isSingleplayer, false),
+        eq(schema.games.environment, environment)
       ))
       .groupBy(
         schema.games.gameId, 

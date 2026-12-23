@@ -15,6 +15,7 @@ import { executeTurn } from "../../src/game/rules";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import { sendPushToUsers } from "./utils/push";
 import { withoutPresentViewers } from "./utils/presence";
+import { gameEnvironmentOf } from "./utils/gameEnvironment";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -311,6 +312,7 @@ export async function processTurnExecution(
             body: `${gameLabel} has ended. See the final standings and playback.`,
             url: gameUrl,
             tag: `game-end-${gameId}`,
+            environment: gameEnvironmentOf(latestGame),
         });
     } else {
         await sendPushToUsers(db, humanIds, "turn_ready", {
@@ -318,6 +320,7 @@ export async function processTurnExecution(
             body: `Everyone locked in for ${gameLabel}. Turn ${turnNumber + 1} is ready to program.`,
             url: gameUrl,
             tag: `turn-ready-${gameId}-${turnNumber + 1}`,
+            environment: gameEnvironmentOf(latestGame),
         });
     }
     return true;

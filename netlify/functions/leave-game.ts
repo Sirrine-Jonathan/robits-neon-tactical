@@ -5,6 +5,12 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -44,6 +50,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const { gameId } = JSON.parse(event.body || "{}");
 
     if (!gameId) {
@@ -61,12 +69,8 @@ export const handler: Handler = async (event) => {
         .where(eq(schema.games.gameId, gameId))
         .limit(1)
     )[0];
-    if (!game) {
-      return {
-        statusCode: 404,
-        body: JSON.stringify({ message: "Game not found." }),
-        headers: { "Content-Type": "application/json" },
-      };
+    if (!game || !isInEnvironment(game, environment)) {
+      return gameNotInEnvironmentResponse(rl.headers);
     }
     if (game.status !== "waiting") {
       return {

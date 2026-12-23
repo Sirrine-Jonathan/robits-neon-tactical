@@ -6,6 +6,12 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { mpBotsEnabled, addBotToGame, parseSettings } from "./utils/multiplayerBots";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /** Host controls for multiplayer bots: add / fill / remove. Flag-gated. */
 export const handler: Handler = async (event) => {
@@ -27,12 +33,14 @@ export const handler: Handler = async (event) => {
   if (!mpBotsEnabled()) return { statusCode: 403, body: JSON.stringify({ message: "Multiplayer bots are not enabled." }) };
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const { gameId, action } = JSON.parse(event.body || "{}");
     if (!gameId || !["add", "fill", "remove"].includes(action)) {
       return { statusCode: 400, body: JSON.stringify({ message: "gameId and action add|fill|remove are required." }) };
     }
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game) return { statusCode: 404, body: JSON.stringify({ message: "Game not found." }) };
+    if (!game || !isInEnvironment(game, environment)) return gameNotInEnvironmentResponse(rl.headers);
     if (game.status !== "waiting") return { statusCode: 400, body: JSON.stringify({ message: "Bots can only change while waiting." }) };
     let players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
     const host = players.find(p => p.team === "PLAYER_1" && p.userId === userId);

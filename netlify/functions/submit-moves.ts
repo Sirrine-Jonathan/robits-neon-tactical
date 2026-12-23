@@ -14,6 +14,13 @@ import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
 import { mpBotsEnabled } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -63,6 +70,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const { gameId, turnNumber, moves } = JSON.parse(event.body || "{}");
 
     if (!gameId || turnNumber === undefined || !Array.isArray(moves)) {
@@ -71,6 +80,14 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({ message: "Game ID, turn number, and moves array are required." }),
         headers: { "Content-Type": "application/json" },
       };
+    }
+
+    const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    if (game && !isInEnvironment(game, environment)) {
+      // Moves only ever execute under the mechanics of the
+      // environment the match was created in. Checked before
+      // participation so cross-environment ids leak nothing.
+      return gameNotInEnvironmentResponse(rl.headers);
     }
 
     const gamePlayer = (await db.select().from(schema.gamePlayers).where(
@@ -84,8 +101,6 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
-
-    const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (game && !game.isSingleplayer) {
       // Kill switch / stage drop stops existing matches too, not just
       // create/join. Singleplayer arcade submits are never gated.
@@ -178,7 +193,7 @@ export const handler: Handler = async (event) => {
                      type: "turn_execution",
                      title: "Turn Executed",
                      message: `Turn ${turnNumber} for Game #${gameId} has been executed. View the results now.`,
-                     payload: JSON.stringify({ gameId, turnNumber }),
+                     payload: JSON.stringify({ gameId, turnNumber, environment: gameEnvironmentOf(game) }),
                  }));
 
              if (notificationValues.length > 0) {

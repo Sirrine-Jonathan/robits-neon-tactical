@@ -12,6 +12,10 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -37,12 +41,15 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     // Find the existing active arcade game to "reset" (or cancel and create new)
     const existingGame = (await db.select().from(schema.games).where(
         and(
             eq(schema.games.ownerId, userId),
             eq(schema.games.isSingleplayer, true),
-            eq(schema.games.status, 'active')
+            eq(schema.games.status, 'active'),
+            eq(schema.games.environment, environment)
         )
     ).limit(1))[0];
 
@@ -74,6 +81,7 @@ export const handler: Handler = async (event) => {
 
     const newGame = await db.insert(schema.games).values({
         status: 'active',
+        environment,
         isSingleplayer: true,
         ownerId: userId,
         currentTurn: 1,

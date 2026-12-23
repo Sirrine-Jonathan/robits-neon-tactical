@@ -7,6 +7,11 @@ import { inReminderWindow, turnDeadlineAt } from "./utils/turnDeadline";
 import { sendPushToUsers } from "./utils/push";
 import { withoutPresentViewers } from "./utils/presence";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 // Run every hour
 export const handler = schedule("@hourly", async (event) => {
@@ -14,9 +19,20 @@ export const handler = schedule("@hourly", async (event) => {
   
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    // Scheduled functions run on the production deploy (no request
+    // Host; APP_URL may name another environment). Reminders only
+    // ever go out for this environment's matches: a production cron
+    // must not nag dev/preview players into a deploy where their
+    // game link would not resolve, and dev/preview matches get no
+    // scheduled reminders at all.
+    const environment = resolveGameEnvironment(event);
     const now = new Date();
     const activeGames = await db.query.games.findMany({
-      where: eq(schema.games.status, "active"),
+      where: and(
+        eq(schema.games.status, "active"),
+        eq(schema.games.environment, environment)
+      ),
     });
 
     // Kill switch / stage drop pauses existing multiplayer matches
@@ -76,7 +92,7 @@ export const handler = schedule("@hourly", async (event) => {
                     type: "move_reminder",
                     title: "Action Required",
                     message: `Only ${timeLeft} remaining to lock in your program for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
-                    payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
+                    payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn, environment: gameEnvironmentOf(game) }),
                 };
                 await db.insert(schema.notifications).values(reminderNotification);
                 await dispatchForNotifications(db, [reminderNotification]);
@@ -105,13 +121,14 @@ export const handler = schedule("@hourly", async (event) => {
                         type: "deadline_1h",
                         title: "1 hour left",
                         message: `About 1 hour left to submit your move for ${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}. After the deadline your robit auto-STAYs.`,
-                        payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn }),
+                        payload: JSON.stringify({ gameId: game.gameId, turnNumber: game.currentTurn, environment: gameEnvironmentOf(game) }),
                     });
                     await sendPushToUsers(db, await withoutPresentViewers(db, game.gameId, [player.userId!]), "deadline", {
                         title: "1 hour left to submit your move",
                         body: `${game.name || `Game #${game.gameId}`}, Turn ${game.currentTurn}: about 1 hour until the deadline.`,
                         url: `/game/${game.publicId || game.gameId}`,
                         tag: `deadline-${game.gameId}-${game.currentTurn}`,
+                        environment: gameEnvironmentOf(game),
                     });
                 }
             }
