@@ -87,6 +87,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
       if (
         [
           "SHOCK",
+          "LIGHTNING",
           "CONVEYOR",
           "SLICK",
           "WARP",

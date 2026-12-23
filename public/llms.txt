@@ -11,8 +11,9 @@
 ## How to play
 
 - Board: square grid (default 12x12) with walls, hazards, and coin spawners.
-  All coins come from spawners: some start with a coin already spawned,
-  the rest count down turns until their coin appears.
+  All coins come from spawners, spread fairly across the board: most
+  start preloaded with a coin, the rest count down turns until their
+  coin appears, and schedules are staggered.
   Default target: 10 coins. Default program length: 7 commands per turn.
 - Each turn: program your commands in secret, then lock in. Nobody can see
   anyone else's program. When all players have locked in (or the turn
@@ -27,8 +28,12 @@
   - SHOOT: fires a bullet that enters the next tile immediately, then
     advances one tile at the start of each following round until it hits a
     bot, wall, or edge. A bot whose tile the bullet enters (or who moves
-    onto the bullet) loses 1 coin (deducted, never transferred, floor 0).
-    Your own bullet never hits you. Bullets persist across turns.
+    onto the bullet) loses 1 coin (deducted, never transferred, floor 0)
+    and is pushed one tile in the bullet's direction, facing preserved;
+    a contiguous chain behind it pushes together, a wall or the edge
+    behind the chain blocks the push, and a shield blocks both the coin
+    loss and the push. Your own bullet never hits you directly (you can
+    still be pushed as part of a chain). Bullets persist across turns.
   - LASER: instant beam across the whole row/column in your facing
     direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
@@ -37,14 +42,20 @@
   - BLAST: hits all 8 adjacent tiles; affected bots get one fewer
     programmable slot next turn (move drain, not given to the attacker).
     Shield blocks the drain.
-  - MINE: placed on your current tile (fizzles on a coin spawner or an
-    existing mine). The next other bot landing there loses 1 coin and the
-    mine is spent; shield blocks it and consumes the mine. Mines persist
-    across turns; you never trigger your own.
+  - MINE: placed hidden on your current tile (fizzles on a coin spawner
+    or an existing mine, without revealing a hidden mine). Only the
+    placer sees its marker; placement is shown during live execution,
+    hidden in playback/history, and an explosion reveals the tile. The
+    mine is inactive while the placer stands on it and arms permanently
+    when they leave; after that the next bot landing there, including
+    the placer, loses 1 coin and the mine is spent; shield blocks it
+    and consumes the mine. Mines persist across turns.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
-  Exact order: spawners at execution opening; bullets advance at each
-  round start; each command resolves (move-triggered conveyor/oil/warp/
-  instant rotators on the landing tile, then shock on the final tile);
+  Exact order: lightning tiles reroll to open, unoccupied tiles just
+  before execution, then spawners tick at execution opening; bullets
+  advance at each round start; each command resolves (move-triggered
+  conveyor/oil/warp/instant rotators on the landing tile, then
+  lightning shock on the final tile);
   magnets sweep after every command; mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
@@ -59,11 +70,12 @@
   come in larger chains of 5-8 that often turn, never pointing head-on
   at one another and never forming a cycle; a same-direction belt ahead
   carries the robot two tiles, a turning belt ahead then applies, and a
-  blocked belt leaves the robot on it. Coin spawners are dense and
-  reload in 3-7 turns.
+  blocked belt leaves the robot on it. Coin spawners are dense, spread
+  fairly across the board, mostly preloaded with a coin at game start,
+  staggered in schedule, and reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
-  mixes). Bots use only public board state, never your programmed moves.
+  mixes). Bots use only public board state plus their own hidden mines, never your programmed moves or your mines.
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an

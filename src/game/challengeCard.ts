@@ -45,7 +45,7 @@ const HAZARD_LABEL: Record<string, string> = {
   SLICK: "SLICK",
   MAGNET: "MAGNET",
   COIN_SPAWNER: "SPAWNER",
-  SHOCK: "SHOCK",
+  SHOCK: "LIGHTNING",
 };
 
 export function challengeCardSvg(

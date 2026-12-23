@@ -15,7 +15,7 @@ export const SPECIAL_MOVE_OPTIONS: {
   {
     id: CommandType.SHOOT,
     label: "Shoot",
-    desc: "Fire a bullet straight ahead. It enters the next tile now, then advances one tile each following round until it hits a robit (loses 1 coin) or leaves the board.",
+    desc: "Fire a bullet straight ahead. It enters the next tile now, then advances one tile each following round until it hits a robit or leaves the board. A hit robit loses 1 coin and is pushed one tile in the bullet's direction, facing preserved; chains push together, walls and the edge block the push, and a shield blocks both.",
   },
   {
     id: CommandType.SHIELD,
@@ -25,7 +25,7 @@ export const SPECIAL_MOVE_OPTIONS: {
   {
     id: CommandType.MINE,
     label: "Mine",
-    desc: "Place a mine on your tile (not on a coin spawner). The next other robit to land there loses 1 coin and the mine is spent.",
+    desc: "Place a hidden mine on your tile (not on a coin spawner). Only you see its marker; placement shows during execution, then it hides, and an explosion reveals it. Inactive while you stand on it, it arms when you leave and then triggers on the next robit to land there, including you, for 1 coin.",
   },
   {
     id: CommandType.LASER,

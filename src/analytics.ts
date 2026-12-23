@@ -490,6 +490,64 @@ export function programCompositionProps(
   return { ...props, ...(extra ?? {}) };
 }
 
+/**
+ * Aggregate hazard/special outcomes from one turn's snapshots.
+ * Counts only: never positions, robot ids, or mine locations, so
+ * hidden mines cannot leak through analytics.
+ */
+export function hazardOutcomeProps(snapshots: any[] | null | undefined): Props {
+  const props: Props = {
+    bullet_hit_count: 0,
+    bullet_push_count: 0,
+    bullet_chain_push_count: 0,
+    bullet_push_blocked_count: 0,
+    mine_placed_count: 0,
+    mine_explosion_count: 0,
+    lightning_reroll_count: 0,
+    lightning_shock_count: 0,
+    spawner_spawn_count: 0,
+  };
+  for (const snap of snapshots ?? []) {
+    const effect = snap?.effect;
+    if (effect?.kind === "BULLET" && (effect.hitIds?.length ?? 0) > 0) {
+      props.bullet_hit_count = Number(props.bullet_hit_count) + effect.hitIds.length;
+      if ((effect.pushedIds?.length ?? 0) > 0) {
+        props.bullet_push_count = Number(props.bullet_push_count) + 1;
+        if (effect.pushedIds.length > 1) {
+          props.bullet_chain_push_count = Number(props.bullet_chain_push_count) + 1;
+        }
+      }
+      if (effect.pushBlocked) {
+        props.bullet_push_blocked_count = Number(props.bullet_push_blocked_count) + 1;
+      }
+    }
+    if (effect?.kind === "MINE") {
+      if (effect.mineAction === "placed" || /placed a (hidden )?mine/.test(snap.reason ?? "")) {
+        props.mine_placed_count = Number(props.mine_placed_count) + 1;
+      }
+      if (
+        effect.mineAction === "exploded" ||
+        effect.mineAction === "blocked" ||
+        /triggered a (hidden )?mine|shield blocked a (hidden )?mine/.test(snap.reason ?? "")
+      ) {
+        props.mine_explosion_count = Number(props.mine_explosion_count) + 1;
+      }
+    }
+    if (effect?.kind === "LIGHTNING" || snap?.commandType === "LIGHTNING") {
+      if (/rerolled/.test(snap.reason ?? "")) {
+        props.lightning_reroll_count =
+          Number(props.lightning_reroll_count) + (effect?.tiles?.length ?? 1);
+      } else if (/shock/i.test(snap.reason ?? "")) {
+        props.lightning_shock_count = Number(props.lightning_shock_count) + 1;
+      }
+    }
+    if (snap?.commandType === "SPAWN" && snap.reason === "Spawned Coins") {
+      props.spawner_spawn_count = Number(props.spawner_spawn_count) + 1;
+    }
+  }
+  return props;
+}
+
 const onceKeys = new Set<string>();
 /** Dedupe meaningful UI opens per page load; key is local only, never sent. */
 export function trackOncePerPageLoad(key: string, event: AnalyticsEvent, props?: Props): void {

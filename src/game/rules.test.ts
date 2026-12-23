@@ -101,7 +101,7 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 5, y: 5 });
         });
 
-        it('should apply system shock skip command flag', () => {
+        it('should apply lightning shock skip command flag', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [{ type: 'SHOCK', pos: { x: 1, y: 1 } }];
             

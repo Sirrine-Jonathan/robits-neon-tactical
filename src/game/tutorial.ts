@@ -23,7 +23,7 @@ import { fillCommandQueue } from "./utils";
  *   y=0:  P  >  c  .  c  .     c = coin, > = conveyor east
  *   y=1:  .  .  .  .  .  w     w = warp
  *   y=2:  .  .  s  .  .  .     s = slick
- *   y=3:  #  .  .  z  c  .     # = wall, z = shock, c = winning coin
+ *   y=3:  #  .  .  z  c  .     # = wall, z = lightning, c = winning coin
  *   y=4:  w  .  r  .  .  #     r = rotator
  *   y=5:  o  c  .  c  .  B     o = coin spawner, B = bot
  *
@@ -129,6 +129,9 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
       { type: "COIN_SPAWNER", pos: { x: 0, y: 5 }, interval: 99, nextSpawnTurn: 99 },
     ],
     turnCount: 1,
+    // The tutorial is deterministic: its lightning tile stays put
+    // instead of rerolling before execution like a real game.
+    lightningReroll: false,
     playerRobot: {
       id: playerId,
       team: Team.PLAYER,

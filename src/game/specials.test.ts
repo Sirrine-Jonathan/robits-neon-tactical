@@ -164,7 +164,7 @@ describe("mine", () => {
     expect(byId(t2.finalState).b.coins).toBe(1);
     expect(t2.finalState.mines).toEqual([]);
   });
-  it("cannot place on a coin spawner; owner never triggers own mine", () => {
+  it("cannot place on a coin spawner; mine is inactive while placer stands on it", () => {
     const a = robot("a", 5, 5, Direction.EAST, 2);
     const state = battle([a], ["MINE", "SHIELD"], {
       hazards: [{ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 3 }],

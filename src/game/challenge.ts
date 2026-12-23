@@ -271,7 +271,9 @@ export function sanitizeFinishedBattle(
 
 export function setupLineFor(battle: BattleState): string {
   const hazards = [...new Set((battle.hazards ?? []).map((h) =>
-    String(h.type).toLowerCase().replaceAll("_", " ")))];
+    h.type === "SHOCK"
+      ? "lightning"
+      : String(h.type).toLowerCase().replaceAll("_", " ")))];
   const specials = normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel);
   const parts = [
     `${battle.gridSize}x${battle.gridSize} arena`,
@@ -300,7 +302,9 @@ export function snapshotFromBattle(
   const challengerRobot =
     robots.find((r) => r.id === challenger.robotId) ?? battle.playerRobot;
   return {
-    battle,
+    // Challenge snapshots are public: never carry hidden mines
+    // (or in-flight bullets) into a shareable record.
+    battle: { ...battle, mines: [], bullets: [] },
     standings,
     winnerName: standings[0]?.name ?? challenger.name,
     targetScore: challengerRobot.coins,

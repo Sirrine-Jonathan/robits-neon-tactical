@@ -40,7 +40,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING";
   robotId: string;
   from: Position;
   direction?: Direction;
@@ -50,6 +50,12 @@ export interface SpecialEffect {
   tiles: Position[];
   hitIds: string[];
   blockedIds: string[];
+  /** Robots physically pushed by a bullet, direct target first. */
+  pushedIds?: string[];
+  /** True when a bullet push chain was stopped by a wall or edge. */
+  pushBlocked?: boolean;
+  /** Mine lifecycle shown by this snapshot, when kind is MINE. */
+  mineAction?: "placed" | "exploded" | "blocked" | "failed";
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -140,6 +146,13 @@ export interface Mine {
   id: string;
   ownerId: string;
   pos: Position;
+  /**
+   * False while the placer is still standing on the mine. It arms
+   * permanently the first time the placer leaves the tile; after
+   * that it can trigger on anyone, including the placer.
+   * Legacy mines without the flag are normalized by executeTurn.
+   */
+  armed?: boolean;
 }
 
 export interface BattleState {
@@ -161,7 +174,18 @@ export interface BattleState {
   activeEffect?: SpecialEffect | null;
   /** In-flight temporal bullets; persist across turns until hit/edge. */
   bullets?: Bullet[];
-  /** Placed mines; persist until triggered. */
+  /**
+   * Placed mines; persist until triggered. Authoritative state
+   * carries every mine, but any state handed to a viewer must be
+   * filtered to that viewer's own mines (see mineVisibility.ts):
+   * other robits' mines are invisible until they explode.
+   */
   mines?: Mine[];
   isTest?: boolean;
+  /**
+   * Lightning (SHOCK) tiles reroll to open, unoccupied tiles just
+   * before execution. Only deterministic fixtures (the tutorial)
+   * opt out; undefined means reroll.
+   */
+  lightningReroll?: boolean;
 }

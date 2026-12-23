@@ -5,7 +5,7 @@ export const HAZARD_OPTIONS = [
   { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
   { id: "INSTANT_ROTATOR", label: "Fast Rotators", desc: "Rotate mid-move" },
   { id: "SLICK", label: "Oil Slicks", desc: "Slides with your momentum" },
-  { id: "SHOCK", label: "System Shock", desc: "Skips next command" },
+  { id: "SHOCK", label: "Lightning", desc: "Rerolls before execution; skips next command" },
   { id: "MAGNET", label: "Magnets", desc: "Pulls adjacent robots once per turn" },
   { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
   { id: "COIN_SPAWNER", label: "Spawners (Required)", desc: "Generates new coins" },
