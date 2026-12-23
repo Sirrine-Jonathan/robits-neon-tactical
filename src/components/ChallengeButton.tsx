@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { track } from "../analytics";
@@ -39,6 +39,7 @@ export default function ChallengeButton({
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  const urlInputId = useId();
 
   const copyLink = async (link: string, method: "copy" | "share") => {
     track("challenge_link_copied", { kind, source, method });
@@ -119,6 +120,15 @@ export default function ChallengeButton({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
+      <label className="sr-only" htmlFor={urlInputId}>Challenge link</label>
+      <input
+        id={urlInputId}
+        type="text"
+        readOnly
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+        className="min-w-0 flex-1 basis-56 rounded-md border border-cyan-400/60 bg-slate-900 px-3 py-2 text-xs text-cyan-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+      />
       <button
         type="button"
         onClick={() => copyLink(url, "copy")}

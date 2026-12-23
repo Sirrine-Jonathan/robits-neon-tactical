@@ -8,7 +8,7 @@ import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit, checkRateLimit, rateLimited } from "./utils/rateLimit";
 import { generateGameName } from "./utils/nameGenerator";
 import { generatePublicId, resolveGame } from "./utils/publicId";
-import { insertChallenge, challengeView } from "./utils/challengeDb";
+import { insertChallenge, challengeView, findOpenChallenge, expireChallenge, isUniqueViolation } from "./utils/challengeDb";
 import { addBotToGame, mpBotsEnabled } from "./utils/multiplayerBots";
 import {
   generateBoardElements,
@@ -60,6 +60,16 @@ export const handler: Handler = async (event) => {
         name: challengerName,
         robotId: battle.playerRobot.id,
       });
+      const existingArcade = await findOpenChallenge(db, {
+        kind: "arcade", challengerId: userId, snapshot,
+      });
+      if (existingArcade) {
+        return json(200, {
+          challenge: challengeView(existingArcade, userId),
+          path: `/challenge/${existingArcade.id}`,
+          existing: true,
+        }, rl.headers);
+      }
       const row = await insertChallenge(db, {
         kind: "arcade",
         source: body.source,
@@ -94,6 +104,34 @@ export const handler: Handler = async (event) => {
     const challengerSeat = originalPlayers.find((p: any) => p.userId === userId);
     if (!challengerSeat) {
       return json(403, { message: "Only players from the finished match can challenge from it." });
+    }
+
+    // Idempotent: repeat clicks return the same open challenge and
+    // its waiting match instead of cloning another match each time.
+    const existing = await findOpenChallenge(db, {
+      kind: "multiplayer", challengerId: userId, sourceGameId: original.gameId,
+    });
+    if (existing?.target_game_id != null) {
+      const target = (await db.select().from(schema.games)
+        .where(eq(schema.games.gameId, existing.target_game_id)).limit(1))[0];
+      if (target && (target.status === "waiting" || target.status === "active")) {
+        const seatedCount = (await db.select().from(schema.gamePlayers)
+          .where(eq(schema.gamePlayers.gameId, target.gameId))).length;
+        let targetMax = 4;
+        try { targetMax = JSON.parse(target.settings || "{}").maxPlayers || 4; } catch { /* default */ }
+        return json(200, {
+          challenge: challengeView(existing, userId, {
+            publicId: target.publicId,
+            status: target.status,
+            seatsOpen: Math.max(0, targetMax - seatedCount),
+          }),
+          path: `/challenge/${existing.id}`,
+          existing: true,
+        }, rl.headers);
+      }
+      // Waiting match is gone (cancelled/completed): close the stale
+      // challenge so a fresh one can be created below.
+      await expireChallenge(db, existing.id);
     }
 
     const old = JSON.parse(original.settings || "{}");
@@ -162,10 +200,13 @@ export const handler: Handler = async (event) => {
         }).returning();
         newGame = inserted[0];
       } catch (e: any) {
-        if (!(e.message?.includes("unique constraint") || e.code === "23505")) throw e;
+        // Game-name/publicId collisions arrive drizzle-wrapped; the
+        // old message check missed them and surfaced a 500 on the
+        // first click. Retry with a fresh name/id instead.
+        if (!isUniqueViolation(e)) throw e;
       }
     }
-    if (!newGame) return json(500, { message: "Could not create the challenge match." });
+    if (!newGame) return json(500, { message: "Could not create the challenge match. Please try again." });
 
     const starts = getArenaStartPositions(gridSize, maxPlayers);
     const challengerState = {
@@ -175,6 +216,7 @@ export const handler: Handler = async (event) => {
       maxHp: 100, currentHp: 100, coins: 0,
       color: PLAYER_COLORS[0].name, skipCommandFlag: false,
     };
+    try {
     await db.insert(schema.gamePlayers).values({
       gameId: newGame.gameId, userId, team: "PLAYER_1",
       robotState: JSON.stringify(challengerState),
@@ -202,6 +244,20 @@ export const handler: Handler = async (event) => {
       .set({ settings: JSON.stringify(settings), updatedAt: new Date() })
       .where(eq(schema.games.gameId, newGame.gameId));
 
+    if (row.target_game_id !== newGame.gameId) {
+      // Lost an idempotency race: another request's challenge won.
+      // Remove the duplicate waiting match we just made and return
+      // the winning challenge.
+      await db.delete(schema.gamePlayers)
+        .where(eq(schema.gamePlayers.gameId, newGame.gameId));
+      await db.delete(schema.games)
+        .where(eq(schema.games.gameId, newGame.gameId));
+      return json(200, {
+        challenge: challengeView(row, userId),
+        path: `/challenge/${row.id}`,
+        existing: true,
+      }, rl.headers);
+    }
     return json(201, {
       challenge: challengeView(row, userId, {
         publicId: newGame.publicId,
@@ -210,8 +266,18 @@ export const handler: Handler = async (event) => {
       }),
       path: `/challenge/${row.id}`,
     }, rl.headers);
+    } catch (error) {
+      // Never strand an orphan waiting match with no challenge link.
+      try {
+        await db.delete(schema.gamePlayers)
+          .where(eq(schema.gamePlayers.gameId, newGame.gameId));
+        await db.delete(schema.games)
+          .where(eq(schema.games.gameId, newGame.gameId));
+      } catch { /* best effort cleanup */ }
+      throw error;
+    }
   } catch (error: any) {
     console.error("Create challenge error:", error);
-    return json(500, { message: "Internal Server Error" });
+    return json(500, { message: "Could not create a challenge link. Please try again." });
   }
 };

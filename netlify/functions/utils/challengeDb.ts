@@ -44,6 +44,40 @@ export function ensureChallengesTable(db: any): Promise<void> {
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS challenges_target_game_idx
         ON challenges (target_game_id)`);
+      // Idempotent creation: one open challenge per finished source
+      // game + challenger + kind (multiplayer), and per identical
+      // finished arcade snapshot + challenger. Close pre-fix
+      // duplicates (keep earliest) so the unique indexes can land.
+      await db.execute(sql`
+        UPDATE challenges SET status = 'expired'
+        WHERE id IN (
+          SELECT id FROM (
+            SELECT id, ROW_NUMBER() OVER (
+              PARTITION BY challenger_id, kind, source_game_id
+              ORDER BY created_at, id) AS rn
+            FROM challenges
+            WHERE status = 'open' AND source_game_id IS NOT NULL
+          ) ranked WHERE rn > 1
+        )`);
+      await db.execute(sql`
+        UPDATE challenges SET status = 'expired'
+        WHERE id IN (
+          SELECT id FROM (
+            SELECT id, ROW_NUMBER() OVER (
+              PARTITION BY challenger_id, kind, md5(snapshot)
+              ORDER BY created_at, id) AS rn
+            FROM challenges
+            WHERE status = 'open' AND source_game_id IS NULL
+          ) ranked WHERE rn > 1
+        )`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_source_unique
+        ON challenges (challenger_id, kind, source_game_id)
+        WHERE status = 'open' AND source_game_id IS NOT NULL`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_snapshot_unique
+        ON challenges (challenger_id, kind, md5(snapshot))
+        WHERE status = 'open' AND source_game_id IS NULL`);
     })().catch((error) => {
       tableReady = null;
       throw error;
@@ -103,7 +137,17 @@ export async function insertChallenge(
         RETURNING *`));
       return rows[0] as ChallengeRow;
     } catch (error: any) {
-      if (error?.code !== "23505" && error?.cause?.code !== "23505") throw error;
+      if (!isUniqueViolation(error)) throw error;
+      // Idempotency index hit: another request already created the
+      // open challenge for this source. Return it instead of a copy.
+      const existing = await findOpenChallenge(db, {
+        kind: input.kind,
+        challengerId: input.challengerId,
+        sourceGameId: input.sourceGameId ?? null,
+        snapshot: input.snapshot,
+      });
+      if (existing) return existing;
+      // Otherwise it was a challenge-id collision; retry fresh id.
     }
   }
   throw new Error("Could not allocate a challenge id.");
@@ -166,4 +210,57 @@ export function challengeView(
     acceptedByYou: !!viewerId && row.accepted_by === viewerId,
     isYours: !!viewerId && row.challenger_id === viewerId,
   };
+}
+
+/** True for Postgres unique violations, including drizzle-wrapped. */
+export function isUniqueViolation(error: any): boolean {
+  let current = error;
+  for (let depth = 0; current && depth < 5; depth++) {
+    if (current.code === "23505") return true;
+    if (typeof current.message === "string" &&
+        /unique constraint|duplicate key/i.test(current.message)) return true;
+    current = current.cause;
+  }
+  return false;
+}
+
+/**
+ * The still-open challenge for this source, if one exists.
+ * Multiplayer keys on the finished source game; arcade (no source
+ * game row) keys on the identical finished snapshot.
+ */
+export async function findOpenChallenge(
+  db: any,
+  input: {
+    kind: "arcade" | "multiplayer";
+    challengerId: string;
+    sourceGameId?: number | null;
+    snapshot?: ChallengeSnapshot;
+  }
+): Promise<ChallengeRow | null> {
+  await ensureChallengesTable(db);
+  const rows = input.sourceGameId != null
+    ? rowsOf(await db.execute(sql`
+        SELECT * FROM challenges
+        WHERE challenger_id = ${input.challengerId}
+          AND kind = ${input.kind}
+          AND source_game_id = ${input.sourceGameId}
+          AND status = 'open' AND expires_at > now()
+        ORDER BY created_at, id LIMIT 1`))
+    : rowsOf(await db.execute(sql`
+        SELECT * FROM challenges
+        WHERE challenger_id = ${input.challengerId}
+          AND kind = ${input.kind}
+          AND source_game_id IS NULL
+          AND snapshot = ${JSON.stringify(input.snapshot)}
+          AND status = 'open' AND expires_at > now()
+        ORDER BY created_at, id LIMIT 1`));
+  return (rows[0] as ChallengeRow) ?? null;
+}
+
+/** Close a challenge whose waiting match is gone, so a fresh one can be made. */
+export async function expireChallenge(db: any, id: string): Promise<void> {
+  await db.execute(sql`
+    UPDATE challenges SET status = 'expired'
+    WHERE id = ${id} AND status = 'open'`);
 }
