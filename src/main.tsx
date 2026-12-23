@@ -5,7 +5,11 @@ import './index.css';
 import App from './App'; // This imports the RootApp component from App.tsx
 import { initTheme } from './theme';
 import { initHazardAnimations } from './hazardAnimations';
+import { initPwaInstallCapture } from './pwa';
 
+// Capture beforeinstallprompt/appinstalled before first render so
+// the homepage install card knows the real install state.
+initPwaInstallCapture();
 initTheme();
 initHazardAnimations();
 

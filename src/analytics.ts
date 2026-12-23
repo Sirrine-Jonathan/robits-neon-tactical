@@ -69,6 +69,7 @@ export const ANALYTICS_EVENTS = [
   "friend_added", "friend_removed", "friend_request_sent",
   "api_error", "account_deleted",
   "analytics_consent_granted", "analytics_consent_denied",
+  "pwa_install_prompt_result", "pwa_installed_detected",
 ] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];

@@ -48,6 +48,7 @@ const Nav: React.FC = () => {
           return (
             <button
               key={item.path}
+              aria-label={item.label}
               onClick={() => navigate(item.path)}
               className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 isActive
@@ -67,6 +68,7 @@ const Nav: React.FC = () => {
           <>
             <NotificationDropdown />
             <button
+              aria-label={user?.username || "Profile"}
               onClick={() => navigate("/profile")}
               className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                 location.pathname === "/profile"
@@ -79,6 +81,7 @@ const Nav: React.FC = () => {
             </button>
             {isAdmin && (
               <button
+                aria-label="Admin"
                 onClick={() => navigate("/admin")}
                 className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
                   location.pathname.startsWith("/admin")
@@ -101,6 +104,7 @@ const Nav: React.FC = () => {
           </>
         ) : (
           <button
+            aria-label="Login"
             onClick={() => navigate("/login")}
             className={`flex items-center gap-2 px-2 py-2 sm:px-4 rounded font-orbitron font-bold text-xs transition-all ${
               location.pathname === "/login"

@@ -3,6 +3,7 @@ import { Cpu, Target, Grid, Info, ShieldAlert, Play, RotateCcw } from "lucide-re
 import Nav from "./Nav";
 import { useNavigate } from "react-router-dom";
 import FeedbackButton from "./FeedbackButton";
+import PWAInstallCard from "./PWAInstallCard";
 import { useAuth } from "../contexts/AuthContext";
 import { HAZARD_OPTIONS } from "./CreateGameModal";
 import { HazardPicker } from "./HazardPicker";
@@ -427,6 +428,7 @@ export const MainMenuUI: React.FC<{
       <div className="scanline" />
       {hero}
       {tutorialLink}
+      <PWAInstallCard />
       {isAuthenticated ? (
         dashboard
       ) : arcadeStatus?.exists ? (
