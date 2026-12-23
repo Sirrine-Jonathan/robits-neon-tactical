@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import { CURRENT_CHANGELOG_VERSION } from "../changelog";
 
 /**
  * Shared MSW handlers for every `/.netlify/functions/*` endpoint the
@@ -86,6 +87,12 @@ export interface MockApiState {
   challenge: any;
   /** HTTP status accept-challenge should fail with, or null. */
   challengeAcceptErrorStatus: number | null;
+  /**
+   * What's new version the mocked user last dismissed; null
+   * simulates a pre-feature account. Defaults to current so the
+   * modal stays out of unrelated tests.
+   */
+  lastSeenChangelogVersion: number | null;
   /** Function names called, in order (asserted on by tests). */
   calls: string[];
 }
@@ -187,6 +194,7 @@ export const createMockState = (
   accountDeleted: false,
   challenge: mockChallenge(),
   challengeAcceptErrorStatus: null,
+  lastSeenChangelogVersion: CURRENT_CHANGELOG_VERSION,
   calls: [],
   ...overrides,
 });
@@ -250,6 +258,8 @@ export function createHandlers(state: MockApiState) {
           isPremiumUser: false,
           accountUnlocked: state.accountUnlocked,
           unlockGateEnabled: state.unlockGateEnabled,
+          lastSeenChangelogVersion: state.lastSeenChangelogVersion,
+          changelogVersion: CURRENT_CHANGELOG_VERSION,
           // DB robot appearance (source of truth signed in).
           patternPreset: state.patternPreset,
           robotShape: state.robotShape,
@@ -258,6 +268,21 @@ export function createHandlers(state: MockApiState) {
           patternFg: state.patternFg,
           appearanceAvailable: state.profileImageDbAvailable,
         },
+      });
+    }),
+
+    http.post(`${FN}/changelog-seen`, async ({ request }) => {
+      track("changelog-seen");
+      const body: any = await request.json().catch(() => ({}));
+      if (typeof body?.version === "number") {
+        state.lastSeenChangelogVersion = Math.max(
+          state.lastSeenChangelogVersion ?? 0,
+          Math.min(body.version, CURRENT_CHANGELOG_VERSION)
+        );
+      }
+      return HttpResponse.json({
+        marked: true,
+        lastSeenChangelogVersion: state.lastSeenChangelogVersion,
       });
     }),
 
