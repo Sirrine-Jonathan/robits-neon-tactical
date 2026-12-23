@@ -54,11 +54,19 @@ async function unlockFetch(method: string, body?: unknown): Promise<any> {
 }
 
 export const fetchUnlockStatus = (): Promise<UnlockStatus> => unlockFetch("GET");
-export const startUnlockCheckout = (): Promise<{ url?: string; alreadyUnlocked?: boolean }> =>
+export const startUnlockCheckout = (
+  next?: string | null
+): Promise<{ url?: string; alreadyUnlocked?: boolean }> =>
   // analyticsDistinctId is null unless PostHog is configured and the
   // player consented; only then does it ride Stripe metadata so the
-  // webhook unlock_completed joins this browser's funnel.
-  unlockFetch("POST", { action: "checkout", analyticsDistinctId: getAnalyticsDistinctId() });
+  // webhook unlock_completed joins this browser's funnel. `next` is
+  // the challenge/invite destination; the server validates it before
+  // embedding it in the Stripe success/cancel return URLs.
+  unlockFetch("POST", {
+    action: "checkout",
+    analyticsDistinctId: getAnalyticsDistinctId(),
+    ...(next ? { next } : {}),
+  });
 export const redeemInviteCode = (code: string): Promise<{ unlocked: boolean; alreadyUnlocked: boolean }> =>
   unlockFetch("POST", { action: "redeem", code });
 /** Admin-only (server-enforced): issue one batch of single-use links. */

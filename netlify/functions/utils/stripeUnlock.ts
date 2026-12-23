@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { validAnalyticsDistinctId } from "./serverAnalytics";
+import { safeUnlockReturnPath } from "../../../src/utils/returnTo";
 
 /**
  * Stripe hosted Checkout + webhook handling for the one-time account
@@ -199,12 +200,28 @@ export function interpretStripeEvent(event: any): StripeUnlockAction {
   }
 }
 
+/**
+ * Stripe return URL for the unlock page. A validated challenge/invite
+ * `next` rides along so a successful (or cancelled) checkout lands
+ * back on /unlock with the destination intact, and UnlockPage can
+ * auto-continue to it once the webhook grant is confirmed. Unsafe
+ * values are dropped entirely.
+ */
+export function unlockReturnUrl(origin: string, result: "success" | "cancelled", returnPath?: unknown): string {
+  const next = safeUnlockReturnPath(returnPath);
+  const base = `${origin}/unlock?checkout=${result}`;
+  return next ? `${base}&next=${encodeURIComponent(next)}` : base;
+}
+
 /** Creates a hosted Checkout session; returns its redirect URL. */
 export async function createUnlockCheckoutSession(opts: {
   config: StripeConfig;
   userId: string;
   email?: string | null;
   origin: string;
+  /** Challenge/invite destination to return to after unlock. Validated
+   *  server-side; anything unsafe is dropped, never echoed. */
+  returnPath?: unknown;
   analyticsDistinctId?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<{ url: string; sessionId: string }> {
@@ -220,8 +237,8 @@ export async function createUnlockCheckoutSession(opts: {
     client_reference_id: userId,
     "metadata[user_id]": userId,
     "payment_intent_data[metadata][user_id]": userId,
-    success_url: `${origin}/unlock?checkout=success`,
-    cancel_url: `${origin}/unlock?checkout=cancelled`,
+    success_url: unlockReturnUrl(origin, "success", opts.returnPath),
+    cancel_url: unlockReturnUrl(origin, "cancelled", opts.returnPath),
   });
   if (config.automaticTax) form.set("automatic_tax[enabled]", "true");
   if (email) form.set("customer_email", email);

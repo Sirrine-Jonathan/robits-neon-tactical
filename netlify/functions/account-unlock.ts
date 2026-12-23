@@ -105,6 +105,9 @@ export const handler: Handler = async (event) => {
         // Anonymous analytics id, sent by the browser only after
         // consent; validated as a UUID before it reaches Stripe.
         analyticsDistinctId: body.analyticsDistinctId ?? null,
+        // Challenge/invite destination; validated inside
+        // createUnlockCheckoutSession before it reaches Stripe URLs.
+        returnPath: body.next ?? null,
       });
       return json(200, { url: session.url, testMode: isAdmin ? config.testMode : false });
     }

@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, } from "react-router-dom";
 import UnlockPage from "../UnlockPage";
 import { server } from "../../mocks/node";
 import { createHandlers, createMockState } from "../../mocks/handlers";
@@ -31,7 +31,12 @@ const renderPage = (stateOverrides: any = {}, path = "/unlock") => {
   server.use(...createHandlers(state));
   render(
     <MemoryRouter initialEntries={[path]}>
-      <UnlockPage />
+      <Routes>
+        <Route path="/unlock" element={<UnlockPage />} />
+        <Route path="/challenge/:id" element={<div>CHALLENGE DESTINATION</div>} />
+        <Route path="/game/:id" element={<div>GAME DESTINATION</div>} />
+        <Route path="/lobby" element={<div>LOBBY DESTINATION</div>} />
+      </Routes>
     </MemoryRouter>
   );
   return state;
@@ -80,6 +85,33 @@ describe("UnlockPage", () => {
     renderPage({ accountUnlocked: true });
     expect(await screen.findByRole("heading", { name: /account unlocked/i })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /issue/i })).toBeNull();
+  });
+
+  it("checkout success auto-returns to the validated challenge next", async () => {
+    mockUser = { ...mockUser, accountUnlocked: true };
+    renderPage(
+      { accountUnlocked: true },
+      "/unlock?checkout=success&next=%2Fchallenge%2FAbC123"
+    );
+    expect(await screen.findByText("CHALLENGE DESTINATION")).toBeTruthy();
+  });
+
+  it("redeeming an invite auto-returns to the match invite next", async () => {
+    renderPage({}, "/unlock?next=%2Fgame%2F258");
+    const input = await screen.findByLabelText(/invite code/i);
+    fireEvent.change(input, { target: { value: "ROBIT-ABCD-EFGH-JKMN" } });
+    fireEvent.click(screen.getByRole("button", { name: /redeem/i }));
+    expect(await screen.findByText("GAME DESTINATION")).toBeTruthy();
+  });
+
+  it("unsafe next is ignored and unlocked page stays put", async () => {
+    mockUser = { ...mockUser, accountUnlocked: true };
+    renderPage(
+      { accountUnlocked: true },
+      "/unlock?checkout=success&next=https%3A%2F%2Fevil.example"
+    );
+    expect(await screen.findByRole("heading", { name: /account unlocked/i })).toBeTruthy();
+    expect(screen.queryByText("CHALLENGE DESTINATION")).toBeNull();
   });
 
   it("checkout not configured is stated, not a dead button", async () => {
