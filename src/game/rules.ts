@@ -866,6 +866,7 @@ export function executeTurn(
       if (!trashId) continue;
       const idx = (robot.cardHand ?? []).findIndex((c) => c.id === trashId);
       if (idx === -1) continue;
+      if (idx === -1) continue;
       robot.cardHand!.splice(idx, 1);
       robot.cardCount = robot.cardHand!.length;
       cardActionUsed.add(robot.id);
@@ -873,7 +874,7 @@ export function executeTurn(
     }
   }
 
-  // Card commands occupy one slot and move relative to facing
+  // Card commands use an extra register and move relative to facing
   // without changing it (except U-Turn). Movement goes through the
   // same processRobotMove as Forward, so coins, conveyors, oil
   // momentum (the step direction), warps, shock, and blocked-move
@@ -882,13 +883,14 @@ export function executeTurn(
     const label = cardLabel(cmd.type);
     const hand = robot.cardHand ?? [];
     const idx = hand.findIndex((c) => c.id === cmd.cardId && c.type === cmd.type);
-    if (cardHandSize === 0 || idx === -1 || cardActionUsed.has(robot.id)) {
+    const isActive = idx !== -1;
+    if (cardHandSize === 0 || !isActive || cardActionUsed.has(robot.id)) {
       pushSnapshot(
         cardHandSize === 0
           ? `${label} fizzled: cards are off in this game`
           : cardActionUsed.has(robot.id)
             ? `${label} fizzled: only one card action per turn`
-            : `${label} fizzled: that card is not in ${robot.name}'s hand`,
+            : `${label} fizzled: that card is not in hand`,
         robot.id, cmd.type, commandIndex
       );
       return;
@@ -1008,7 +1010,7 @@ export function executeTurn(
   //   whole chain: no chain bullet moves, and the pushing bullet
   //   is spent, as if it had hit the wall itself. A bullet pushed
   //   onto a robit hits that robit for 1 coin only and is spent.
-  // - Laser: instant beam across the whole line, done immediately.
+  // - Laser: instant beam until a wall stops it, done immediately.
   // - Mine: placed hidden on your tile (not a coin spawner, one
   //   per tile). It is inactive while you stand on it and arms
   //   permanently when you leave; after that the next robit to
@@ -1017,7 +1019,7 @@ export function executeTurn(
   //   is shown in live execution, hidden in playback, and the
   //   explosion reveals the tile (see mineVisibility.ts).
   // - Blast: 8 surrounding tiles, one fewer slot next turn.
-  // - Cards: private hand (host-configured size, 0 = off). One
+  // - Cards: card hand (host-configured size, 0 = off). One
   //   card action per turn: play one card in a program slot, or
   //   trash one instead. Hands refill after execution.
   const hitWithCoinLoss = (target: RobotState): "hit" | "blocked" => {
@@ -1310,7 +1312,12 @@ export function executeTurn(
       const tiles: Position[] = [];
       let x = robot.position.x + delta.dx;
       let y = robot.position.y + delta.dy;
+      let stoppedByWall = false;
       while (x >= 0 && x < currentGridSize && y >= 0 && y < currentGridSize) {
+        if (battle.walls.some((w) => isSamePos(w, { x, y }))) {
+          stoppedByWall = true;
+          break;
+        }
         tiles.push({ x, y });
         x += delta.dx;
         y += delta.dy;
@@ -1330,7 +1337,7 @@ export function executeTurn(
         }
       }
       pushSnapshot(
-        `${robot.name} fired Laser ${DIRECTIONS[robot.facing].name.toLowerCase()}${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}`,
+        `${robot.name} fired Laser ${DIRECTIONS[robot.facing].name.toLowerCase()}${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}${stoppedByWall ? " (beam stopped by a wall)" : ""}`,
         robot.id, type, commandIndex, undefined,
         { kind: "LASER", robotId: robot.id, from: { ...robot.position },
           direction: robot.facing, tiles, hitIds, blockedIds }
@@ -1408,7 +1415,14 @@ export function executeTurn(
   // 2. Interleaved execution: round = command slot. Bullets advance
   // at the start of each round (a bullet fired this round already
   // entered its first tile, so it first advances next round).
-  for (let commandIndex = 0; commandIndex < PLAYER_MAX_COMMANDS; commandIndex++) {
+  // Normal registers plus one extra register for a played card;
+  // only run the extra round when a program actually uses it, so
+  // bullets do not gain a free advance in cardless turns.
+  const maxProgramLength = Math.min(
+    PLAYER_MAX_COMMANDS + 1,
+    Math.max(PLAYER_MAX_COMMANDS, ...allRobots.map((r) => programs[r.id]?.commands?.length ?? 0))
+  );
+  for (let commandIndex = 0; commandIndex < maxProgramLength; commandIndex++) {
     if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
     advanceBullets(commandIndex);
     for (const robot of allRobots) {

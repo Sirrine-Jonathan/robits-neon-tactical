@@ -286,7 +286,7 @@ export function setupLineFor(battle: BattleState): string {
   if (hazards.length) parts.push(`hazards: ${hazards.join(", ")}`);
   if (specials.length) parts.push(`specials: ${specials.join(", ")}`);
   const handSize = normalizeCardHandSize(battle.cardHandSize);
-  parts.push(handSize > 0 ? `private card hand: ${handSize}` : "cards off");
+  parts.push(handSize > 0 ? `card hand: ${handSize}` : "cards off");
   return parts.join(" · ");
 }
 
@@ -308,7 +308,7 @@ export function snapshotFromBattle(
   const challengerRobot =
     robots.find((r) => r.id === challenger.robotId) ?? battle.playerRobot;
   return {
-    // Snapshot is public: strip private hands (counts only) and
+    // Snapshot is public: strip card hands (counts only) and
     // never carry hidden mines or in-flight bullets.
     battle: {
       ...battle,

@@ -150,14 +150,15 @@ export const handler: Handler = async (event) => {
         ]);
         const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
         const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
-        if (moves.length > limit) {
-            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn.` : `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+        const normalMoves = moves.filter((m: any) => !CARD_TYPES.includes(m?.type));
+        if (normalMoves.length > limit || moves.length > limit + 1) {
+            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} normal command slots this turn, plus one extra card register.` : `Max ${PLAYER_MAX_COMMANDS} normal commands, plus one extra card register.` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP) need the cardId of a card in your private hand.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP) need the cardId of a card in your card hand.` }) };
         }
-        // Cards: one action per turn (play one in a slot, or trash
-        // one via cardTrashId), validated against the real hand
+        // Cards: play/trash only the card; a played
+        // card uses an extra register, validated against real queue
         // stored server-side. The trash type is never revealed.
         const cardError = validateCardAction({
             cardHandSize: normalizeCardHandSize(settings.cardHandSize),

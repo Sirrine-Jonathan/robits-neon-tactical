@@ -1,4 +1,5 @@
 import React from "react";
+import { CardIcon } from "./CardIcon";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -16,10 +17,6 @@ import {
   Cpu,
   Layers,
   ChevronsUp,
-  Repeat,
-  ArrowLeft,
-  ArrowRight,
-  ArrowDown,
   EyeOff,
   RefreshCw,
   Crosshair as TargetIcon,
@@ -118,7 +115,7 @@ const AboutPage: React.FC = () => {
                 contiguous chain of bullets, one tile in its direction;
                 pushed bullets keep their own direction, and a wall or
                 the edge behind the chain stops the chain. <span className="font-bold text-white">Laser</span>{" "}
-                is an instant beam across the whole line.{" "}
+                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}
                 <span className="font-bold text-white">Mine</span> is hidden
@@ -194,21 +191,20 @@ const AboutPage: React.FC = () => {
           </h2>
           <p className="text-slate-300 text-sm md:text-base leading-relaxed">
             Most games deal every player a{" "}
-            <span className="font-bold text-amber-300">private hand of movement cards</span>.
+            <span className="font-bold text-amber-300">private card hand</span>.
             The host sets the hand size at setup:{" "}
             <span className="font-bold text-white">3 cards by default, anywhere from 0 (cards off) to 5</span>.
             Your hand is yours alone: other players see only how many cards
-            you hold, never which ones, and bots play from their own private
-            hands under the same rules.
+            you hold, never which ones, and bots play from their own hands.
           </p>
           <div className="grid gap-3 mt-5 sm:grid-cols-3">
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
               <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">One action per turn</h3>
               <p className="text-slate-400 text-sm mt-1">
-                Either <span className="text-white font-bold">play one card</span> as
-                part of your program (it takes one of your 7 slots), or{" "}
-                <span className="text-white font-bold">trash one card</span> instead
-                to cycle your hand. Not both, never two.
+                Either <span className="text-white font-bold">play the card</span> in
+                an extra register (your 7 normal slots stay yours), or{" "}
+                <span className="text-white font-bold">trash the card</span> instead
+                to advance the queue next turn.
               </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -226,19 +222,18 @@ const AboutPage: React.FC = () => {
                 <RefreshCw size={14} aria-hidden="true" /> Refill every turn
               </h3>
               <p className="text-slate-400 text-sm mt-1">
-                After the turn executes, used and trashed cards are replaced,
-                so you start each turn with a full hand. Cards you keep stay
-                in hand until you play or trash them.
+                After use or trash, the next queued card becomes held next
+                turn and your hand refills. Cards you keep stay in hand.
               </p>
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-5">
             {[
-              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "Move forward 2 tiles in one slot, tile by tile." },
-              { icon: <Repeat size={22} className="text-amber-300" />, name: "U-TURN", desc: "Turn 180 degrees in one slot." },
-              { icon: <ArrowLeft size={22} className="text-amber-300" />, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
-              { icon: <ArrowRight size={22} className="text-amber-300" />, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
-              { icon: <ArrowDown size={22} className="text-amber-300" />, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
+              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "Extra register: forward 2 tiles, tile by tile." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "Extra register: turn 180 degrees." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_BACKSTEP" size={22} /></span>, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
             ].map((card) => (
               <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
                 {card.icon}
@@ -257,7 +252,7 @@ const AboutPage: React.FC = () => {
           <figure className="mt-6">
             <img
               src="/screenshots/cards-preview.svg"
-              alt="Preview of the private card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, and Backstep cards"
+              alt="Preview of the card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, and Backstep cards"
               className="w-full rounded-xl border border-slate-800"
               loading="lazy"
             />
@@ -276,7 +271,7 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-300 text-sm md:text-base leading-relaxed">
             Bots in Arcade and multiplayer plan from the{" "}
             <span className="font-bold text-white">public board only</span>:
-            positions, facing, and coins, plus their own private card hand.
+            positions, facing, and coins, plus their own card hand.
             They never see your programmed moves or your cards, and they are
             bound by the same one-card-action-per-turn rule as you.
           </p>

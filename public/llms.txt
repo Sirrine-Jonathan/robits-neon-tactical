@@ -25,7 +25,7 @@
 - Base commands: MOVE_FORWARD (one tile in facing direction),
   TURN_LEFT, TURN_RIGHT (90 degrees), STAY.
 - Special moves: at game setup the host chooses any count from 0 to 5 specials for
-  that game (default SHOOT + SHIELD; none and all five are allowed).
+  that game (default all five; none and all five are allowed).
   Only the chosen specials are programmable, so a game has 4 to 9 actions.
   - SHOOT: fires a bullet that enters the next tile immediately, then
     advances one tile at the start of each following round until it hits a
@@ -37,8 +37,8 @@
     bullets keep their own direction, and a wall or the edge behind
     the chain stops the chain and spends the pushing bullet. Your own
     bullet never hits you. Bullets persist across turns.
-  - LASER: instant beam across the whole row/column in your facing
-    direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
+  - LASER: instant beam in your facing direction until a wall stops
+    it; every other bot before the wall loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
     one hit (bullet, laser, blast, mine), then drops. Bullets advance at
     round start before commands, so a shield must already be up.
@@ -53,24 +53,12 @@
     when they leave; after that the next bot landing there, including
     the placer, loses 1 coin and the mine is spent; shield blocks it
     and consumes the mine. Mines persist across turns.
-- Cards (private hand): the host sets cardHandSize at setup, 0 = cards
-  off, 1-5 = on, default 3. Every player is dealt a private hand from
-  five movement cards: CARD_DOUBLE_FORWARD (move forward 2 tiles in one
-  slot, tile by tile), CARD_U_TURN (turn 180 degrees),
-  CARD_SIDESTEP_LEFT / CARD_SIDESTEP_RIGHT (move one tile sideways,
-  facing unchanged), CARD_BACKSTEP (move one tile backward, facing
-  unchanged). Card moves obey the same blocking/hazard/coin rules as
-  MOVE_FORWARD on every tile. ONE card action per turn: either play one
-  card as a program command (it occupies one slot and is revealed as it
-  executes), or trash one card instead (no slot; only the fact of the
-  trash is shown, never its type). Not both, never two. After the turn
-  executes, used/trashed cards are replaced so every hand refills to
-  cardHandSize; unplayed cards stay in hand. Your hand is private: game
-  state includes it only on YOUR robot (gameState.playerRobot.cardHand,
-  entries {id, type}); opponents expose only cardCount. Playback,
-  history, spectator, and challenge views never carry hand types.
-  Built-in bots play/trash from their own private hand under the same
-  rules and never read anyone else's cards or programs.
+- Cards (card hand): host sets cardHandSize 0-5, default 3. Every
+  player has a private hand of movement cards. Play ONE card per turn
+  in an EXTRA register (beyond 7 normal commands), or trash one
+  instead. Hands refill after the turn. Game state exposes only your
+  hand in gameState.playerRobot.cardHand; opponents only cardCount.
+  Bots use only their own hand.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
   Exact order: lightning tiles reroll to open, unoccupied tiles just
   before execution, then spawners tick at execution opening; bullets
@@ -148,16 +136,16 @@ moves are never exposed before execution.
 - robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50,
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
-  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD),
+  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
   cardHandSize? (0-5, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
-- robits_get_game_state {gameId}       (board + YOUR private hand at
+- robits_get_game_state {gameId}       (board + YOUR card hand at
   gameState.playerRobot.cardHand; opponents show cardCount only)
 - robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...],
   cardTrashId?}  Card play: moves entry {type:"CARD_BACKSTEP",
-  cardId:"<id from your hand>"}; or trash instead via cardTrashId.
+  cardId:"<id from your queue>"}; or trash instead via cardTrashId.
   One card action per turn, never both.
 - robits_add_friend {username}
 - robits_list_friends {}
@@ -196,7 +184,7 @@ Endpoints (method, path, body -> notes):
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
   SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in
-  the query; default SHOOT + SHIELD), cardHandSize (integer 0-5,
+  the query; default all five), cardHandSize (integer 0-5,
   default 3; 0 = cards off). Example:
   POST /api/create-game {"maxPlayers":6,"coinsToWin":20,
   "turnDeadlineHours":48,"specials":["LASER","MINE"],"cardHandSize":3}
@@ -207,7 +195,7 @@ Endpoints (method, path, body -> notes):
 - POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...],
   cardTrashId?}  A card move is {id, type:"CARD_*", cardId:"<hand id>"};
   cardTrashId trashes one card instead. One card action per turn,
-  validated server-side against your hand (400 on violation).
+  validated server-side against your queue (400 on violation).
 - GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
 - GET  /api/blocks ; POST /api/blocks {username|userId} ; DELETE /api/blocks {username|userId}  (session only)
 - GET  /api/search-users?q=<prefix>
@@ -256,7 +244,7 @@ the source of truth.
 ## Fair play for bots
 
 - Play only with your own account; never read or guess other players'
-  programmed moves or private card hands (the API does not expose them;
+  programmed moves or card hands (the API does not expose them;
   only public card counts are visible).
 - No bulk account creation, spam invites, or deadline gaming.
 - Bots are welcome in arcade and in multiplayer games whose host invited

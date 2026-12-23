@@ -140,7 +140,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     challengerName: "Challenger",
     challengerIsBot: false,
     turns: 5,
-    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield · private hand of 3 cards",
+    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield · card hand of 3 cards",
   },
   ...overrides,
 });

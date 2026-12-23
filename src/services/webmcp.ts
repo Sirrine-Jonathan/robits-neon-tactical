@@ -103,8 +103,8 @@ function validateSubmitMovesArgs(a: any): { type: string; cardId?: string }[] {
   if (!Number.isInteger(a?.turnNumber) || a.turnNumber < 1) {
     throw new Error("turnNumber must be a positive integer.");
   }
-  if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 7) {
-    throw new Error("moves must be an array of 1 to 7 commands, e.g. [\"MOVE_FORWARD\", \"STAY\"] or [{type:\"CARD_BACKSTEP\", cardId:\"<id from your hand>\"}].");
+  if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 8) {
+    throw new Error("moves must be 1 to 7 normal commands plus optionally one card in its extra register, e.g. [\"MOVE_FORWARD\", \"STAY\"] or [{type:\"CARD_BACKSTEP\", cardId:\"<id from your queue>\"}].");
   }
   const allowed = [...BASE_MOVES, ...SPECIAL_MOVES, ...CARD_MOVES] as readonly string[];
   const moves = a.moves.map((m: unknown) => {
@@ -121,15 +121,16 @@ function validateSubmitMovesArgs(a: any): { type: string; cardId?: string }[] {
     throw new Error(`moves entries must be command types (${allowed.join(", ")}); got ${JSON.stringify(bad.type || a.moves[moves.indexOf(bad)])}.`);
   }
   const cardMoves = moves.filter((m) => (CARD_MOVES as readonly string[]).includes(m.type));
+  if (moves.length - cardMoves.length > 7) throw new Error("At most 7 normal commands, plus one card in its extra register.");
   if (cardMoves.length > 1) {
     throw new Error("At most one card can be played per turn.");
   }
   if (cardMoves.length === 1 && !cardMoves[0].cardId) {
-    throw new Error("A card move needs cardId: the id of that card in your private hand (see gameState.playerRobot.cardHand from robits_get_game_state).");
+    throw new Error("A card move needs cardId: the id of that card in your card hand (see gameState.playerRobot.cardHand from robits_get_game_state).");
   }
   if (a?.cardTrashId !== undefined && a.cardTrashId !== null &&
       (typeof a.cardTrashId !== "string" || !a.cardTrashId)) {
-    throw new Error("cardTrashId must be the id of a card in your private hand, or omitted.");
+    throw new Error("cardTrashId must be the id of a card in your card hand, or omitted.");
   }
   if (cardMoves.length === 1 && a?.cardTrashId) {
     throw new Error("Play one card or trash one card per turn, not both.");
@@ -172,9 +173,9 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10, default 2 in the tester prefill), coinsToWin (1-50, default 10), gridSize (4-24, default 12), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168; default 24), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD), cardHandSize (0-5, default 3; 0 turns private card hands off). Returns the new game with the applied settings echoed plus gameUrl/shareLink to share.",
-    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10, default: 2 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50, default: 10 }, gridSize: { type: "integer", minimum: 4, maximum: 24, default: 12 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168], default: 24 }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true, default: ["SHOOT", "SHIELD"] }, cardHandSize: { type: "integer", minimum: 0, maximum: 5, default: 3 } } },
-    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); const appliedSettings = { maxPlayers: a?.maxPlayers ?? 2, coinsToWin: a?.coinsToWin ?? 10, gridSize: a?.gridSize ?? 12, turnDeadlineHours: a?.turnDeadlineHours ?? 24, specials: specials ?? ["SHOOT", "SHIELD"], cardHandSize: a?.cardHandSize ?? 3 }; const result = await post("create-game", { ...appliedSettings, specialMoves: appliedSettings.specials }); return withAbsoluteGameUrls({ ...result, settings: result.settings ?? appliedSettings, appliedSettings: result.appliedSettings ?? result.settings ?? appliedSettings }); },
+    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10, default 2 in the tester prefill), coinsToWin (1-50, default 10), gridSize (4-24, default 12), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168; default 24), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default all five), cardHandSize (0-5, default 3; 0 turns card hands off). Returns the new game with the applied settings echoed plus gameUrl/shareLink to share.",
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10, default: 2 }, coinsToWin: { type: "integer", minimum: 1, maximum: 50, default: 10 }, gridSize: { type: "integer", minimum: 4, maximum: 24, default: 12 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168], default: 24 }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true, default: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, cardHandSize: { type: "integer", minimum: 0, maximum: 5, default: 3 } } },
+    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); const appliedSettings = { maxPlayers: a?.maxPlayers ?? 2, coinsToWin: a?.coinsToWin ?? 10, gridSize: a?.gridSize ?? 12, turnDeadlineHours: a?.turnDeadlineHours ?? 24, specials: specials ?? ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: a?.cardHandSize ?? 3 }; const result = await post("create-game", { ...appliedSettings, specialMoves: appliedSettings.specials }); return withAbsoluteGameUrls({ ...result, settings: result.settings ?? appliedSettings, appliedSettings: result.appliedSettings ?? result.settings ?? appliedSettings }); },
   },
   {
     name: "robits_join_game",
@@ -190,14 +191,14 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_get_game_state",
-    description: "Get state for a game: board, players, coins, turn, lock status, cardHandSize, and YOUR private card hand (gameState.playerRobot.cardHand). Other players' programmed moves and card types are never included; you see only their cardCount.",
+    description: "Get state for a game: board, players, coins, turn, lock status, cardHandSize, and YOUR private hand (gameState.playerRobot.cardHand). Other players' programmed moves and card types are never included; you see only their cardCount.",
     inputSchema: { type: "object", properties: { gameId: { type: ["integer", "string"] } }, required: ["gameId"] },
     execute: async (a: any) => { guard("robits_get_game_state", 60); requireSignedIn(); return call(`get-game-state/${encodeURIComponent(String(a.gameId))}`); },
   },
   {
     name: "robits_submit_moves",
-    description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. To play a card, use {type: CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_BACKSTEP, cardId} with the id from your private hand; at most one card per turn. Instead of playing a card you may trash one: pass cardTrashId (its type stays private). Not both. Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
-    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 7 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
+    description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. To play a card, use {type: CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_BACKSTEP, cardId} with the card id from get_game_state; it uses an extra register beyond 7 normal commands. Instead trash the card: pass cardTrashId (its type stays private). Not both. Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
+    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 8 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
     execute: async (a: any) => { const moves = validateSubmitMovesArgs(a ?? {}); guard("robits_submit_moves", 20); requireSignedIn(); return post("submit-moves", { gameId: a.gameId, turnNumber: a.turnNumber, moves: moves.map((m, i: number) => ({ id: `mcp-${i}`, type: m.type, ...(m.cardId ? { cardId: m.cardId } : {}) })), cardTrashId: a.cardTrashId || null }); },
   },
   {

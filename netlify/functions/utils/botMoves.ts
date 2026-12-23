@@ -8,7 +8,7 @@ import { botLockDelayMs, parseSettings } from "./multiplayerBots";
 
 /**
  * Generate and lock bot programs from PUBLIC state only, plus
- * each bot's OWN private card hand. The planner never receives
+ * each bot's OWN card hand. The planner never receives
  * any player's programmed moves or anyone else's cards.
  * Existing bot moves for the turn are never overwritten, so a bot
  * program cannot change after a human locks (secret-blind proof).
@@ -52,7 +52,7 @@ export async function lockBotMoves(
       // enemies carries every robot; playerRobot is the bot itself so
       // the planner's opponent list is each other robot exactly once,
       // not an arbitrary (duplicated) opponent in 3+ player games.
-      // Only the bot's own hand rides along; every other robot is
+      // Only the bot's own queue rides along; every other robot is
       // reduced to its public card count.
       playerRobot: publicRobot(self),
       enemies: robots.map(r => r.id === bot.id.toString() ? r : publicRobot(r)) as any,

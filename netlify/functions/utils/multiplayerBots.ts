@@ -226,9 +226,9 @@ export async function startWaitingGame(
     return { started: false, reason: "not_enough_players" };
   }
 
-  // Deal/refill private hands at start for any seat created
+  // Deal/refill card hands at start for any seat created
   // without one (older seat paths, hand-size changes). Seats dealt
-  // at creation keep their hand; nobody sees anyone else's.
+  // at creation keep their queue; nobody sees anyone else's.
   const cardHandSize = normalizeCardHandSize(settings.cardHandSize);
   if (cardHandSize > 0) {
     for (const p of startingPlayers) {

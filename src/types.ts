@@ -26,7 +26,7 @@ export enum CommandType {
   BLAST = "BLAST",
   MINE = "MINE",
   LASER = "LASER",
-  // Card commands: playable only from a private hand card (see
+  // Card commands: playable only from a card hand card (see
   // src/game/cards.ts). Each occupies one program slot, and at
   // most one card may be used (or trashed) per turn.
   CARD_DOUBLE_FORWARD = "CARD_DOUBLE_FORWARD",
@@ -36,7 +36,7 @@ export enum CommandType {
   CARD_BACKSTEP = "CARD_BACKSTEP",
 }
 
-/** The five movement cards that can be dealt into a private hand. */
+/** The five movement cards that can be dealt into a card hand. */
 export type CardType =
   | CommandType.CARD_DOUBLE_FORWARD
   | CommandType.CARD_U_TURN
@@ -85,7 +85,7 @@ export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
 export interface Command {
   id: string;
   type: CommandType;
-  /** For card commands: the private hand card instance being played. */
+  /** For card commands: the card hand card instance being played. */
   cardId?: string;
 }
 

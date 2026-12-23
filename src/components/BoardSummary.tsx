@@ -22,7 +22,7 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
             ? normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" and ")
             : "none"}.
           {normalizeCardHandSize(battle.cardHandSize) > 0
-            ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}, one card action per turn (play one in a slot, or trash one). Your hand: ${cleanHand(battle.playerRobot.cardHand).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}.`
+            ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}. Your hand: ${cleanHand(battle.playerRobot.cardHand).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}. Play one in its extra register or trash one.`
             : " Cards are off in this game."}
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>

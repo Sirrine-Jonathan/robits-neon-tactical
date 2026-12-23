@@ -6,13 +6,10 @@ import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
 import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
 import { CARD_OPTIONS, normalizeCardHandSize } from "../game/cards";
-import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation, ChevronsUp, Repeat, ArrowLeft, ArrowRight, ArrowDown } from "lucide-react";
+import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
+import { CardIcon } from "./CardIcon";
 
-const cardIcons: Record<string, React.ReactNode> = {
-  CARD_DOUBLE_FORWARD: <ChevronsUp size={14} />, CARD_U_TURN: <Repeat size={14} />,
-  CARD_SIDESTEP_LEFT: <ArrowLeft size={14} />, CARD_SIDESTEP_RIGHT: <ArrowRight size={14} />,
-  CARD_BACKSTEP: <ArrowDown size={14} />,
-};
+const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(["CARD_DOUBLE_FORWARD","CARD_U_TURN","CARD_SIDESTEP_LEFT","CARD_SIDESTEP_RIGHT","CARD_BACKSTEP"].map((t) => [t, <CardIcon key={t} type={t} size={14} />]));
 
 // Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
@@ -76,8 +73,8 @@ export const HazardIntelContent: React.FC<{
     ) : (
       <>
         <p className="text-xs text-slate-400">
-          Everyone holds a private hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
-          One card action per turn: play one card in a program slot, or trash one instead.
+          Everyone has a card hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
+          One card action per turn: play the card in its extra register, or trash it instead.
           Hands refill after each turn. You see only how many cards others hold, never which ones;
           a played card is revealed as it executes, a trashed card stays private.
         </p>
