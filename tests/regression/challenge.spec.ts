@@ -127,6 +127,10 @@ test.describe("challenge links", () => {
     await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Challenge someone", exact: true }).click();
     await expect(page.getByRole("button", { name: /Copy challenge link/i })).toBeVisible({ timeout: 15000 });
+    const urlField = page.getByLabel("Challenge link");
+    await expect(urlField).toBeVisible();
+    await expect(urlField).toHaveValue(/\/challenge\/MockChallenge1$/);
+    await expect(urlField).toHaveAttribute("readonly", "");
     await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
     expect(state.calls).toContain("create-challenge");
   });

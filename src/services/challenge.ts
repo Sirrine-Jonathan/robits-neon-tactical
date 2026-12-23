@@ -32,7 +32,7 @@ export async function createChallenge(input: {
   source: ChallengeSource;
   battle?: BattleState;
   gameId?: string | number;
-}): Promise<{ challenge: ChallengeRecordView; path: string }> {
+}): Promise<{ challenge: ChallengeRecordView; path: string; existing?: boolean }> {
   return challengeFetch("create-challenge", {
     method: "POST",
     body: JSON.stringify(input),

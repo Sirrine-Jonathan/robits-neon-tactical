@@ -27,3 +27,13 @@ CREATE TABLE IF NOT EXISTS challenges (
 CREATE INDEX IF NOT EXISTS challenges_challenger_idx ON challenges (challenger_id, created_at);
 CREATE INDEX IF NOT EXISTS challenges_target_game_idx ON challenges (target_game_id);
 CREATE INDEX IF NOT EXISTS challenges_expires_idx ON challenges (expires_at);
+-- Idempotent creation (fix after PR #200): one open challenge per
+-- challenger + kind + finished source game, or per identical arcade
+-- snapshot. The functions also create these on first use after
+-- closing any pre-fix duplicates.
+CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_source_unique
+  ON challenges (challenger_id, kind, source_game_id)
+  WHERE status = 'open' AND source_game_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_snapshot_unique
+  ON challenges (challenger_id, kind, md5(snapshot))
+  WHERE status = 'open' AND source_game_id IS NULL;
