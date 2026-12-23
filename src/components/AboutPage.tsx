@@ -88,10 +88,11 @@ const AboutPage: React.FC = () => {
                 to all five: <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
                 each following round until it hits a robit, a wall, or the
-                edge. A hit robit loses 1 coin and is pushed one tile in
-                the bullet&apos;s direction, facing preserved; a chain of
-                robits behind it pushes together, and a wall or the edge
-                behind the chain blocks the push. <span className="font-bold text-white">Laser</span>{" "}
+                edge. A hit robit loses 1 coin only and is never pushed.
+                A bullet that runs into another bullet pushes it, and any
+                contiguous chain of bullets, one tile in its direction;
+                pushed bullets keep their own direction, and a wall or
+                the edge behind the chain stops the chain. <span className="font-bold text-white">Laser</span>{" "}
                 is an instant beam across the whole line.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}

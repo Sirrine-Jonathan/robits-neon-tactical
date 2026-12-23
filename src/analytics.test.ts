@@ -452,7 +452,9 @@ describe("hazard outcome analytics", () => {
   it("counts outcomes without positions or ids", () => {
     const props = hazardOutcomeProps([
       { reason: "Lightning rerolled to column 1, row 1", commandType: "LIGHTNING", effect: { kind: "LIGHTNING", tiles: [{ x: 0, y: 0 }, { x: 1, y: 1 }] } },
-      { reason: "A bullet hit B", effect: { kind: "BULLET", hitIds: ["b"], pushedIds: ["b", "c"] } },
+      { reason: "A bullet hit B", effect: { kind: "BULLET", hitIds: ["b"], pushedIds: [] } },
+      { reason: "A bullet pushed a bullet chain east", effect: { kind: "BULLET", hitIds: [], pushedIds: ["v", "w"] } },
+      { reason: "Bullet push east blocked by a wall", effect: { kind: "BULLET", hitIds: [], pushedIds: [], pushBlocked: true } },
       { reason: "A placed a hidden mine", effect: { kind: "MINE", mineAction: "placed", tiles: [] } },
       { reason: "B triggered a hidden mine at column 6, row 6", effect: { kind: "MINE", mineAction: "exploded" } },
       { reason: "Spawned Coins", commandType: "SPAWN" },
@@ -461,12 +463,13 @@ describe("hazard outcome analytics", () => {
       bullet_hit_count: 1,
       bullet_push_count: 1,
       bullet_chain_push_count: 1,
+      bullet_push_blocked_count: 1,
       mine_placed_count: 1,
       mine_explosion_count: 1,
       lightning_reroll_count: 2,
       spawner_spawn_count: 1,
     });
     const clean = sanitizeAnalyticsProps(props);
-    expect(JSON.stringify(clean)).not.toMatch(/column|row|"b"|"c"/);
+    expect(JSON.stringify(clean)).not.toMatch(/column|row|"b"|"v"|"w"/);
   });
 });

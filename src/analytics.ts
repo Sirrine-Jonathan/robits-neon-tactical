@@ -511,8 +511,9 @@ export function hazardOutcomeProps(snapshots: any[] | null | undefined): Props {
   };
   for (const snap of snapshots ?? []) {
     const effect = snap?.effect;
-    if (effect?.kind === "BULLET" && (effect.hitIds?.length ?? 0) > 0) {
-      props.bullet_hit_count = Number(props.bullet_hit_count) + effect.hitIds.length;
+    if (effect?.kind === "BULLET") {
+      props.bullet_hit_count =
+        Number(props.bullet_hit_count) + (effect.hitIds?.length ?? 0);
       if ((effect.pushedIds?.length ?? 0) > 0) {
         props.bullet_push_count = Number(props.bullet_push_count) + 1;
         if (effect.pushedIds.length > 1) {

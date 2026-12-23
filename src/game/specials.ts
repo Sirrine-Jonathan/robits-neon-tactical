@@ -15,7 +15,7 @@ export const SPECIAL_MOVE_OPTIONS: {
   {
     id: CommandType.SHOOT,
     label: "Shoot",
-    desc: "Fire a bullet straight ahead. It enters the next tile now, then advances one tile each following round until it hits a robit or leaves the board. A hit robit loses 1 coin and is pushed one tile in the bullet's direction, facing preserved; chains push together, walls and the edge block the push, and a shield blocks both.",
+    desc: "Fire a bullet straight ahead. It enters the next tile now, then advances one tile each following round until it hits a robit or leaves the board. A hit robit loses 1 coin only and is never pushed; a shield blocks the coin loss. A bullet that runs into another bullet pushes it, and any contiguous chain, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain.",
   },
   {
     id: CommandType.SHIELD,

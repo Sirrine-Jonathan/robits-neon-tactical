@@ -51,75 +51,49 @@ const byId = (s: BattleState) =>
   Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("bullet push", () => {
-  it("pushes the hit robit one tile in the bullet direction, facing preserved", () => {
+  const bulletAt = (snapshots: any[], id: string) =>
+    snapshots
+      .find((s) => s.effect?.pushedIds?.includes(id))
+      ?.bullets.find((b: any) => b.id === id);
+
+  it("a hit robit loses a coin only and is not pushed", () => {
     const a = robot("a", 0, 5, Direction.EAST);
     const b = robot("b", 2, 5, Direction.NORTH, 2);
-    const { finalState, snapshots } = executeTurn(battle([a, b], ["SHOOT"]), {
+    const c = robot("c", 3, 5, Direction.SOUTH, 3);
+    const { finalState, snapshots } = executeTurn(battle([a, b, c], ["SHOOT"]), {
       a: [cmd(CommandType.SHOOT)],
     });
     const r = byId(finalState);
     expect(r.b.coins).toBe(1);
-    expect(r.b.position).toEqual({ x: 3, y: 5 });
+    expect(r.b.position).toEqual({ x: 2, y: 5 });
     expect(r.b.facing).toBe(Direction.NORTH);
+    expect(r.c.position).toEqual({ x: 3, y: 5 });
+    expect(r.c.coins).toBe(3);
     const hit = snapshots.find((s) => s.effect?.kind === "BULLET" && s.effect.hitIds.length);
-    expect(hit?.effect?.pushedIds).toEqual(["b"]);
-    expect(hit?.reason).toMatch(/pushed east/);
+    expect(hit?.effect?.pushedIds ?? []).toEqual([]);
+    expect(hit?.reason).toMatch(/lost 1 coin/);
+    expect(hit?.reason).not.toMatch(/pushed/);
   });
 
-  it("pushes a contiguous chain together; only the direct target loses a coin", () => {
+  it("running into a bullet loses a coin only and does not move or collect beyond it", () => {
     const a = robot("a", 0, 5, Direction.EAST);
-    const b = robot("b", 2, 5, Direction.NORTH, 2);
-    const c = robot("c", 3, 5, Direction.SOUTH, 3);
-    const d = robot("d", 4, 5, Direction.WEST, 4);
-    const { finalState, snapshots } = executeTurn(battle([a, b, c, d], ["SHOOT"]), {
-      a: [cmd(CommandType.SHOOT)],
-    });
-    const r = byId(finalState);
-    expect([r.b.position, r.c.position, r.d.position]).toEqual([
-      { x: 3, y: 5 },
-      { x: 4, y: 5 },
-      { x: 5, y: 5 },
-    ]);
-    expect([r.b.facing, r.c.facing, r.d.facing]).toEqual([
-      Direction.NORTH,
-      Direction.SOUTH,
-      Direction.WEST,
-    ]);
-    expect([r.b.coins, r.c.coins, r.d.coins]).toEqual([1, 3, 4]);
-    const hit = snapshots.find((s) => s.effect?.pushedIds?.length === 3);
-    expect(hit?.reason).toMatch(/chain/);
-  });
-
-  it("a wall behind the chain blocks the whole push but not the coin loss", () => {
-    const a = robot("a", 0, 5, Direction.EAST);
-    const b = robot("b", 2, 5, Direction.NORTH, 2);
-    const c = robot("c", 3, 5, Direction.SOUTH, 3);
-    const { finalState, snapshots } = executeTurn(
-      battle([a, b, c], ["SHOOT"], { walls: [{ x: 4, y: 5 }] }),
-      { a: [cmd(CommandType.SHOOT)] }
+    const b = robot("b", 2, 4, Direction.SOUTH, 2);
+    const { finalState } = executeTurn(
+      battle([a, b], ["SHOOT"], { coins: [{ x: 3, y: 5 }] }),
+      {
+        a: [cmd(CommandType.SHOOT), cmd(CommandType.STAY), cmd(CommandType.STAY)],
+        b: [cmd(CommandType.STAY), cmd(CommandType.MOVE_FORWARD)],
+      }
     );
-    const r = byId(finalState);
-    expect([r.b.position, r.c.position]).toEqual([
-      { x: 2, y: 5 },
-      { x: 3, y: 5 },
-    ]);
-    expect(r.b.coins).toBe(1);
-    const hit = snapshots.find((s) => s.effect?.pushBlocked);
-    expect(hit?.reason).toMatch(/push east blocked by a wall/);
-  });
-
-  it("the board edge blocks the push", () => {
-    const a = robot("a", 9, 5, Direction.EAST);
-    const b = robot("b", 11, 5, Direction.NORTH, 2);
-    const { finalState, snapshots } = executeTurn(battle([a, b], ["SHOOT"]), {
-      a: [cmd(CommandType.SHOOT)],
-    });
-    expect(byId(finalState).b.position).toEqual({ x: 11, y: 5 });
+    // Bullet advances to (2,5); b moves south onto it and loses 1.
+    // B stays on (2,5), facing south; the coin at (3,5) is untouched.
+    expect(byId(finalState).b.position).toEqual({ x: 2, y: 5 });
     expect(byId(finalState).b.coins).toBe(1);
-    expect(snapshots.some((s) => /blocked by the board edge/.test(s.reason))).toBe(true);
+    expect(byId(finalState).b.facing).toBe(Direction.SOUTH);
+    expect(finalState.coins).toEqual([{ x: 3, y: 5 }]);
   });
 
-  it("a shield blocks both the coin loss and the push", () => {
+  it("a shield blocks the coin loss from a bullet", () => {
     const b = robot("b", 2, 5, Direction.NORTH, 2);
     const a = robot("a", 0, 5, Direction.EAST);
     const { finalState } = executeTurn(battle([b, a], ["SHOOT", "SHIELD"]), {
@@ -130,22 +104,201 @@ describe("bullet push", () => {
     expect(byId(finalState).b.position).toEqual({ x: 2, y: 5 });
   });
 
-  it("running into a bullet pushes in the bullet direction; pushed robits collect coins", () => {
-    const a = robot("a", 0, 5, Direction.EAST);
-    const b = robot("b", 2, 4, Direction.SOUTH, 2);
-    const { finalState } = executeTurn(
-      battle([a, b], ["SHOOT"], { coins: [{ x: 3, y: 5 }] }),
-      {
-        a: [cmd(CommandType.SHOOT), cmd(CommandType.STAY), cmd(CommandType.STAY)],
-        b: [cmd(CommandType.STAY), cmd(CommandType.MOVE_FORWARD)],
-      }
+  it("a bullet pushes another bullet one tile; the pushed bullet keeps its direction", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const { snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.NORTH },
+        ],
+      }),
+      {}
     );
-    // Bullet advances to (2,5); b moves south onto it, loses 1,
-    // is pushed east (the bullet direction) to (3,5) and collects
-    // the coin there, still facing south.
-    expect(byId(finalState).b.position).toEqual({ x: 3, y: 5 });
-    expect(byId(finalState).b.coins).toBe(2);
-    expect(byId(finalState).b.facing).toBe(Direction.SOUTH);
+    const push = snapshots.find((s) => s.effect?.pushedIds?.length);
+    expect(push?.effect?.pushedIds).toEqual(["v"]);
+    expect(push?.reason).toMatch(/pushed a bullet east/);
+    expect(push?.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "p", pos: { x: 2, y: 5 }, direction: Direction.EAST }),
+        expect.objectContaining({ id: "v", pos: { x: 3, y: 5 }, direction: Direction.NORTH }),
+      ])
+    );
+    // V still advances north in the same round, from its pushed
+    // tile, so the sideways push deflects its path east.
+    const vAdvances = snapshots.filter(
+      (s) => s.reason.startsWith("Bullet advanced") && s.effect?.to?.x === 3
+    );
+    expect(vAdvances[0]?.effect?.to).toEqual({ x: 3, y: 4 });
+    expect(bulletAt(snapshots, "v")?.direction).toBe(Direction.NORTH);
+  });
+
+  it("pushes a contiguous bullet chain front-to-back, each keeping direction", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const { snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.NORTH },
+          { id: "w", ownerId: "b", pos: { x: 3, y: 5 }, direction: Direction.SOUTH },
+        ],
+      }),
+      {}
+    );
+    const push = snapshots.find((s) => s.effect?.pushedIds?.length === 2);
+    expect(push?.effect?.pushedIds).toEqual(["v", "w"]);
+    expect(push?.reason).toMatch(/chain/);
+    expect(push?.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "p", pos: { x: 2, y: 5 }, direction: Direction.EAST }),
+        expect.objectContaining({ id: "v", pos: { x: 3, y: 5 }, direction: Direction.NORTH }),
+        expect.objectContaining({ id: "w", pos: { x: 4, y: 5 }, direction: Direction.SOUTH }),
+      ])
+    );
+  });
+
+  it("a wall behind the bullet chain stops the chain and spends the pushing bullet", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const { snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        walls: [{ x: 4, y: 5 }],
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.NORTH },
+          { id: "w", ownerId: "b", pos: { x: 3, y: 5 }, direction: Direction.SOUTH },
+        ],
+      }),
+      {}
+    );
+    const blocked = snapshots.find((s) => s.effect?.pushBlocked);
+    expect(blocked?.reason).toMatch(/push east blocked by a wall/);
+    expect(blocked?.effect?.pushedIds ?? []).toEqual([]);
+    // Chain did not move and the pushing bullet is spent, like
+    // hitting the wall itself.
+    expect(blocked?.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "v", pos: { x: 2, y: 5 } }),
+        expect.objectContaining({ id: "w", pos: { x: 3, y: 5 } }),
+      ])
+    );
+    expect(blocked?.bullets?.some((x: any) => x.id === "p")).toBe(false);
+  });
+
+  it("the board edge behind the bullet chain stops the chain", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 0, 11, Direction.WEST);
+    const { snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 9, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 10, y: 5 }, direction: Direction.NORTH },
+          { id: "w", ownerId: "b", pos: { x: 11, y: 5 }, direction: Direction.SOUTH },
+        ],
+      }),
+      {}
+    );
+    const blocked = snapshots.find((s) => s.effect?.pushBlocked);
+    expect(blocked?.reason).toMatch(/blocked by the board edge/);
+    expect(blocked?.bullets?.some((x: any) => x.id === "p")).toBe(false);
+    expect(blocked?.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "v", pos: { x: 10, y: 5 } }),
+        expect.objectContaining({ id: "w", pos: { x: 11, y: 5 } }),
+      ])
+    );
+  });
+
+  it("a bullet pushed onto a robit hits for a coin only; the robit does not move", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const c = robot("c", 3, 5, Direction.SOUTH, 2);
+    const { finalState, snapshots } = executeTurn(
+      battle([a, b, c], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.NORTH },
+        ],
+      }),
+      {}
+    );
+    const push = snapshots.find((s) => s.effect?.pushedIds?.includes("v"));
+    expect(push?.effect?.hitIds).toEqual(["c"]);
+    expect(push?.reason).toMatch(/pushed a bullet east/);
+    expect(push?.reason).toMatch(/C lost 1 coin/);
+    expect(push?.bullets?.some((x: any) => x.id === "v")).toBe(false);
+    expect(push?.robots.find((r: any) => r.id === "c")?.coins).toBe(1);
+    expect(byId(finalState).c.position).toEqual({ x: 3, y: 5 });
+    // The pushing bullet then advances east and hits C again the
+    // next round, so C ends the turn at 0 coins, still unmoved.
+    expect(byId(finalState).c.coins).toBe(0);
+  });
+
+  it("a head-on push cancels the pushed bullet's advance instead of oscillating", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const { finalState, snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.WEST },
+        ],
+      }),
+      {}
+    );
+    // P shoves V east one tile each round; V keeps heading west
+    // but never advances west while being pushed head-on.
+    expect(snapshots.filter((s) => s.effect?.pushedIds?.includes("v"))).toHaveLength(7);
+    expect(finalState.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "p", pos: { x: 8, y: 5 }, direction: Direction.EAST }),
+        expect.objectContaining({ id: "v", pos: { x: 9, y: 5 }, direction: Direction.WEST }),
+      ])
+    );
+  });
+
+  it("pushing a bullet from behind opens a gap; it is not pushed every round", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const { finalState, snapshots } = executeTurn(
+      battle([a, b], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.EAST },
+        ],
+      }),
+      {}
+    );
+    // Round 1: P pushes V to (3,5), V advances east to (4,5).
+    // After that both advance east at the same speed, gap intact.
+    expect(snapshots.filter((s) => s.effect?.pushedIds?.includes("v"))).toHaveLength(1);
+    expect(finalState.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "p", pos: { x: 8, y: 5 }, direction: Direction.EAST }),
+        expect.objectContaining({ id: "v", pos: { x: 10, y: 5 }, direction: Direction.EAST }),
+      ])
+    );
+  });
+
+  it("a newly fired bullet pushes a bullet already on its first tile", () => {
+    const a = robot("a", 0, 5, Direction.EAST);
+    const b = robot("b", 1, 3, Direction.SOUTH);
+    const { snapshots } = executeTurn(battle([a, b], ["SHOOT"]), {
+      a: [cmd(CommandType.STAY), cmd(CommandType.SHOOT)],
+      b: [cmd(CommandType.SHOOT)],
+    });
+    // B's bullet enters (1,4), advances to (1,5) at round 2 start;
+    // A then shoots east into that tile and pushes it to (2,5),
+    // still heading south.
+    const push = snapshots.find((s) => s.effect?.pushedIds?.length);
+    expect(push?.bullets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ pos: { x: 1, y: 5 }, direction: Direction.EAST }),
+        expect.objectContaining({ pos: { x: 2, y: 5 }, direction: Direction.SOUTH }),
+      ])
+    );
   });
 });
 

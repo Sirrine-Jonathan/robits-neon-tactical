@@ -695,7 +695,7 @@ export function executeTurn(
   };
 
   // A mine arms permanently the first time its placer leaves its
-  // tile, however they leave (move, conveyor, magnet, bullet push).
+  // tile, however they leave (move, conveyor, or magnet).
   // While the placer stands on it, it is inactive for everyone.
   const armMinesWhosePlacerLeft = () => {
     for (const mine of currentMines) {
@@ -885,15 +885,24 @@ export function executeTurn(
   // - Shoot: temporal bullet. It enters the next tile immediately,
   //   then advances one tile at the start of each following round
   //   (including round 1 of later turns) until it hits a robit,
-  //   a wall, or leaves the board. A hit robit loses 1 coin and is
-  //   pushed one tile in the bullet's direction, facing preserved;
-  //   a contiguous chain of robits behind it is pushed together,
-  //   and a wall or the edge behind the chain blocks the push
-  //   entirely (the coin loss still lands). A robit moving onto a
-  //   bullet's tile is hit and pushed the same way. A shield blocks
-  //   both the coin loss and the push. The shooter's own bullet
-  //   never hits them directly, though they can be pushed as part
-  //   of a chain behind someone else.
+  //   a wall, or leaves the board. A hit robit loses 1 coin only;
+  //   robits are never pushed by bullets, and a robit moving onto
+  //   a bullet's tile loses 1 coin only too. A shield blocks the
+  //   coin loss. The shooter's own bullet never hits them.
+  // - Bullets push other bullets: a bullet entering another
+  //   bullet's tile pushes that bullet, and any contiguous chain
+  //   ahead of it, one tile in the pushing bullet's direction.
+  //   The chain shifts front-to-back so each tile vacates before
+  //   the bullet behind enters it, and every pushed bullet keeps
+  //   its own direction and owner, and still advances in that
+  //   direction in the same advance phase, so a sideways push
+  //   deflects its path instead of shoving it across the board.
+  //   The exception is a head-on push, against the pushed bullet's
+  //   direction, which cancels its advance that phase. A wall or
+  //   the board edge behind the chain stops the
+  //   whole chain: no chain bullet moves, and the pushing bullet
+  //   is spent, as if it had hit the wall itself. A bullet pushed
+  //   onto a robit hits that robit for 1 coin only and is spent.
   // - Laser: instant beam across the whole line, done immediately.
   // - Mine: placed hidden on your tile (not a coin spawner, one
   //   per tile). It is inactive while you stand on it and arms
@@ -912,67 +921,13 @@ export function executeTurn(
     return "hit";
   };
 
-  /**
-   * Push a hit robit (and any contiguous chain behind it) one tile
-   * in the bullet's direction. Facing is preserved for everyone.
-   * A wall or the board edge behind the chain blocks the whole
-   * push: nobody moves. Pushed robits collect coins they land on;
-   * forced movement does not trigger move hazards (conveyor, oil,
-   * warp, rotator, lightning), matching magnet pulls, but mine and
-   * bullet landings still resolve after the command.
-   */
-  const pushRobots = (
-    target: RobotState,
-    direction: Direction
-  ): { pushed: RobotState[]; blocked: boolean; blockedBy?: "wall" | "edge" } => {
-    const delta = DIRECTIONS[direction];
-    const chain: RobotState[] = [target];
-    let cursor = { ...target.position };
-    for (;;) {
-      const next = { x: cursor.x + delta.dx, y: cursor.y + delta.dy };
-      const behind = allRobots.find(
-        (r) => !chain.includes(r) && isSamePos(r.position, next)
-      );
-      if (!behind) break;
-      chain.push(behind);
-      cursor = next;
-    }
-    const end = { x: cursor.x + delta.dx, y: cursor.y + delta.dy };
-    if (
-      end.x < 0 || end.x >= currentGridSize ||
-      end.y < 0 || end.y >= currentGridSize ||
-      battle.walls.some((w) => isSamePos(w, end))
-    ) {
-      return {
-        pushed: [],
-        blocked: true,
-        blockedBy:
-          end.x < 0 || end.x >= currentGridSize || end.y < 0 || end.y >= currentGridSize
-            ? "edge"
-            : "wall",
-      };
-    }
-    const vacated = chain.map((r) => ({ ...r.position }));
-    for (let i = chain.length - 1; i >= 0; i--) {
-      chain[i].position = {
-        x: chain[i].position.x + delta.dx,
-        y: chain[i].position.y + delta.dy,
-      };
-    }
-    chain.forEach((robot, i) => {
-      checkSpawnerVacated(vacated[i], currentHazards, allRobots, battle.turnCount);
-      const coinIdx = currentCoins.findIndex((c) => isSamePos(c, robot.position));
-      if (coinIdx !== -1) {
-        currentCoins.splice(coinIdx, 1);
-        robot.coins += 1;
-        const spawner = currentHazards.find(
-          (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
-        );
-        if (spawner) spawner.waitingForClear = true;
-      }
-    });
-    armMinesWhosePlacerLeft();
-    return { pushed: chain, blocked: false };
+  // Bullets pushed head-on during the current advance phase: the
+  // push cancels their advance for the phase. A bullet pushed
+  // sideways or from behind still advances in its own direction.
+  let pushedThisAdvance: Set<Bullet> | null = null;
+
+  const removeBullet = (bullet: Bullet) => {
+    currentBullets = currentBullets.filter((b) => b !== bullet);
   };
 
   const bulletHit = (
@@ -984,72 +939,185 @@ export function executeTurn(
   ) => {
     const result = hitWithCoinLoss(target);
     const owner = allRobots.find((r) => r.id === bullet.ownerId);
-    const push =
-      result === "hit"
-        ? pushRobots(target, bullet.direction)
-        : { pushed: [] as RobotState[], blocked: false, blockedBy: undefined };
-    const directionName = DIRECTIONS[bullet.direction].name.toLowerCase();
-    const pushNote =
-      result === "blocked"
-        ? ""
-        : push.blocked
-          ? `; push ${directionName} blocked by ${push.blockedBy === "edge" ? "the board edge" : "a wall"}`
-          : push.pushed.length > 1
-            ? `; pushed ${directionName} with ${push.pushed
-                .slice(1)
-                .map((r) => r.name)
-                .join(", ")} in a chain`
-            : `; pushed ${directionName}`;
+    removeBullet(bullet);
     pushSnapshot(
       result === "blocked"
         ? ranInto
           ? `${target.name}'s shield blocked a bullet`
           : `${target.name}'s shield blocked ${owner?.name ?? "a"} bullet`
         : ranInto
-          ? `${target.name} ran into a bullet: lost 1 coin${pushNote}`
-          : `${owner?.name ?? "A"} bullet hit ${target.name}: lost 1 coin${pushNote}`,
+          ? `${target.name} ran into a bullet: lost 1 coin`
+          : `${owner?.name ?? "A"} bullet hit ${target.name}: lost 1 coin`,
       bullet.ownerId, "BULLET", commandIndex, undefined,
       { kind: "BULLET", robotId: bullet.ownerId, from: { ...tile }, to: { ...tile },
         direction: bullet.direction, tiles: [{ ...tile }],
         hitIds: result === "hit" ? [target.id] : [],
         blockedIds: result === "blocked" ? [target.id] : [],
-        pushedIds: push.pushed.map((r) => r.id),
-        pushBlocked: push.blocked }
+        pushedIds: [], pushBlocked: false }
     );
   };
 
-  const bulletEnterTile = (bullet: Bullet, tile: Position): boolean => {
-    // Returns true if the bullet is spent (hit/blocked/wall/edge).
-    if (tile.x < 0 || tile.x >= currentGridSize || tile.y < 0 || tile.y >= currentGridSize) {
-      return true;
+  type BulletEntry = "moved" | "pushed" | "hit" | "blocked" | "stopped";
+
+  /**
+   * Move a bullet into a tile, resolving what is there: a wall or
+   * the edge stops (spends) it, a robit it can hit loses 1 coin
+   * only and spends it, and another bullet is pushed (with any
+   * contiguous chain ahead) one tile in this bullet's direction.
+   * Maintains currentBullets membership: a surviving bullet is in
+   * the list at its new tile, a spent one is out before any
+   * snapshot is taken.
+   */
+  const bulletEnterTile = (
+    bullet: Bullet,
+    tile: Position,
+    commandIndex?: number
+  ): BulletEntry => {
+    const from = { ...bullet.pos };
+    const directionName = DIRECTIONS[bullet.direction].name.toLowerCase();
+    if (
+      tile.x < 0 || tile.x >= currentGridSize ||
+      tile.y < 0 || tile.y >= currentGridSize ||
+      battle.walls.some((w) => isSamePos(w, tile))
+    ) {
+      removeBullet(bullet);
+      return "stopped";
     }
-    if (battle.walls.some((w) => isSamePos(w, tile))) return true;
-    bullet.pos = { ...tile };
+    // A hittable robit takes precedence over pushing a bullet that
+    // happens to share its tile.
     const target = allRobots.find(
       (r) => r.id !== bullet.ownerId && isSamePos(r.position, tile)
     );
-    if (!target) return false;
-    bulletHit(bullet, target, tile);
-    return true;
+    if (target) {
+      bullet.pos = { ...tile };
+      bulletHit(bullet, target, tile, commandIndex);
+      return "hit";
+    }
+    const delta = DIRECTIONS[bullet.direction];
+    const chain: Bullet[] = [];
+    let cursor = { ...tile };
+    for (;;) {
+      const here = currentBullets.filter(
+        (b) => b !== bullet && isSamePos(b.pos, cursor)
+      );
+      if (!here.length) break;
+      chain.push(...here);
+      cursor = { x: cursor.x + delta.dx, y: cursor.y + delta.dy };
+    }
+    if (!chain.length) {
+      bullet.pos = { ...tile };
+      if (!currentBullets.includes(bullet)) currentBullets.push(bullet);
+      return "moved";
+    }
+    const end = cursor;
+    if (
+      end.x < 0 || end.x >= currentGridSize ||
+      end.y < 0 || end.y >= currentGridSize ||
+      battle.walls.some((w) => isSamePos(w, end))
+    ) {
+      removeBullet(bullet);
+      pushSnapshot(
+        `Bullet push ${directionName} blocked by ${
+          end.x < 0 || end.x >= currentGridSize || end.y < 0 || end.y >= currentGridSize
+            ? "the board edge"
+            : "a wall"
+        }`,
+        bullet.ownerId, "BULLET", commandIndex, undefined,
+        { kind: "BULLET", robotId: bullet.ownerId, from, to: { ...tile },
+          direction: bullet.direction, tiles: [{ ...tile }],
+          hitIds: [], blockedIds: [], pushedIds: [], pushBlocked: true }
+      );
+      return "blocked";
+    }
+    // Shift the chain front-to-back (farthest bullet first) so
+    // each tile vacates before the bullet behind enters it. Every
+    // pushed bullet keeps its own direction and owner.
+    for (let i = chain.length - 1; i >= 0; i--) {
+      chain[i].pos = {
+        x: chain[i].pos.x + delta.dx,
+        y: chain[i].pos.y + delta.dy,
+      };
+      if ((chain[i].direction + 2) % 4 === bullet.direction) {
+        pushedThisAdvance?.add(chain[i]);
+      }
+    }
+    bullet.pos = { ...tile };
+    if (!currentBullets.includes(bullet)) currentBullets.push(bullet);
+    // Front bullets pushed onto a robit hit it for 1 coin only.
+    const hitIds: string[] = [];
+    const blockedIds: string[] = [];
+    const notes: string[] = [];
+    for (const front of chain.filter((b) => isSamePos(b.pos, end))) {
+      const frontTarget = allRobots.find(
+        (r) => r.id !== front.ownerId && isSamePos(r.position, end)
+      );
+      if (!frontTarget) continue;
+      const result = hitWithCoinLoss(frontTarget);
+      removeBullet(front);
+      if (result === "blocked") {
+        blockedIds.push(frontTarget.id);
+        notes.push(`${frontTarget.name}'s shield blocked it`);
+      } else {
+        hitIds.push(frontTarget.id);
+        notes.push(`${frontTarget.name} lost 1 coin`);
+      }
+    }
+    pushSnapshot(
+      (chain.length > 1
+        ? `Bullet pushed a bullet chain ${directionName} (${chain.length} bullets)`
+        : `Bullet pushed a bullet ${directionName}`) +
+        (notes.length ? `; ${notes.join(", ")}` : ""),
+      bullet.ownerId, "BULLET", commandIndex, undefined,
+      { kind: "BULLET", robotId: bullet.ownerId, from, to: { ...tile },
+        direction: bullet.direction, tiles: [{ ...tile }, { ...end }],
+        hitIds, blockedIds,
+        pushedIds: chain.map((b) => b.id), pushBlocked: false }
+    );
+    return "pushed";
   };
 
   const advanceBullets = (commandIndex: number) => {
-    const survivors: Bullet[] = [];
-    for (const bullet of currentBullets) {
+    // A bullet that would enter another bullet's tile goes before
+    // that bullet, so the victim is pushed before it advances in
+    // its own direction. Ties keep firing
+    // order; a cycle (for example head-on bullets) breaks by
+    // firing order too.
+    const remaining = [...currentBullets];
+    const queue: Bullet[] = [];
+    while (remaining.length) {
+      const nextTile = (b: Bullet) => ({
+        x: b.pos.x + DIRECTIONS[b.direction].dx,
+        y: b.pos.y + DIRECTIONS[b.direction].dy,
+      });
+      let idx = remaining.findIndex(
+        (b) =>
+          !remaining.some(
+            (other) => other !== b && isSamePos(nextTile(other), b.pos)
+          )
+      );
+      if (idx === -1) idx = 0;
+      queue.push(remaining.splice(idx, 1)[0]);
+    }
+    pushedThisAdvance = new Set<Bullet>();
+    for (const bullet of queue) {
+      if (!currentBullets.includes(bullet)) continue;
+      if (pushedThisAdvance.has(bullet)) continue;
       const from = { ...bullet.pos };
       const delta = DIRECTIONS[bullet.direction];
       const next = { x: from.x + delta.dx, y: from.y + delta.dy };
-      const spent = bulletEnterTile(bullet, next);
-      if (!spent) {
-        survivors.push(bullet);
+      const entry = bulletEnterTile(bullet, next, commandIndex);
+      if (entry === "moved") {
         pushSnapshot(
           `Bullet advanced to column ${next.x + 1}, row ${next.y + 1}`,
           bullet.ownerId, "BULLET", commandIndex, undefined,
           { kind: "BULLET", robotId: bullet.ownerId, from, to: { ...next },
             direction: bullet.direction, tiles: [{ ...next }], hitIds: [], blockedIds: [] }
         );
-      } else if (next.x >= 0 && next.x < currentGridSize && next.y >= 0 && next.y < currentGridSize
-        && !allRobots.some((r) => r.id !== bullet.ownerId && isSamePos(r.position, next))) {
+      } else if (
+        entry === "stopped" &&
+        next.x >= 0 && next.x < currentGridSize &&
+        next.y >= 0 && next.y < currentGridSize
+      ) {
         pushSnapshot(
           `Bullet stopped at column ${next.x + 1}, row ${next.y + 1}`,
           bullet.ownerId, "BULLET", commandIndex, undefined,
@@ -1057,8 +1125,9 @@ export function executeTurn(
             direction: bullet.direction, tiles: [{ ...next }], hitIds: [], blockedIds: [] }
         );
       }
+      // "pushed", "hit", and "blocked" already took their snapshot.
     }
-    currentBullets = survivors;
+    pushedThisAdvance = null;
   };
 
   // After any command, robits may have landed on mines or bullets
@@ -1115,8 +1184,7 @@ export function executeTurn(
         id: `bullet-${battle.turnCount}-${commandIndex}-${robot.id}`,
         ownerId: robot.id, pos: { ...robot.position }, direction: robot.facing,
       };
-      const spent = bulletEnterTile(bullet, first);
-      if (!spent) currentBullets.push(bullet);
+      bulletEnterTile(bullet, first, commandIndex);
       pushSnapshot(
         `${robot.name} shot ${DIRECTIONS[robot.facing].name.toLowerCase()}`,
         robot.id, type, commandIndex, undefined,

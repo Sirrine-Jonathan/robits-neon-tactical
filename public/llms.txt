@@ -28,12 +28,13 @@
   - SHOOT: fires a bullet that enters the next tile immediately, then
     advances one tile at the start of each following round until it hits a
     bot, wall, or edge. A bot whose tile the bullet enters (or who moves
-    onto the bullet) loses 1 coin (deducted, never transferred, floor 0)
-    and is pushed one tile in the bullet's direction, facing preserved;
-    a contiguous chain behind it pushes together, a wall or the edge
-    behind the chain blocks the push, and a shield blocks both the coin
-    loss and the push. Your own bullet never hits you directly (you can
-    still be pushed as part of a chain). Bullets persist across turns.
+    onto the bullet) loses 1 coin only (deducted, never transferred,
+    floor 0) and is never pushed; a shield blocks the coin loss. A
+    bullet that enters another bullet's tile pushes that bullet, and
+    any contiguous chain of bullets, one tile in its direction; pushed
+    bullets keep their own direction, and a wall or the edge behind
+    the chain stops the chain and spends the pushing bullet. Your own
+    bullet never hits you. Bullets persist across turns.
   - LASER: instant beam across the whole row/column in your facing
     direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
