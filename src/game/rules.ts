@@ -1052,8 +1052,12 @@ export function executeTurn(
         (r) => r.id !== front.ownerId && isSamePos(r.position, end)
       );
       if (!frontTarget) continue;
-      const result = hitWithCoinLoss(frontTarget);
       removeBullet(front);
+      // Stacked front bullets land together: only the first one
+      // that can hit the robit resolves the coin loss (or shield
+      // block); the rest are spent without hitting again.
+      if (hitIds.length || blockedIds.length) continue;
+      const result = hitWithCoinLoss(frontTarget);
       if (result === "blocked") {
         blockedIds.push(frontTarget.id);
         notes.push(`${frontTarget.name}'s shield blocked it`);

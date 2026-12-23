@@ -70,7 +70,9 @@ that phase. A wall or the board edge behind
 the chain stops the whole chain: no bullet in the chain moves, and
 the pushing bullet is spent, as if it had hit the wall itself. A
 bullet pushed onto a robot hits that robot for 1 coin only and is
-spent (a shield blocks the coin loss; its own owner is never hit).
+spent (a shield blocks the coin loss; its own owner is never hit;
+stacked front bullets landing together resolve only one such hit,
+the rest are spent).
 If a bullet enters a tile holding both a robot it can hit and
 another bullet, the robot hit resolves and the other bullet is not
 pushed. Pushes and blocked pushes are narrated with their direction

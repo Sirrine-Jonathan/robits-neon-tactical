@@ -236,6 +236,26 @@ describe("bullet push", () => {
     expect(byId(finalState).c.coins).toBe(0);
   });
 
+  it("stacked bullets pushed onto a robit resolve only one coin hit", () => {
+    const a = robot("a", 0, 0, Direction.EAST);
+    const b = robot("b", 11, 11, Direction.WEST);
+    const c = robot("c", 3, 5, Direction.SOUTH, 3);
+    const { snapshots } = executeTurn(
+      battle([a, b, c], ["SHOOT"], {
+        bullets: [
+          { id: "p", ownerId: "a", pos: { x: 1, y: 5 }, direction: Direction.EAST },
+          { id: "v", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.NORTH },
+          { id: "w", ownerId: "b", pos: { x: 2, y: 5 }, direction: Direction.SOUTH },
+        ],
+      }),
+      {}
+    );
+    const push = snapshots.find((s) => s.effect?.pushedIds?.length === 2);
+    expect(push?.effect?.hitIds).toEqual(["c"]);
+    expect(push?.robots.find((r: any) => r.id === "c")?.coins).toBe(2);
+    expect(push?.bullets?.some((x: any) => x.id === "v" || x.id === "w")).toBe(false);
+  });
+
   it("a head-on push cancels the pushed bullet's advance instead of oscillating", () => {
     const a = robot("a", 0, 0, Direction.EAST);
     const b = robot("b", 11, 11, Direction.WEST);
