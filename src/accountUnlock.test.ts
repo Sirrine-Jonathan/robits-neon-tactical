@@ -26,6 +26,7 @@ import {
   isRobitsHost,
   resolveUnlockOrigin,
   stripeConfig,
+  unlockReturnUrl,
   verifyStripeSignature,
 } from "../netlify/functions/utils/stripeUnlock";
 import { isAccountLocked } from "./services/accountUnlock";
@@ -315,6 +316,34 @@ describe("stripe webhook + checkout", () => {
       if (prevAppUrl === undefined) delete process.env.APP_URL;
       else process.env.APP_URL = prevAppUrl;
     }
+  });
+
+  it("carries a validated challenge/invite next through Stripe return URLs, drops unsafe values", async () => {
+    expect(unlockReturnUrl("https://robits.fun", "success", "/challenge/AbC123"))
+      .toBe("https://robits.fun/unlock?checkout=success&next=%2Fchallenge%2FAbC123");
+    expect(unlockReturnUrl("https://robits.fun", "cancelled", "/game/258"))
+      .toBe("https://robits.fun/unlock?checkout=cancelled&next=%2Fgame%2F258");
+    expect(unlockReturnUrl("https://robits.fun", "success", "https://evil.example"))
+      .toBe("https://robits.fun/unlock?checkout=success");
+    expect(unlockReturnUrl("https://robits.fun", "success", "/lobby"))
+      .toBe("https://robits.fun/unlock?checkout=success");
+
+    let form: URLSearchParams | null = null;
+    const fetchImpl = vi.fn(async (_url: string, init: any) => {
+      form = new URLSearchParams(init.body);
+      return { ok: true, json: async () => ({ id: "cs_next", url: "https://checkout.stripe.test/cs_next" }) };
+    });
+    await createUnlockCheckoutSession({
+      config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },
+      userId: "u1",
+      origin: "https://dev--robits.netlify.app",
+      returnPath: "/challenge/AbC123?source=results",
+      fetchImpl: fetchImpl as any,
+    });
+    expect(form!.get("success_url"))
+      .toBe("https://dev--robits.netlify.app/unlock?checkout=success&next=%2Fchallenge%2FAbC123%3Fsource%3Dresults");
+    expect(form!.get("cancel_url"))
+      .toBe("https://dev--robits.netlify.app/unlock?checkout=cancelled&next=%2Fchallenge%2FAbC123%3Fsource%3Dresults");
   });
 
   it("sends automatic_tax only when explicitly enabled in config", async () => {
