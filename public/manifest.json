@@ -1,14 +1,22 @@
 {
-  "name": "Robits",
+  "id": "/",
+  "name": "Robits: Turn-Based Tactical Programming Game",
   "short_name": "Robits",
   "description": "Program your Robit's movements to outmaneuver rivals in a challenging race for coins.",
-  "start_url": "/",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#06b6d4",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
     {
-      "src": "/icons/robits_icon_192.png",
+      "src": "/manifest-icon-192.maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
@@ -20,7 +28,7 @@
       "purpose": "maskable"
     },
     {
-      "src": "/icons/robits_icon_512.png",
+      "src": "/manifest-icon-512.maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
@@ -30,6 +38,50 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Play Arcade",
+      "short_name": "Arcade",
+      "description": "Jump straight into an arcade match in Robits.",
+      "url": "/arcade?source=pwa-shortcut",
+      "icons": [
+        {
+          "src": "/manifest-icon-192.maskable.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.json",
+      "id": "https://robits.fun/"
+    },
+    {
+      "platform": "webapp",
+      "url": "/manifest.json",
+      "id": "https://www.robits.fun/"
+    }
+  ],
+  "prefer_related_applications": false,
+  "handle_links": "preferred",
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "screenshots": [
+    {
+      "src": "/icons/social-preview.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Robits tactical programming combat"
     }
   ]
 }
