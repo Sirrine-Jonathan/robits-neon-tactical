@@ -233,7 +233,6 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           data-warp-symbol={warpPair?.symbol}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
-          {warpPair && <text x="12" y="12" textAnchor="middle" dominantBaseline="central" fontSize="7" fontWeight="900" fill="currentColor" stroke="#020617" strokeWidth="0.7" data-testid="warp-pair-label">{warpPair.label}{warpPair.symbol}</text>}
           {nodes.map(([x, y], i) => (
             <circle
               key={i}

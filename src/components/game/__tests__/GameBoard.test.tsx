@@ -1,12 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import GameBoard, { DEFAULT_BOARD_SCALE } from "../GameBoard";
+import GameBoard, { DEFAULT_BOARD_SCALE, wholeBoardScale } from "../GameBoard";
 import React from "react";
 import { Team, Direction } from "../../../types";
 
 describe("GameBoard", () => {
   it("uses a zoomed-out default scale for the board and reset control", () => {
     expect(DEFAULT_BOARD_SCALE).toBe(0.9);
+  });
+
+  it("whole-board scale uses maximum space without clipping the bottom", () => {
+    // Height constrained: bottom lands exactly one margin above
+    // the available-space bottom, even when that scale exceeds
+    // the old 0.9 cap.
+    const scale = wholeBoardScale(1200, 800, 48, 700, 700);
+    expect(scale).toBeGreaterThan(DEFAULT_BOARD_SCALE);
+    expect(48 + 700 * scale).toBeCloseTo(800 - 8);
+    // Width constrained on a narrow desktop.
+    const narrow = wholeBoardScale(640, 1000, 48, 700, 700);
+    expect(700 * narrow).toBeCloseTo(640 - 16);
+    // Small boards can scale up to fill the space too.
+    expect(wholeBoardScale(900, 900, 48, 400, 400)).toBeGreaterThan(2);
   });
 
   beforeEach(() => {

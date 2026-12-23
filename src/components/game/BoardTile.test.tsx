@@ -85,6 +85,21 @@ describe("BoardTile", () => {
     expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
   });
 
+  it("puts the warp pair indicator in the bottom-right corner", () => {
+    const warps = [
+      { type: "WARP", pos: { x: 0, y: 0 }, targetPos: { x: 3, y: 3 } },
+      { type: "WARP", pos: { x: 3, y: 3 }, targetPos: { x: 0, y: 0 } },
+    ] as any[];
+    const { getByTestId } = render(
+      <BoardTile {...defaultProps} hazardsOnTile={[warps[0]]} allHazards={warps} />
+    );
+    const label = getByTestId("warp-pair-label");
+    expect(label.textContent).toMatch(/^[A-Z]./);
+    expect(label.className).toContain("bottom-[1%]");
+    expect(label.className).toContain("right-[3%]");
+    expect(label.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("renders the player robot", () => {
     const { getByTestId } = render(
       <BoardTile {...defaultProps} isPlayer={true} />

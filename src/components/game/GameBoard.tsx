@@ -34,6 +34,17 @@ interface GameBoardProps {
 
 export const DEFAULT_BOARD_SCALE = 0.9;
 
+/** Largest scale that fits the whole square board in the space
+ * below the toolbar, with a small margin on every side. No
+ * artificial cap: Show whole board uses the maximum space. */
+export function wholeBoardScale(wrapperWidth: number, availHeight: number, topInset: number, gridWidth: number, gridHeight: number) {
+  const margin = 8;
+  return Math.min(
+    (wrapperWidth - margin * 2) / gridWidth,
+    (availHeight - topInset - margin) / gridHeight
+  );
+}
+
 export interface BoardGridProps {
   battle: BattleState;
   robotVisualDegrees?: Record<string, number>;
@@ -62,7 +73,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] max-h-full aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
@@ -241,8 +252,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
-  // a reserved strip above the grid (lg:pt-12 on the container) so
-  // it never covers tiles until the player drags it somewhere.
+  // the top of the board container; whole-board fitting reserves
+  // space below it so it never covers tiles in that state.
   const [toolbarVertical, setToolbarVertical] = React.useState(false);
   const [toolbarOffset, setToolbarOffset] = React.useState({ x: 0, y: 0 });
   const toolbarDragRef = React.useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
@@ -271,8 +282,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     settleTimersRef.current = [];
   }, []);
   // The whole-board transform for the current layout: scale that
-  // fits the board in the available space (capped at the default
-  // scale), centered horizontally, and towards the top of the
+  // fits the board in the available space at maximum size,
+  // centered horizontally, and towards the top of the
   // available space while the programming panel is open. On
   // desktop the panel is in flow below the board, so opening it
   // shrinks the wrapper; the fit scale shrinks with it instead of
@@ -312,14 +323,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
       toolbarRect && toolbarRect.bottom > wrapperRect.top
         ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
         : margin;
-    const scale = Math.min(
-      DEFAULT_BOARD_SCALE,
-      (wrapperRect.width - margin * 2) / gridWidth,
-      (availHeight - topInset - margin) / gridHeight
-    );
+    const scale = wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
     if (!(scale > 0)) return null;
-    const gridLeftInContent = (content.offsetWidth - gridWidth) / 2;
-    const gridTopInContent = (content.offsetHeight - gridHeight) / 2;
+    // Actual offsets, not assumed centering: when the grid is
+    // taller than the content box, flex alignment leaves it at
+    // the content top (offset 0), and assuming a negative
+    // centered offset pushed the whole board down off the bottom.
+    const gridLeftInContent = grid?.offsetLeft ?? (content.offsetWidth - gridWidth) / 2;
+    const gridTopInContent = grid?.offsetTop ?? (content.offsetHeight - gridHeight) / 2;
     const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
     const y = panelOpen
       ? topInset - gridTopInContent * scale
@@ -411,7 +422,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper

@@ -131,6 +131,10 @@ describe("HazardIcon", () => {
     expect(nodes.length).toBeGreaterThan(2);
     const delays = Array.from(nodes).map((n) => (n as HTMLElement).style.animationDelay);
     expect(new Set(delays).size).toBe(nodes.length);
+    // Pair indicator lives in the tile corner (BoardTile), not
+    // stamped over the zigzag.
+    expect(container.querySelector('[data-testid="warp-pair-label"]')).toBeNull();
+    expect(container.querySelector("text")).toBeNull();
   });
 
   it("SP15S spawner: segmented progress, one segment per reload turn", () => {
