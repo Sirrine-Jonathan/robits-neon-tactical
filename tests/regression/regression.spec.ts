@@ -265,7 +265,7 @@ test.describe("lock program and grid stability", () => {
     expect(headerBox).not.toBeNull();
     expect(headerBox!.height).toBeLessThan(56);
     // The hamburger lives in that same row.
-    const menuInHeader = await page.evaluate(() => {
+    const menuInHeader = await page.evaluate((gridSize) => {
       const header = document.querySelector('[data-testid="arena-header"]');
       const menu = document.querySelector('button[aria-label="Playback controls"]');
       return !!header && !!menu && header.contains(menu);
@@ -279,7 +279,7 @@ test.describe("lock program and grid stability", () => {
     await expect(page.getByLabel("Auto-skip playback")).toBeVisible();
     // Menu must paint above the board, not behind it (regression:
     // board container painted over the dropdown, hamburger looked dead).
-    const menuIsTopmost = await page.evaluate(() => {
+    const menuIsTopmost = await page.evaluate((gridSize) => {
       const menu = document.getElementById("arena-secondary-controls");
       if (!menu) return false;
       const rect = menu.getBoundingClientRect();
@@ -363,6 +363,33 @@ test.describe("desktop board centering", () => {
     }, { timeout: 10000 }).toBeLessThan(4);
 
     const openBox = (await geometry())!.box;
+    // Desktop: no title-only strip above the board; the game
+    // title sits at the top of the sidebar.
+    const sidebarTitle = page.getByTestId("arena-game-title");
+    await expect(sidebarTitle).toBeVisible();
+    const sidebarBox0 = await page.getByTestId("arena-sidebar").boundingBox();
+    const titleBox = await sidebarTitle.boundingBox();
+    expect(titleBox!.y - sidebarBox0!.y).toBeLessThan(24);
+    // Whole board: bottom row fully above the program sheet,
+    // using the maximum space (not capped below the fit).
+    const lastTile = await page.getByTestId("tile-11-11").boundingBox();
+    const sheetBox0 = await sheet.boundingBox();
+    expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(sheetBox0!.y + 1);
+    expect(openBox.height).toBeGreaterThan(500);
+    // Warp pair indicator sits in its tile's bottom-right
+    // corner, not over the zigzag center.
+    const warpLabel = page.getByTestId("warp-pair-label").first();
+    if (await warpLabel.count()) {
+      const labelBox = await warpLabel.boundingBox();
+      const tileBox = await warpLabel.evaluate((el) => {
+        const tile = el.closest('[data-testid^="tile-"]')!.getBoundingClientRect();
+        return { x: tile.x, y: tile.y, width: tile.width, height: tile.height };
+      });
+      expect(labelBox!.x).toBeGreaterThan(tileBox.x + tileBox.width / 2);
+      expect(labelBox!.y).toBeGreaterThan(tileBox.y + tileBox.height / 2);
+      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 1);
+      expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(tileBox.y + tileBox.height + 1);
+    }
     const sidebar = await page.getByTestId("arena-sidebar").boundingBox();
     expect(sidebar).not.toBeNull();
     // Board center is left of the sidebar, roughly centered in
@@ -373,9 +400,11 @@ test.describe("desktop board centering", () => {
     // Close the panel: board recenters in the taller space.
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // Maximum fit: closing the panel grows the board to fill
+    // the taller space (its top stays below the toolbar).
     await expect.poll(async () => {
       const g = await geometry();
-      return g ? Math.abs(g.box.y - openBox.y) : 0;
+      return g ? g.box.height - openBox.height : 0;
     }, { timeout: 10000 }).toBeGreaterThan(10);
     const closedBox = (await geometry())!.box;
     expect(closedBox.height).toBeGreaterThan(openBox.height);
@@ -422,6 +451,38 @@ test.describe("desktop board centering", () => {
       return g ? Math.abs(g.box.y - openBox.y) + Math.abs(g.box.height - openBox.height) : 999;
     }, { timeout: 10000 }).toBeLessThan(6);
   });
+});
+
+test.describe("desktop whole board fits at maximum size", () => {
+  for (const vp of [{ width: 1024, height: 640 }, { width: 1600, height: 1000 }, { width: 1280, height: 720 }]) {
+    for (const gridSize of [4, 12]) {
+      test(`whole board fits ${vp.width}x${vp.height} grid ${gridSize}`, async ({ page }) => {
+        await page.setViewportSize(vp);
+        const state = makeState();
+        await mockApi(page, state);
+        await page.goto(`/arcade?test=true&gridSize=${gridSize}&coinsToWin=10&botCount=1`);
+        const grid = page.getByTestId("game-grid");
+        await expect(grid).toBeVisible({ timeout: 15000 });
+        await page.getByRole("button", { name: "Show whole board" }).click();
+        await expect.poll(async () => {
+          const tile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
+          const sheet = await page.locator("#program-commands-sheet").boundingBox();
+          return tile && sheet ? tile.y + tile.height - sheet.y : 999;
+        }, { timeout: 10000 }).toBeLessThanOrEqual(1);
+        const box = await grid.boundingBox();
+        const sheetBox = await page.locator("#program-commands-sheet").boundingBox();
+        const lastTile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
+        expect(box).not.toBeNull();
+        expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(sheetBox!.y + 1);
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        // Maximum space: board nearly fills the height above
+        // the sheet (toolbar + margins aside) or the width.
+        const availH = sheetBox!.y;
+        expect(Math.max(box!.height / availH, box!.width / vp.width)).toBeGreaterThan(0.65);
+      });
+    }
+  }
 });
 
 test.describe("username change", () => {

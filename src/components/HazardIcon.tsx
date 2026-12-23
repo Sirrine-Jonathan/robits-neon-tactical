@@ -233,7 +233,6 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           data-warp-symbol={warpPair?.symbol}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
-          {warpPair && <text x="12" y="12" textAnchor="middle" dominantBaseline="central" fontSize="7" fontWeight="900" fill="currentColor" stroke="#020617" strokeWidth="0.7" data-testid="warp-pair-label">{warpPair.label}{warpPair.symbol}</text>}
           {nodes.map(([x, y], i) => (
             <circle
               key={i}
@@ -273,12 +272,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
               key={drop.testId}
               data-testid={drop.testId}
               viewBox="0 0 24 24"
-              fill="black"
-              stroke="white"
+              fill="var(--oil-fill, #ffffff)"
+              stroke="var(--oil-stroke, #94a3b8)"
               strokeWidth={1.6}
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="slick-drip absolute top-0 fill-black stroke-white"
+              className="slick-drip absolute top-0"
               style={
                 {
                   left: drop.left,

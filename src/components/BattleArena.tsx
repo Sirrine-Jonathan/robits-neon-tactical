@@ -821,6 +821,7 @@ const BattleArena: React.FC<{
         </div>
         <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
+             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</h2>
              <div className="flex items-center gap-2">
                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
                {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}

@@ -233,6 +233,20 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
+      {(() => {
+        const warp = hazardsOnTile.find((h) => h.type === "WARP");
+        const pair = warp ? getWarpPairInfo(allHazards ?? hazardsOnTile, warp) : null;
+        return pair ? (
+          <span
+            aria-hidden="true"
+            data-testid="warp-pair-label"
+            className={`pointer-events-none absolute bottom-[1%] z-30 font-black leading-none ${hasMine ? "right-[32%]" : "right-[3%]"}`}
+            style={{ color: pair.color, fontSize: "clamp(7px, 1.15cqw, 12px)", textShadow: "0 0 3px #020617, 0 1px 2px #020617" }}
+          >
+            {pair.label}{pair.symbol}
+          </span>
+        ) : null;
+      })()}
       {hasMine && (
         <div data-testid="mine" aria-hidden="true"
           className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] motion-safe:animate-pulse" />
