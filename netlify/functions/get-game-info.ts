@@ -5,6 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { cleanHand, normalizeCardHandSize } from "../../src/game/cards";
 import {
   gameNotInEnvironmentResponse,
   isInEnvironment,
@@ -63,7 +64,8 @@ export const handler: Handler = async (event) => {
             username: p.username || state.name || fallbackName,
             color: state.color || "gray",
             isBot: !p.userId,
-            isHost: p.team === "PLAYER_1"
+            isHost: p.team === "PLAYER_1",
+            cardCount: cleanHand(state.cardHand).length
         };
     });
 
@@ -93,6 +95,7 @@ export const handler: Handler = async (event) => {
         outstandingInvites,
         isSingleplayer: game.isSingleplayer,
         specialMoves: normalizeSpecialMoves(settings.specialMoves),
+        cardHandSize: normalizeCardHandSize(settings.cardHandSize),
         enabledHazards: settings.enabledHazards ?? null,
         gridSize: settings.gridSize ?? null,
         coinsToWin: settings.coinsToWin ?? null,

@@ -1,8 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, X, Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot, ChevronsUp, Repeat, ArrowLeft, ArrowRight, ArrowDown, Trash2, Layers } from "lucide-react";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
 import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
+import { CARD_OPTIONS, cardLabel, cleanHand, isCardCommand, normalizeCardHandSize } from "../game/cards";
+
+const CARD_ICONS: Record<string, any> = {
+  CARD_DOUBLE_FORWARD: ChevronsUp,
+  CARD_U_TURN: Repeat,
+  CARD_SIDESTEP_LEFT: ArrowLeft,
+  CARD_SIDESTEP_RIGHT: ArrowRight,
+  CARD_BACKSTEP: ArrowDown,
+};
+export function commandLabel(type: string): string {
+  if (isCardCommand(type)) return cardLabel(type);
+  return type === CommandType.MOVE_FORWARD ? "Forward"
+    : type === CommandType.TURN_LEFT ? "Turn left"
+    : type === CommandType.TURN_RIGHT ? "Turn right"
+    : type === CommandType.SHOOT ? "Shoot"
+    : type === CommandType.SHIELD ? "Shield"
+    : type === CommandType.BLAST ? "Blast"
+    : type === CommandType.MINE ? "Place mine"
+    : type === CommandType.LASER ? "Laser" : "Stay";
+}
 import { track } from "../analytics";
 
 const DIRECTION_NAMES = ["North", "East", "South", "West"];
@@ -21,6 +41,10 @@ export function ProgramCommands({
   isPending,
   onExpandedChange,
   onProgramEdit,
+  cardTrashId,
+  setCardTrashId,
+  lockedCardTrashId,
+  addCardToQueue,
 }: any) {
   // Open by default so the programming controls are visible right
   // away; the player can collapse it with the summary bar.
@@ -38,6 +62,11 @@ export function ProgramCommands({
     : isLocked && lastProgrammedMoves?.length
       ? lastProgrammedMoves
       : commandQueue;
+  const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
+  const hand = cardHandSize > 0 ? cleanHand(battle.playerRobot.cardHand) : [];
+  const queuedCard = displayQueue.find((c: any) => isCardCommand(c.type));
+  const trashMarked = cardTrashId || lockedCardTrashId || null;
+  const cardActionTaken = !!queuedCard || !!trashMarked;
   // Locking collapses the programming panel so the board gets the
   // space during waiting/playback. The player panel is unaffected,
   // and the locked program is still there if the player reopens it.
@@ -63,19 +92,14 @@ export function ProgramCommands({
     <div className="relative w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2">
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
-            if (!displayQueue.length) return "No commands queued yet.";
-            const steps = displayQueue.map((cmd: any, i: number) => {
-              const label = cmd.type === CommandType.MOVE_FORWARD ? "Forward"
-                : cmd.type === CommandType.TURN_LEFT ? "Turn left"
-                : cmd.type === CommandType.TURN_RIGHT ? "Turn right"
-                : cmd.type === CommandType.SHOOT ? "Shoot"
-                : cmd.type === CommandType.SHIELD ? "Shield"
-                : cmd.type === CommandType.BLAST ? "Blast"
-                : cmd.type === CommandType.MINE ? "Place mine"
-                : cmd.type === CommandType.LASER ? "Laser" : "Stay";
-              return `${i + 1}: ${label}`;
-            });
-            return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}. Hazards and other robits may change this during execution.`;
+            if (!displayQueue.length) return cardHandSize > 0
+              ? `No commands queued yet. Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. One card action per turn: play one card in a slot, or trash one instead.`
+              : "No commands queued yet.";
+            const steps = displayQueue.map((cmd: any, i: number) => `${i + 1}: ${commandLabel(cmd.type)}`);
+            const handText = cardHandSize > 0
+              ? ` Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. One card action per turn: play one card in a slot, or trash one instead.${trashMarked ? " You marked a card to trash this turn." : ""}`
+              : "";
+            return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
           })()}
         </div>
       {/* Summary bar (mobile pattern, both breakpoints): expand
@@ -105,7 +129,7 @@ export function ProgramCommands({
           <button
             type="button"
             data-tutorial-target="clear-buffer"
-            onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); }}
+            onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); setCardTrashId?.(null); }}
             disabled={commandQueue.length === 0}
             className="hidden lg:block shrink-0 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
           >
@@ -141,7 +165,7 @@ export function ProgramCommands({
             <button
               type="button"
               data-tutorial-target="clear-buffer"
-              onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); }}
+              onClick={() => { onProgramEdit?.("clear", commandQueue.length); setCommandQueue([]); setCardTrashId?.(null); }}
               disabled={commandQueue.length === 0}
               className="rounded border border-rose-500/60 bg-rose-500/10 px-3 py-2 text-[10px] font-black text-rose-400 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 transition-colors uppercase tracking-widest"
             >
@@ -194,24 +218,8 @@ export function ProgramCommands({
           <div className="relative">
             <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]`}>
               {displayQueue.map((cmd, cmdIdx) => {
-                const cmdLabel =
-                  cmd.type === CommandType.MOVE_FORWARD
-                    ? "Forward"
-                    : cmd.type === CommandType.TURN_LEFT
-                      ? "Turn left"
-                      : cmd.type === CommandType.TURN_RIGHT
-                        ? "Turn right"
-                        : cmd.type === CommandType.SHOOT
-                          ? "Shoot"
-                          : cmd.type === CommandType.SHIELD
-                            ? "Shield"
-                            : cmd.type === CommandType.BLAST
-                              ? "Blast"
-                              : cmd.type === CommandType.MINE
-                                ? "Place mine"
-                                : cmd.type === CommandType.LASER
-                                  ? "Laser"
-                                  : "Stay";
+                const cmdLabel = commandLabel(cmd.type);
+                const CardIcon = CARD_ICONS[cmd.type];
                 return (
                 <button
                   key={cmd.id}
@@ -235,6 +243,7 @@ export function ProgramCommands({
                   {cmd.type === CommandType.BLAST && <Bomb size={20} />}
                   {cmd.type === CommandType.MINE && <CircleDot size={20} />}
                   {cmd.type === CommandType.LASER && <Zap size={20} />}
+                  {CardIcon && <CardIcon size={20} aria-hidden="true" />}
                 </button>
                 );
               })}
@@ -248,6 +257,75 @@ export function ProgramCommands({
               ))}
             </div>
           </div>
+
+
+          {cardHandSize > 0 && (
+            <section aria-label="Your private card hand" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2">
+              <div className="flex flex-wrap items-center gap-2 px-1 pb-2">
+                <h3 className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  <Layers size={14} aria-hidden="true" /> Your cards (private)
+                </h3>
+                <span className="text-[10px] text-slate-400" role="status">
+                  {isLocked
+                    ? queuedCard
+                      ? `Playing ${cardLabel(queuedCard.type)} this turn.`
+                      : trashMarked
+                        ? "Trashing a card this turn (type stays private)."
+                        : "No card action this turn."
+                    : cardActionTaken
+                      ? queuedCard
+                        ? `${cardLabel(queuedCard.type)} queued. Remove it from the program to choose a different card action.`
+                        : "Card marked to trash. Unmark it to play a card instead."
+                      : "One card action per turn: play one card in a program slot, or trash one instead. Hands refill after the turn."}
+                </span>
+              </div>
+              {hand.length === 0 ? (
+                <p className="px-1 pb-1 text-xs text-slate-400">No cards in hand. A fresh hand is dealt after this turn.</p>
+              ) : (
+                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                  {hand.map((card: any) => {
+                    const opt = CARD_OPTIONS.find((o) => o.id === card.type)!;
+                    const Icon = CARD_ICONS[card.type];
+                    const isQueued = queuedCard?.cardId === card.id;
+                    const isTrash = trashMarked === card.id;
+                    return (
+                      <li key={card.id} className={`rounded-md border p-2 ${isQueued ? "border-amber-300 bg-amber-400/20" : isTrash ? "border-rose-400 bg-rose-500/10" : "border-amber-500/30 bg-slate-950/60"}`}>
+                        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-300">
+                          <Icon size={16} aria-hidden="true" /> {opt.label}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-snug text-slate-400">{opt.desc}</p>
+                        <div className="mt-2 flex gap-1.5">
+                          <button
+                            type="button"
+                            data-tutorial-target={`card-${card.type.toLowerCase()}`}
+                            aria-label={`Play ${opt.label} card in the next program slot`}
+                            disabled={isLocked || cardActionTaken || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
+                            onClick={() => addCardToQueue?.(card)}
+                            className="flex-1 rounded bg-amber-500 px-2 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-950 disabled:cursor-not-allowed disabled:opacity-30"
+                          >
+                            {isQueued ? "Queued" : "Play"}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={isTrash ? `Unmark ${opt.label} card from trash` : `Trash ${opt.label} card instead of playing a card this turn`}
+                            aria-pressed={isTrash}
+                            disabled={isLocked || (!!queuedCard) || (!!trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
+                            onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
+                            className="flex items-center gap-1 rounded border border-rose-500/60 px-2 py-1.5 text-[10px] font-black uppercase tracking-widest text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                          >
+                            <Trash2 size={12} aria-hidden="true" /> {isTrash ? "Unmark" : "Trash"}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <p className="px-1 pt-2 text-[10px] text-slate-500">
+                Other players see only how many cards you hold, never which ones. A played card is revealed when it executes; a trashed card stays private.
+              </p>
+            </section>
+          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-2 relative">

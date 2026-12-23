@@ -1,6 +1,7 @@
 import { BattleState, BotPersonality, Hazard, Position, RobotState, Team } from "../types";
 import { getArenaStartPositions, getBotStartPositions, getFacingTowardCenter } from "./boardGenerator";
 import { normalizeSpecialMoves, specialMoveLabel } from "./specials";
+import { dealHand, normalizeCardHandSize, publicRobot } from "./cards";
 
 /**
  * Challenge links: a finished game becomes a shareable challenge.
@@ -263,6 +264,9 @@ export function sanitizeFinishedBattle(
       turnCount: Math.max(1, Math.min(10000, Math.floor(Number(input.turnCount)) || 1)),
       turnSequencing: "INTERLEAVED",
       specialMoves: normalizeSpecialMoves(input.specialMoves),
+      // Hand size is public setup; the hands themselves are
+      // private and are never carried in a challenge snapshot.
+      cardHandSize: normalizeCardHandSize(input.cardHandSize),
       bullets: [],
       mines: [],
     },
@@ -281,6 +285,8 @@ export function setupLineFor(battle: BattleState): string {
   ];
   if (hazards.length) parts.push(`hazards: ${hazards.join(", ")}`);
   if (specials.length) parts.push(`specials: ${specials.join(", ")}`);
+  const handSize = normalizeCardHandSize(battle.cardHandSize);
+  parts.push(handSize > 0 ? `private card hand: ${handSize}` : "cards off");
   return parts.join(" · ");
 }
 
@@ -302,9 +308,16 @@ export function snapshotFromBattle(
   const challengerRobot =
     robots.find((r) => r.id === challenger.robotId) ?? battle.playerRobot;
   return {
-    // Challenge snapshots are public: never carry hidden mines
-    // (or in-flight bullets) into a shareable record.
-    battle: { ...battle, mines: [], bullets: [] },
+    // Snapshot is public: strip private hands (counts only) and
+    // never carry hidden mines or in-flight bullets.
+    battle: {
+      ...battle,
+      mines: [],
+      bullets: [],
+      cardHandSize: normalizeCardHandSize(battle.cardHandSize),
+      playerRobot: publicRobot(battle.playerRobot),
+      enemies: battle.enemies.map((e) => publicRobot(e)),
+    },
     standings,
     winnerName: standings[0]?.name ?? challenger.name,
     targetScore: challengerRobot.coins,
@@ -346,6 +359,7 @@ export function cloneArcadeBattle(
       drainedSlots: 0,
       pendingMoveDrain: 0,
       isBot: true,
+      cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
     } as RobotState;
   });
   const playerRobot: RobotState = {
@@ -363,6 +377,7 @@ export function cloneArcadeBattle(
     drainedSlots: 0,
     pendingMoveDrain: 0,
     isBot: false,
+    cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
   };
 
   const blocked = new Set<string>();
@@ -413,6 +428,7 @@ export function cloneArcadeBattle(
     turnCount: 1,
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(source.specialMoves),
+    cardHandSize: normalizeCardHandSize(source.cardHandSize),
     bullets: [],
     mines: [],
   };

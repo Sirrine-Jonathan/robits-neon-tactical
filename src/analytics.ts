@@ -460,11 +460,19 @@ const COMMAND_PROP: Record<string, string> = {
   TURN_RIGHT: "turn_right_count", STAY: "stay_count",
   SHOOT: "shoot_count", SHIELD: "shield_count", BLAST: "blast_count",
   MINE: "mine_count", LASER: "laser_count",
+  CARD_DOUBLE_FORWARD: "card_double_forward_count",
+  CARD_U_TURN: "card_u_turn_count",
+  CARD_SIDESTEP_LEFT: "card_sidestep_left_count",
+  CARD_SIDESTEP_RIGHT: "card_sidestep_right_count",
+  CARD_BACKSTEP: "card_backstep_count",
 };
 const COMMAND_LABEL: Record<string, string> = {
   MOVE_FORWARD: "forward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
   STAY: "stay", SHOOT: "shoot", SHIELD: "shield", BLAST: "blast",
   MINE: "mine", LASER: "laser",
+  CARD_DOUBLE_FORWARD: "card_double_forward", CARD_U_TURN: "card_u_turn",
+  CARD_SIDESTEP_LEFT: "card_sidestep_left",
+  CARD_SIDESTEP_RIGHT: "card_sidestep_right", CARD_BACKSTEP: "card_backstep",
 };
 /** Aggregate a locked program; exact sequence/board state never sent. */
 export function programCompositionProps(
@@ -477,6 +485,9 @@ export function programCompositionProps(
     forward_count: 0, turn_left_count: 0, turn_right_count: 0,
     stay_count: 0, shoot_count: 0, shield_count: 0, blast_count: 0,
     mine_count: 0, laser_count: 0, other_command_count: 0,
+    card_double_forward_count: 0, card_u_turn_count: 0,
+    card_sidestep_left_count: 0, card_sidestep_right_count: 0,
+    card_backstep_count: 0,
   };
   for (const type of types) {
     const key = COMMAND_PROP[type];
@@ -487,6 +498,12 @@ export function programCompositionProps(
     .reduce((sum, key) => sum + Number(props[key]), 0);
   props.used_stay = Number(props.stay_count) > 0;
   props.used_special = Number(props.special_count) > 0;
+  props.card_count = [
+    "card_double_forward_count", "card_u_turn_count",
+    "card_sidestep_left_count", "card_sidestep_right_count",
+    "card_backstep_count",
+  ].reduce((sum, key) => sum + Number(props[key]), 0);
+  props.used_card = Number(props.card_count) > 0;
   props.first_command = COMMAND_LABEL[types[0]] ?? "none";
   props.last_command = COMMAND_LABEL[types[types.length - 1]] ?? "none";
   return { ...props, ...(extra ?? {}) };

@@ -15,6 +15,8 @@ export const GAME_DEFAULTS = {
   turnSequencing: "INTERLEAVED",
   /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
   specialMoves: ["SHOOT", "SHIELD"],
+  /** Private card hand dealt to each player; host may set 0 (off) to 5. */
+  cardHandSize: 3,
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [
@@ -33,6 +35,7 @@ export const ARCADE_DEFAULTS = {
   botCount: 3,
   gridSize: GAME_DEFAULTS.gridSize,
   coinsToWin: GAME_DEFAULTS.coinsToWin,
+  cardHandSize: GAME_DEFAULTS.cardHandSize,
 } as const;
 
 export type TurnSequencing = typeof GAME_DEFAULTS.turnSequencing | "INTERLEAVED";

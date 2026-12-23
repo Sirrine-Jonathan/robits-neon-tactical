@@ -1,5 +1,6 @@
 import React from "react";
 import { BattleState } from "../types";
+import { commandLabel } from "./ProgramCommands";
 
 const phaseNames: Record<string, string> = {
   EXECUTION_OPENING: "Execution opening",
@@ -51,7 +52,7 @@ export function Log({ battle, executionLog, history }: LogProps) {
                 <div key={playerMove.playerId} className="text-[9px] leading-tight">
                     <span className="font-bold text-slate-300">{playerMove.name}: </span>
                     <span className="text-slate-500 uppercase font-mono">
-                        {playerMove.moves.map((m: any) => m.type.replace('MOVE_FORWARD', 'FORWARD').replace('TURN_', '')).join(', ')}
+                        {playerMove.moves.map((m: any) => commandLabel(m.type).toUpperCase()).join(', ')}
                     </span>
                 </div>
               ))}

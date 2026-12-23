@@ -13,6 +13,8 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { dealHand } from "../../src/game/cards";
+import { GAME_DEFAULTS } from "../../src/game/defaults";
 import {
     ensureGameEnvironmentColumn,
     resolveGameEnvironment,
@@ -123,7 +125,11 @@ export const handler: Handler = async (event) => {
         const turnSequencing = "INTERLEAVED";
 
         const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves) };
+        const cardHandSizeParam = Number.parseInt(event.queryStringParameters?.cardHandSize || "", 10);
+        const cardHandSize = Number.isFinite(cardHandSizeParam)
+            ? Math.min(5, Math.max(0, cardHandSizeParam))
+            : GAME_DEFAULTS.cardHandSize;
+        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves), cardHandSize };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name
@@ -152,7 +158,8 @@ export const handler: Handler = async (event) => {
             currentHp: 100,
             coins: 0,
             color: "cyan",
-            skipCommandFlag: false
+            skipCommandFlag: false,
+            cardHand: dealHand(cardHandSize),
         };
 
         await db.insert(schema.gamePlayers).values({
@@ -182,7 +189,8 @@ export const handler: Handler = async (event) => {
                 currentHp: 100,
                 coins: 0,
                 color: config.color,
-                skipCommandFlag: false
+                skipCommandFlag: false,
+                cardHand: dealHand(cardHandSize),
             };
             await db.insert(schema.gamePlayers).values({
                 gameId: gameId, userId: null, team: `BOT_${i + 1}`,

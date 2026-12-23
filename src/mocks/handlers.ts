@@ -108,6 +108,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
       gridSize: 4, coinsToWin: 2, turn: "PLAYER", phase: "PROGRAMMING",
       isThinking: false, turnCount: 5, turnSequencing: "INTERLEAVED",
       specialMoves: ["SHOOT", "SHIELD"],
+      cardHandSize: 3,
       walls: [{ x: 1, y: 1 }], coins: [{ x: 2, y: 2 }],
       hazards: [{ type: "SLICK", pos: { x: 3, y: 1 } }],
       bullets: [], mines: [],
@@ -132,7 +133,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     challengerName: "Challenger",
     challengerIsBot: false,
     turns: 5,
-    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield",
+    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield · private hand of 3 cards",
   },
   ...overrides,
 });
@@ -210,6 +211,7 @@ const battleState = (state: MockApiState) => ({
   coinsToWin: 10,
   turnSequencing: "INTERLEAVED",
   specialMoves: ["SHOOT", "SHIELD"],
+  cardHandSize: 3,
   turn: "PLAYER",
   phase: "PROGRAMMING",
   isThinking: false,
@@ -220,9 +222,17 @@ const battleState = (state: MockApiState) => ({
   playerRobot: {
     ...robot("p1", "MockRobot", state.playerIsHost ? "PLAYER_1" : "PLAYER_2", 1, "mock-user", state.playerCoins),
     patternPreset: state.playerPatternPreset,
+    cardHand: [
+      { id: "mock-card-1", type: "CARD_DOUBLE_FORWARD" },
+      { id: "mock-card-2", type: "CARD_BACKSTEP" },
+      { id: "mock-card-3", type: "CARD_U_TURN" },
+    ],
+    cardCount: 3,
   },
-  enemies: state.enemyNames.map((name, i) =>
-    robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined, state.enemyCoins)
+  enemies: state.enemyNames.map((name, i) => ({
+    ...robot(`e${i}`, name, state.playerIsHost ? `PLAYER_${i + 2}` : i === 0 ? "PLAYER_1" : `PLAYER_${i + 2}`, 3 + i, i === 0 ? "host-user" : undefined, state.enemyCoins),
+    cardCount: 3,
+  })
   ),
 });
 

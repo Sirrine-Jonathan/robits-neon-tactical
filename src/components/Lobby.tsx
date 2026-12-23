@@ -76,7 +76,7 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; humansOnly?: boolean; fillWithBots?: boolean }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; cardHandSize?: number; humansOnly?: boolean; fillWithBots?: boolean }) => {
     setIsLoading(true);
     track("match_create_started", { surface: "lobby" });
     try {
@@ -88,6 +88,7 @@ const Lobby: React.FC = () => {
       const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
       const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       const specialMoves = settings?.specialMoves || [...GAME_DEFAULTS.specialMoves];
+      const cardHandSize = settings?.cardHandSize ?? GAME_DEFAULTS.cardHandSize;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -100,6 +101,7 @@ const Lobby: React.FC = () => {
       // Always send, even when empty: "" means the host chose no
       // specials, while omitting it would default to Shoot + Shield.
       params.append("specialMoves", specialMoves.join(","));
+      params.append("cardHandSize", String(cardHandSize));
       if (settings?.humansOnly) params.append("humansOnly", "true");
       if (settings?.fillWithBots) params.append("fillWithBots", "true");
       
@@ -144,6 +146,7 @@ const Lobby: React.FC = () => {
         hazards: enabledHazards.map((h) => String(h).toLowerCase()).join("+") || "none",
         turn_sequencing: String(turnSequencing).toLowerCase(),
         turn_deadline_hours: Number(turnDeadlineHours),
+        card_hand_size: cardHandSize,
         humans_only: !!settings?.humansOnly, fill_with_bots: !!settings?.fillWithBots,
         source: "lobby",
       });

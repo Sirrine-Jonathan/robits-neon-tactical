@@ -1,4 +1,5 @@
 import type { Handler } from "@netlify/functions";
+import { parseProgramSubmission } from "../../src/game/cards";
 import * as schema from "../../db/schema";
 import { eq, inArray, desc, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
@@ -294,8 +295,8 @@ export const handler: Handler = async (event) => {
       turnsPlayed = myMoves.length;
       for (const row of myMoves) {
         try {
-          const moves = JSON.parse(row.moves);
-          for (const m of Array.isArray(moves) ? moves : []) {
+          const moves = parseProgramSubmission(row.moves).commands;
+          for (const m of moves) {
             const type = String(typeof m === "string" ? m : m?.type ?? "").toUpperCase();
             if (type) commandsQueued++;
             if (specialUses[type] !== undefined) specialUses[type]++;

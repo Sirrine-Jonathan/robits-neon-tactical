@@ -26,6 +26,28 @@ export enum CommandType {
   BLAST = "BLAST",
   MINE = "MINE",
   LASER = "LASER",
+  // Card commands: playable only from a private hand card (see
+  // src/game/cards.ts). Each occupies one program slot, and at
+  // most one card may be used (or trashed) per turn.
+  CARD_DOUBLE_FORWARD = "CARD_DOUBLE_FORWARD",
+  CARD_U_TURN = "CARD_U_TURN",
+  CARD_SIDESTEP_LEFT = "CARD_SIDESTEP_LEFT",
+  CARD_SIDESTEP_RIGHT = "CARD_SIDESTEP_RIGHT",
+  CARD_BACKSTEP = "CARD_BACKSTEP",
+}
+
+/** The five movement cards that can be dealt into a private hand. */
+export type CardType =
+  | CommandType.CARD_DOUBLE_FORWARD
+  | CommandType.CARD_U_TURN
+  | CommandType.CARD_SIDESTEP_LEFT
+  | CommandType.CARD_SIDESTEP_RIGHT
+  | CommandType.CARD_BACKSTEP;
+
+/** One dealt card instance. `id` is unique within the hand/game. */
+export interface HandCard {
+  id: string;
+  type: CardType;
 }
 
 /** Special moves; the host picks any count 0-5 per game. */
@@ -63,6 +85,18 @@ export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
 export interface Command {
   id: string;
   type: CommandType;
+  /** For card commands: the private hand card instance being played. */
+  cardId?: string;
+}
+
+/**
+ * One player's locked program for a turn. The trash choice rides
+ * beside the commands (not as a command) so it never occupies a
+ * slot and its card type is never revealed in playback/history.
+ */
+export interface ProgramSubmission {
+  commands: Command[];
+  cardTrashId?: string | null;
 }
 
 export interface Position {
@@ -103,6 +137,13 @@ export interface RobotState extends RobotIdentity {
   /** Programmable slots lost this turn (from last turn's blast). */
   drainedSlots?: number;
   botPersonality?: BotPersonality;
+  /**
+   * Private hand. Server responses include this only on the
+   * requesting player's own robot; everyone else sees cardCount.
+   */
+  cardHand?: HandCard[];
+  /** Public count of cards held (never their types). */
+  cardCount?: number;
 }
 
 export type HazardType =
@@ -168,8 +209,13 @@ export interface BattleState {
   hazards: Hazard[];
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
-  /** The two special moves enabled for this game. */
+  /** The special moves enabled for this game (host picks 0-5). */
   specialMoves?: SpecialMove[];
+  /**
+   * Private hand size dealt to every player (0 = cards off,
+   * 1-5 = on). Missing on legacy games, which stay cards-off.
+   */
+  cardHandSize?: number;
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
   /** In-flight temporal bullets; persist across turns until hit/edge. */

@@ -15,6 +15,11 @@ import {
   Mine,
 } from "../types";
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
+import {
+  cleanHand, isCardCommand, cardLabel, normalizeCardHandSize,
+  parseProgramSubmission, publicRobot, refillHand,
+} from "./cards";
+import type { ProgramSubmission } from "../types";
 import { getWarpPairInfo } from "./warps";
 import { REMOVED_HAZARD_TYPES } from "../types";
 
@@ -77,9 +82,10 @@ export function processRobotMove(
     gridSize?: number;
     coinsToWin?: number;
   },
-  onSnapshot: SnapshotCallback
+  onSnapshot: SnapshotCallback,
+  opts: { ignoreSkip?: boolean } = {}
 ): { success: boolean } {
-  if (robot.skipCommandFlag) {
+  if (robot.skipCommandFlag && !opts.ignoreSkip) {
     robot.skipCommandFlag = false;
     onSnapshot(`Skipped`, robot.id, "SKIP");
     return { success: true };
@@ -625,7 +631,7 @@ export interface ExecuteTurnOptions {
 
 export function executeTurn(
   battle: BattleState,
-  allMoves: Record<string, Command[]>,
+  allMoves: Record<string, Command[] | ProgramSubmission>,
   isTest: boolean = false,
   // Sequencing is always interleaved now; the parameter is kept
   // only so older callers compile. Whole-program turns are gone.
@@ -658,6 +664,21 @@ export function executeTurn(
   const currentGridSize = battle.gridSize || GRID_SIZE;
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
+  const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
+  // Locked programs, normalized from bare arrays (legacy) or
+  // {commands, cardTrashId} envelopes. Card actions are re-validated
+  // here against each robot's real hand, so no caller (client,
+  // bot, or API) can play or trash a card it does not hold, play
+  // two cards, or play and trash in the same turn.
+  const programs: Record<string, ProgramSubmission> = {};
+  for (const [robotId, submission] of Object.entries(allMoves ?? {})) {
+    programs[robotId] = parseProgramSubmission(submission);
+  }
+  for (const robot of allRobots) {
+    robot.cardHand = cardHandSize > 0 ? cleanHand(robot.cardHand) : [];
+    robot.cardCount = robot.cardHand.length;
+  }
+  const cardActionUsed = new Set<string>();
   // This turn's programming restriction (blast drain) is consumed by
   // the programs already locked; shields never carry across turns.
   for (const robot of allRobots) {
@@ -680,7 +701,9 @@ export function executeTurn(
       activePlayerId: activeId,
       commandType: type,
       commandIndex: cmdIdx,
-      robots: allRobots.map((r) => ({ ...r, position: { ...r.position } })),
+      // Snapshots are public playback: hand types never ride along,
+      // only each robot's public card count.
+      robots: allRobots.map((r) => publicRobot({ ...r, position: { ...r.position } })),
       coins: [...currentCoins],
       walls: battle.walls.map((w) => ({ ...w })),
       hazards: currentHazards.map((h) => ({
@@ -834,6 +857,86 @@ export function executeTurn(
   };
   for (const robot of allRobots) collectOccupiedCoin(robot);
 
+  // Trash choices resolve at execution opening: the card leaves the
+  // hand (a replacement is dealt after the turn) and only the fact
+  // of the trash is narrated, never the card type.
+  if (cardHandSize > 0) {
+    for (const robot of allRobots) {
+      const trashId = programs[robot.id]?.cardTrashId;
+      if (!trashId) continue;
+      const idx = (robot.cardHand ?? []).findIndex((c) => c.id === trashId);
+      if (idx === -1) continue;
+      robot.cardHand!.splice(idx, 1);
+      robot.cardCount = robot.cardHand!.length;
+      cardActionUsed.add(robot.id);
+      pushSnapshot(`${robot.name} trashed a card`, robot.id, "CARD_TRASH", undefined, "EXECUTION_OPENING");
+    }
+  }
+
+  // Card commands occupy one slot and move relative to facing
+  // without changing it (except U-Turn). Movement goes through the
+  // same processRobotMove as Forward, so coins, conveyors, oil
+  // momentum (the step direction), warps, shock, and blocked-move
+  // narration all behave identically per tile.
+  const executeCard = (robot: RobotState, cmd: Command, commandIndex: number) => {
+    const label = cardLabel(cmd.type);
+    const hand = robot.cardHand ?? [];
+    const idx = hand.findIndex((c) => c.id === cmd.cardId && c.type === cmd.type);
+    if (cardHandSize === 0 || idx === -1 || cardActionUsed.has(robot.id)) {
+      pushSnapshot(
+        cardHandSize === 0
+          ? `${label} fizzled: cards are off in this game`
+          : cardActionUsed.has(robot.id)
+            ? `${label} fizzled: only one card action per turn`
+            : `${label} fizzled: that card is not in ${robot.name}'s hand`,
+        robot.id, cmd.type, commandIndex
+      );
+      return;
+    }
+    hand.splice(idx, 1);
+    robot.cardCount = hand.length;
+    cardActionUsed.add(robot.id);
+    pushSnapshot(`${robot.name} played ${label}`, robot.id, cmd.type, commandIndex);
+    const step = (direction: Direction, ignoreSkip = false) => {
+      const delta = DIRECTIONS[direction];
+      processRobotMove(
+        robot,
+        { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
+        {
+          walls: battle.walls,
+          hazards: currentHazards,
+          allRobots,
+          coins: currentCoins,
+          isTest,
+          turnCount: battle.turnCount,
+          gridSize: currentGridSize,
+          coinsToWin: currentCoinsToWin,
+        },
+        (reason, activeId, type, phase) =>
+          pushSnapshot(reason, activeId, type, commandIndex, phase || "ON_MOVE"),
+        { ignoreSkip }
+      );
+    };
+    if (cmd.type === CommandType.CARD_DOUBLE_FORWARD) {
+      step(robot.facing);
+      // One command, two tiles: shock picked up on the first tile
+      // skips the NEXT command, not the second half of this card.
+      if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
+        step(robot.facing, true);
+      }
+    } else if (cmd.type === CommandType.CARD_U_TURN) {
+      robot.facing = ((robot.facing + 2) % 4) as Direction;
+      pushSnapshot(`${robot.name} made a U-Turn, now facing ${DIRECTIONS[robot.facing].name.toLowerCase()}`, robot.id, cmd.type, commandIndex);
+      collectOccupiedCoin(robot, commandIndex);
+    } else if (cmd.type === CommandType.CARD_SIDESTEP_LEFT) {
+      step(((robot.facing + 3) % 4) as Direction);
+    } else if (cmd.type === CommandType.CARD_SIDESTEP_RIGHT) {
+      step(((robot.facing + 1) % 4) as Direction);
+    } else if (cmd.type === CommandType.CARD_BACKSTEP) {
+      step(((robot.facing + 2) % 4) as Direction);
+    }
+  };
+
   const executeCommand = (robot: RobotState, cmd: Command, commandIndex: number) => {
     if (robot.skipCommandFlag) {
       robot.skipCommandFlag = false;
@@ -870,6 +973,8 @@ export function executeTurn(
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
       collectOccupiedCoin(robot, commandIndex);
+    } else if (isCardCommand(cmd.type)) {
+      executeCard(robot, cmd, commandIndex);
     } else if (isSpecialMove(cmd.type)) {
       executeSpecial(robot, cmd.type, commandIndex);
     }
@@ -903,6 +1008,9 @@ export function executeTurn(
   //   is shown in live execution, hidden in playback, and the
   //   explosion reveals the tile (see mineVisibility.ts).
   // - Blast: 8 surrounding tiles, one fewer slot next turn.
+  // - Cards: private hand (host-configured size, 0 = off). One
+  //   card action per turn: play one card in a program slot, or
+  //   trash one instead. Hands refill after execution.
   const hitWithCoinLoss = (target: RobotState): "hit" | "blocked" => {
     if (target.shieldActive) {
       target.shieldActive = false;
@@ -1233,7 +1341,7 @@ export function executeTurn(
     advanceBullets(commandIndex);
     for (const robot of allRobots) {
       if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
-      const cmd = allMoves[robot.id]?.[commandIndex];
+      const cmd = programs[robot.id]?.commands?.[commandIndex];
       if (!cmd) continue;
       executeCommand(robot, cmd, commandIndex);
       armMinesWhosePlacerLeft();
@@ -1272,11 +1380,17 @@ export function executeTurn(
     robot.shieldActive = false;
     robot.drainedSlots = robot.pendingMoveDrain ?? 0;
     robot.pendingMoveDrain = 0;
+    // Used/trashed cards are replaced for the next turn. A robot
+    // whose hand was missing/short (seat dealt before cards, or a
+    // hand-size increase) is dealt up to size here too.
+    robot.cardHand = refillHand(robot.cardHand, cardHandSize);
+    robot.cardCount = robot.cardHand.length;
   }
 
   const finalState: BattleState = {
     ...battle,
     specialMoves,
+    cardHandSize,
     turnSequencing: "INTERLEAVED",
     bullets: currentBullets,
     mines: currentMines,

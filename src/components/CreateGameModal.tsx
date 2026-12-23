@@ -4,12 +4,13 @@ import { GAME_DEFAULTS } from '../game/defaults';
 import { SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
 import { SpecialMovePicker } from './SpecialMovePicker';
+import { CardHandPicker } from './CardHandPicker';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[]; humansOnly: boolean; fillWithBots: boolean }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[]; cardHandSize: number; humansOnly: boolean; fillWithBots: boolean }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -24,12 +25,13 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(true);
     const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
+    const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
     const [humansOnly, setHumansOnly] = useState(false);
     const [fillWithBots, setFillWithBots] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves, humansOnly, fillWithBots });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves, cardHandSize, humansOnly, fillWithBots });
         onClose();
     };
 
@@ -152,6 +154,8 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                 </fieldset>
 
                 <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+
+                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
 
                 {/* Hazard Toggles */}
                 <div className="space-y-4">

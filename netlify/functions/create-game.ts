@@ -7,6 +7,7 @@ import {
     getFacingTowardCenter,
 } from "../../src/game/boardGenerator";
 import { GAME_DEFAULTS } from "../../src/game/defaults";
+import { dealHand } from "../../src/game/cards";
 import { parseCreateGameSettings } from "./utils/createGameSettings";
 import { apiRateLimit } from "./utils/rateLimit";
 import { RobotState, Team } from "../../src/types";
@@ -108,7 +109,7 @@ export const handler: Handler = async (event) => {
           headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
-    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, humansOnly, fillWithBots } = parsed.settings;
+    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, cardHandSize, humansOnly, fillWithBots } = parsed.settings;
 
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
@@ -127,6 +128,7 @@ export const handler: Handler = async (event) => {
         turnSequencing: "INTERLEAVED",
         turnDeadlineHours,
         specialMoves,
+        cardHandSize,
         humansOnly,
         fillWithBots
     };
@@ -177,7 +179,8 @@ export const handler: Handler = async (event) => {
         currentHp: 100,
         coins: 0,
         color: "cyan",
-        skipCommandFlag: false
+        skipCommandFlag: false,
+        cardHand: dealHand(cardHandSize),
     };
 
     await db.insert(schema.gamePlayers).values({
@@ -195,8 +198,8 @@ export const handler: Handler = async (event) => {
         name: gameName,
         publicId,
         status: "waiting",
-        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, enabledHazards },
-        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves },
+        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, cardHandSize, enabledHazards },
+        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, cardHandSize },
         gameUrl: `/game/${publicId || gameId}`,
         shareLink: `/game/${publicId || gameId}`,
       }),

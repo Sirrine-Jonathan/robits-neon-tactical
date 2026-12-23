@@ -14,6 +14,15 @@ import {
   Bomb,
   CircleDot,
   Cpu,
+  Layers,
+  ChevronsUp,
+  Repeat,
+  ArrowLeft,
+  ArrowRight,
+  ArrowDown,
+  EyeOff,
+  RefreshCw,
+  Crosshair as TargetIcon,
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
@@ -40,12 +49,28 @@ const AboutPage: React.FC = () => {
             OBJECTIVE
           </h2>
           <p className="text-base md:text-lg text-slate-300 leading-relaxed">
-            Your goal is to collect{" "}
-            <span className="text-yellow-400 font-bold">10 COINS</span> scattered
-            across the arena. The first robot to reach the target score wins.
-            You are competing against AI bots or other players. Plan your moves
-            carefully—collisions and hazards can disrupt your path!
+            Your goal is to be the first robit to reach the{" "}
+            <span className="text-yellow-400 font-bold">coin target</span> for
+            that game. The target is{" "}
+            <span className="text-yellow-400 font-bold">10 coins by default,
+            but the host can change it at setup</span> (anywhere from 1 to 50
+            in Arcade and multiplayer), so always check Game Info for the
+            target you are actually racing to. Coins come from spawner tiles
+            across the arena. You are competing against AI bots or other
+            players. Plan your moves carefully: collisions and hazards can
+            disrupt your path!
           </p>
+          <figure className="mt-6">
+            <img
+              src="/screenshots/arena-preview.svg"
+              alt="Preview of a Robits arena: robits, coin spawners, and hazard tiles on the grid, first to the coin target"
+              className="w-full rounded-xl border border-slate-800"
+              loading="lazy"
+            />
+            <figcaption className="mt-2 text-center text-xs text-slate-500">
+              The arena: program in secret, then watch every program execute interleaved.
+            </figcaption>
+          </figure>
         </section>
 
         {/* Section 2: Core Mechanics */}
@@ -159,24 +184,136 @@ const AboutPage: React.FC = () => {
           </div>
         </section>
 
+
+        {/* Cards */}
+        <section className="bg-slate-900/50 border border-amber-500/30 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-amber-400 mb-4 flex items-center gap-3">
+            <Layers className="text-amber-400 flex-shrink-0" size={28} />
+            CARDS: YOUR PRIVATE HAND
+          </h2>
+          <p className="text-slate-300 text-sm md:text-base leading-relaxed">
+            Most games deal every player a{" "}
+            <span className="font-bold text-amber-300">private hand of movement cards</span>.
+            The host sets the hand size at setup:{" "}
+            <span className="font-bold text-white">3 cards by default, anywhere from 0 (cards off) to 5</span>.
+            Your hand is yours alone: other players see only how many cards
+            you hold, never which ones, and bots play from their own private
+            hands under the same rules.
+          </p>
+          <div className="grid gap-3 mt-5 sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">One action per turn</h3>
+              <p className="text-slate-400 text-sm mt-1">
+                Either <span className="text-white font-bold">play one card</span> as
+                part of your program (it takes one of your 7 slots), or{" "}
+                <span className="text-white font-bold">trash one card</span> instead
+                to cycle your hand. Not both, never two.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm flex items-center gap-1.5">
+                <EyeOff size={14} aria-hidden="true" /> Played vs trashed
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                A played card is revealed as it executes, like any command.
+                A trashed card stays secret: everyone sees that you trashed,
+                never what it was.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm flex items-center gap-1.5">
+                <RefreshCw size={14} aria-hidden="true" /> Refill every turn
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                After the turn executes, used and trashed cards are replaced,
+                so you start each turn with a full hand. Cards you keep stay
+                in hand until you play or trash them.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-5">
+            {[
+              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "Move forward 2 tiles in one slot, tile by tile." },
+              { icon: <Repeat size={22} className="text-amber-300" />, name: "U-TURN", desc: "Turn 180 degrees in one slot." },
+              { icon: <ArrowLeft size={22} className="text-amber-300" />, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
+              { icon: <ArrowRight size={22} className="text-amber-300" />, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
+              { icon: <ArrowDown size={22} className="text-amber-300" />, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
+            ].map((card) => (
+              <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
+                {card.icon}
+                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.name}</span>
+                <span className="text-[11px] leading-snug text-slate-400">{card.desc}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-slate-400 text-sm mt-4">
+            Card moves follow the same rules as Forward: walls, robits, and the
+            board edge block them, and coins, conveyors, oil, warps, and shock
+            resolve on every tile you land on. Sidesteps and Backstep keep your
+            facing, which makes them perfect for grabbing a coin beside you
+            without spending turns rotating.
+          </p>
+          <figure className="mt-6">
+            <img
+              src="/screenshots/cards-preview.svg"
+              alt="Preview of the private card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, and Backstep cards"
+              className="w-full rounded-xl border border-slate-800"
+              loading="lazy"
+            />
+            <figcaption className="mt-2 text-center text-xs text-slate-500">
+              Your hand sits under your program. Play one card, or trash one, each turn.
+            </figcaption>
+          </figure>
+        </section>
+
         {/* Bots */}
         <section className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
           <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-cyan-400 mb-6 flex items-center gap-3">
             <Cpu className="text-cyan-400 flex-shrink-0" size={28} />
             BOTS
           </h2>
-          <p className="text-slate-400 text-sm md:text-base">
-            Bots in Arcade and multiplayer plan from the public board only: positions, facing,
-            and coins. They never see your programmed moves. Each bot has a
-            style: hunters go after the leader and anyone close to winning,
-            defenders play for coins and shield when threatened or leading,
-            and balanced bots mix both. They use whichever two special
-            moves the game was set up with. Multiplayer bots are always
-            labeled BOT, may host starter games or join a waiting game
-            that has been open a while, and lock their program from the
-            public board. Hosts can add or remove bots, fill empty slots
-            with bots, or set a game to humans only.
+          <p className="text-slate-300 text-sm md:text-base leading-relaxed">
+            Bots in Arcade and multiplayer plan from the{" "}
+            <span className="font-bold text-white">public board only</span>:
+            positions, facing, and coins, plus their own private card hand.
+            They never see your programmed moves or your cards, and they are
+            bound by the same one-card-action-per-turn rule as you.
           </p>
+          <div className="grid gap-3 mt-5 sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-rose-300 text-sm flex items-center gap-1.5">
+                <TargetIcon size={14} aria-hidden="true" /> Hunters
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                Offensive. They go after the coin leader and anyone close to
+                the target, and spend specials and cards eagerly.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-cyan-300 text-sm flex items-center gap-1.5">
+                <Shield size={14} aria-hidden="true" /> Defenders
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                Quiet coin collectors. They shield when threatened or leading
+                and only attack a runaway leader.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-fuchsia-300 text-sm flex items-center gap-1.5">
+                <Cpu size={14} aria-hidden="true" /> Balanced
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                A mix of both: coin routes first, opportunistic pressure when
+                the payoff is clear.
+              </p>
+            </div>
+          </div>
+          <ul className="mt-5 space-y-2 text-slate-400 text-sm md:text-base list-disc pl-5">
+            <li>Multiplayer bots are always labeled <span className="font-bold text-white">BOT</span>.</li>
+            <li>They may host starter matches or join a waiting match that has been open a while, and they lock their program from the public board.</li>
+            <li>Hosts can add or remove bots, fill empty slots with bots, or set a match to humans only.</li>
+            <li>Bots use whichever special moves the host chose at setup, from none to all five, and the same card hand size as everyone else.</li>
+          </ul>
         </section>
 
         {/* Section 3: Hazards */}

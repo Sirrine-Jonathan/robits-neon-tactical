@@ -8,6 +8,7 @@ import { generatePublicId } from "./publicId";
 import { dispatchForNotifications } from "./webhookDispatch";
 import { sendPushToUsers } from "./push";
 import { Team } from "../../../src/types";
+import { cleanHand, dealHand, normalizeCardHandSize, refillHand } from "../../../src/game/cards";
 import {
   ensureGameEnvironmentColumn,
   gameEnvironmentOf,
@@ -111,7 +112,7 @@ export function parseSettings(settings: string | null | undefined): any {
   try { return JSON.parse(settings || "{}"); } catch { return {}; }
 }
 
-function botRobotState(profileIndex: number, slot: number, gridSize: number, maxPlayers: number) {
+function botRobotState(profileIndex: number, slot: number, gridSize: number, maxPlayers: number, cardHandSize = 0) {
   const profile = BOT_PROFILES[profileIndex % BOT_PROFILES.length];
   const pos = getArenaStartPositions(gridSize, maxPlayers)[slot];
   return {
@@ -133,6 +134,7 @@ function botRobotState(profileIndex: number, slot: number, gridSize: number, max
       patternBg: profile.patternBg,
       patternFg: profile.patternFg,
       patternScale: profile.patternScale,
+      cardHand: dealHand(cardHandSize),
     },
   };
 }
@@ -156,7 +158,7 @@ export async function addBotToGame(
   const idx = BOT_PROFILES.findIndex(b => !usedNames.has(b.name));
   if (idx === -1) return null;
   const slot = players.length;
-  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers);
+  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers, normalizeCardHandSize(settings.cardHandSize));
   const robotState = JSON.stringify(state);
   await db.insert(schema.gamePlayers).values({
     gameId: game.gameId, userId: null, team: `PLAYER_${slot + 1}`,
@@ -222,6 +224,26 @@ export async function startWaitingGame(
     await db.update(schema.games).set({ status: "cancelled", updatedAt: new Date() })
       .where(eq(schema.games.gameId, game.gameId));
     return { started: false, reason: "not_enough_players" };
+  }
+
+  // Deal/refill private hands at start for any seat created
+  // without one (older seat paths, hand-size changes). Seats dealt
+  // at creation keep their hand; nobody sees anyone else's.
+  const cardHandSize = normalizeCardHandSize(settings.cardHandSize);
+  if (cardHandSize > 0) {
+    for (const p of startingPlayers) {
+      if (!p.id) continue;
+      try {
+        const state = JSON.parse(p.robotState);
+        if (cleanHand(state.cardHand).length < cardHandSize) {
+          state.cardHand = refillHand(state.cardHand, cardHandSize);
+          p.robotState = JSON.stringify(state);
+          await db.update(schema.gamePlayers)
+            .set({ robotState: p.robotState })
+            .where(eq(schema.gamePlayers.id, p.id));
+        }
+      } catch { /* malformed seat state: execution refills */ }
+    }
   }
 
   const notificationValues = startingPlayers
@@ -309,6 +331,7 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number, en
     turnSequencing: "INTERLEAVED",
     turnDeadlineHours: GAME_DEFAULTS.turnDeadlineHours,
     specialMoves: [...GAME_DEFAULTS.specialMoves],
+    cardHandSize: GAME_DEFAULTS.cardHandSize,
     botHosted: true, fillWithBots: true,
   };
   let game: any;
@@ -332,7 +355,7 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number, en
   const bots = maxPlayers >= 4 ? 2 : 1;
   const players: any[] = [];
   for (let i = 0; i < bots; i++) {
-    const { state } = botRobotState(seed + i, i, gridSize, maxPlayers);
+    const { state } = botRobotState(seed + i, i, gridSize, maxPlayers, GAME_DEFAULTS.cardHandSize);
     await db.insert(schema.gamePlayers).values({
       gameId: game.gameId, userId: null, team: `PLAYER_${i + 1}`,
       robotState: JSON.stringify(state),
