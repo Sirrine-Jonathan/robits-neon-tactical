@@ -809,8 +809,12 @@ const GameRoom: React.FC = () => {
       .slice().sort((a: any, b: any) => (b.coins || 0) - (a.coins || 0));
     const winner = standings[0];
     return (
-      <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl space-y-6">
+      <div className="h-full min-h-0 overflow-hidden flex items-center justify-center bg-[#020617] text-slate-100 font-rajdhani p-4">
+        {/* Mission Configuration pattern: capped-height card, one
+            inner scroll region, no page overflow and no clipped
+            top from flex-centering taller-than-viewport content. */}
+        <div data-testid="match-completed-card" className="max-w-md w-full max-h-full min-h-0 flex flex-col bg-slate-900 border border-slate-800 rounded-xl shadow-2xl">
+        <div className="flex-grow min-h-0 overflow-y-auto custom-scrollbar p-8 space-y-6">
           <div className="flex justify-end -mb-4"><NotificationDropdown /></div>
           <div className="text-center space-y-2">
             <h1 className="text-3xl font-orbitron font-black text-fuchsia-400">MATCH COMPLETED</h1>
@@ -838,6 +842,7 @@ const GameRoom: React.FC = () => {
           <button onClick={() => navigate('/lobby')} className="w-full text-slate-500 hover:text-slate-300 uppercase text-sm font-bold tracking-widest">
             Back to Lobby
           </button>
+        </div>
         </div>
       </div>
     );

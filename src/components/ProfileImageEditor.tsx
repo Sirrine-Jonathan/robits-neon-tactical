@@ -26,7 +26,11 @@ interface Props {
   token: string | null;
   username: string;
   images: ProfileImages;
-  onChange: (images: ProfileImages) => void;
+  // Functional updates only: async save responses must merge into
+  // the LATEST selection, never a stale `images` closure. Merging a
+  // stale closure is what made the picker toggle between the current
+  // and previous choice when saves resolved out of order.
+  onChange: React.Dispatch<React.SetStateAction<ProfileImages>>;
 }
 
 type Kind = "avatar" | "pattern"; // "pattern" = preset/style saves, no uploads
@@ -43,6 +47,12 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const [progress, setProgress] = useState<number | null>(null);
   const [busyKind, setBusyKind] = useState<Kind | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<Kind, string>>>({});
+  // Latest-wins sequence per customization field. A save response
+  // that resolves after a newer pick for the same field is dropped
+  // instead of reverting the UI to the previous choice.
+  const choiceSeq = useRef({ preset: 0, shape: 0, style: 0 });
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
 
   const post = (payload: Record<string, unknown>, kind: Kind): Promise<ProfileImages> =>
     new Promise((resolve, reject) => {
@@ -63,11 +73,11 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve({
             avatarUrl: data.avatarUrl ?? null,
-            patternScale: data.patternScale ?? images.patternScale ?? null,
-            patternBg: data.patternBg ?? images.patternBg ?? null,
-            patternFg: data.patternFg ?? images.patternFg ?? null,
+            patternScale: data.patternScale ?? null,
+            patternBg: data.patternBg ?? null,
+            patternFg: data.patternFg ?? null,
             patternPreset: data.patternPreset ?? null,
-            robotShape: data.robotShape ?? images.robotShape ?? null,
+            robotShape: data.robotShape ?? null,
           });
         } else {
           reject(new Error(data.message || `Could not save ${kind}.`));
@@ -84,7 +94,18 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     setProgress(null);
     try {
       const next = await work();
-      onChange(next);
+      // Merge only fields the server actually returned into the
+      // latest state; nulls mean "not stored / not applicable",
+      // never "clear the player's current pick".
+      onChange((prev) => ({
+        ...prev,
+        ...(next.avatarUrl !== null ? { avatarUrl: next.avatarUrl } : {}),
+        ...(next.patternPreset !== null ? { patternPreset: next.patternPreset } : {}),
+        ...(next.robotShape ? { robotShape: next.robotShape } : {}),
+        ...(next.patternScale !== null && next.patternScale !== undefined ? { patternScale: next.patternScale } : {}),
+        ...(next.patternBg ? { patternBg: next.patternBg } : {}),
+        ...(next.patternFg ? { patternFg: next.patternFg } : {}),
+      }));
       setStatus(done);
     } catch (err: any) {
       setError(err.message || "Something went wrong.");
@@ -178,9 +199,10 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   // best-effort (the server reports stored: "device" pre-migration
   // and the profile page re-syncs on later visits).
   const choosePreset = async (presetId: string | null, label: string) => {
+    const seq = ++choiceSeq.current.preset;
     setError(null);
     setLocalPresetPattern(username, presetId);
-    onChange({ ...images, patternPreset: presetId });
+    onChange((prev) => ({ ...prev, patternPreset: presetId }));
     setStatus(
       presetId
         ? `${label} pattern selected for your robot. Saved on this device.`
@@ -191,7 +213,15 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
         "pattern"
       );
-      onChange({ ...images, ...next, patternPreset: next.patternPreset ?? presetId, robotShape: next.robotShape ?? images.robotShape });
+      if (seq !== choiceSeq.current.preset) return; // newer pick wins
+      // Ack only: keep the player's latest preset/shape/style. The
+      // server echo must not toggle the picker back to a previous
+      // selection (pre-migration responses carry null fields).
+      onChange((prev) => ({
+        ...prev,
+        patternPreset: presetId,
+        ...(next.avatarUrl !== null ? { avatarUrl: next.avatarUrl } : {}),
+      }));
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -200,21 +230,19 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   };
 
   const chooseShape = async (shapeId: string, label: string) => {
+    const seq = ++choiceSeq.current.shape;
     setError(null);
     setLocalRobotShape(username, shapeId);
-    onChange({ ...images, robotShape: shapeId });
+    onChange((prev) => ({ ...prev, robotShape: shapeId }));
     setStatus(`${label} robot shape selected. Saved on this device.`);
     try {
       const next = await post({ kind: "shape", shapeId }, "pattern");
-      // Shape save must never clear the pattern selection: the
-      // response may carry null pattern fields pre-migration.
-      onChange({
-        ...images,
-        ...next,
-        avatarUrl: next.avatarUrl ?? images.avatarUrl,
-        patternPreset: next.patternPreset ?? images.patternPreset,
-        robotShape: next.robotShape ?? shapeId,
-      });
+      if (seq !== choiceSeq.current.shape) return; // newer pick wins
+      onChange((prev) => ({
+        ...prev,
+        robotShape: shapeId,
+        ...(next.avatarUrl !== null ? { avatarUrl: next.avatarUrl } : {}),
+      }));
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -223,10 +251,24 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   };
 
   const updateStyle = (patch: Partial<ProfileImages>) => {
-    const next = { ...images, patternScale, patternBg, patternFg, ...patch };
+    const seq = ++choiceSeq.current.style;
+    // Base the patch on the latest images (ref), not the render
+    // closure: rapid slider/color input otherwise re-applies stale
+    // values and the preview toggles current/previous.
+    const latest = imagesRef.current;
+    const next = {
+      ...latest,
+      patternScale: latest.patternScale ?? patternScale,
+      patternBg: latest.patternBg ?? patternBg,
+      patternFg: latest.patternFg ?? patternFg,
+      ...patch,
+    };
+    imagesRef.current = next;
     setLocalPatternStyle(username, next);
-    onChange(next);
-    // Best-effort server sync; device-local copy stands pre-migration.
+    onChange((prev) => ({ ...prev, ...patch }));
+    // Best-effort server sync; the response is intentionally not
+    // merged back, so an out-of-order ack cannot revert the style.
+    void seq;
     void post({ kind: "patternStyle", patternScale: next.patternScale, patternBg: next.patternBg, patternFg: next.patternFg }, "pattern").catch(() => {});
   };
 
