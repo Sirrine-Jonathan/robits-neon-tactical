@@ -1,0 +1,24 @@
+-- What's new changelog modal (migration 0012).
+--
+-- users.last_seen_changelog_version records the newest changelog
+-- entry (src/changelog.ts, mirrored in CHANGELOG.md) a player has
+-- dismissed on production. The client compares it with the
+-- deployed CURRENT_CHANGELOG_VERSION and shows the modal once per
+-- main release, queued so it never interrupts an active game.
+--
+-- NULL means the account predates the feature: those players see
+-- only the newest entry once. New accounts are stamped with the
+-- current version at creation (auth-sync), so they never see
+-- announcements for releases that predate their account. There is
+-- deliberately no column default and no backfill UPDATE: a
+-- default would stamp existing rows on some engines' rewrites,
+-- and a backfill would erase the first announcement.
+--
+-- Run in the Neon SQL editor (or psql) against the robits
+-- database. The functions also add the column idempotently on
+-- first use (netlify/functions/utils/changelog.ts), so a deploy
+-- that lands before this migration still works; running it
+-- explicitly is the auditable path. Safe to run more than once:
+-- re-running never resets a recorded version.
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS last_seen_changelog_version integer;

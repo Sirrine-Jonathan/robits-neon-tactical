@@ -122,6 +122,11 @@
   to = "/.netlify/functions/accept-challenge"
   status = 200
 
+[[redirects]]
+  from = "/api/changelog-seen"
+  to = "/.netlify/functions/changelog-seen"
+  status = 200
+
 # Challenge share card image, then the landing page shell with
 # per-challenge Open Graph metadata injected by the function.
 [[redirects]]

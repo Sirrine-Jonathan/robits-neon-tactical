@@ -1,0 +1,230 @@
+/**
+ * Player-facing changelog ("What's new") - shared by the client,
+ * Netlify functions, and tests. CHANGELOG.md mirrors these entries
+ * for humans reading the repo; this file is the source the app
+ * actually renders and compares against.
+ *
+ * How a release works:
+ * 1. Add a new entry at the TOP of CHANGELOG_ENTRIES with
+ *    `version` = previous version + 1 and the release date.
+ *    Mirror it in CHANGELOG.md.
+ * 2. Ship it in a dev -> main release. Nothing shows on dev or
+ *    deploy previews (accounts and the database are shared across
+ *    environments, so a dev dismissal must never consume the
+ *    production announcement).
+ * 3. On production, a signed-in player whose
+ *    users.last_seen_changelog_version is below the newest entry
+ *    sees the modal once - queued, never interrupting an active
+ *    game - and dismissing it marks that version seen.
+ * 4. New accounts are stamped with the current version at
+ *    creation (auth-sync), so they never see announcements for
+ *    releases that predate their account. Existing accounts from
+ *    before this feature have NULL and see only the newest entry,
+ *    not the whole history.
+ *
+ * Dev preview: set VITE_CHANGELOG_PREVIEW=true on the dev/preview
+ * Netlify context only (never production), or visit any page with
+ * ?changelogPreview=1 (sticky for the tab session;
+ * ?changelogPreview=0 clears it). Preview shows the modal even
+ * when the current version was already seen, and dismissing a
+ * preview never marks anything seen.
+ */
+
+export interface ChangelogEntry {
+  /** Monotonic integer; bump by 1 per main release announcement. */
+  version: number;
+  /** Release date, YYYY-MM-DD. */
+  date: string;
+  title: string;
+  changes: string[];
+}
+
+/** Newest first. */
+export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 3,
+    date: "2026-12-23",
+    title: "Challenge links and a clearer board",
+    changes: [
+      "Finished a match you are proud of? Turn it into a challenge link and send it to a friend. They play the same setup and try to beat your score.",
+      "The whole board now fits the screen on desktop, with the game title in the sidebar where it belongs.",
+      "Warp tiles show a corner indicator, and oil slicks are easier to spot in every theme.",
+      "This What's new window: after each update you will see what changed, once. Past changes stay one tap away in the footer.",
+    ],
+  },
+  {
+    version: 2,
+    date: "2026-12-22",
+    title: "Player tags and steadier lobbies",
+    changes: [
+      "BOT and HOST tags now sit beside player names, so it is always clear who is who in a match.",
+      "The match room names the real host, and long callsigns no longer squeeze the tags off screen.",
+      "Analytics consent is clearer in Settings, including when your browser asks sites not to track you.",
+    ],
+  },
+  {
+    version: 1,
+    date: "2026-12-20",
+    title: "Multiplayer matches with labeled bots",
+    changes: [
+      "Multiplayer is live: create or join a match from the lobby.",
+      "Labeled bots create and join matches so there is always a game to play, and Add Bot fills empty seats in your own match.",
+    ],
+  },
+];
+
+export const CURRENT_CHANGELOG_VERSION = CHANGELOG_ENTRIES[0].version;
+
+/**
+ * Entries a player has not seen yet, newest first. NULL/invalid
+ * (account predates the feature) means only the newest entry —
+ * first rollout must not dump the whole history on anyone.
+ */
+export function unseenChangelogEntries(
+  lastSeenVersion: number | null | undefined
+): ChangelogEntry[] {
+  if (
+    typeof lastSeenVersion !== "number" ||
+    !Number.isFinite(lastSeenVersion) ||
+    lastSeenVersion < 0
+  ) {
+    return [CHANGELOG_ENTRIES[0]];
+  }
+  return CHANGELOG_ENTRIES.filter((entry) => entry.version > lastSeenVersion);
+}
+
+/** Hosts that serve the production (main) deploy. */
+const PRODUCTION_HOSTS = new Set([
+  "robits.fun",
+  "www.robits.fun",
+  "robits.netlify.app",
+]);
+
+export function isProductionHost(hostname: string | null | undefined): boolean {
+  return PRODUCTION_HOSTS.has((hostname ?? "").trim().toLowerCase());
+}
+
+/** Game views where the modal must queue instead of interrupting. */
+export function isActiveGamePath(pathname: string): boolean {
+  return pathname === "/arcade" || pathname.startsWith("/game/");
+}
+
+/**
+ * Paths where the modal queues rather than interrupting: active
+ * games first, plus the flows a player lands in mid-task (auth,
+ * unlock checkout return, challenge accept). It shows as soon as
+ * they reach the lobby or another ordinary page.
+ */
+export function isChangelogDeferredPath(pathname: string): boolean {
+  return (
+    isActiveGamePath(pathname) ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/unlock" ||
+    pathname.startsWith("/challenge/")
+  );
+}
+
+const truthy = (value: unknown): boolean =>
+  value === true || value === "true" || value === "1";
+
+/**
+ * Preview flag from build-time env (VITE_CHANGELOG_PREVIEW, set on
+ * dev/preview contexts only) or the ?changelogPreview=1 query.
+ * Returns null when the query says nothing, so the caller can
+ * fall back to its sticky session value.
+ */
+export function changelogPreviewFromSearch(
+  search: string | null | undefined
+): boolean | null {
+  if (!search) return null;
+  const value = new URLSearchParams(search).get("changelogPreview");
+  if (value === null) return null;
+  return truthy(value);
+}
+
+export function isChangelogPreviewEnabled(input: {
+  envFlag?: unknown;
+  search?: string | null;
+  sessionFlag?: boolean;
+}): boolean {
+  const fromSearch = changelogPreviewFromSearch(input.search);
+  if (fromSearch !== null) return fromSearch;
+  return truthy(input.envFlag) || input.sessionFlag === true;
+}
+
+export type ChangelogGateAction = "show" | "queue" | "hide";
+
+export interface ChangelogGateDecision {
+  action: ChangelogGateAction;
+  /** Entries to render when action is "show" (or once unqueued). */
+  entries: ChangelogEntry[];
+  /**
+   * True only on production: dismissing records the version in
+   * the database. Preview dismissals never mark seen, because
+   * accounts are shared and the production announcement must
+   * still appear after the main release.
+   */
+  markSeenOnDismiss: boolean;
+  preview: boolean;
+}
+
+/**
+ * Single decision point for the automatic modal:
+ * - signed out: never (the footer link is their way in);
+ * - dev/preview/local without the preview flag: never, the
+ *   announcement belongs to the main release;
+ * - already seen the current version: never, unless previewing;
+ * - mid-game (/arcade, /game/*): queue until the player reaches
+ *   the lobby or another non-game page.
+ */
+export function changelogGate(input: {
+  isAuthenticated: boolean;
+  lastSeenVersion: number | null | undefined;
+  hostname: string | null | undefined;
+  pathname: string;
+  preview?: boolean;
+}): ChangelogGateDecision {
+  const preview = input.preview === true;
+  const production = isProductionHost(input.hostname);
+  const hide: ChangelogGateDecision = {
+    action: "hide",
+    entries: [],
+    markSeenOnDismiss: false,
+    preview,
+  };
+  if (!input.isAuthenticated) return hide;
+  if (!production && !preview) return hide;
+
+  let entries = unseenChangelogEntries(input.lastSeenVersion);
+  if (entries.length === 0) {
+    if (!preview) return hide;
+    entries = [CHANGELOG_ENTRIES[0]];
+  }
+
+  return {
+    action: isChangelogDeferredPath(input.pathname) ? "queue" : "show",
+    entries,
+    markSeenOnDismiss: production,
+    preview,
+  };
+}
+
+/**
+ * Version the server may record for a dismissal: the version the
+ * player actually saw, clamped to what is deployed. A stale tab
+ * dismissing after a newer release must not skip the newer
+ * announcement, and a forged future version records nothing
+ * beyond current. Returns null for unusable input.
+ */
+export function clampChangelogVersionToMark(
+  requested: unknown,
+  currentVersion: number = CURRENT_CHANGELOG_VERSION
+): number | null {
+  const version =
+    typeof requested === "number" ? requested : Number(requested);
+  if (!Number.isInteger(version) || version < 1) return null;
+  return Math.min(version, currentVersion);
+}

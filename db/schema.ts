@@ -41,6 +41,12 @@ export const users = pgTable(
     // columns above. They are read/written via raw SQL in
     // netlify/functions/utils/entitlement.ts.
 
+    // NOTE: last_seen_changelog_version (migration
+    // drizzle/0012_changelog.sql) is likewise NOT declared here:
+    // raw SQL in netlify/functions/utils/changelog.ts, added
+    // idempotently on first use. NULL = account predates the
+    // What's new modal; new accounts are stamped current.
+
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
     premiumExpiresAt: timestamp("premium_expires_at", { withTimezone: true }),
