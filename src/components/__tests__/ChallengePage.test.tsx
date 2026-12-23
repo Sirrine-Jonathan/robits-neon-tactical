@@ -102,7 +102,7 @@ describe("ChallengePage recipient states", () => {
         targetGameStatus: "waiting",
       }),
     });
-    expect(await screen.findByText(/That match is full/i)).toBeTruthy();
+    expect(await screen.findByText(/That game is full/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Start a fresh game/i })).toBeTruthy();
   });
 

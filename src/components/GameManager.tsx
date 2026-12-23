@@ -125,7 +125,7 @@ export const MainMenuUI: React.FC<{
       <p className="text-slate-200">
         {accountUnlockGateEnabled()
           ? UNLOCK_COPY.body
-          : "An account unlocks multiplayer matches against other operators, friends and rematches, your profile, and customization: your own robot pattern and ship shape that follow you into every game."}
+          : "An account unlocks multiplayer games against other operators, friends and play-again games, your profile, and customization: your own robot pattern and ship shape that follow you into every game."}
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
         <button
@@ -380,7 +380,7 @@ export const MainMenuUI: React.FC<{
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
     { label: "Tutorial", desc: doneTutorial ? "Replay the guided game" : "Guided game vs one bot, win in two turns", href: tutorialUrl() },
     { label: "How to play", desc: "Instructions and Intel", href: "/about" },
-    { label: "Create match", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock multiplayer" : "Start a multiplayer game", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
+    { label: "Create game", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock multiplayer" : "Start a multiplayer game", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
     { label: "Friends", desc: !multiplayerOpen ? "Invite-only during arcade beta" : locked ? "Locked: unlock friends" : "Friends and invites", href: !multiplayerOpen ? "/" : locked ? "/unlock" : "/lobby" },
     { label: "Developers", desc: "API, WebMCP, tokens", href: "/developers" },
     { label: "Arcade", desc: "Play against bots", href: "/arcade" },
@@ -401,7 +401,7 @@ export const MainMenuUI: React.FC<{
           <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide">Your games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {sortedGames.map((game) => (
-              <div key={game.gameId} className={isGreyed(game) ? "saturate-50" : ""}>
+              <div key={game.gameId} className={`h-full ${isGreyed(game) ? "saturate-50" : ""}`}>
                 <GameCard game={game} isJoined onAction={() => navigate(`/game/${game.gameId}`)} />
               </div>
             ))}

@@ -40,10 +40,10 @@ test.describe("axe scans (WCAG 2.2 AA)", () => {
     await expectNoSeriousAxeViolations(page, "register");
   });
 
-  test("lobby with active signals", async ({ page }) => {
+  test("lobby with active games", async ({ page }) => {
     const state = makeState({
       myGames: [{
-        gameId: 42, name: "Regression Match", status: "active", currentTurn: 3,
+        gameId: 42, name: "Regression Game", status: "active", currentTurn: 3,
         playersCount: 2, hostName: "HostBot",
         createdAt: new Date().toISOString(), lastTurnAt: new Date().toISOString(),
         players: [
@@ -56,16 +56,16 @@ test.describe("axe scans (WCAG 2.2 AA)", () => {
     });
     await mockApi(page, state);
     await page.goto("/lobby");
-    await expect(page.getByText("Your Active Signals")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Your Active Games")).toBeVisible({ timeout: 15000 });
     await expectNoSeriousAxeViolations(page, "lobby");
   });
 
-  test("match room", async ({ page }) => {
+  test("game room", async ({ page }) => {
     const state = makeState({ gameStatus: "waiting" });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
-    await expectNoSeriousAxeViolations(page, "match room");
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
+    await expectNoSeriousAxeViolations(page, "game room");
   });
 
   test("arcade programming", async ({ page }) => {

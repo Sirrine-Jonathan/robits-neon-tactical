@@ -98,7 +98,7 @@ test.describe("preset patterns before migration", () => {
     await page.getByText("Hazard stripes", { exact: true }).click();
     await expect(hazard).toBeChecked();
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved on this device" })
+      page.getByRole("status").filter({ hasText: "pattern selected for your robot" })
     ).toBeVisible({ timeout: 15000 });
     // Preset pick is not a file upload: no stuck progress bar.
     await expect(page.getByText(/Uploading/)).toHaveCount(0);
@@ -118,5 +118,94 @@ test.describe("preset patterns before migration", () => {
     await expect(robot).toBeVisible({ timeout: 15000 });
     const style = await robot.locator("span[style] span[style]").first().getAttribute("style");
     expect(style).toContain("data:image/svg+xml");
+  });
+});
+
+test.describe("robot appearance source of truth", () => {
+  test("signed-in arcade uses the DB robot over a stale device copy and syncs localStorage", async ({ page }) => {
+    const state = makeState({
+      patternPreset: "hazard-stripes",
+      robotShape: "bulwark",
+      patternScale: 25,
+      patternBg: "#112233",
+      patternFg: "#aabbcc",
+    });
+    await mockApi(page, state);
+    // Stale device copy from a previous pick / another session.
+    await page.addInitScript(() => {
+      localStorage.setItem("robits_pattern_preset:mockrobot", "grid");
+      localStorage.setItem("robits_robot_shape:mockrobot", "dart");
+      localStorage.setItem(
+        "robits_pattern_style:mockrobot",
+        JSON.stringify({ patternScale: -40, patternBg: "#000000", patternFg: "#ffffff" })
+      );
+    });
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+    const robot = page.getByTestId("robot-player-mock-user-1");
+    await expect(robot).toBeVisible({ timeout: 15000 });
+    // DB shape (Bulwark clip) + preset pattern, not stale Dart.
+    await expect
+      .poll(async () => robot.locator("span[style]").first().getAttribute("style"), { timeout: 15000 })
+      .toContain("92% 18%");
+    const style = await robot.locator("span[style] span[style]").first().getAttribute("style");
+    expect(style).toContain("data:image/svg+xml");
+    // localStorage cache overwritten from the DB (user + guest keys).
+    const cached = await page.evaluate(() => ({
+      preset: localStorage.getItem("robits_pattern_preset:mockrobot"),
+      shape: localStorage.getItem("robits_robot_shape:mockrobot"),
+      guestPreset: localStorage.getItem("robits_pattern_preset:operator"),
+      guestShape: localStorage.getItem("robits_robot_shape:operator"),
+      style: localStorage.getItem("robits_pattern_style:mockrobot"),
+    }));
+    expect(cached.preset).toBe("hazard-stripes");
+    expect(cached.shape).toBe("bulwark");
+    expect(cached.guestPreset).toBe("hazard-stripes");
+    expect(cached.guestShape).toBe("bulwark");
+    expect(JSON.parse(cached.style!)).toEqual({
+      patternScale: 25,
+      patternBg: "#112233",
+      patternFg: "#aabbcc",
+    });
+  });
+
+  test("signed-out arcade uses the device copy", async ({ page }) => {
+    const state = makeState({
+      patternPreset: "hazard-stripes",
+      robotShape: "bulwark",
+    });
+    await mockApi(page, state);
+    await page.addInitScript(() => {
+      localStorage.removeItem("authToken");
+      localStorage.setItem("robits_pattern_preset:operator", "grid");
+      localStorage.setItem("robits_robot_shape:operator", "dart");
+    });
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+    const robot = page.getByTestId("robot-guest-player");
+    await expect(robot).toBeVisible({ timeout: 15000 });
+    await expect
+      .poll(async () => robot.locator("span[style]").first().getAttribute("style"), { timeout: 15000 })
+      .toContain("82% 62%");
+    const style = await robot.locator("span[style] span[style]").first().getAttribute("style");
+    expect(style).toContain("data:image/svg+xml");
+  });
+
+  test("profile shows the DB robot over a stale device copy", async ({ page }) => {
+    const state = makeState({
+      patternPreset: "grid",
+      robotShape: "dart",
+    });
+    await mockApi(page, state);
+    await page.addInitScript(() => {
+      localStorage.setItem("robits_pattern_preset:mockrobot", "hazard-stripes");
+      localStorage.setItem("robits_robot_shape:mockrobot", "bulwark");
+    });
+    await page.goto("/profile");
+    await expect(page.getByRole("radio", { name: "Grid" })).toBeChecked({ timeout: 15000 });
+    await expect(page.getByRole("radio", { name: "Dart" })).toBeChecked();
+    const cached = await page.evaluate(() => ({
+      preset: localStorage.getItem("robits_pattern_preset:mockrobot"),
+      shape: localStorage.getItem("robits_robot_shape:mockrobot"),
+    }));
+    expect(cached).toEqual({ preset: "grid", shape: "dart" });
   });
 });

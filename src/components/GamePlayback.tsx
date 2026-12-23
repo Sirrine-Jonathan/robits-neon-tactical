@@ -14,7 +14,7 @@ const FACING = ["North", "East", "South", "West"];
  * spawners, bullets, your own mines, effects, colors, and facing instead of
  * a letter-grid approximation.
  *
- * `board` is the match's final BattleState when available. It
+ * `board` is the game's final BattleState when available. It
  * supplies identity/visual fields snapshots may not carry (avatar,
  * pattern, shape) and, for history recorded before snapshots
  * included walls/hazards, the board layout as a fallback. Snapshot
@@ -63,7 +63,7 @@ export default function GamePlayback({
         maxHp: r.maxHp ?? template?.maxHp ?? 10,
         currentHp: r.currentHp ?? template?.currentHp ?? 10,
         skipCommandFlag: r.skipCommandFlag ?? false,
-        // Identity/visual fields always come from the match roster
+        // Identity/visual fields always come from the game roster
         // when known; older snapshots stripped them.
         avatarUrl: template?.avatarUrl ?? r.avatarUrl ?? null,
         patternScale: template?.patternScale ?? r.patternScale ?? null,

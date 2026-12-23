@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 describe('GameCard', () => {
   const mockGame = {
     gameId: 1,
-    name: 'Test Match',
+    name: 'Test Game',
     status: 'waiting',
     currentTurn: 1,
     playersCount: 2,
@@ -18,7 +18,7 @@ describe('GameCard', () => {
   it('renders game details correctly', () => {
     render(<MemoryRouter><GameCard game={mockGame} onAction={vi.fn()} /></MemoryRouter>);
 
-    expect(screen.getByText('Test Match')).toBeTruthy();
+    expect(screen.getByText('Test Game')).toBeTruthy();
     expect(screen.getAllByText('HostUser').length).toBeGreaterThan(0);
     expect(screen.getByText('2/10 Ops')).toBeTruthy();
     expect(screen.getByText('waiting')).toBeTruthy();
@@ -71,6 +71,52 @@ describe('GameCard', () => {
     expect(screen.getByText('Waiting on your program')).toBeTruthy();
   });
 
+  it('header is at the top with the percentage top-right, rows left-aligned, no arrow by the turn', () => {
+    const enriched = {
+      ...mockGame,
+      status: 'active',
+      currentTurn: 3,
+      playersCount: 2,
+      players: [
+        { username: 'HostUser', coins: 4, hasLockedMoves: true },
+        { username: 'MockRobot', coins: 2, hasLockedMoves: false, isYou: true },
+      ],
+      lockedCount: 1,
+    };
+    const { container } = render(<MemoryRouter><GameCard game={enriched} isJoined={true} onAction={vi.fn()} /></MemoryRouter>);
+
+    const card = screen.getByTestId('game-card');
+    // Content stacks from the top; never vertically centered.
+    expect(card.className).toContain('flex-col');
+    expect(card.className).not.toContain('items-center');
+    expect(card.className).not.toContain('md:flex-row');
+    expect(card.className).not.toContain('justify-center');
+
+    // Header is the first thing in the card and holds the
+    // percentage donut at its right side.
+    const header = screen.getByTestId('game-card-header');
+    expect(card.firstElementChild).toBe(header);
+    expect(header.contains(screen.getByTestId('locked-in-donut'))).toBe(true);
+    expect(header.textContent).toContain('50%');
+    expect(header.textContent).toContain('Test Game');
+
+    // No arrow/play icon next to the turn (it read as an accordion).
+    const turn = screen.getByText('Turn 3');
+    expect(turn.querySelector('svg')).toBeNull();
+    expect(turn.previousElementSibling?.querySelector('svg')).toBeNull();
+    expect(turn.textContent).toBe('Turn 3');
+
+    // Player rows are left-aligned, full width.
+    const list = screen.getByLabelText('Players');
+    expect(list.className).toContain('items-stretch');
+    expect(list.className).toContain('text-left');
+    for (const item of list.querySelectorAll('li')) {
+      expect(item.className).toContain('w-full');
+      expect(item.className).toContain('text-left');
+    }
+    expect(container.querySelector('[data-testid="game-card"]')).toBeTruthy();
+  });
+
   it('triggers onAction when button is clicked', () => {
     const onAction = vi.fn();
     render(<MemoryRouter><GameCard game={mockGame} onAction={onAction} /></MemoryRouter>);
@@ -83,7 +129,7 @@ describe('GameCard', () => {
 describe('GameCard host indication', () => {
   const base = {
     gameId: 2,
-    name: 'Hosted Match',
+    name: 'Hosted Game',
     status: 'waiting',
     currentTurn: 1,
     playersCount: 2,
@@ -129,7 +175,7 @@ describe('GameCard host indication', () => {
   });
 
   it('labels bots with text BOT badge and human/bot counts', () => {
-    const botGame = { gameId: 9, name: 'Bot Match', status: 'waiting', currentTurn: 1, playersCount: 2, createdAt: new Date().toISOString(), hostName: 'SIGMA', hostIsBot: true, humanCount: 1, botCount: 1,
+    const botGame = { gameId: 9, name: 'Bot Game', status: 'waiting', currentTurn: 1, playersCount: 2, createdAt: new Date().toISOString(), hostName: 'SIGMA', hostIsBot: true, humanCount: 1, botCount: 1,
       players: [
         { username: 'SIGMA', coins: 0, hasLockedMoves: false, isBot: true },
         { username: 'Human', coins: 0, hasLockedMoves: false },
@@ -142,7 +188,7 @@ describe('GameCard host indication', () => {
 
   it('does not label the coin-leading bot host when the human created the match', () => {
     const game = {
-      gameId: 204, name: 'Private Match', status: 'active', currentTurn: 2,
+      gameId: 204, name: 'Private Game', status: 'active', currentTurn: 2,
       playersCount: 4, createdAt: new Date().toISOString(),
       hostName: 'robits_test_1221c', hostIsBot: false, humanCount: 1, botCount: 3,
       players: [

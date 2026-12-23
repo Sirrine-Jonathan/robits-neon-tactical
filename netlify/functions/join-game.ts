@@ -8,6 +8,7 @@ import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
+import { fetchHiddenUserIds } from "./utils/blocks";
 import { RobotState, Team } from "../../src/types";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 import {
@@ -105,7 +106,7 @@ export const handler: Handler = async (event) => {
         if (settings.challengeId) {
           return {
             statusCode: 403,
-            body: JSON.stringify({ message: "This is a challenge match. Join through the challenge link." }),
+            body: JSON.stringify({ message: "This is a challenge game. Join through the challenge link." }),
             headers: { "Content-Type": "application/json" },
           };
         }
@@ -140,6 +141,18 @@ export const handler: Handler = async (event) => {
       };
     }
 
+    // Blocking hides games both ways, including direct links:
+    // a game containing anyone in a block relationship with the
+    // joiner cannot be joined. Generic message, no hint who.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
+    if (playersInGame.some((p) => p.userId && hiddenIds.has(p.userId))) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: "This game is not available to join." }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
+
     // 3. Add user as a player
     const startPositions = getArenaStartPositions(currentGridSize, maxPlayers);
     const playerColors = PLAYER_COLORS.map(c => c.name);
@@ -168,7 +181,7 @@ export const handler: Handler = async (event) => {
 
     console.log(`[JOIN GAME] User ${userId} (${username}) joined Match ${gameId}. Slot: ${playerIndex + 1}`);
 
-    // Joining a rematch lobby counts as opting in, so invited
+    // Joining a play-again lobby counts as opting in, so invited
     // friends are not kicked at start for missing a second click.
     try {
       const settings = JSON.parse(game.settings || "{}");

@@ -108,7 +108,7 @@ export const handler: Handler = async (event) => {
         eq(schema.gamePlayers.userId, userId)
     ));
 
-    // Last human leaving a bot-hosted waiting match: cancel it
+    // Last human leaving a bot-hosted waiting game: cancel it
     // quietly (no notifications) instead of leaving bots alone in
     // the lobby until the stale window.
     let settings: any = {};

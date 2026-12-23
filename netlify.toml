@@ -48,6 +48,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/blocks"
+  to = "/.netlify/functions/blocks"
+  status = 200
+
+[[redirects]]
   from = "/api/search-users"
   to = "/.netlify/functions/search-users"
   status = 200

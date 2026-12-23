@@ -75,7 +75,7 @@ test.describe("Max Multiplayer Game Flow", () => {
             
             await expect(guestPage).toHaveURL(new RegExp(`/game/${gameId}`), { timeout: 20000 });
         }));
-        console.log("All guests have entered the match room.");
+        console.log("All guests have entered the game room.");
     });
 
     await test.step("Host Verifies Lobby and Starts Game", async () => {

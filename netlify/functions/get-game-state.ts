@@ -190,7 +190,7 @@ export const handler: Handler = async (event) => {
 
     let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
 
-    // Bot-host tick: a human sitting in the match room must see the
+    // Bot-host tick: a human sitting in the game room must see the
     // match auto-start (full, or 30m after the first human joined)
     // without anyone loading the lobby. Best-effort.
     if (game.status === 'waiting' && !game.isSingleplayer) {

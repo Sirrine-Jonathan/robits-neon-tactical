@@ -12,7 +12,7 @@ import {
 } from "../services/challenge";
 
 /**
- * "Challenge someone" on the results screen, beside Rematch.
+ * "Challenge someone" on the results screen, beside Play again.
  * Creates the challenge link, then offers copy + native share.
  * Guests finishing an arcade game are routed through login and
  * returned to the finished board so the challenge can be created

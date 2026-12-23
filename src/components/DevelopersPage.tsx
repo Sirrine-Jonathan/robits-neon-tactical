@@ -87,6 +87,7 @@ curl -X POST -H "Authorization: Bearer $ROBITS_JWT" \\
 POST /api/create-game          POST /api/join-game {gameId}
 POST /api/start-game {gameId}  GET  /api/get-game-state/<gameId>
 POST /api/submit-moves         GET|POST|DELETE /api/friends
+GET|POST|DELETE /api/blocks    (session only, API tokens denied)
 GET  /api/search-users?q=      POST /api/invite-player
 GET  /api/get-notifications    POST /api/create-rematch
 POST /api/rematch-opt-in       POST /api/leave-game
@@ -170,9 +171,9 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
         <p>
           400 covers invalid fields (including create-game settings) and state that forbids
           the action: join when not waiting, full, or already joined; start when already
-          started or under 2 players; rematch before completion; leave as host, when not
+          started or under 2 players; play-again before completion; leave as host, when not
           waiting, or when not in the game. 403 is not-host / not-a-player. 409 is
-          submit-moves before start or rematch opt-in, moves already locked, inviting
+          submit-moves before start or play-again opt-in, moves already locked, inviting
           someone already in the game, or a taken username.
         </p>
         <p>WebMCP tools throw an Error carrying the same message text.</p>

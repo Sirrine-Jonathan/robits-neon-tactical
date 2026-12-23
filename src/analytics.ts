@@ -67,6 +67,7 @@ export const ANALYTICS_EVENTS = [
   "notification_opened", "notification_clicked",
   "push_enabled", "push_disabled", "push_permission_result",
   "friend_added", "friend_removed", "friend_request_sent",
+  "user_blocked", "user_unblocked", "active_games_toggled",
   "api_error", "account_deleted",
   "analytics_consent_granted", "analytics_consent_denied",
   "pwa_install_prompt_result", "pwa_installed_detected",

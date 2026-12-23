@@ -33,7 +33,14 @@ export interface MockApiState {
   nextUsernameChangeAt: string | null;
   friends: any[];
   recentOpponents: any[];
-  /** Rematch info returned by get-game-state, or null. */
+  /** Relationship returned for another operator's profile, or null. */
+  profileRelationship: any;
+  /** Users the mocked viewer has blocked. */
+  blockedUsers: any[];
+  /** Stats/history for another operator's full profile. */
+  profileTotalGames: number;
+  profileHistory: any[];
+  /** Play again info returned by get-game-state, or null. */
   rematch: any;
   /** Error message submit-moves returns, or null for success. */
   submitMovesError: string | null;
@@ -47,6 +54,14 @@ export interface MockApiState {
   avatarUrl: string | null;
   patternUrl: string | null;
   patternPreset: string | null;
+  robotShape: string | null;
+  patternScale: number | null;
+  patternBg: string | null;
+  patternFg: string | null;
+  /** Per-request upload-profile-image delays (ms), consumed in order. */
+  uploadDelaysMs: number[];
+  /** Delay for list-games (ms), to observe loading states. */
+  listGamesDelayMs: number;
   /** Error message upload-profile-image returns, or null for success. */
   uploadProfileImageError: string | null;
   /** Preset pattern on the mocked player's robot, or null. */
@@ -137,6 +152,10 @@ export const createMockState = (
   nextUsernameChangeAt: null,
   friends: [],
   recentOpponents: [],
+  profileRelationship: null,
+  blockedUsers: [],
+  profileTotalGames: 0,
+  profileHistory: [],
   rematch: null,
   submitMovesError: null,
   playerIsHost: false,
@@ -147,6 +166,12 @@ export const createMockState = (
   avatarUrl: null,
   patternUrl: null,
   patternPreset: null,
+  robotShape: null,
+  patternScale: null,
+  patternBg: null,
+  patternFg: null,
+  uploadDelaysMs: [],
+  listGamesDelayMs: 0,
   uploadProfileImageError: null,
   playerPatternPreset: null,
   profileImageDbAvailable: true,
@@ -215,12 +240,22 @@ export function createHandlers(state: MockApiState) {
           isPremiumUser: false,
           accountUnlocked: state.accountUnlocked,
           unlockGateEnabled: state.unlockGateEnabled,
+          // DB robot appearance (source of truth signed in).
+          patternPreset: state.patternPreset,
+          robotShape: state.robotShape,
+          patternScale: state.patternScale,
+          patternBg: state.patternBg,
+          patternFg: state.patternFg,
+          appearanceAvailable: state.profileImageDbAvailable,
         },
       });
     }),
 
-    http.get(`${FN}/list-games`, () => {
+    http.get(`${FN}/list-games`, async () => {
       track("list-games");
+      if (state.listGamesDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, state.listGamesDelayMs));
+      }
       return HttpResponse.json({
         availableGames: state.availableGames,
         myGames: state.myGames,
@@ -235,7 +270,7 @@ export function createHandlers(state: MockApiState) {
     http.post(`${FN}/join-game`, () => {
       track("join-game");
       return state.joinShouldFail
-        ? HttpResponse.json({ message: "Match is full" }, { status: 409 })
+        ? HttpResponse.json({ message: "Game is full" }, { status: 409 })
         : HttpResponse.json({ success: true });
     }),
 
@@ -307,7 +342,7 @@ export function createHandlers(state: MockApiState) {
         gameStatus: state.gameStatus,
         gameId: 42,
         publicId: "AbC123xYz9Qq",
-        gameName: "Regression Match",
+        gameName: "Regression Game",
         gameState: battleState(state),
         executionLog: [],
         history: [],
@@ -324,7 +359,7 @@ export function createHandlers(state: MockApiState) {
       track("get-game-info");
       return HttpResponse.json({
         status: state.gameStatus,
-        name: "Regression Match",
+        name: "Regression Game",
         players: [{ username: "HostBot" }],
       });
     }),
@@ -369,17 +404,35 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ completed: true });
     }),
 
-    http.get(`${FN}/get-profile-stats`, () => {
+    http.get(`${FN}/get-profile-stats`, ({ request }) => {
       track("get-profile-stats");
+      const username = new URL(request.url).searchParams.get("username");
+      const isOther = !!username && username !== "MockRobot";
+      const relationship = isOther
+        ? state.profileRelationship ?? {
+            userId: `u-${username}`,
+            isFriend: state.friends.some((f) => f.username === username),
+            blockedByYou: state.blockedUsers.some((u) => u.username === username),
+            simplified: state.blockedUsers.some((u) => u.username === username),
+          }
+        : null;
+      const simplified = !!relationship?.simplified;
       return HttpResponse.json({
-        username: "MockRobot",
+        username: isOther ? username : "MockRobot",
         joinedAt: new Date().toISOString(),
         nextUsernameChangeAt: state.nextUsernameChangeAt,
-        stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
-        gameHistory: [],
+        relationship,
+        stats: simplified
+          ? { totalGames: 0, gamesWon: 0, activeGamesCount: 0 }
+          : { totalGames: isOther ? state.profileTotalGames : 0, gamesWon: 0, activeGamesCount: 0 },
+        gameHistory: simplified ? [] : isOther ? state.profileHistory : [],
         avatarUrl: state.profileImageDbAvailable ? state.avatarUrl : null,
         patternUrl: state.profileImageDbAvailable ? state.patternUrl : null,
         patternPreset: state.profileImageDbAvailable ? state.patternPreset : null,
+        robotShape: state.profileImageDbAvailable ? state.robotShape : null,
+        patternScale: state.patternScale,
+        patternBg: state.patternBg,
+        patternFg: state.patternFg,
         profileImageColumnsAvailable: state.profileImageDbAvailable,
       });
     }),
@@ -387,6 +440,8 @@ export function createHandlers(state: MockApiState) {
     http.post(`${FN}/upload-profile-image`, async ({ request }) => {
       track("upload-profile-image");
       const body: any = await request.json().catch(() => ({}));
+      const delayMs = state.uploadDelaysMs.shift() ?? 0;
+      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
       if (state.uploadProfileImageError) {
         return HttpResponse.json(
           { message: state.uploadProfileImageError },
@@ -409,7 +464,13 @@ export function createHandlers(state: MockApiState) {
           patternPreset: body?.presetId ?? null, stored: "device",
         });
       }
-      if (body?.clear) {
+      if (body?.kind === "shape" && body?.shapeId) {
+        state.robotShape = body.shapeId;
+      } else if (body?.kind === "patternStyle") {
+        state.patternScale = body.patternScale ?? null;
+        state.patternBg = body.patternBg ?? null;
+        state.patternFg = body.patternFg ?? null;
+      } else if (body?.clear) {
         if (body.kind === "avatar") state.avatarUrl = null;
         else { state.patternUrl = null; state.patternPreset = null; }
       } else if (body?.kind === "pattern" && body?.presetId) {
@@ -426,6 +487,10 @@ export function createHandlers(state: MockApiState) {
         avatarUrl: state.avatarUrl,
         patternUrl: state.patternUrl,
         patternPreset: state.patternPreset,
+        robotShape: state.robotShape,
+        patternScale: state.patternScale,
+        patternBg: state.patternBg,
+        patternFg: state.patternFg,
         stored: "database",
       });
     }),
@@ -452,6 +517,49 @@ export function createHandlers(state: MockApiState) {
       return HttpResponse.json({ removed: true });
     }),
 
+    http.get(`${FN}/blocks`, () => {
+      track("blocks");
+      return HttpResponse.json({ blocked: state.blockedUsers });
+    }),
+
+    http.post(`${FN}/blocks`, async ({ request }) => {
+      track("blocks-add");
+      const body: any = await request.json().catch(() => ({}));
+      const user = {
+        userId: body?.userId ?? `u-${body?.username}`,
+        username: body?.username ?? String(body?.userId ?? "").replace(/^u-/, ""),
+      };
+      if (!state.blockedUsers.some((u) => u.userId === user.userId)) {
+        state.blockedUsers = [...state.blockedUsers, user];
+      }
+      // Blocking removes friendship both ways (server behavior).
+      state.friends = state.friends.filter((f) => f.userId !== user.userId);
+      if (state.profileRelationship) {
+        state.profileRelationship = {
+          ...state.profileRelationship,
+          isFriend: false,
+          blockedByYou: true,
+          simplified: true,
+        };
+      }
+      return HttpResponse.json({ blocked: true, user });
+    }),
+
+    http.delete(`${FN}/blocks`, async ({ request }) => {
+      track("blocks-remove");
+      const body: any = await request.json().catch(() => ({}));
+      const userId = body?.userId ?? `u-${body?.username}`;
+      state.blockedUsers = state.blockedUsers.filter((u) => u.userId !== userId);
+      if (state.profileRelationship) {
+        state.profileRelationship = {
+          ...state.profileRelationship,
+          blockedByYou: false,
+          simplified: false,
+        };
+      }
+      return HttpResponse.json({ blocked: false, user: { userId } });
+    }),
+
     http.post(`${FN}/create-rematch`, async ({ request }) => {
       track("create-rematch");
       const body: any = await request.json().catch(() => ({}));
@@ -469,8 +577,8 @@ export function createHandlers(state: MockApiState) {
       state.turnCount = 1;
       state.rematch = { of: 42, optIns: ["mock-user"], playerUserIds: ["mock-user", "host-user"] };
       state.notifications = [...state.notifications, {
-        id: 900, type: "rematch_invite", title: "Rematch?",
-        message: "MockRobot wants a rematch. Opt in to play.",
+        id: 900, type: "rematch_invite", title: "Play again?",
+        message: "MockRobot wants to play again. Opt in to play.",
         payload: JSON.stringify({ gameId: 99, rematchOf: 42 }),
         createdAt: new Date().toISOString(),
       }];
@@ -734,7 +842,7 @@ export const handlers = createHandlers(
     availableGames: [
       {
         gameId: 1,
-        name: "Practice Match",
+        name: "Practice Game",
         hostName: "System",
         playersCount: 1,
         maxPlayers: 4,

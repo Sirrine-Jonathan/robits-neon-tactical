@@ -16,6 +16,7 @@ import {
   isInEnvironment,
   resolveGameEnvironment,
 } from "./utils/gameEnvironment";
+import { fetchHiddenUserIds } from "./utils/blocks";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -132,6 +133,23 @@ export const handler: Handler = async (event) => {
         return {
           statusCode: 409,
           body: JSON.stringify({ message: "User is already in the game." }),
+          headers: { "Content-Type": "application/json" },
+        };
+    }
+
+    // Blocking: the target cannot be invited by, or into a game
+    // with, anyone in a block relationship with them.
+    const hiddenForTarget = await fetchHiddenUserIds(db, targetUserId);
+    const participants = await db.query.gamePlayers.findMany({
+        where: eq(schema.gamePlayers.gameId, gameId),
+    });
+    if (
+        hiddenForTarget.has(requesterId) ||
+        participants.some((p) => p.userId && hiddenForTarget.has(p.userId))
+    ) {
+        return {
+          statusCode: 403,
+          body: JSON.stringify({ message: "This operator cannot be invited." }),
           headers: { "Content-Type": "application/json" },
         };
     }

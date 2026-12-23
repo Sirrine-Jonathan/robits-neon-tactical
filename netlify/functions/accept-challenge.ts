@@ -30,6 +30,7 @@ import {
   isInEnvironment,
   resolveGameEnvironment,
 } from "./utils/gameEnvironment";
+import { isBlockedEitherWay } from "./utils/blocks";
 
 /**
  * Accept a challenge. Recipient state is derived with the same
@@ -66,7 +67,7 @@ export const handler: Handler = async (event) => {
 
     if (state === "accepted_by_you") {
       // Arcade re-accept (e.g. a new device) returns the clone again
-      // so the recipient can still play; multiplayer goes to the match.
+      // so the recipient can still play; multiplayer goes to the game.
       if (row.kind === "arcade") {
         const me = (await db.select().from(schema.users)
           .where(eq(schema.users.userId, userId)).limit(1))[0];
@@ -92,6 +93,19 @@ export const handler: Handler = async (event) => {
     if (state === "own_challenge") {
       return json(400, { message: "This is your challenge. Share the link with someone else.", state, challenge: view });
     }
+    // Blocking hides the challenger's games both ways, challenge
+    // links included. Generic unavailability, no hint who blocked.
+    if (
+      !row.challenger_is_bot &&
+      row.challenger_id !== userId &&
+      (await isBlockedEitherWay(db, userId, row.challenger_id))
+    ) {
+      return json(409, {
+        message: "That challenge is no longer available.",
+        state: "expired",
+        challenge: view,
+      });
+    }
     if (state === "unlock_required") {
       return json(403, {
         message: "Multiplayer challenges need an unlocked account.",
@@ -107,8 +121,8 @@ export const handler: Handler = async (event) => {
           state === "expired"
             ? "This challenge has expired."
             : state === "started"
-              ? "That match has already started."
-              : "That match is full.",
+              ? "That game has already started."
+              : "That game is full.",
         state,
         challenge: view,
       });
@@ -137,7 +151,7 @@ export const handler: Handler = async (event) => {
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
     if (rolloutBlocked) return rolloutBlocked;
     const game = target.game;
-    if (!game) return json(409, { message: "That match is no longer available.", state: "expired", challenge: view });
+    if (!game) return json(409, { message: "That game is no longer available.", state: "expired", challenge: view });
     const players = target.players ?? [];
     if (players.some((p: any) => p.userId === userId)) {
       return json(200, {
@@ -153,7 +167,7 @@ export const handler: Handler = async (event) => {
     if (!claimed) {
       const fresh = await fetchChallenge(db, row.id);
       return json(409, {
-        message: "That match is full.",
+        message: "That game is full.",
         state: "full",
         challenge: fresh ? challengeView(fresh, userId, target) : view,
       });
@@ -182,14 +196,14 @@ export const handler: Handler = async (event) => {
       userId: row.challenger_id,
       type: "challenge_accepted",
       title: "Challenge accepted",
-      message: `${username} accepted your Robits challenge. Your match is waiting.`,
+      message: `${username} accepted your Robits challenge. Your game is waiting.`,
       payload: JSON.stringify({ gameId: game.gameId, challengeId: row.id, environment: gameEnvironmentOf(row) }),
     };
     await db.insert(schema.notifications).values(notification);
     await dispatchForNotifications(db, [notification]);
     await sendPushToUsers(db, [row.challenger_id], "invite", {
       title: "Challenge accepted",
-      body: `${username} accepted your Robits challenge. Your match is waiting.`,
+      body: `${username} accepted your Robits challenge. Your game is waiting.`,
       url: `/game/${target.publicId}`,
       tag: `challenge-${row.id}`,
       environment: gameEnvironmentOf(row),

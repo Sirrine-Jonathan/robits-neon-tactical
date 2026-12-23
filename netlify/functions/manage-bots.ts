@@ -47,7 +47,7 @@ export const handler: Handler = async (event) => {
     if (!host) return { statusCode: 403, body: JSON.stringify({ message: "Only the host can manage bots." }) };
     const settings = parseSettings(game.settings);
     if (settings.humansOnly && action !== "remove") {
-      return { statusCode: 400, body: JSON.stringify({ message: "This match is humans only." }) };
+      return { statusCode: 400, body: JSON.stringify({ message: "This game is humans only." }) };
     }
     if (action === "remove") {
       const bots = players.filter(p => !p.userId);

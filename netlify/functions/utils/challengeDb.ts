@@ -289,7 +289,7 @@ export async function findOpenChallenge(
   return (rows[0] as ChallengeRow) ?? null;
 }
 
-/** Close a challenge whose waiting match is gone, so a fresh one can be made. */
+/** Close a challenge whose waiting game is gone, so a fresh one can be made. */
 export async function expireChallenge(db: any, id: string): Promise<void> {
   await db.execute(sql`
     UPDATE challenges SET status = 'expired'

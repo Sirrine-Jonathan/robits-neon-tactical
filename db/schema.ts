@@ -201,6 +201,23 @@ export const friendships = pgTable(
   })
 );
 
+/**
+ * User blocks (migration 0013): one-directional storage, symmetric
+ * effect (see netlify/functions/utils/blocks.ts). Accessed via raw
+ * SQL so the app works before the migration runs.
+ */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    blockerId: text("blocker_id").notNull(),
+    blockedId: text("blocked_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.blockerId, table.blockedId] }),
+  })
+);
+
 /** Presence lease: user is visibly viewing this game (migration 0008). */
 export const gamePresence = pgTable(
   "game_presence",

@@ -8,9 +8,11 @@ import {
   resolveRobotBackground,
   robotBackgroundStyle,
 } from "../profile/patterns";
-import { getLocalPatternStyle, setLocalPatternStyle, setLocalPresetPattern, setLocalRobotShape } from "../profile/presetStorage";
+import { setLocalPatternStyle, setLocalPresetPattern, setLocalRobotShape } from "../profile/presetStorage";
+import { useAuthOptional } from "../contexts/AuthContext";
 import { SHIP_SHAPES, getShipShape } from "../profile/shapes";
 import RobotPiece from "../profile/RobotPiece";
+import { LatestWinsQueue } from "../profile/latestWins";
 import PlayerCard from "./PlayerCard";
 
 export interface ProfileImages {
@@ -38,11 +40,29 @@ type Kind = "avatar" | "pattern"; // "pattern" = preset/style saves, no uploads
  * the server re-validates and stores them in S3.
  */
 const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange }) => {
+  const auth = useAuthOptional();
+  const user = auth?.user ?? null;
+  const setUser = auth?.setUser ?? (() => {});
+  // Keep the auth copy (DB appearance cache) in step with a pick
+  // so signed-in arcade, which reads it, never shows the previous
+  // robot after a change here.
+  const syncAuthAppearance = (patch: Partial<ProfileImages>) => {
+    if (user) setUser({ ...user, ...patch });
+  };
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [busyKind, setBusyKind] = useState<Kind | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<Kind, string>>>({});
+
+  // Latest images, updated synchronously on every local pick so
+  // rapid toggling never merges a response onto stale state.
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const applyLocal = (next: ProfileImages) => {
+    imagesRef.current = next;
+    onChange(next);
+  };
 
   const post = (payload: Record<string, unknown>, kind: Kind): Promise<ProfileImages> =>
     new Promise((resolve, reject) => {
@@ -61,13 +81,17 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
         let data: any = {};
         try { data = JSON.parse(xhr.responseText || "{}"); } catch { /* keep {} */ }
         if (xhr.status >= 200 && xhr.status < 300) {
+          // Server fields only, no fallbacks from the images state
+          // captured when the request started: callers merge the
+          // field they saved onto the latest state, so a slow
+          // response can never resurrect a previous pick.
           resolve({
             avatarUrl: data.avatarUrl ?? null,
-            patternScale: data.patternScale ?? images.patternScale ?? null,
-            patternBg: data.patternBg ?? images.patternBg ?? null,
-            patternFg: data.patternFg ?? images.patternFg ?? null,
+            patternScale: data.patternScale ?? null,
+            patternBg: data.patternBg ?? null,
+            patternFg: data.patternFg ?? null,
             patternPreset: data.patternPreset ?? null,
-            robotShape: data.robotShape ?? images.robotShape ?? null,
+            robotShape: data.robotShape ?? null,
           });
         } else {
           reject(new Error(data.message || `Could not save ${kind}.`));
@@ -77,6 +101,25 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
       xhr.send(JSON.stringify(payload));
     });
 
+  // One latest-wins queue per customization field: toggling shape,
+  // preset, or style back and forth serializes that field's saves,
+  // drops superseded picks, and only the newest response is
+  // applied. Fields never supersede each other.
+  type SaveJob = { payload: Record<string, unknown>; result?: ProfileImages };
+  const queuesRef = useRef<{
+    preset: LatestWinsQueue<SaveJob>;
+    shape: LatestWinsQueue<SaveJob>;
+    style: LatestWinsQueue<SaveJob>;
+  } | null>(null);
+  if (!queuesRef.current) {
+    const make = () =>
+      new LatestWinsQueue<SaveJob>(async (job) => {
+        job.result = await post(job.payload, "pattern");
+      });
+    queuesRef.current = { preset: make(), shape: make(), style: make() };
+  }
+
+
   const run = async (kind: Kind, work: () => Promise<ProfileImages>, done: string) => {
     setError(null);
     setStatus(null);
@@ -84,7 +127,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     setProgress(null);
     try {
       const next = await work();
-      onChange(next);
+      applyLocal({ ...imagesRef.current, avatarUrl: next.avatarUrl ?? null });
       setStatus(done);
     } catch (err: any) {
       setError(err.message || "Something went wrong.");
@@ -114,11 +157,14 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   };
 
   const selectedPreset = images.patternPreset ?? "none";
-  const localStyle = getLocalPatternStyle(username);
-  const patternScale = images.patternScale ?? localStyle.patternScale ?? 0;
+  // Images come from the database (source of truth signed in);
+  // no localStorage fallback here, or a stale device style would
+  // resurrect over a DB null. Pre-migration, ProfilePage passes
+  // the device copy in as images.
+  const patternScale = images.patternScale ?? 0;
   const selectedPresetDef = getPresetPattern(images.patternPreset);
-  const patternBg = images.patternBg ?? localStyle.patternBg ?? selectedPresetDef?.background ?? "#06b6d4";
-  const patternFg = images.patternFg ?? localStyle.patternFg ?? selectedPresetDef?.foreground ?? "#0f172a";
+  const patternBg = images.patternBg ?? selectedPresetDef?.background ?? "#06b6d4";
+  const patternFg = images.patternFg ?? selectedPresetDef?.foreground ?? "#0f172a";
 
   // Live preview of the robot piece exactly as it renders in game:
   // same fallback chain (uploaded pattern, preset, profile image,
@@ -173,25 +219,33 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
     </figure>
   );
 
-  // Presets work immediately with no migration/S3: save on this
-  // device first, apply at once, then sync to the database
-  // best-effort (the server reports stored: "device" pre-migration
-  // and the profile page re-syncs on later visits).
+  // A pick applies at once, updates the localStorage cache (for
+  // signed-out play on this device), and saves to the database,
+  // which is the source of truth signed in. Latest-wins queues
+  // below stop a slow earlier save overwriting a newer pick.
   const choosePreset = async (presetId: string | null, label: string) => {
     setError(null);
     setLocalPresetPattern(username, presetId);
-    onChange({ ...images, patternPreset: presetId });
+    syncAuthAppearance({ patternPreset: presetId });
+    applyLocal({ ...imagesRef.current, patternPreset: presetId });
     setStatus(
       presetId
-        ? `${label} pattern selected for your robot. Saved on this device.`
+        ? `${label} pattern selected for your robot.`
         : "Solid pattern selected for your robot."
     );
     try {
-      const next = await post(
-        presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
-        "pattern"
-      );
-      onChange({ ...images, ...next, patternPreset: next.patternPreset ?? presetId, robotShape: next.robotShape ?? images.robotShape });
+      const job: SaveJob = {
+        payload: presetId ? { kind: "pattern", presetId } : { kind: "pattern", clear: true },
+      };
+      const outcome = await queuesRef.current!.preset.enqueue(job);
+      // Only the newest pick's response applies, and only its own
+      // field, merged onto the latest state.
+      if (outcome.status === "sent") {
+        applyLocal({
+          ...imagesRef.current,
+          patternPreset: job.result?.patternPreset ?? presetId,
+        });
+      }
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -202,19 +256,22 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   const chooseShape = async (shapeId: string, label: string) => {
     setError(null);
     setLocalRobotShape(username, shapeId);
-    onChange({ ...images, robotShape: shapeId });
-    setStatus(`${label} robot shape selected. Saved on this device.`);
+    syncAuthAppearance({ robotShape: shapeId });
+    applyLocal({ ...imagesRef.current, robotShape: shapeId });
+    setStatus(`${label} robot shape selected.`);
     try {
-      const next = await post({ kind: "shape", shapeId }, "pattern");
-      // Shape save must never clear the pattern selection: the
-      // response may carry null pattern fields pre-migration.
-      onChange({
-        ...images,
-        ...next,
-        avatarUrl: next.avatarUrl ?? images.avatarUrl,
-        patternPreset: next.patternPreset ?? images.patternPreset,
-        robotShape: next.robotShape ?? shapeId,
-      });
+      const job: SaveJob = { payload: { kind: "shape", shapeId } };
+      const outcome = await queuesRef.current!.shape.enqueue(job);
+      // Only the newest pick's response applies, and only the
+      // shape field: a shape save must never clear the pattern
+      // selection (responses may carry null pattern fields
+      // pre-migration).
+      if (outcome.status === "sent") {
+        applyLocal({
+          ...imagesRef.current,
+          robotShape: job.result?.robotShape ?? shapeId,
+        });
+      }
     } catch {
       // Offline or pre-migration: local choice stands.
     } finally {
@@ -223,11 +280,29 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
   };
 
   const updateStyle = (patch: Partial<ProfileImages>) => {
-    const next = { ...images, patternScale, patternBg, patternFg, ...patch };
+    const next = { ...imagesRef.current, patternScale, patternBg, patternFg, ...patch };
     setLocalPatternStyle(username, next);
-    onChange(next);
-    // Best-effort server sync; device-local copy stands pre-migration.
-    void post({ kind: "patternStyle", patternScale: next.patternScale, patternBg: next.patternBg, patternFg: next.patternFg }, "pattern").catch(() => {});
+    syncAuthAppearance({ patternScale: next.patternScale, patternBg: next.patternBg, patternFg: next.patternFg });
+    applyLocal(next);
+    // Best-effort server sync through the latest-wins queue: slider
+    // and color drags fire many changes, and only the newest style
+    // is sent/applied. Device-local copy stands pre-migration.
+    const job: SaveJob = {
+      payload: { kind: "patternStyle", patternScale: next.patternScale, patternBg: next.patternBg, patternFg: next.patternFg },
+    };
+    void queuesRef.current!.style
+      .enqueue(job)
+      .then((outcome) => {
+        if (outcome.status === "sent" && job.result) {
+          applyLocal({
+            ...imagesRef.current,
+            patternScale: job.result.patternScale ?? next.patternScale,
+            patternBg: job.result.patternBg ?? next.patternBg,
+            patternFg: job.result.patternFg ?? next.patternFg,
+          });
+        }
+      })
+      .catch(() => {});
   };
 
   const fileField = (kind: Kind, label: string, hint: string, ref: React.RefObject<HTMLInputElement | null>) => (
@@ -306,7 +381,7 @@ const ProfileImageEditor: React.FC<Props> = ({ token, username, images, onChange
           Choose a preset robot pattern
         </legend>
         <p className="mt-1 text-xs text-slate-400">
-          Preset patterns are saved on this device right away and sync to your account when available. Solid uses your background color.
+          Your robot look is saved to your account and cached on this device for signed-out play. Solid uses your background color.
         </p>
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-2 cursor-pointer has-[:checked]:border-cyan-400 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan-400">

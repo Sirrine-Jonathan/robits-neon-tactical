@@ -99,13 +99,13 @@ test.describe("challenge links", () => {
     await page.goto("/challenge/MockChallenge1");
     await page.getByRole("button", { name: /Accept challenge/i }).click();
     await expect(page).toHaveURL(/\/game\/ChallengeGame1/, { timeout: 15000 });
-    await expect(page.getByText(/MATCH ROOM/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/GAME ROOM/i)).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("accept-challenge");
   });
 
   for (const [label, challenge, text] of [
     ["expired", mockChallenge({ status: "expired", expiresAt: new Date(Date.now() - 1000).toISOString() }), /This challenge has expired/i],
-    ["full", mockChallenge({ kind: "multiplayer", status: "accepted", seatsOpen: 0, targetGameStatus: "waiting" }), /That match is full/i],
+    ["full", mockChallenge({ kind: "multiplayer", status: "accepted", seatsOpen: 0, targetGameStatus: "waiting" }), /That game is full/i],
     ["started", mockChallenge({ kind: "multiplayer", targetGameStatus: "active", seatsOpen: 0 }), /already started/i],
   ] as const) {
     test(`${label} challenge shows the result and a fresh game action`, async ({ page }) => {
@@ -119,12 +119,12 @@ test.describe("challenge links", () => {
     });
   }
 
-  test("completed multiplayer results offer Challenge someone beside Rematch", async ({ page }) => {
+  test("completed multiplayer results offer Challenge someone beside Play again", async ({ page }) => {
     const state = makeState({ gameStatus: "completed", playerCoins: 10, enemyCoins: 8, turnCount: 11 });
     await mockApi(page, state);
     await page.goto("/game/AbC123xYz9Qq");
-    await expect(page.getByRole("heading", { name: "MATCH COMPLETED" })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole("button", { name: "Rematch", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "GAME COMPLETED" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: "Play again", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Challenge someone", exact: true }).click();
     await expect(page.getByRole("button", { name: /Copy challenge link/i })).toBeVisible({ timeout: 15000 });
     const urlField = page.getByLabel("Challenge link");

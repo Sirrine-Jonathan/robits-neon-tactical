@@ -1,6 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, inArray, desc } from "drizzle-orm";
+import { eq, inArray, desc, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
@@ -8,6 +8,7 @@ import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { ensureGameEnvironmentColumn } from "./utils/gameEnvironment";
+import { fetchBlockRows } from "./utils/blocks";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -96,10 +97,64 @@ export const handler: Handler = async (event) => {
       }
     }
 
+    // Relationship for other operators' profiles: friendship status
+    // for add/remove, and blocking. A block in either direction
+    // simplifies the profile both ways: appearance and callsign
+    // only, no stats or game history. The payload never says who
+    // blocked whom; blockedByYou only tells the blocker their own
+    // state so they can unblock.
+    let relationship: {
+      userId: string;
+      isFriend: boolean;
+      blockedByYou: boolean;
+      simplified: boolean;
+    } | null = null;
+    if (targetUserId !== userId) {
+      const blockRows = await fetchBlockRows(db, userId);
+      const blockedByYou = blockRows.some(
+        (r) => r.blocker_id === userId && r.blocked_id === targetUserId
+      );
+      const hasBlockedYou = blockRows.some(
+        (r) => r.blocker_id === targetUserId && r.blocked_id === userId
+      );
+      const friendship = await db.select({ id: schema.friendships.id })
+        .from(schema.friendships)
+        .where(and(
+          eq(schema.friendships.userId, userId),
+          eq(schema.friendships.friendId, targetUserId)
+        ))
+        .limit(1);
+      relationship = {
+        userId: targetUserId,
+        isFriend: friendship.length > 0 && !blockedByYou && !hasBlockedYou,
+        blockedByYou,
+        simplified: blockedByYou || hasBlockedYou,
+      };
+    }
+
     const imageCols = await fetchProfileImageColumns(db, [targetUserId]);
     const imageUrls = await profileImageUrls(imageCols.byUser.get(targetUserId));
     const robotShape = (await fetchRobotShapes(db, [targetUserId])).get(targetUserId) ?? null;
     const patternStyle = (await fetchPatternStyles(db, [targetUserId])).get(targetUserId) ?? { patternScale: null, patternBg: null, patternFg: null };
+
+    if (relationship?.simplified) {
+      return {
+        statusCode: 200,
+        body: JSON.stringify({
+          joinedAt: targetUserProfile.createdAt,
+          username: targetUserProfile.username,
+          ...imageUrls,
+          robotShape,
+          ...patternStyle,
+          profileImageColumnsAvailable: imageCols.available,
+          nextUsernameChangeAt: null,
+          relationship,
+          stats: { totalGames: 0, gamesWon: 0, activeGamesCount: 0 },
+          gameHistory: [],
+        }),
+        headers: { "Content-Type": "application/json", ...rl.headers },
+      };
+    }
 
     // 3. Fetch all games user is/was in
     const userParticipations = await db.query.gamePlayers.findMany({
@@ -121,6 +176,7 @@ export const handler: Handler = async (event) => {
           nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
             ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
             : null,
+          relationship,
           stats: {
             totalGames: 0,
             gamesWon: 0,
@@ -276,6 +332,7 @@ export const handler: Handler = async (event) => {
         nextUsernameChangeAt: targetUserId === userId && targetUserProfile.usernameChangedAt
           ? new Date(new Date(targetUserProfile.usernameChangedAt).getTime() + 10 * 24 * 3600_000).toISOString()
           : null,
+        relationship,
         stats: {
           totalGames: multiplayerGames.length, // Only multiplayer count in main stats?
           gamesWon,

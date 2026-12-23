@@ -14,6 +14,7 @@ import {
   ensureGameEnvironmentColumn,
   resolveGameEnvironment,
 } from "./utils/gameEnvironment";
+import { fetchHiddenUserIds, gameVisibleToViewer } from "./utils/blocks";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -254,7 +255,21 @@ export const handler: Handler = async (event) => {
     
     const userGameIds = new Set(userGames.map(g => g.gameId));
 
+    // Blocking hides joinable games both ways: a waiting game with
+    // any participant in a block relationship with the viewer is
+    // not listed. Games the viewer already joined (myGames) stay
+    // listed so an active game is never stranded.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
+    const participantIdsByGame = new Map<number, (string | null)[]>();
+    for (const row of playerRows) {
+      const list = participantIdsByGame.get(row.gameId) ?? [];
+      list.push(row.userId);
+      participantIdsByGame.set(row.gameId, list);
+    }
     const availableGames = enrichedGames.filter(game => {
+        if (!gameVisibleToViewer(participantIdsByGame.get(game.gameId) ?? [], userId, hiddenIds)) {
+            return false;
+        }
         let maxPlayers = MAX_PLAYERS;
         let isChallengeMatch = false;
         try {

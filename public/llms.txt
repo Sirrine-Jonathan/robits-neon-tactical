@@ -79,7 +79,7 @@
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an
-  "already started" page. Host starts with 2+ players. Rematches: players
+  "already started" page. Host starts with 2+ players. Play again: players
   opt in, host starts (auto-starts when everyone opts in).
 - Account unlock: arcade mode and the tutorial are free. When the unlock
   gate is enabled, a newly created account (including WebMCP/API-created
@@ -93,11 +93,16 @@
   regular accounts cannot give away free unlocks.
 - Account deletion: Profile > Settings > Danger Zone, typed-callsign
   confirmation, session only (API tokens denied). Deletes sign-in,
-  profile, friends, tokens, webhooks, and notifications; past games
+  profile, friends, blocks, tokens, webhooks, and notifications; past games
   stay in opponents' history as "Deleted player". A paid unlock does
   not transfer or auto-refund on deletion.
 - Friends are one-directional bookmarks; invite friends/recent opponents
   from the lobby. Profiles have pattern/shape robot customization (Bullet, Dart, and Bulwark ship shapes).
+- Blocking: block/unblock from an operator's profile. A block hides
+  joinable games and full profiles both ways and stops invites,
+  friending, play-again games, and challenge accepts between the two;
+  games already joined together stay playable. Session only;
+  API tokens cannot block or unblock.
 
 ## WebMCP (in-browser agents)
 
@@ -171,6 +176,7 @@ Endpoints (method, path, body -> notes):
 - GET  /api/get-game-state/<gameId>             (public state only)
 - POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...]}
 - GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
+- GET  /api/blocks ; POST /api/blocks {username|userId} ; DELETE /api/blocks {username|userId}  (session only)
 - GET  /api/search-users?q=<prefix>
 - POST /api/invite-player {gameId, targetUserId}
 - GET  /api/get-notifications
@@ -260,9 +266,9 @@ Error shape: JSON { "message": "human readable" }.
   fields (including invalid create-game settings), illegal or excess
   moves, wrong turn number, submit-moves for a nonexistent game, join
   when the game is not waiting / is full / you already joined, start
-  when already started or fewer than 2 players (or rematch opt-ins),
+  when already started or fewer than 2 players (or play-again opt-ins),
   create-rematch before the game completes or for arcade games,
-  rematch-opt-in when not a waiting rematch lobby, leave-game when not
+  rematch-opt-in when not a waiting play-again lobby, leave-game when not
   waiting / you are not in the game / you are the host, invite to a
   game that is not waiting, invalid username or webhook URL/events.
 - 401 unauthorized (missing/invalid/expired JWT, or not signed in)
@@ -270,9 +276,9 @@ Error shape: JSON { "message": "human readable" }.
   submit-moves, not in the game for invite-player, not an original
   player for create-rematch / rematch-opt-in)
 - 404 not found (unknown /api/* endpoint, game for join/start/leave/
-  rematch, user/callsign)
+  play-again, user/callsign)
 - 405 method not allowed (wrong HTTP method for the endpoint)
-- 409 conflict (submit-moves before the game starts or before rematch
+- 409 conflict (submit-moves before the game starts or before play-again
   opt-in, moves already locked for this turn, invite-player when the
   target is already in the game, change-username when the name is taken)
 - 429 rate limited (see Retry-After; also change-username inside its

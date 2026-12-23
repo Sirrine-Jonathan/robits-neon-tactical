@@ -11,9 +11,10 @@ import { getDbClient } from "./db";
  * or a Neon JWT, with the same rate limits and error shapes.
  *
  * Scopes: read (list/state/notifications/profile/search/friends list),
- * play (create/join/start/submit/rematch/leave), social (friends add,
+ * play (create/join/start/submit/play again/leave), social (friends add,
  * invite). Tokens can never change email/password/username, manage
- * tokens or webhooks, or upload images, regardless of scopes.
+ * tokens or webhooks, upload images, or block/unblock users,
+ * regardless of scopes.
  */
 export const TOKEN_PREFIX = "robits_pat_";
 export const TOKEN_SCOPES = ["read", "play", "social"] as const;
@@ -73,7 +74,7 @@ export function scopeForEndpoint(name: string, method = "GET"): TokenScope | "de
   if ([
     "change-email", "change-username", "upload-profile-image",
     "webhooks", "api-tokens", "email-settings", "push-subscriptions",
-    "auth-sync", "account-unlock", "delete-account",
+    "auth-sync", "account-unlock", "delete-account", "blocks",
   ].includes(name)) return "deny";
   if (["list-games", "get-game-state", "get-notifications", "get-profile-stats", "search-users", "get-game-info"].includes(name)) return "read";
   if (name === "friends") return method === "GET" ? "read" : "social";

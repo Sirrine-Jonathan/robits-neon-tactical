@@ -12,7 +12,8 @@ another account: the user id comes from the verified token.
   so the same login cannot resurrect a fresh profile.
 - The public profile row (callsign, email, customization, unlock
   entitlement).
-- Friendships (both directions), notifications, presence, API
+- Friendships (both directions), blocks (both directions),
+  notifications, presence, API
   tokens, webhooks, push subscriptions/preferences, email-change
   requests, defect reports, feedback.
 - Invite codes the account issued; a code it redeemed keeps its

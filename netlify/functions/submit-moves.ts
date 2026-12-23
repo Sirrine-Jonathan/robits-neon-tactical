@@ -116,7 +116,7 @@ export const handler: Handler = async (event) => {
     if (game.status !== 'active') {
       const settings = JSON.parse(game.settings || "{}");
       const message = settings.rematchOf && !(settings.rematchOptIns || []).includes(userId)
-        ? "Opt in to the rematch before locking a program. The board opens once the rematch starts."
+        ? "Opt in to the play-again game before locking a program. The board opens once the new game starts."
         : "The battle has not started yet. Programs can be locked once it starts.";
       return { statusCode: 409, body: JSON.stringify({ message }) };
     }

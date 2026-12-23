@@ -167,7 +167,7 @@ export default function ChallengePage() {
               <p role="status" className="text-slate-300">
                 {challenge.kind === "arcade"
                   ? `Beat ${snapshot.targetScore} coins on the same board setup. ${snapshot.winnerName} won the original game in ${snapshot.turns} turns.`
-                  : `${snapshot.winnerName} won the original match in ${snapshot.turns} turns. Accept to take the open seat against ${snapshot.challengerName}.`}
+                  : `${snapshot.winnerName} won the original game in ${snapshot.turns} turns. Accept to take the open seat against ${snapshot.challengerName}.`}
               </p>
               <p className="text-slate-400 text-sm">{snapshot.setupLine}</p>
               <p className="text-slate-500 text-xs uppercase tracking-widest">
@@ -235,7 +235,7 @@ export default function ChallengePage() {
                   <p className="text-slate-300 text-sm">
                     {challenge.kind === "arcade"
                       ? "Same board, hazards, specials, and bot personalities as the original game. Bots are labeled BOT."
-                      : "You will join the waiting match with the challenger seated. Bots filling other seats are labeled BOT."}
+                      : "You will join the waiting game with the challenger seated. Bots filling other seats are labeled BOT."}
                   </p>
                 </>
               )}
@@ -305,7 +305,7 @@ export default function ChallengePage() {
                         to={`/game/${challenge.targetGamePublicId}`}
                         className="border border-slate-600 hover:border-cyan-400 text-slate-200 font-orbitron font-bold py-3 px-6 rounded-sm uppercase tracking-widest"
                       >
-                        Go to waiting match
+                        Go to waiting game
                       </Link>
                     )}
                   </div>
@@ -322,7 +322,7 @@ export default function ChallengePage() {
                       to={`/game/${challenge.targetGamePublicId}`}
                       className="inline-block bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm uppercase tracking-widest"
                     >
-                      Go to waiting match
+                      Go to waiting game
                     </Link>
                   ) : (
                     <button
@@ -343,8 +343,8 @@ export default function ChallengePage() {
                     {state === "expired"
                       ? "This challenge has expired, so it can no longer be accepted. The final result above still stands."
                       : state === "started"
-                        ? "That match has already started, so the open seat is gone. The final result above still stands."
-                        : "That match is full. Another operator took the open seat. The final result above still stands."}
+                        ? "That game has already started, so the open seat is gone. The final result above still stands."
+                        : "That game is full. Another operator took the open seat. The final result above still stands."}
                   </p>
                   <div className="flex flex-wrap gap-3">
                     <Link

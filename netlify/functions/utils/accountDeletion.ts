@@ -35,6 +35,7 @@ const rowsOf = (result: any): any[] =>
 /** Optional tables added by later migrations; skip when absent. */
 const OPTIONAL_TABLES = [
   "friendships",
+  "user_blocks",
   "game_presence",
   "api_tokens",
   "user_webhooks",
@@ -175,6 +176,11 @@ export async function deleteAccount(db: any, user: DeletableUser): Promise<void>
   if (existing.has("friendships")) {
     push(sql`
       delete from friendships where user_id = ${userId} or friend_id = ${userId}
+    `);
+  }
+  if (existing.has("user_blocks")) {
+    push(sql`
+      delete from user_blocks where blocker_id = ${userId} or blocked_id = ${userId}
     `);
   }
   if (existing.has("game_presence")) {

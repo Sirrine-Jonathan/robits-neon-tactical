@@ -14,7 +14,7 @@ import {
  * a signed-in viewer gets isYours/acceptedByYou so the page can
  * route them; a logged-out viewer still sees the board, score, and
  * terms before being asked to log in. No user ids or emails leave
- * the server, only display names already shown in the match.
+ * the server, only display names already shown in the game.
  */
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") return json(405, { message: "Method Not Allowed" });
