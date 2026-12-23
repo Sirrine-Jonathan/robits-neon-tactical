@@ -166,8 +166,12 @@ that just moved.
   cyclic, and every belt's exit tile is in bounds and not a wall. A chain
   exit may land on another hazard (spawner, magnet, shock, warp, oil,
   rotator), which then interacts per the order above.
-- Magnets may generate adjacent to each other and share adjacent tiles;
-  the sweep order above decides those cases deterministically.
+- Magnets never generate within Chebyshev distance 1 of each other
+  (no orthogonal or diagonal neighbours), and placement spreads them
+  maximin across the board; a repair pass relocates, swaps, or drops
+  a magnet rather than return a board that breaks the spacing. Two
+  magnets two tiles apart can still share an adjacent tile, and the
+  sweep order above decides those cases deterministically.
 - Coin spawners are placed spread and fair (maximin distance between
   spawners, at least two tiles from any start when the board allows),
   most start preloaded with a coin (about 85-90%, at least one
