@@ -15,6 +15,17 @@
  */
 
 export const SOUND_MUTED_STORAGE_KEY = "robits_sound_muted";
+/** Fired on window whenever mute/volume changes, so every mounted
+ * control (arena toggle, profile settings) stays in sync. */
+export const SOUND_SETTINGS_EVENT = "robits:sound-settings";
+
+function announceSoundSettings(): void {
+  try {
+    window.dispatchEvent(new Event(SOUND_SETTINGS_EVENT));
+  } catch {
+    /* non-browser context */
+  }
+}
 export const SOUND_VOLUME_STORAGE_KEY = "robits_sound_volume";
 
 /** Master volume when the player has never touched the slider. */
@@ -35,6 +46,7 @@ export function setSoundMuted(muted: boolean): void {
     /* storage unavailable; mute still applies via the master gain */
   }
   applyMasterGain();
+  announceSoundSettings();
 }
 
 /** Master volume, 0..1. Corrupt or missing values fall back reduced. */
@@ -58,6 +70,7 @@ export function setSoundVolume(volume: number): void {
     /* storage unavailable; volume still applies via the master gain */
   }
   applyMasterGain();
+  announceSoundSettings();
 }
 
 /**

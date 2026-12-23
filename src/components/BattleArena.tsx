@@ -65,7 +65,7 @@ import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
-import { setSoundMuted, soundMuted } from "../game/sounds";
+import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -196,6 +196,17 @@ const BattleArena: React.FC<{
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   });
   const [isMuted, setIsMuted] = useState<boolean>(() => soundMuted());
+  // Stay in sync if mute changes in Profile settings or another tab
+  // while the arena is mounted.
+  React.useEffect(() => {
+    const sync = () => setIsMuted(soundMuted());
+    window.addEventListener(SOUND_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SOUND_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1);
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);

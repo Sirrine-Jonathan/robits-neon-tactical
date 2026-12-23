@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import {
+  SOUND_SETTINGS_EVENT,
   playEffectSound,
   setSoundMuted,
   setSoundVolume,
@@ -18,6 +19,19 @@ import { track } from "../analytics";
 const SoundSettings: React.FC = () => {
   const [muted, setMuted] = useState<boolean>(() => soundMuted());
   const [volume, setVolume] = useState<number>(() => Math.round(soundVolume() * 100));
+  // Stay in sync if mute/volume changes in the arena or another tab.
+  useEffect(() => {
+    const sync = () => {
+      setMuted(soundMuted());
+      setVolume(Math.round(soundVolume() * 100));
+    };
+    window.addEventListener(SOUND_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SOUND_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   return (
     <section aria-labelledby="sound-settings-heading" className="space-y-3">

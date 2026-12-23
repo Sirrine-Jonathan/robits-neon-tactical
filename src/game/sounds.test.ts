@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   DEFAULT_SOUND_VOLUME,
   SOUND_MUTED_STORAGE_KEY,
+  SOUND_SETTINGS_EVENT,
   SOUND_RECIPES,
   SOUND_VOLUME_STORAGE_KEY,
   setSoundMuted,
@@ -31,6 +32,16 @@ describe("sound settings", () => {
     setSoundVolume(0.6);
     expect(localStorage.getItem(SOUND_VOLUME_STORAGE_KEY)).toBe("0.6");
     expect(soundVolume()).toBe(0.6);
+  });
+
+  it("announces setting changes so mounted controls stay in sync", () => {
+    let heard = 0;
+    const listener = () => { heard += 1; };
+    window.addEventListener(SOUND_SETTINGS_EVENT, listener);
+    setSoundMuted(true);
+    setSoundVolume(0.5);
+    window.removeEventListener(SOUND_SETTINGS_EVENT, listener);
+    expect(heard).toBe(2);
   });
 
   it("clamps volume and falls back reduced on corrupt values", () => {
