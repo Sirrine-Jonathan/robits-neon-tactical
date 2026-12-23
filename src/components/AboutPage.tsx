@@ -87,13 +87,20 @@ const AboutPage: React.FC = () => {
                 Plus any special moves the host chose at setup, from none
                 to all five: <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
-                each following round until it hits a robit (loses 1 coin),
-                a wall, or the edge. <span className="font-bold text-white">Laser</span>{" "}
+                each following round until it hits a robit, a wall, or the
+                edge. A hit robit loses 1 coin and is pushed one tile in
+                the bullet&apos;s direction, facing preserved; a chain of
+                robits behind it pushes together, and a wall or the edge
+                behind the chain blocks the push. <span className="font-bold text-white">Laser</span>{" "}
                 is an instant beam across the whole line.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}
-                <span className="font-bold text-white">Mine</span> sits on
-                your tile until another robit lands there and loses 1 coin.{" "}
+                <span className="font-bold text-white">Mine</span> is hidden
+                on your tile: only you see its marker, placement shows
+                during execution and then hides again, and an explosion
+                reveals it. It is inactive while you stand on it, arms
+                when you leave, and then the next robit to land there,
+                including you, loses 1 coin.{" "}
                 <span className="font-bold text-white">Blast</span> shocks all
                 8 tiles around you; robits hit lose one programmable slot
                 next turn.
@@ -131,8 +138,10 @@ const AboutPage: React.FC = () => {
                 one tile at the start of each round, so a shield raised in
                 an earlier round can block one arriving later. Within a
                 move, conveyor, oil, warp, and instant rotators resolve on
-                the tile you land on, then shock is checked on your final
-                tile. Magnets sweep immediately after each command, topmost
+                the tile you land on, then lightning shock is checked on
+                your final tile. Just before execution, every lightning
+                tile rerolls to a fresh open tile no robit occupies, so
+                you cannot plan around last turn&apos;s lightning. Magnets sweep immediately after each command, topmost
                 row first, then leftmost, scanning robits in player order:
                 when two magnets share an adjacent tile the first in that
                 order wins unless its tile is blocked, and each robit can
@@ -144,7 +153,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles: some start with a coin already spawned, and the rest count down the turns until a coin appears, shown by the segmented square around the tile, one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
+                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, lightning, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>

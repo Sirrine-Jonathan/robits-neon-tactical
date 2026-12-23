@@ -61,7 +61,8 @@ import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDuratio
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
-import { bucketSeconds, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
+import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
+import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -198,6 +199,11 @@ const BattleArena: React.FC<{
   const [isPending, startTransitionHook] = React.useTransition();
 
   const [battle, setBattle] = useState<BattleState>(serverBattle);
+  // Arcade rules run locally, so the authoritative battle (every
+  // hidden mine) lives only in this ref. Everything rendered,
+  // logged, or handed to the parent is filtered to the player's
+  // own mines; bots plan from their own mines only.
+  const authoritativeBattleRef = React.useRef<BattleState>(serverBattle);
   // Device-local preset pattern for your own robot when the server
   // has none yet (pre-migration / pre-sync).
   const localPreset = getLocalPresetPattern(user?.username);
@@ -378,7 +384,7 @@ const BattleArena: React.FC<{
             turnData.movesData.forEach((md: any) => { progMoves[md.playerId] = md.moves; });
             setLastProgrammedMoves(progMoves);
           }
-          track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated });
+          track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated, ...hazardOutcomeProps(executionLog) });
           track("playback_started", { mode: "multiplayer", turn: turnFromServer - 1, auto_skip: isAlwaysSkip });
           await playTurnExecution(executionLog, serverBattle, setBattle);
           track("playback_completed", { mode: "multiplayer", turn: turnFromServer - 1, skipped: isSkipping });
@@ -580,7 +586,12 @@ const BattleArena: React.FC<{
     }
 
     // Arcade Mode
-    preRoundBattleRef.current = battle;
+    const authoritative =
+      authoritativeBattleRef.current?.turnCount === battle.turnCount &&
+      authoritativeBattleRef.current?.playerRobot?.id === battle.playerRobot.id
+        ? authoritativeBattleRef.current
+        : battle;
+    preRoundBattleRef.current = authoritative;
     setBotSpeech(null); speechTokenRef.current++;
     setBattle((p) => ({ ...p!, isThinking: true }));
     const aiMoves: Record<string, Command[]> = {};
@@ -590,14 +601,18 @@ const BattleArena: React.FC<{
       // Tutorial bot runs a fixed script for its two turns so the
       // lesson is deterministic; after that it plays normally.
       const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
-      const commands = scripted ?? (await getEnemyMove(battle, enemy.id)).commands;
+      const commands = scripted ?? (await getEnemyMove(authoritative, enemy.id)).commands;
       const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
       aiMoves[enemy.id] = moves;
       progMoves[enemy.id] = moves;
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
-    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    const { finalState, snapshots } = simExecuteTurn(authoritative, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    authoritativeBattleRef.current = finalState;
+    const viewerId = battle.playerRobot.id;
+    const displayFinalState = battleForViewer(finalState, viewerId);
+    const liveSnapshots = executionLogForViewer(snapshots, viewerId, "live");
     setLocalExecutionHistory((previous) => [
       ...previous,
       {
@@ -607,7 +622,9 @@ const BattleArena: React.FC<{
           name: robot.name,
           moves: progMoves[robot.id] || [],
         })),
-        executionLog: snapshots,
+        // History is playback: other robits' mine placements
+        // hide again; explosions stay revealed.
+        executionLog: executionLogForViewer(snapshots, viewerId, "playback"),
       },
     ].slice(-10));
     setCommandQueue([]);
@@ -620,11 +637,12 @@ const BattleArena: React.FC<{
       leader_coins: Math.max(finalState.playerRobot.coins, ...finalState.enemies.map((e) => e.coins)),
       player_leading: finalState.playerRobot.coins >= Math.max(...finalState.enemies.map((e) => e.coins), 0),
       bot_count: battle.enemies.length, authenticated: isAuthenticated,
+      ...hazardOutcomeProps(snapshots),
     });
     track("playback_started", { mode: analyticsMode, turn: battle.turnCount, auto_skip: isAlwaysSkip });
-    await playTurnExecution(snapshots, finalState, setBattle);
+    await playTurnExecution(liveSnapshots, displayFinalState, setBattle);
     track("playback_completed", { mode: analyticsMode, turn: battle.turnCount, skipped: isSkipping });
-    setServerBattle(finalState);
+    setServerBattle(displayFinalState);
   };
 
   const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find((r) => r.coins >= (battle.coinsToWin || COINS_TO_WIN)) : null;
@@ -864,10 +882,10 @@ const BattleArena: React.FC<{
             </dl>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin and is pushed one tile in the bullet's direction, facing preserved; a chain of robits behind it pushes together, and a wall or the edge behind the chain blocks the push. Moving onto a bullet also hits and pushes you. Your own bullet never hits you directly.</li>
               <li>Laser: instant beam across the whole line, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
@@ -991,10 +1009,10 @@ const BattleArena: React.FC<{
           <div>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin and is pushed one tile in the bullet's direction, facing preserved; a chain of robits behind it pushes together, and a wall or the edge behind the chain blocks the push. Moving onto a bullet also hits and pushes you. Your own bullet never hits you directly.</li>
               <li>Laser: instant beam across the whole line, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
             </ul>
           </div>

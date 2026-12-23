@@ -84,7 +84,7 @@ export function Log({ battle, executionLog, history }: LogProps) {
                           ? phaseNames.EXECUTION_OPENING
                           : event.commandType === "MAGNET"
                             ? phaseNames.AFTER_ROBOT_COMMAND
-                            : ["CONVEYOR", "SLICK", "WARP", "SHOCK"].includes(
+                            : ["CONVEYOR", "SLICK", "WARP", "SHOCK", "LIGHTNING"].includes(
                                     event.commandType
                                   ) || event.reason?.startsWith("Instant Rotate")
                                 ? phaseNames.ON_MOVE

@@ -7,7 +7,13 @@ document is stale; fix one of them in the same PR.
 
 ## Turn timeline
 
-1. **Execution opening: coin spawners.** Due spawners spawn a coin, or a
+1. **Execution opening: lightning reroll, then coin spawners.** Every
+   lightning (`SHOCK`) tile rerolls to a fresh open tile (no wall,
+   hazard, coin, mine, bullet, or robot) just before execution, so a
+   program cannot rely on last turn's lightning positions; the count
+   never changes and the new tiles are narrated. Deterministic
+   fixtures (test boards, the tutorial) opt out. Then due spawners
+   spawn a coin, or a
    robot occupying the spawner collects it automatically. A spawner whose
    coin is already waiting rolls its schedule forward instead of respawning
    instantly after collection. Then any robot standing on a coin collects it.
@@ -19,9 +25,10 @@ document is stale; fix one of them in the same PR.
    2. **The robot's command resolves** (see below).
    3. **Magnets sweep** immediately after the command (see below), unless
       someone has already reached the coin target.
-   4. **Landings resolve:** for each robot in player order, a mine on its
-      tile triggers first, then a bullet on its tile. This covers robots
-      moved onto mines/bullets by conveyors, oil, warps, or magnets.
+   4. **Landings resolve:** for each robot in player order, an armed
+      mine on its tile triggers first, then a bullet on its tile. This
+      covers robots moved onto mines/bullets by conveyors, oil, warps,
+      magnets, or bullet pushes.
 3. **Turn end.** No hazards fire. Leftover shock flags clear, landings
    resolve once more, shields expire, and blast move-drain becomes next
    turn's reduced programming limit.
@@ -41,7 +48,39 @@ document is stale; fix one of them in the same PR.
   tile on a conveyor does not shock; ending the move on one does. A shocked
   robot skips its next command; the flag clears at turn end if unused.
 - **Specials** resolve immediately in place: shield up, bullet enters its
-  first tile, laser beam, mine placement, blast drain.
+  first tile, laser beam, hidden mine placement, blast drain.
+
+## Bullets and pushes
+
+A bullet hit (the bullet enters a robot's tile, or a robot lands on
+the bullet's tile) costs the direct target 1 coin and pushes it one
+tile in the bullet's direction, facing preserved. A contiguous chain
+of robots behind the target pushes together; only the direct target
+loses a coin. A wall or the board edge behind the chain blocks the
+whole push (nobody moves) but not the coin loss. A shield blocks both
+the coin loss and the push. The shooter's own bullet never hits them
+directly, but they can be pushed as part of a chain behind someone
+else. Pushed robots collect coins they land on; forced movement does
+not trigger move hazards (conveyor, oil, warp, rotator, lightning),
+matching magnet pulls, but armed-mine and bullet landings still
+resolve after the command. The push is narrated with its direction,
+chain members, or blocking wall/edge.
+
+## Hidden mines
+
+Mines are invisible to everyone except their placer, who always sees
+their own marker (hollow while inactive, solid once armed). The
+placement moment is shown in live execution; in playback, history,
+spectator views, board summaries, tile callouts, analytics, and bot
+planning, other robots' mines and placement tiles never appear. An
+explosion (or shield block) reveals the tile to everyone. A mine is
+inactive while its placer stands on it and arms permanently the
+first time the placer leaves, however they leave; after that it
+triggers on the next robot to land there, including the placer.
+Placing on a tile that already holds a hidden mine fizzles without
+revealing it. Server state, execution logs, and history are filtered
+per viewer (`src/game/mineVisibility.ts`); bots only ever see their
+own mines.
 
 ## Instant hazards (conveyor, oil, warp, instant rotators)
 
@@ -129,6 +168,13 @@ that just moved.
   rotator), which then interacts per the order above.
 - Magnets may generate adjacent to each other and share adjacent tiles;
   the sweep order above decides those cases deterministically.
+- Coin spawners are placed spread and fair (maximin distance between
+  spawners, at least two tiles from any start when the board allows),
+  most start preloaded with a coin (about 85-90%, at least one
+  counting down when there are four or more, with the empty ones
+  spread out), and schedules are staggered across each reload window
+  so due turns do not bunch up. Spawner count and the 3-7 turn reload
+  intervals are unchanged.
 
 ## Edge-case audit
 
@@ -158,8 +204,15 @@ doing nothing.
 | Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
 | Magnet pulls robot onto mine/bullet | Landing resolves after the sweep and triggers | Order rule |
 | Conveyor/oil/warp lands robot on mine/bullet, magnet then pulls it off | Mine/bullet does not trigger; landings check final positions after magnets | Order rule |
-| Robot moves onto its own mine/bullet | Never triggers | Existing tests |
-| Mine placed on spawner or existing mine | Fizzles, narrated | Existing tests |
+| Robot moves onto its own bullet | Never triggers | Existing tests |
+| Robot returns to its own armed mine | Triggers like anyone else | Test |
+| Mine while placer still stands on it | Inactive for everyone; arms when placer leaves | Test |
+| Mine placed on spawner or existing mine | Fizzles, narrated; a hidden mine there is never revealed | Test |
+| Bullet push chain | Whole contiguous chain moves one tile, facings preserved, only direct target loses a coin | Test |
+| Bullet push into wall/edge | Nobody moves, coin loss still lands, cause narrated | Test |
+| Shield vs bullet push | Blocks coin loss and push | Test |
+| Lightning reroll | Open, unoccupied, distinct tiles just before execution; count preserved | Test |
+| Spawner spread/preload/stagger | Maximin spread, fair start distance, ~85-90% preloaded, staggered due turns, count/intervals unchanged | Property tests |
 | Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
 | Laser line | Whole row/column, walls do not block the beam | Docs (About/llms) |
 | Bullet into wall/edge | Bullet is spent, narrated | Existing tests |
@@ -175,4 +228,6 @@ doing nothing.
 Known deliberate choices, not bugs: laser and blast ignore walls;
 magnet rescue can pull a robot off a mine/bullet tile before landings
 resolve; a head-on belt pair on a saved board holds a robot until it
-moves off sideways.
+moves off sideways; bullet pushes do not trigger move hazards;
+lightning positions shown during programming are last turn's and
+reroll before execution.
