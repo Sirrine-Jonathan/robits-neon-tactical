@@ -171,34 +171,49 @@ test.describe("axe scans across all themes and key routes", () => {
   }
 });
 
-test.describe("oil contrast across themes", () => {
-  const expected = {
-    neon: ["rgb(255, 255, 255)", "rgb(148, 163, 184)"],
-    forge: ["rgb(255, 255, 255)", "rgb(196, 178, 148)"],
-    void: ["rgb(255, 255, 255)", "rgb(147, 201, 180)"],
-    daylight: ["rgb(0, 0, 0)", "rgb(82, 99, 124)"],
-    blueprint: ["rgb(0, 0, 0)", "rgb(91, 106, 134)"],
-    solar: ["rgb(0, 0, 0)", "rgb(85, 98, 116)"],
+test.describe("oil and coin spawner colors across themes", () => {
+  // Oil: black fill, white border in every theme. Spawner filled
+  // segments: full white on dark themes, full black on light themes.
+  const expectedSpawnerStroke = {
+    neon: "rgb(255, 255, 255)",
+    forge: "rgb(255, 255, 255)",
+    void: "rgb(255, 255, 255)",
+    daylight: "rgb(0, 0, 0)",
+    blueprint: "rgb(0, 0, 0)",
+    solar: "rgb(0, 0, 0)",
   } as const;
-  for (const [theme, [fill, stroke]] of Object.entries(expected)) {
-    test(`oil fill/stroke in ${theme}`, async ({ page }) => {
+  for (const [theme, spawnerStroke] of Object.entries(expectedSpawnerStroke)) {
+    test(`oil and spawner filled lines in ${theme}`, async ({ page }) => {
       const state = makeState();
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem("robits_theme", selectedTheme);
       }, theme);
       await mockApi(page, state);
-      await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1");
+      await page.goto("/arcade?test=true&forceNew=true&gridSize=12&coinsToWin=10&botCount=1");
       await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
       const colors = await page.evaluate(() => {
-        const drop = document.querySelector('[data-testid="slick-drop-large"]');
-        if (!drop) return null;
-        const style = getComputedStyle(drop);
-        return [style.fill, style.stroke];
+        // Scope to the board so the hazard-intel sidebar icons cannot satisfy this.
+        const grid = document.querySelector('[data-testid="game-grid"]');
+        const drops = grid?.querySelectorAll(
+          '[data-testid="slick-drop-large"], [data-testid="slick-drop-small"]'
+        ) ?? [];
+        const filled = grid?.querySelectorAll(
+          '[data-testid="spawner-progress-segment"][data-filled="true"]'
+        ) ?? [];
+        return {
+          oilFills: [...new Set([...drops].map((d) => getComputedStyle(d).fill))],
+          oilStrokes: [...new Set([...drops].map((d) => getComputedStyle(d).stroke))],
+          spawnerStrokes: [...new Set([...filled].map((s) => getComputedStyle(s).stroke))],
+          filledCount: filled.length,
+        };
       });
-      expect(colors).toEqual([fill, stroke]);
-      const drop = page.getByTestId("slick-drop-large").first();
-      await drop.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `test-results/oil-${theme}.png` });
+      expect(colors.oilFills).toEqual(["rgb(0, 0, 0)"]);
+      expect(colors.oilStrokes).toEqual(["rgb(255, 255, 255)"]);
+      expect(colors.filledCount).toBeGreaterThan(0);
+      expect(colors.spawnerStrokes).toEqual([spawnerStroke]);
+      await page.getByTestId("game-grid").screenshot({
+        path: `test-results/oil-spawner-${theme}.png`,
+      });
     });
   }
 });
