@@ -17,7 +17,25 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
-import { isClassicAllowed, requestsClassicMode } from "../../src/game/classic/access";
+// Classic is an unlinked arcade mode at /classic, open to everyone
+// who knows the path. It is not a multiplayer match type, so reject
+// Classic creation requests uniformly.
+function requestsClassicMode(
+    query: Record<string, string | undefined> | null | undefined,
+    body: unknown
+): boolean {
+    const isClassic = (value: unknown) =>
+        typeof value === "string" && value.trim().toLowerCase() === "classic";
+    if (query && (isClassic(query.mode) || isClassic(query.gameMode))) {
+        return true;
+    }
+    if (body && typeof body === "object") {
+        const record = body as Record<string, unknown>;
+        if (isClassic(record.mode) || isClassic(record.gameMode)) return true;
+        if (record.classic === true) return true;
+    }
+    return false;
+}
 import {
     ensureGameEnvironmentColumn,
     resolveGameEnvironment,
@@ -101,17 +119,11 @@ export const handler: Handler = async (event) => {
             };
         }
     }
-    // Secret Classic mode is arcade-only and allowlisted. Reject
-    // Classic multiplayer creation for everyone; the message does
-    // not confirm the mode exists to non-allowlisted callers.
     if (requestsClassicMode(event.queryStringParameters, body)) {
-        const allowed = isClassicAllowed(username, process.env.CLASSIC_ALLOWLIST);
         return {
-          statusCode: allowed ? 400 : 403,
+          statusCode: 400,
           body: JSON.stringify({
-            message: allowed
-              ? "Classic is not available as a multiplayer match."
-              : "That game mode is not available.",
+            message: "Classic is not available as a multiplayer match.",
           }),
           headers: { "Content-Type": "application/json", ...rl.headers },
         };

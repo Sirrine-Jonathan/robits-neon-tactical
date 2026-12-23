@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed, Zap } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
@@ -79,6 +79,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   isViewerPlayer = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
+  // Hidden mines: only the viewer's own mines ever render, even if
+  // an authoritative state reaches the board. Spectators see none.
+  const visibleMines = isViewerPlayer
+    ? (battle.mines ?? []).filter((m) => m.ownerId === battle.playerRobot.id)
+    : [];
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
   const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
   const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
@@ -92,9 +97,9 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       const kind = isSamePos(battle.playerRobot.position, pos) ? "robot_self"
         : battle.enemies.some((e) => isSamePos(e.position, pos)) ? "robot_other"
         : (battle.bullets ?? []).some((b) => isSamePos(b.pos, pos)) ? "bullet"
-        : (battle.mines ?? []).some((m) => isSamePos(m.pos, pos)) ? "mine"
+        : visibleMines.some((m) => isSamePos(m.pos, pos)) ? "mine"
         : battle.walls.some((w) => isSamePos(w, pos)) ? "wall"
-        : hazards.length ? String(hazards[0].type).toLowerCase()
+        : hazards.length ? (hazards[0].type === "SHOCK" ? "lightning" : String(hazards[0].type).toLowerCase())
         : battle.coins.some((c) => isSamePos(c, pos)) ? "coin" : "clear";
       trackOncePerPageLoad(`tile-${kind}`, "tile_callout_opened", {
         tile_kind: kind, hazard_count: hazards.length,
@@ -165,10 +170,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
     if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
     if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
-    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
+    const ownMine = visibleMines.find((m) => isSamePos(m.pos, pos));
+    if (ownMine) parts.push(ownMine.armed ? "your armed hidden mine" : "your hidden mine, inactive until you leave");
     if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
-      parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+      parts.push(h.type === "SHOCK" ? "hazard lightning" : `hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
     if (parts.length === 1) parts.push("empty");
     return parts.join(", ");
   };
@@ -211,7 +217,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 turnSequencing={battle.turnSequencing}
                 robotVisualDegrees={robotVisualDegrees}
                 coinEffects={coinEffects}
-                hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
+                hasMine={visibleMines.some((m) => isSamePos(m.pos, pos))}
+                mineArmed={visibleMines.find((m) => isSamePos(m.pos, pos))?.armed}
                 hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                 bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
                 overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
@@ -655,7 +662,24 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
+  if (effect.kind === "LIGHTNING") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {(effect.tiles ?? []).map((t: any) => (
+          <div
+            key={`${t.x}-${t.y}`}
+            data-testid="lightning-strike"
+            className="absolute flex items-center justify-center rounded-sm bg-yellow-300/25 motion-safe:animate-pulse"
+            style={{ width: `${tilePct}%`, height: `${tilePct}%`, left: `${t.x * tilePct}%`, top: `${t.y * tilePct}%` }}
+          >
+            <Zap className="h-3/5 w-3/5 text-yellow-300" fill="currentColor" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (effect.kind === "SHOOT" || effect.kind === "BULLET" || effect.kind === "MINE") {
+    if (effect.kind === "MINE" && !effect.from && !(effect.tiles?.length)) return null;
     const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
     const hitRobots = [battle.playerRobot, ...battle.enemies].filter((r) => effect.hitIds?.includes(r.id));
     return (
@@ -672,6 +696,18 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
               top: `${(end.y + 0.5) * tilePct}%`,
               borderRadius: "50% 50% 14% 14% / 42% 42% 10% 10%",
               transform: `translate(-50%, -50%) rotate(${(effect.direction ?? 0) * 90}deg)`,
+            }}
+          />
+        )}
+        {effect.kind === "MINE" && (effect.mineAction === "exploded" || effect.mineAction === "blocked") && (
+          <div
+            data-testid="mine-explosion"
+            className="absolute rounded-full border-4 border-orange-400 bg-orange-500/40 motion-safe:animate-ping"
+            style={{
+              width: `${tilePct}%`,
+              height: `${tilePct}%`,
+              left: `${end.x * tilePct}%`,
+              top: `${end.y * tilePct}%`,
             }}
           />
         )}

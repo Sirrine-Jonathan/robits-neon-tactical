@@ -25,17 +25,10 @@ vi.mock("../../contexts/AuthContext", () => ({
 describe("ClassicGame", () => {
   beforeEach(() => {
     navigateMock.mockReset();
-    authMock.user = { username: "Enirrisky" };
+    authMock.user = { username: "Somebody Else" };
     authMock.token = "test-token";
     authMock.isAuthenticated = true;
     localStorage.clear();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ allowed: true }),
-      }))
-    );
   });
 
   it("plays a full round: program five registers, lock in, playback, next round", async () => {
@@ -68,16 +61,22 @@ describe("ClassicGame", () => {
     ).toBeTruthy();
   }, 30000);
 
-  it("never shows Classic to a non-allowlisted player", async () => {
-    authMock.user = { username: "Somebody Else" };
+  it("plays signed out: anyone who knows the path can play", async () => {
+    authMock.user = null;
+    authMock.token = null;
+    authMock.isAuthenticated = false;
     render(
       <MemoryRouter>
         <ClassicGame />
       </MemoryRouter>
     );
-    await vi.waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith("/", { replace: true })
-    );
-    expect(screen.queryByRole("heading", { name: "Classic" })).toBeNull();
+    expect(
+      await screen.findByRole("heading", { name: "Classic" })
+    ).toBeTruthy();
+    const hand = screen.getByRole("group", {
+      name: "Your hand of program cards",
+    });
+    expect(within(hand).getAllByRole("button")).toHaveLength(9);
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });

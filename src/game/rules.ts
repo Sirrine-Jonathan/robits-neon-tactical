@@ -144,7 +144,7 @@ export function processRobotMove(
   );
   if (shock) {
     robot.skipCommandFlag = true;
-    onSnapshot(`System Shock`, robot.id, "SHOCK");
+    onSnapshot(`Lightning shock: next command skipped`, robot.id, "LIGHTNING");
   }
 
   return { success: true };
@@ -616,13 +616,21 @@ export interface ExecutionSnapshot {
  * Executes a full turn simulation.
  * This logic is SHARED between frontend (Arcade) and backend (Multiplayer).
  */
+export interface ExecuteTurnOptions {
+  /** Random source for the lightning reroll (tests inject one). */
+  random?: () => number;
+  /** Override the battle's lightning-reroll setting. */
+  rerollLightning?: boolean;
+}
+
 export function executeTurn(
   battle: BattleState,
   allMoves: Record<string, Command[]>,
   isTest: boolean = false,
   // Sequencing is always interleaved now; the parameter is kept
   // only so older callers compile. Whole-program turns are gone.
-  _sequencingMode?: TurnSequencingMode
+  _sequencingMode?: TurnSequencingMode,
+  options: ExecuteTurnOptions = {}
 ): { finalState: BattleState; snapshots: ExecutionSnapshot[] } {
   const snapshots: ExecutionSnapshot[] = [];
 
@@ -638,6 +646,14 @@ export function executeTurn(
   const allRobots = [pRobot, ...enemies];
   let currentBullets: Bullet[] = (battle.bullets ?? []).map((b) => ({ ...b, pos: { ...b.pos } }));
   let currentMines: Mine[] = (battle.mines ?? []).map((m) => ({ ...m, pos: { ...m.pos } }));
+  // Legacy mines have no armed flag: one whose placer has already
+  // left its tile is armed; one still under its placer is not.
+  for (const mine of currentMines) {
+    if (mine.armed === undefined) {
+      const owner = allRobots.find((r) => r.id === mine.ownerId);
+      mine.armed = !owner || !isSamePos(owner.position, mine.pos);
+    }
+  }
   
   const currentGridSize = battle.gridSize || GRID_SIZE;
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
@@ -677,6 +693,91 @@ export function executeTurn(
       ...(effect ? { effect } : {}),
     });
   };
+
+  // A mine arms permanently the first time its placer leaves its
+  // tile, however they leave (move, conveyor, magnet, bullet push).
+  // While the placer stands on it, it is inactive for everyone.
+  const armMinesWhosePlacerLeft = () => {
+    for (const mine of currentMines) {
+      if (mine.armed) continue;
+      const owner = allRobots.find((r) => r.id === mine.ownerId);
+      if (!owner || !isSamePos(owner.position, mine.pos)) mine.armed = true;
+    }
+  };
+
+  // 0. Lightning reroll, just before execution: every lightning
+  // (SHOCK) tile moves to a fresh open tile that no robit occupies,
+  // so a program locked against last turn's lightning positions
+  // cannot rely on them. Open means no wall, hazard, coin, mine,
+  // bullet, or robit. The count never changes; on a cramped board
+  // the fallback keeps tiles distinct and off robits/walls.
+  const rerollLightning =
+    options.rerollLightning ?? (!isTest && battle.lightningReroll !== false);
+  if (rerollLightning) {
+    const lightning = currentHazards.filter((h) => h.type === "SHOCK");
+    if (lightning.length) {
+      const random = options.random ?? Math.random;
+      const blocked = new Set<string>();
+      const key = (pos: Position) => `${pos.x},${pos.y}`;
+      for (const w of battle.walls) blocked.add(key(w));
+      for (const h of currentHazards) if (h.type !== "SHOCK") blocked.add(key(h.pos));
+      for (const c of currentCoins) blocked.add(key(c));
+      for (const m of currentMines) blocked.add(key(m.pos));
+      for (const b of currentBullets) blocked.add(key(b.pos));
+      for (const r of allRobots) blocked.add(key(r.position));
+      const open: Position[] = [];
+      for (let y = 0; y < currentGridSize; y++) {
+        for (let x = 0; x < currentGridSize; x++) {
+          if (!blocked.has(`${x},${y}`)) open.push({ x, y });
+        }
+      }
+      for (let i = open.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [open[i], open[j]] = [open[j], open[i]];
+      }
+      const chosen = open.slice(0, lightning.length);
+      if (chosen.length < lightning.length) {
+        // Cramped-board fallback: old lightning tiles first, then
+        // any tile that is not a wall or a robit, always distinct.
+        const taken = new Set(chosen.map(key));
+        const fallback = [
+          ...lightning.map((h) => h.pos),
+          ...Array.from({ length: currentGridSize * currentGridSize }, (_, i) => ({
+            x: i % currentGridSize,
+            y: Math.floor(i / currentGridSize),
+          })),
+        ];
+        for (const pos of fallback) {
+          if (chosen.length >= lightning.length) break;
+          if (taken.has(key(pos))) continue;
+          if (battle.walls.some((w) => isSamePos(w, pos))) continue;
+          if (allRobots.some((r) => isSamePos(r.position, pos))) continue;
+          taken.add(key(pos));
+          chosen.push({ ...pos });
+        }
+      }
+      lightning.forEach((hazard, i) => {
+        if (chosen[i]) hazard.pos = { ...chosen[i] };
+      });
+      pushSnapshot(
+        `Lightning rerolled to ${lightning
+          .map((h) => `column ${h.pos.x + 1}, row ${h.pos.y + 1}`)
+          .join("; ")}`,
+        undefined,
+        "LIGHTNING",
+        undefined,
+        "EXECUTION_OPENING",
+        {
+          kind: "LIGHTNING",
+          robotId: "",
+          from: { ...lightning[0].pos },
+          tiles: lightning.map((h) => ({ ...h.pos })),
+          hitIds: [],
+          blockedIds: [],
+        }
+      );
+    }
+  }
 
   // 1. Update spawners at START of execution
   updateSpawners(
@@ -784,12 +885,23 @@ export function executeTurn(
   // - Shoot: temporal bullet. It enters the next tile immediately,
   //   then advances one tile at the start of each following round
   //   (including round 1 of later turns) until it hits a robit,
-  //   a wall, or leaves the board. A robit moving onto a bullet's
-  //   tile is also hit. The shooter's own bullet never hits them.
+  //   a wall, or leaves the board. A hit robit loses 1 coin and is
+  //   pushed one tile in the bullet's direction, facing preserved;
+  //   a contiguous chain of robits behind it is pushed together,
+  //   and a wall or the edge behind the chain blocks the push
+  //   entirely (the coin loss still lands). A robit moving onto a
+  //   bullet's tile is hit and pushed the same way. A shield blocks
+  //   both the coin loss and the push. The shooter's own bullet
+  //   never hits them directly, though they can be pushed as part
+  //   of a chain behind someone else.
   // - Laser: instant beam across the whole line, done immediately.
-  // - Mine: placed on your tile (not a coin spawner, one per tile).
-  //   The next other robit to land there loses 1 coin; mine spent.
-  //   Your own mine never triggers on you.
+  // - Mine: placed hidden on your tile (not a coin spawner, one
+  //   per tile). It is inactive while you stand on it and arms
+  //   permanently when you leave; after that the next robit to
+  //   land there, including you, loses 1 coin and the mine is
+  //   spent. Only the placer sees its marker; the placement moment
+  //   is shown in live execution, hidden in playback, and the
+  //   explosion reveals the tile (see mineVisibility.ts).
   // - Blast: 8 surrounding tiles, one fewer slot next turn.
   const hitWithCoinLoss = (target: RobotState): "hit" | "blocked" => {
     if (target.shieldActive) {
@@ -798,6 +910,112 @@ export function executeTurn(
     }
     target.coins = Math.max(0, target.coins - 1);
     return "hit";
+  };
+
+  /**
+   * Push a hit robit (and any contiguous chain behind it) one tile
+   * in the bullet's direction. Facing is preserved for everyone.
+   * A wall or the board edge behind the chain blocks the whole
+   * push: nobody moves. Pushed robits collect coins they land on;
+   * forced movement does not trigger move hazards (conveyor, oil,
+   * warp, rotator, lightning), matching magnet pulls, but mine and
+   * bullet landings still resolve after the command.
+   */
+  const pushRobots = (
+    target: RobotState,
+    direction: Direction
+  ): { pushed: RobotState[]; blocked: boolean; blockedBy?: "wall" | "edge" } => {
+    const delta = DIRECTIONS[direction];
+    const chain: RobotState[] = [target];
+    let cursor = { ...target.position };
+    for (;;) {
+      const next = { x: cursor.x + delta.dx, y: cursor.y + delta.dy };
+      const behind = allRobots.find(
+        (r) => !chain.includes(r) && isSamePos(r.position, next)
+      );
+      if (!behind) break;
+      chain.push(behind);
+      cursor = next;
+    }
+    const end = { x: cursor.x + delta.dx, y: cursor.y + delta.dy };
+    if (
+      end.x < 0 || end.x >= currentGridSize ||
+      end.y < 0 || end.y >= currentGridSize ||
+      battle.walls.some((w) => isSamePos(w, end))
+    ) {
+      return {
+        pushed: [],
+        blocked: true,
+        blockedBy:
+          end.x < 0 || end.x >= currentGridSize || end.y < 0 || end.y >= currentGridSize
+            ? "edge"
+            : "wall",
+      };
+    }
+    const vacated = chain.map((r) => ({ ...r.position }));
+    for (let i = chain.length - 1; i >= 0; i--) {
+      chain[i].position = {
+        x: chain[i].position.x + delta.dx,
+        y: chain[i].position.y + delta.dy,
+      };
+    }
+    chain.forEach((robot, i) => {
+      checkSpawnerVacated(vacated[i], currentHazards, allRobots, battle.turnCount);
+      const coinIdx = currentCoins.findIndex((c) => isSamePos(c, robot.position));
+      if (coinIdx !== -1) {
+        currentCoins.splice(coinIdx, 1);
+        robot.coins += 1;
+        const spawner = currentHazards.find(
+          (h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, robot.position)
+        );
+        if (spawner) spawner.waitingForClear = true;
+      }
+    });
+    armMinesWhosePlacerLeft();
+    return { pushed: chain, blocked: false };
+  };
+
+  const bulletHit = (
+    bullet: Bullet,
+    target: RobotState,
+    tile: Position,
+    commandIndex?: number,
+    ranInto = false
+  ) => {
+    const result = hitWithCoinLoss(target);
+    const owner = allRobots.find((r) => r.id === bullet.ownerId);
+    const push =
+      result === "hit"
+        ? pushRobots(target, bullet.direction)
+        : { pushed: [] as RobotState[], blocked: false, blockedBy: undefined };
+    const directionName = DIRECTIONS[bullet.direction].name.toLowerCase();
+    const pushNote =
+      result === "blocked"
+        ? ""
+        : push.blocked
+          ? `; push ${directionName} blocked by ${push.blockedBy === "edge" ? "the board edge" : "a wall"}`
+          : push.pushed.length > 1
+            ? `; pushed ${directionName} with ${push.pushed
+                .slice(1)
+                .map((r) => r.name)
+                .join(", ")} in a chain`
+            : `; pushed ${directionName}`;
+    pushSnapshot(
+      result === "blocked"
+        ? ranInto
+          ? `${target.name}'s shield blocked a bullet`
+          : `${target.name}'s shield blocked ${owner?.name ?? "a"} bullet`
+        : ranInto
+          ? `${target.name} ran into a bullet: lost 1 coin${pushNote}`
+          : `${owner?.name ?? "A"} bullet hit ${target.name}: lost 1 coin${pushNote}`,
+      bullet.ownerId, "BULLET", commandIndex, undefined,
+      { kind: "BULLET", robotId: bullet.ownerId, from: { ...tile }, to: { ...tile },
+        direction: bullet.direction, tiles: [{ ...tile }],
+        hitIds: result === "hit" ? [target.id] : [],
+        blockedIds: result === "blocked" ? [target.id] : [],
+        pushedIds: push.pushed.map((r) => r.id),
+        pushBlocked: push.blocked }
+    );
   };
 
   const bulletEnterTile = (bullet: Bullet, tile: Position): boolean => {
@@ -811,18 +1029,7 @@ export function executeTurn(
       (r) => r.id !== bullet.ownerId && isSamePos(r.position, tile)
     );
     if (!target) return false;
-    const result = hitWithCoinLoss(target);
-    const owner = allRobots.find((r) => r.id === bullet.ownerId);
-    pushSnapshot(
-      result === "blocked"
-        ? `${target.name}'s shield blocked ${owner?.name ?? "a"} bullet`
-        : `${owner?.name ?? "A"} bullet hit ${target.name}: lost 1 coin`,
-      bullet.ownerId, "BULLET", undefined, undefined,
-      { kind: "BULLET", robotId: bullet.ownerId, from: { ...tile }, to: { ...tile },
-        direction: bullet.direction, tiles: [{ ...tile }],
-        hitIds: result === "hit" ? [target.id] : [],
-        blockedIds: result === "blocked" ? [target.id] : [] }
-    );
+    bulletHit(bullet, target, tile);
     return true;
   };
 
@@ -857,22 +1064,24 @@ export function executeTurn(
   // After any command, robits may have landed on mines or bullets
   // (movement, conveyors, magnets, and warps all count).
   const resolveLandings = (commandIndex?: number) => {
+    armMinesWhosePlacerLeft();
     for (const robot of allRobots) {
       const mineIdx = currentMines.findIndex(
-        (m) => m.ownerId !== robot.id && isSamePos(m.pos, robot.position)
+        (m) => m.armed && isSamePos(m.pos, robot.position)
       );
       if (mineIdx !== -1) {
         const [mine] = currentMines.splice(mineIdx, 1);
         const result = hitWithCoinLoss(robot);
         pushSnapshot(
           result === "blocked"
-            ? `${robot.name}'s shield blocked a mine`
-            : `${robot.name} triggered a mine: lost 1 coin`,
+            ? `${robot.name}'s shield blocked a hidden mine at column ${mine.pos.x + 1}, row ${mine.pos.y + 1}`
+            : `${robot.name} triggered a hidden mine at column ${mine.pos.x + 1}, row ${mine.pos.y + 1}: lost 1 coin`,
           mine.ownerId, "MINE", commandIndex, undefined,
           { kind: "MINE", robotId: mine.ownerId, from: { ...mine.pos },
             tiles: [{ ...mine.pos }],
             hitIds: result === "hit" ? [robot.id] : [],
-            blockedIds: result === "blocked" ? [robot.id] : [] }
+            blockedIds: result === "blocked" ? [robot.id] : [],
+            mineAction: result === "hit" ? "exploded" : "blocked" }
         );
       }
       const bulletIdx = currentBullets.findIndex(
@@ -880,19 +1089,10 @@ export function executeTurn(
       );
       if (bulletIdx !== -1) {
         const [bullet] = currentBullets.splice(bulletIdx, 1);
-        const result = hitWithCoinLoss(robot);
-        pushSnapshot(
-          result === "blocked"
-            ? `${robot.name}'s shield blocked a bullet`
-            : `${robot.name} ran into a bullet: lost 1 coin`,
-          bullet.ownerId, "BULLET", commandIndex, undefined,
-          { kind: "BULLET", robotId: bullet.ownerId, from: { ...bullet.pos }, to: { ...bullet.pos },
-            direction: bullet.direction, tiles: [{ ...bullet.pos }],
-            hitIds: result === "hit" ? [robot.id] : [],
-            blockedIds: result === "blocked" ? [robot.id] : [] }
-        );
+        bulletHit(bullet, robot, { ...bullet.pos }, commandIndex, true);
       }
     }
+    armMinesWhosePlacerLeft();
   };
 
   const executeSpecial = (robot: RobotState, type: string, commandIndex: number) => {
@@ -963,23 +1163,27 @@ export function executeTurn(
       );
       const occupied = currentMines.some((m) => isSamePos(m.pos, robot.position));
       if (onSpawner || occupied) {
+        // Never say a hidden mine is already here: that would leak
+        // another placer's mine to anyone who tries this tile.
         pushSnapshot(
-          `${robot.name} could not place a mine here${onSpawner ? " (coin spawner)" : " (mine already there)"}`,
+          `${robot.name} could not place a mine here${onSpawner ? " (coin spawner)" : ""}`,
           robot.id, type, commandIndex, undefined,
           { kind: "MINE", robotId: robot.id, from: { ...robot.position },
-            tiles: [{ ...robot.position }], hitIds: [], blockedIds: [] }
+            tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
+            mineAction: "failed" }
         );
         return;
       }
       currentMines.push({
         id: `mine-${battle.turnCount}-${commandIndex}-${robot.id}`,
-        ownerId: robot.id, pos: { ...robot.position },
+        ownerId: robot.id, pos: { ...robot.position }, armed: false,
       });
       pushSnapshot(
         `${robot.name} placed a mine at column ${robot.position.x + 1}, row ${robot.position.y + 1}`,
         robot.id, type, commandIndex, undefined,
         { kind: "MINE", robotId: robot.id, from: { ...robot.position },
-          tiles: [{ ...robot.position }], hitIds: [], blockedIds: [] }
+          tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
+          mineAction: "placed" }
       );
       return;
     }
@@ -1032,9 +1236,11 @@ export function executeTurn(
       const cmd = allMoves[robot.id]?.[commandIndex];
       if (!cmd) continue;
       executeCommand(robot, cmd, commandIndex);
+      armMinesWhosePlacerLeft();
       if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
         resolveRobotMagnets(commandIndex);
       }
+      armMinesWhosePlacerLeft();
       resolveLandings(commandIndex);
     }
   }
@@ -1083,6 +1289,7 @@ export function executeTurn(
     turnCount: battle.turnCount + 1,
     gridSize: currentGridSize,
     coinsToWin: currentCoinsToWin,
+    ...(battle.lightningReroll === false ? { lightningReroll: false } : {}),
   };
 
   return { finalState, snapshots };

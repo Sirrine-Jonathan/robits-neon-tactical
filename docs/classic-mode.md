@@ -1,19 +1,16 @@
 # Classic mode
 
-Classic is a secret programmed-movement robot race for a select few
-players. It changes the game entirely: no coins, no specials. You
-race three bots across an original factory floor, registering
-numbered checkpoints in order.
+Classic is a programmed-movement robot race. It changes the game
+entirely: no coins, no specials. You race three bots across an
+original factory floor, registering numbered checkpoints in order.
 
 ## Who can play
 
-Server-enforced allowlist. Default: Enirrisky, Mica Botworks, and
-Douglas Botworks. To change the list, set the `CLASSIC_ALLOWLIST`
-environment variable in Netlify to comma-separated exact Robits
-usernames; when set it replaces the default list. Non-allowlisted
-players never see Classic in the UI, the `classic-access` function
-only answers allowed or not, and `create-game` rejects Classic
-multiplayer requests (Classic is arcade-only in this version).
+Everyone, at `/classic`, signed in or not. Classic is deliberately
+not linked from anywhere in the app: no dashboard card, nav item,
+about page, developer docs, llms.txt, or sitemap entry. You have to
+know the path or discover it. Classic is arcade-only in this
+version, and `create-game` rejects Classic multiplayer requests.
 
 ## How a round works
 
@@ -46,8 +43,6 @@ are deferred.
 
 - `src/game/classic/engine.ts`: pure rules engine and course.
 - `src/game/classic/bot.ts`: secret-blind beam-search programmer.
-- `src/game/classic/access.ts`: allowlist and payload detection.
 - `src/components/classic/ClassicGame.tsx`: screen, programming UI,
   playback with step narration, text board summary.
-- `netlify/functions/classic-access.ts`: server access check.
 - Board rendering reuses `BoardGrid` with Classic hazard tile types.

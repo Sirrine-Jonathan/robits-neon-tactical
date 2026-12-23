@@ -1,13 +1,30 @@
 // public/sw.js
-const CACHE_NAME = 'robits-cache-v3';
+const CACHE_NAME = 'robits-cache-v4';
+
+// Environment identity mirrors src/pwaIdentity.ts: production keeps
+// the plain Robits name/icon, every other host is badged so an
+// installed dev/preview/local app is never mistaken for production.
+function pwaIdentityForHost(hostname) {
+  if (hostname === 'robits.fun' || hostname === 'www.robits.fun') {
+    return { name: 'Robits', manifest: '/manifest.json', icon192: '/manifest-icon-192.maskable.png', icon512: '/manifest-icon-512.maskable.png', appleIcon: '/apple-icon-180.png', favicon: '/favicon-196.png' };
+  }
+  if (hostname === 'dev--robits.netlify.app') {
+    return { name: 'Robits Dev', manifest: '/manifest-dev.json', icon192: '/manifest-icon-192-dev.png', icon512: '/manifest-icon-512-dev.png', appleIcon: '/apple-icon-180-dev.png', favicon: '/favicon-196-dev.png' };
+  }
+  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1') {
+    return { name: 'Robits Local', manifest: '/manifest-local.json', icon192: '/manifest-icon-192-local.png', icon512: '/manifest-icon-512-local.png', appleIcon: '/apple-icon-180-local.png', favicon: '/favicon-196-local.png' };
+  }
+  return { name: 'Robits Preview', manifest: '/manifest-preview.json', icon192: '/manifest-icon-192-preview.png', icon512: '/manifest-icon-512-preview.png', appleIcon: '/apple-icon-180-preview.png', favicon: '/favicon-196-preview.png' };
+}
+const PWA_IDENTITY = pwaIdentityForHost(self.location.hostname);
 const urlsToCache = [
   '/',
   '/index.html',
-  '/favicon-196.png',
-  '/apple-icon-180.png',
-  '/manifest.json',
-  '/icons/robits_icon_192.png',
-  '/icons/robits_icon_512.png',
+  PWA_IDENTITY.favicon,
+  PWA_IDENTITY.appleIcon,
+  PWA_IDENTITY.manifest,
+  PWA_IDENTITY.icon192,
+  PWA_IDENTITY.icon512,
   '/apple-splash-dark-1125-2436.jpg',
   '/apple-splash-dark-1136-640.jpg',
   '/apple-splash-dark-1170-2532.jpg',
@@ -90,6 +107,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // PWA identity assets are network-first: a stale cached manifest
+  // or icon would keep an old name/badge after an environment fix.
+  const pathname = new URL(event.request.url).pathname;
+  if (/^\/manifest(-(dev|preview|local))?\.json$/.test(pathname) ||
+      /^\/(manifest-icon|apple-icon|favicon)-/.test(pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(event.request).then((response) => {
+          cache.put(event.request, response.clone());
+          return response;
+        }).catch(() => cache.match(event.request))
+      )
+    );
+    return;
+  }
+
   // llms.txt is a live brief for bots: never serve a stale cached copy.
   if (new URL(event.request.url).pathname === '/llms.txt') {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
@@ -130,13 +163,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { /* plain text */ }
-  const rawTitle = data.title || 'Robits';
-  const title = /robits/i.test(rawTitle) ? rawTitle : `Robits: ${rawTitle}`;
+  const rawTitle = data.title || PWA_IDENTITY.name;
+  const title = /robits/i.test(rawTitle) ? rawTitle : `${PWA_IDENTITY.name}: ${rawTitle}`;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/icons/robits_icon_512.png',
-      badge: '/icons/robits_favicon.png',
+      icon: PWA_IDENTITY.icon512,
+      badge: PWA_IDENTITY.icon192,
       tag: data.tag || undefined,
       data: { url: data.url || '/' },
     })

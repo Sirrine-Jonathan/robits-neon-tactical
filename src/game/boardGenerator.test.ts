@@ -289,7 +289,7 @@ describe("getBotStartPositions", () => {
 });
 
 describe("coin economy", () => {
-  it("all coins come from spawners, some start spawned and some count down", () => {
+  it("all coins come from spawners, most start preloaded and at least one counts down", () => {
     for (let board = 0; board < 10; board++) {
       const { coins, hazards } = generateBoardElements(false, 12);
       const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
@@ -297,7 +297,7 @@ describe("coin economy", () => {
       for (const coin of coins) {
         expect(spawners.some((h) => h.pos.x === coin.x && h.pos.y === coin.y)).toBe(true);
       }
-      expect(coins.length).toBeGreaterThan(0);
+      expect(coins.length).toBeGreaterThan(spawners.length / 2);
       expect(coins.length).toBeLessThan(spawners.length);
     }
     const testBoard = generateBoardElements(true, 12);

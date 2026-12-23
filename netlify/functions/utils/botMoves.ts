@@ -52,6 +52,9 @@ export async function lockBotMoves(
       playerRobot: robots.find(r => r.id === bot.id.toString()) as any,
       enemies: robots as any,
       walls: settings.walls, coins: settings.coins, hazards: settings.hazards,
+      bullets: settings.bullets || [],
+      // Hidden mines: a bot planner only ever sees its own mines.
+      mines: (settings.mines || []).filter((m: any) => String(m.ownerId) === bot.id.toString()),
       turnCount: game.currentTurn, coinsToWin: settings.coinsToWin || 10,
       phase: "PROGRAMMING", turn: Team.PLAYER, isThinking: false,
       isTest: settings.isTest,

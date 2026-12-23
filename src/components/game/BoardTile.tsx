@@ -25,6 +25,8 @@ interface BoardTileProps {
   robotVisualDegrees: Record<string, number>;
   coinEffects: { id: string; pos: Position }[];
   hasMine?: boolean;
+  /** Own mine only: false while the placer still stands on it. */
+  mineArmed?: boolean;
   hasBullet?: boolean;
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
@@ -54,6 +56,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   robotVisualDegrees,
   coinEffects,
   hasMine,
+  mineArmed,
   hasBullet,
   activeTile,
   onTileClick,
@@ -248,8 +251,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         ) : null;
       })()}
       {hasMine && (
-        <div data-testid="mine" aria-hidden="true"
-          className="absolute bottom-[6%] right-[6%] z-20 h-[26%] w-[26%] rounded-full bg-red-500 border border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] motion-safe:animate-pulse" />
+        // Placer marker: only the owner ever sees this. Hollow
+        // amber while inactive under the placer, solid red once armed.
+        <div data-testid="mine" data-mine-armed={mineArmed ? "true" : "false"} aria-hidden="true"
+          className={`absolute bottom-[6%] right-[6%] z-20 flex h-[30%] w-[30%] items-center justify-center rounded-full border-2 ${
+            mineArmed
+              ? "bg-red-500 border-red-200 shadow-[0_0_8px_rgba(239,68,68,0.9)] motion-safe:animate-pulse"
+              : "bg-amber-400/30 border-amber-300"
+          }`}>
+          <span className={`h-[38%] w-[38%] rounded-full ${mineArmed ? "bg-red-100" : "bg-amber-200"}`} />
+        </div>
       )}
       {hasBullet && (
         <div data-testid="bullet-tile" aria-hidden="true"
@@ -306,8 +317,8 @@ export const BoardTile: React.FC<BoardTileProps> = ({
               ),
             });
           }
-          if (hasBullet) pages.push({ label: "Bullet", body: "BULLET: Running into it costs 1 coin (shield blocks). It advances one tile each round." });
-          if (hasMine) pages.push({ label: "Mine", body: "MINE: Landing here costs 1 coin and spends the mine (shield blocks)." });
+          if (hasBullet) pages.push({ label: "Bullet", body: "BULLET: Running into it costs 1 coin and pushes you one tile in its direction, facing preserved (shield blocks both). It advances one tile each round." });
+          if (hasMine) pages.push({ label: "Your hidden mine", body: mineArmed ? "YOUR HIDDEN MINE (armed): Only you see this marker. The next robit to land here, including you, loses 1 coin and the mine is spent (shield blocks). The explosion reveals the tile." : "YOUR HIDDEN MINE (inactive): Only you see this marker. It arms permanently when you leave this tile; after that it can trigger on anyone, including you." });
           if (isWall) pages.push({ label: "Wall", body: "WALL: Blocks movement." });
           for (const h of hazardsOnTile) {
             pages.push({ label: h.type, body: getTileDescription(pos, false, false, h, turnSequencing, turnCount, allHazards ?? hazardsOnTile) });

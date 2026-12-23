@@ -359,10 +359,6 @@ export function createHandlers(state: MockApiState) {
       });
     }),
 
-    http.get(`${FN}/classic-access`, () => {
-      track("classic-access");
-      return HttpResponse.json({ allowed: false });
-    }),
 
     http.get(`${FN}/get-singleplayer-game`, () => {
       track("get-singleplayer-game");

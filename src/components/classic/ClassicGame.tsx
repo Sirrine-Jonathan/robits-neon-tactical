@@ -1,9 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { BattleState, Direction, Hazard, RobotState, Team } from "../../types";
-import { API_BASE_URL } from "../../game/utils";
 import { useAuth } from "../../contexts/AuthContext";
-import { isClassicAllowed } from "../../game/classic/access";
 import {
   CARD_LABELS,
   ClassicCard,
@@ -80,8 +78,7 @@ interface SavedClassic {
 
 export default function ClassicGame() {
   const navigate = useNavigate();
-  const { user, token, isAuthenticated } = useAuth();
-  const [access, setAccess] = React.useState<"checking" | "allowed" | "denied">("checking");
+  const { user } = useAuth();
   const [game, setGame] = React.useState<ClassicState | null>(null);
   const [hand, setHand] = React.useState<ClassicCard[]>([]);
   const [botHands, setBotHands] = React.useState<Record<string, ClassicCard[]>>({});
@@ -95,25 +92,8 @@ export default function ClassicGame() {
   const [roundNotes, setRoundNotes] = React.useState<string[]>([]);
   const storageKey = `classic_state_${user?.username ?? "guest"}`;
 
-  // Server is authoritative. The client list only avoids naming the
-  // mode to anyone else; direct visits by non-allowlisted players
-  // bounce home without explanation.
-  React.useEffect(() => {
-    if (!isAuthenticated || !user || !isClassicAllowed(user.username) || !token) {
-      setAccess("denied");
-      return;
-    }
-    fetch(`${API_BASE_URL}/classic-access`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => (r.ok ? r.json() : { allowed: false }))
-      .then((d) => setAccess(d.allowed ? "allowed" : "denied"))
-      .catch(() => setAccess("denied"));
-  }, [isAuthenticated, user, token]);
-
-  React.useEffect(() => {
-    if (access === "denied") navigate("/", { replace: true });
-  }, [access, navigate]);
+  // Classic is open to everyone at this path, signed in or not. It is
+  // simply not linked from anywhere else in the app.
 
   const startGame = React.useCallback(() => {
     const state = newClassicGame([
@@ -136,7 +116,7 @@ export default function ClassicGame() {
   }, [user?.username]);
 
   React.useEffect(() => {
-    if (access !== "allowed" || game) return;
+    if (game) return;
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -156,7 +136,7 @@ export default function ClassicGame() {
       localStorage.removeItem(storageKey);
     }
     startGame();
-  }, [access, game, startGame, storageKey]);
+  }, [game, startGame, storageKey]);
 
   // Draft autosave, consistent with arcade behavior.
   React.useEffect(() => {
@@ -176,7 +156,7 @@ export default function ClassicGame() {
     return () => clearTimeout(timer);
   }, [playing, stepIndex, steps.length]);
 
-  if (access !== "allowed" || !game) {
+  if (!game) {
     return <div className="p-8 text-center text-slate-400">Loading...</div>;
   }
 

@@ -80,7 +80,7 @@ export const generateBoardElements = (
             hazards.push({ type: "WARP", pos: { x: 10, y: 3 }, targetPos: { x: 10, y: 7 } });
             hazards.push({ type: "WARP", pos: { x: 10, y: 7 }, targetPos: { x: 10, y: 3 } });
 
-            // ROW 4: System Shock
+            // ROW 4: Lightning
             hazards.push({ type: "SHOCK", pos: { x: 4, y: 4 } });
 
             // ROW 5: Instant rotators (Isolated at y=5)
@@ -197,6 +197,7 @@ export const generateBoardElements = (
     let nextTile = 0;
     hazardTypes.forEach((type, typeIndex) => {
         const requestedCount = hazardCounts[typeIndex];
+        if (type === "COIN_SPAWNER") return; // placed last, below
         if (type === "WARP") {
             // Warp pairs (same color/label) should be spread far
             // apart so teleporting actually crosses the board.
@@ -417,6 +418,116 @@ export const generateBoardElements = (
         }
     });
 
+    // Spawners are placed last, spread and fair among the tiles
+    // the other hazards left, so spread spawners never fragment
+    // conveyor chains. Count and reload intervals are unchanged.
+    const spawnerCount = hazardCounts[hazardTypes.indexOf("COIN_SPAWNER")] ?? 0;
+    if (spawnerCount > 0) {
+        // Spawners carry the coin economy, so placement is
+        // spread and fair rather than consecutive shuffled
+        // tiles: greedy maximin distance between spawners,
+        // with a fairness term that keeps every spawner at
+        // least two tiles from any start when the board allows
+        // (no start gets a coin on its doorstep) and prefers a
+        // moderate distance to the nearest start, so each
+        // region of the board has comparable coin access.
+        // Count and reload intervals are unchanged.
+        const dist = (a: Position, b: Position) =>
+            Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        // Precompute start distance once per candidate and
+        // maintain nearest-spawner distance incrementally, so
+        // generation stays fast on property-test board counts.
+        // Only tiles reachable from a start through non-wall
+        // tiles can host a spawner: a coin sealed in a wall
+        // pocket would be unreachable economy. Fall back to
+        // the full pool only if reachable tiles run short.
+        const wallKeys = new Set(walls.map((w) => `${w.x},${w.y}`));
+        const reachable = new Set<string>();
+        const queue: Position[] = robotStarts.length ? [robotStarts[0]] : [];
+        while (queue.length) {
+            const current = queue.pop()!;
+            const key = `${current.x},${current.y}`;
+            if (reachable.has(key) || wallKeys.has(key)) continue;
+            reachable.add(key);
+            for (const d of DIRECTIONS) {
+                const next = { x: current.x + d.dx, y: current.y + d.dy };
+                if (
+                    next.x >= 0 && next.x < gridSize &&
+                    next.y >= 0 && next.y < gridSize
+                ) {
+                    queue.push(next);
+                }
+            }
+        }
+        const pool = openTiles.slice(nextTile);
+        const reachablePool = pool.filter((pos) =>
+            reachable.has(`${pos.x},${pos.y}`)
+        );
+        const candidates = (
+            reachablePool.length >= spawnerCount ? reachablePool : pool
+        ).map((pos) => ({
+            pos,
+            nearestStart: Math.min(
+                ...robotStarts.map((start) => dist(pos, start))
+            ),
+            nearestSpawner: gridSize,
+        }));
+        let placed = 0;
+        while (placed < spawnerCount && candidates.length) {
+            // Hard fairness constraints when the board allows:
+            // never on a start's doorstep, never adjacent to
+            // another spawner. Only relax on cramped boards.
+            const anyAcceptable = candidates.some(
+                (c) => c.nearestStart >= 2 && c.nearestSpawner >= 2
+            );
+            let bestIndex = -1;
+            let bestScore = -Infinity;
+            candidates.forEach((candidate, i) => {
+                if (
+                    anyAcceptable &&
+                    (candidate.nearestStart < 2 || candidate.nearestSpawner < 2)
+                ) {
+                    return;
+                }
+                // Moderate start distance is fairest: two to
+                // three tiles out, not on a doorstep and not
+                // buried in the center where spawners would
+                // fragment conveyor chains.
+                const startScore =
+                    candidate.nearestStart === 3
+                        ? 6
+                        : candidate.nearestStart === 2 || candidate.nearestStart === 4
+                          ? 4
+                          : candidate.nearestStart < 2
+                            ? -8
+                            : 0;
+                const score =
+                    candidate.nearestSpawner * 10 +
+                    startScore +
+                    Math.random() * 0.5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestIndex = i;
+                }
+            });
+            if (bestIndex === -1) break;
+            const [chosen] = candidates.splice(bestIndex, 1);
+            const poolIndex = openTiles.findIndex(
+                (pos, i) => i >= nextTile && isSamePos(pos, chosen.pos)
+            );
+            if (poolIndex !== -1) openTiles.splice(poolIndex, 1);
+            hazards.push(hazardFactories.COIN_SPAWNER(chosen.pos));
+            placed++;
+            for (const candidate of candidates) {
+                candidate.nearestSpawner = Math.min(
+                    candidate.nearestSpawner,
+                    dist(candidate.pos, chosen.pos)
+                );
+            }
+        }
+
+    }
+
     // --- BOARD VALIDATION ---
     const isTrapped = (p: Position) => {
       let blockedCount = 0;
@@ -531,26 +642,60 @@ export const generateBoardElements = (
         walls.splice(borderWall, 1);
     }
 
-    // Seed starting coins on about half the spawners (at least
-    // one spawned and, with 2+ spawners, at least one counting
-    // down), shuffled so seeded spawners are not clustered by
-    // placement order.
+    // Preload most spawners with a coin (about 85-90%, and at
+    // least one counting down when there are four or more) so the
+    // opening turns are about routing, not waiting. Which spawners
+    // start empty is spread out too, so no region starts coin-poor.
+    // Schedules are staggered across each spawner's reload window
+    // so due turns do not bunch up. Spawner count and the 3-7 turn
+    // reload intervals are unchanged.
     const spawners = hazards.filter((h) => h.type === "COIN_SPAWNER");
-    const shuffled = [...spawners];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    if (spawners.length) {
+        const shuffled = [...spawners];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        shuffled.forEach((spawner, i) => {
+            const interval = spawner.interval ?? 5;
+            const offset = Math.floor(((i % 7) * interval) / 7);
+            spawner.spawnOffset = offset;
+            // Turn 1 is the first programming turn; execution
+            // opening checks turnCount + 1, so offset 0 is due at
+            // the first execution opening.
+            spawner.nextSpawnTurn = 2 + offset;
+        });
+        let preloadedCount = Math.max(1, Math.round(spawners.length * 0.85));
+        if (spawners.length >= 4) {
+            preloadedCount = Math.min(preloadedCount, spawners.length - 1);
+        }
+        const emptyCount = spawners.length - preloadedCount;
+        const dist = (a: Position, b: Position) =>
+            Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        const empty: typeof spawners = [];
+        const candidates = [...shuffled];
+        while (empty.length < emptyCount && candidates.length) {
+            let bestIndex = 0;
+            let bestScore = -Infinity;
+            candidates.forEach((spawner, i) => {
+                const nearestEmpty = empty.length
+                    ? Math.min(...empty.map((other) => dist(spawner.pos, other.pos)))
+                    : gridSize;
+                const nearestStart = Math.min(
+                    ...robotStarts.map((start) => dist(spawner.pos, start))
+                );
+                const score = nearestEmpty * 10 + Math.min(nearestStart, 4) + Math.random() * 0.5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestIndex = i;
+                }
+            });
+            empty.push(candidates.splice(bestIndex, 1)[0]);
+        }
+        for (const spawner of spawners) {
+            if (!empty.includes(spawner)) coins.push({ ...spawner.pos });
+        }
     }
-    const seededCount =
-        spawners.length === 0
-            ? 0
-            : Math.min(
-                  spawners.length > 1 ? spawners.length - 1 : 1,
-                  Math.max(1, Math.round(spawners.length / 2))
-              );
-    shuffled.slice(0, seededCount).forEach((spawner) => {
-        coins.push({ ...spawner.pos });
-    });
 
     return { walls, coins, hazards };
 };
