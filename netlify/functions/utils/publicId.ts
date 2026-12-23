@@ -1,5 +1,6 @@
 import * as schema from "../../../db/schema";
 import { eq } from "drizzle-orm";
+import { ensureGameEnvironmentColumn } from "./gameEnvironment";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
@@ -23,6 +24,9 @@ export function generatePublicId(): string {
 
 /** Resolve a URL param that may be a numeric id (legacy) or publicId. */
 export async function resolveGame(db: any, param: string) {
+  // games.environment is declared in the schema; make sure the
+  // column exists before selecting whole rows pre-migration.
+  await ensureGameEnvironmentColumn(db);
   if (/^\d+$/.test(param)) {
     return (await db.select().from(schema.games)
       .where(eq(schema.games.gameId, parseInt(param))).limit(1))[0] || null;

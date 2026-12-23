@@ -7,6 +7,12 @@ import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Opt in to a rematch lobby you were invited to. When every human
@@ -23,6 +29,7 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "rematch-opt-in", 20, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  const environment = resolveGameEnvironment(event);
   // Opting in is joining, and the final opt-in auto-starts the match:
   // the kill switch must stop both, like join-game/start-game.
   const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -30,10 +37,13 @@ export const handler: Handler = async (event) => {
   const locked = await lockedResponseIfLocked(db, userId);
   if (locked) return locked;
   try {
+    await ensureGameEnvironmentColumn(db);
     const { gameId } = JSON.parse(event.body || "{}");
     const game = (await db.select().from(schema.games)
       .where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game) return json(404, { message: "Game not found." });
+    if (!game || !isInEnvironment(game, environment)) {
+      return json(404, { message: "Game not found." });
+    }
     if (game.status === "active") return json(200, { optedIn: true, started: true, optIns: JSON.parse(game.settings || "{}").rematchOptIns || [] });
     if (game.status !== "waiting") return json(400, { message: "This rematch is no longer waiting." });
     const settings = JSON.parse(game.settings || "{}");
@@ -75,13 +85,14 @@ export const handler: Handler = async (event) => {
           type: "game_start",
           title: "Mission Initialized",
           message: `Game #${gameId} has started! Deploy your logic.`,
-          payload: JSON.stringify({ gameId }),
+          payload: JSON.stringify({ gameId, environment: gameEnvironmentOf(game) }),
         })));
         await sendPushToUsers(db, humans.map((pl) => pl.userId), "game_start", {
           title: "Rematch started",
           body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
           url: `/game/${game.publicId || gameId}`,
           tag: `game-start-${gameId}`,
+          environment: gameEnvironmentOf(game),
         });
       } else {
         // Another opt-in won the race and already started it.

@@ -14,6 +14,12 @@ import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import { mpBotsEnabled, tickBotHostedGame } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -68,6 +74,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
 
     // Extract gameId from path parameters
     const pathParts = event.path.split('/');
@@ -80,7 +88,8 @@ export const handler: Handler = async (event) => {
           where: and(
               eq(schema.games.ownerId, userId),
               eq(schema.games.isSingleplayer, true),
-              eq(schema.games.status, 'active')
+              eq(schema.games.status, 'active'),
+              eq(schema.games.environment, environment)
           )
         });
         
@@ -100,6 +109,12 @@ export const handler: Handler = async (event) => {
         : await resolveGame(db, gameIdParam);
     if (game) gameId = game.gameId;
 
+    if (game && !isInEnvironment(game, environment)) {
+      // Active/waiting/completed matches from another environment
+      // (share links included) do not resolve here: mechanics may
+      // differ, so neither play nor playback crosses over.
+      return gameNotInEnvironmentResponse(rl.headers);
+    }
     if (!game) {
       console.error(`[GET GAME STATE] Game ${gameId} not found.`);
       return {
@@ -172,7 +187,7 @@ export const handler: Handler = async (event) => {
     // without anyone loading the lobby. Best-effort.
     if (game.status === 'waiting' && !game.isSingleplayer) {
         try {
-            if (await tickBotHostedGame(db, gameId)) {
+            if (await tickBotHostedGame(db, gameId, environment)) {
                 const refreshed = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
                 if (refreshed) {
                     game = refreshed;

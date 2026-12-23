@@ -5,6 +5,11 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import {
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -33,8 +38,8 @@ export const handler: Handler = async (event) => {
   try {
     const db = getDbClient();
     const game = await resolveGame(db, gameIdParam);
-    if (!game) {
-      return { statusCode: 404, body: JSON.stringify({ message: "Game not found" }) };
+    if (!game || !isInEnvironment(game, resolveGameEnvironment(event))) {
+      return gameNotInEnvironmentResponse();
     }
     const gameId = game.gameId;
     let settings: any = {};

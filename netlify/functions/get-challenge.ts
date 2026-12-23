@@ -4,6 +4,10 @@ import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit, checkRateLimit, rateLimited } from "./utils/rateLimit";
 import { fetchChallenge, challengeView } from "./utils/challengeDb";
 import { challengeTargetInfo } from "./utils/challengeTarget";
+import {
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Public challenge lookup for the landing page. Auth is optional:
@@ -27,7 +31,11 @@ export const handler: Handler = async (event) => {
     const rl = apiRateLimit(event, "get-challenge", 60, viewerId);
     if (rl.response) return rl.response;
     const row = await fetchChallenge(db, id);
-    if (!row) return json(404, { message: "That challenge link was not found." });
+    if (!row || !isInEnvironment(row, resolveGameEnvironment(event))) {
+      // A challenge link only resolves in the environment it was
+      // created in; share it from that deploy's URL.
+      return json(404, { message: "That challenge link was not found." });
+    }
     const target = await challengeTargetInfo(db, row);
     return json(200, { challenge: challengeView(row, viewerId, target) }, rl.headers);
   } catch (error: any) {

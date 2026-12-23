@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { normalizePushPreferences } from "../../src/pushPreferences";
+import { resolveGameEnvironment } from "./utils/gameEnvironment";
+import { ensurePushSubscriptionEnvironment } from "./utils/push";
 
 /**
  * GET    -> { vapidPublicKey, enabled, preferences, configured }
@@ -52,12 +54,18 @@ export const handler: Handler = async (event) => {
       if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
         return json(400, { message: "A push subscription with endpoint and keys is required." });
       }
+      // Stamp the environment this device subscribed from
+      // (server-derived from Host/APP_URL) so game pushes only
+      // reach installs of the same environment.
+      await ensurePushSubscriptionEnvironment(db);
       await db.execute(sql`
-        INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, updated_at)
-        VALUES (${userId}, ${sub.endpoint}, ${sub.keys.p256dh}, ${sub.keys.auth}, now())
+        INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, environment, updated_at)
+        VALUES (${userId}, ${sub.endpoint}, ${sub.keys.p256dh}, ${sub.keys.auth},
+                ${resolveGameEnvironment(event)}, now())
         ON CONFLICT (endpoint) DO UPDATE
           SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh,
-              auth = EXCLUDED.auth, updated_at = now()`);
+              auth = EXCLUDED.auth, environment = EXCLUDED.environment,
+              updated_at = now()`);
       const current = await readPrefs(db, userId);
       const enabled = typeof body.enabled === "boolean" ? body.enabled : current.enabled;
       const preferences = body.preferences ?? current.preferences;
