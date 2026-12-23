@@ -51,7 +51,7 @@ test("no modal on localhost without the preview flag", async ({ page }) => {
   const state = makeState({ lastSeenChangelogVersion: null });
   await mockApi(page, state);
   await page.goto("/lobby");
-  await expect(page.getByText("Your Active Signals")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /open signals/i })).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
@@ -73,7 +73,7 @@ test("footer What's new opens past changes on demand", async ({ page }) => {
   const state = makeState();
   await mockApi(page, state);
   await page.goto("/lobby");
-  await expect(page.getByText("Your Active Signals")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /open signals/i })).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.getByRole("button", { name: /what's new/i }).click();

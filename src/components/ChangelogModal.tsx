@@ -89,7 +89,7 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-md bg-cyan-600 px-6 py-3 text-sm font-black uppercase tracking-widest text-white transition-colors hover:bg-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            className="w-full rounded-md bg-cyan-700 px-6 py-3 text-sm font-black uppercase tracking-widest text-white transition-colors hover:bg-cyan-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
           >
             Got it
           </button>
