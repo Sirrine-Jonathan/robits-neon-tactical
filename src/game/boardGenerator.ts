@@ -413,6 +413,92 @@ export const generateBoardElements = (
             return;
         }
 
+        if (type === "MAGNET") {
+            // Magnets never generate within Chebyshev distance 1
+            // of each other (no orthogonal or diagonal neighbours):
+            // adjacent magnets would fight over the same tiles and
+            // chain-pull robots between them. Placement is maximin
+            // over the remaining pool, like the spawners below, so
+            // magnets spread across the board instead of clustering,
+            // and skipped tiles stay in the pool for warps/spawners.
+            const chebyshev = (a: Position, b: Position) =>
+                Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+            const placed: Position[] = hazards
+                .filter((h) => h.type === "MAGNET")
+                .map((h) => h.pos);
+            // Nearest-magnet distance maintained incrementally,
+            // like the spawner placement below, so generation
+            // stays fast on property-test board counts.
+            const candidates = openTiles.slice(nextTile).map((pos) => ({
+                pos,
+                nearest: placed.length
+                    ? Math.min(...placed.map((m) => chebyshev(pos, m)))
+                    : gridSize,
+            }));
+            const takeFromPool = (pos: Position) => {
+                const index = openTiles.indexOf(pos);
+                if (index !== -1) openTiles.splice(index, 1);
+            };
+            for (let i = 0; i < requestedCount; i++) {
+                let bestIndex = -1;
+                let bestScore = -Infinity;
+                candidates.forEach((candidate, index) => {
+                    if (candidate.nearest <= 1) return;
+                    const score = candidate.nearest + Math.random() * 0.5;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestIndex = index;
+                    }
+                });
+                if (bestIndex !== -1) {
+                    const [{ pos }] = candidates.splice(bestIndex, 1);
+                    takeFromPool(pos);
+                    hazards.push({ type: "MAGNET", pos });
+                    placed.push(pos);
+                    for (const candidate of candidates) {
+                        candidate.nearest = Math.min(
+                            candidate.nearest,
+                            chebyshev(candidate.pos, pos)
+                        );
+                    }
+                    continue;
+                }
+                // Repair: every remaining pool tile is next to a
+                // placed magnet. Swap with a simple hazard (oil,
+                // shock, rotator) whose tile keeps the spacing;
+                // that hazard moves to a remaining pool tile, so
+                // counts are preserved. Conveyors, warps, and
+                // spawners are not swap partners: their direction,
+                // pairing, and coin state would need rewriting.
+                const swapPartner = hazards.find(
+                    (h) =>
+                        (h.type === "SLICK" ||
+                            h.type === "SHOCK" ||
+                            h.type === "INSTANT_ROTATOR_CW" ||
+                            h.type === "INSTANT_ROTATOR_CCW") &&
+                        placed.every((m) => chebyshev(h.pos, m) > 1)
+                );
+                if (swapPartner && candidates.length) {
+                    const magnetPos = swapPartner.pos;
+                    swapPartner.pos = candidates.splice(0, 1)[0].pos;
+                    takeFromPool(swapPartner.pos);
+                    hazards.push({ type: "MAGNET", pos: magnetPos });
+                    placed.push(magnetPos);
+                    for (const candidate of candidates) {
+                        candidate.nearest = Math.min(
+                            candidate.nearest,
+                            chebyshev(candidate.pos, magnetPos)
+                        );
+                    }
+                    continue;
+                }
+                // Cramped board with no compliant tile left: the
+                // spacing invariant wins over the magnet count.
+                break;
+            }
+            return;
+        }
+
         for (let i = 0; i < requestedCount && nextTile < openTiles.length; i++) {
             hazards.push(hazardFactories[type](openTiles[nextTile++]));
         }
@@ -640,6 +726,60 @@ export const generateBoardElements = (
         );
         if (borderWall === -1) break;
         walls.splice(borderWall, 1);
+    }
+
+    // --- MAGNET SPACING REPAIR ---
+    // Placement above already spaces magnets more than one
+    // Chebyshev step apart; this pass guarantees the invariant
+    // on the returned board even if a future placement path
+    // (or the validation clears above) changes that. A magnet
+    // that ended up next to another relocates to an empty
+    // compliant tile, swaps with a simple hazard if no empty
+    // tile qualifies, and is dropped only when neither works.
+    const chebyshev = (a: Position, b: Position) =>
+        Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    for (let guard = 0; guard < gridSize * gridSize; guard++) {
+        const magnets = hazards.filter((h) => h.type === "MAGNET");
+        const violating = magnets.find((magnet) =>
+            magnets.some(
+                (other) => other !== magnet && chebyshev(magnet.pos, other.pos) <= 1
+            )
+        );
+        if (!violating) break;
+        const others = magnets.filter((m) => m !== violating);
+        const compliant = (pos: Position) =>
+            others.every((m) => chebyshev(pos, m.pos) > 1);
+        let relocated = false;
+        for (let x = 0; x < gridSize && !relocated; x++) {
+            for (let y = 0; y < gridSize && !relocated; y++) {
+                const pos = { x, y };
+                if (
+                    compliant(pos) &&
+                    !walls.some((w) => isSamePos(w, pos)) &&
+                    !hazards.some((h) => isSamePos(h.pos, pos)) &&
+                    !robotStarts.some((rs) => isSamePos(rs, pos))
+                ) {
+                    violating.pos = pos;
+                    relocated = true;
+                }
+            }
+        }
+        if (relocated) continue;
+        const swapPartner = hazards.find(
+            (h) =>
+                (h.type === "SLICK" ||
+                    h.type === "SHOCK" ||
+                    h.type === "INSTANT_ROTATOR_CW" ||
+                    h.type === "INSTANT_ROTATOR_CCW") &&
+                compliant(h.pos)
+        );
+        if (swapPartner) {
+            const magnetPos = violating.pos;
+            violating.pos = swapPartner.pos;
+            swapPartner.pos = magnetPos;
+            continue;
+        }
+        hazards.splice(hazards.indexOf(violating), 1);
     }
 
     // Preload most spawners with a coin (about 85-90%, and at
