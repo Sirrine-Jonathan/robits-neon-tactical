@@ -7,6 +7,7 @@ import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
+import { ensureGameEnvironmentColumn } from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -47,6 +48,10 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    // Profile history is account-level and intentionally spans
+    // environments; this only guarantees the column exists before
+    // whole-row game selects on a pre-migration database.
+    await ensureGameEnvironmentColumn(db);
     // 2. Determine Target User
     const targetUsername = event.queryStringParameters?.username;
     let targetUserId = userId;

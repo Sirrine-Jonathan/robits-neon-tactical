@@ -74,6 +74,15 @@ export const games = pgTable("games", {
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
   status: varchar("status", { length: 50 }).notNull().default("waiting"),
   isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
+  // Environment isolation (migration drizzle/0011_game-environment.sql):
+  // 'production' | 'dev' | 'preview:<host>' | 'local' | 'other:<host>'.
+  // Stamped server-side from the routed Host/APP_URL at creation
+  // (netlify/functions/utils/gameEnvironment.ts); accounts are shared
+  // across environments, games are not. Pre-existing rows default to
+  // 'production'. The column is also added idempotently on first use
+  // (ensureGameEnvironmentColumn) so a deploy before the migration
+  // still works.
+  environment: varchar("environment", { length: 128 }).notNull().default("production"),
   ownerId: text("owner_id").references(() => users.userId), // For singleplayer games
   currentTurn: integer("current_turn").notNull().default(1),
   // JSON string storing board configuration (walls, coins, hazards) and game rules
@@ -251,6 +260,10 @@ export const challenges = pgTable("challenges", {
   // JSON string: ChallengeSnapshot (src/game/challenge.ts).
   snapshot: text("snapshot").notNull(),
   status: varchar("status", { length: 20 }).notNull().default("open"),
+  // Same environment stamp as games (migration 0011): a challenge
+  // created in dev/preview is only viewable/acceptable there, arcade
+  // challenges included. Legacy rows default to 'production'.
+  environment: varchar("environment", { length: 128 }).notNull().default("production"),
   acceptedBy: text("accepted_by"),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

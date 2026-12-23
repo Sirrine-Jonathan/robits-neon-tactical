@@ -3,6 +3,10 @@ import { getDbClient } from "./utils/db";
 import { fetchChallenge, challengeView } from "./utils/challengeDb";
 import { challengeTargetInfo } from "./utils/challengeTarget";
 import { injectChallengeMeta } from "../../src/game/challengeCard";
+import {
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Serves /challenge/<id> (see netlify.toml redirect): the SPA shell
@@ -42,7 +46,9 @@ export const handler: Handler = async (event): Promise<HandlerResponse> => {
   try {
     const db = getDbClient();
     const row = await fetchChallenge(db, id);
-    if (row) {
+    // Cross-environment links get the plain shell (the landing
+    // page then shows not-found), never another deploy's board.
+    if (row && isInEnvironment(row, resolveGameEnvironment(event))) {
       const target = await challengeTargetInfo(db, row);
       shell = injectChallengeMeta(shell, challengeView(row, null, target), origin);
     }

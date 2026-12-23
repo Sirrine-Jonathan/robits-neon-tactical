@@ -21,6 +21,33 @@ export interface PushPayload {
   body: string;
   url: string;
   tag?: string;
+  /**
+   * Game environment this push belongs to. Subscriptions are
+   * stamped with the environment the device subscribed from, and
+   * a game push only goes to installs of that same environment:
+   * the relative game url would not resolve in another deploy.
+   * Omit for account-level pushes (friend adds), which go to
+   * every install. Never sent to the device.
+   */
+  environment?: string;
+}
+
+let subscriptionColumnReady: Promise<void> | null = null;
+
+/** Idempotent push_subscriptions.environment (migration 0011). */
+export function ensurePushSubscriptionEnvironment(db: any): Promise<void> {
+  if (!subscriptionColumnReady) {
+    subscriptionColumnReady = (async () => {
+      await db.execute(sql`
+        ALTER TABLE push_subscriptions
+        ADD COLUMN IF NOT EXISTS environment varchar(128)
+        NOT NULL DEFAULT 'production'`);
+    })().catch((error) => {
+      subscriptionColumnReady = null;
+      throw error;
+    });
+  }
+  return subscriptionColumnReady;
 }
 
 const b64urlToBuf = (s: string) => Buffer.from(s, "base64url");
@@ -88,7 +115,8 @@ export function encryptPushPayload(
 async function sendOne(db: any, sub: any, payload: PushPayload): Promise<void> {
   const jwt = vapidJwt(sub.endpoint);
   if (!jwt) return;
-  const body = encryptPushPayload(JSON.stringify(payload), sub.p256dh, sub.auth);
+  const { environment: _environment, ...devicePayload } = payload;
+  const body = encryptPushPayload(JSON.stringify(devicePayload), sub.p256dh, sub.auth);
   const res = await fetch(sub.endpoint, {
     method: "POST",
     headers: {
@@ -129,9 +157,16 @@ export async function sendPushToUsers(
       // No preferences row = never opted in on any device; the
       // subscription check below is the real gate, defaults apply.
       if (!shouldSendPush(pref ? pref.enabled === true : true, pref?.prefs, type)) continue;
-      const subRows: any = await db.execute(
-        sql`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ${userId}`
-      );
+      await ensurePushSubscriptionEnvironment(db);
+      const subRows: any = payload.environment
+        ? await db.execute(
+            sql`SELECT endpoint, p256dh, auth FROM push_subscriptions
+                WHERE user_id = ${userId}
+                  AND COALESCE(environment, 'production') = ${payload.environment}`
+          )
+        : await db.execute(
+            sql`SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ${userId}`
+          );
       const subs = subRows?.rows ?? subRows ?? [];
       for (const sub of subs) {
         await sendOne(db, sub, payload).catch((e) =>

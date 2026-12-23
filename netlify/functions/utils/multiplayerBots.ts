@@ -8,6 +8,11 @@ import { generatePublicId } from "./publicId";
 import { dispatchForNotifications } from "./webhookDispatch";
 import { sendPushToUsers } from "./push";
 import { Team } from "../../../src/types";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  isInEnvironment,
+} from "./gameEnvironment";
 
 /** Multiplayer bots are opt-in per environment. Default OFF everywhere. */
 export const mpBotsEnabled = (env: Record<string, string | undefined> = process.env) =>
@@ -226,7 +231,7 @@ export async function startWaitingGame(
       type: "game_start",
       title: "Mission Initialized",
       message: `Game #${game.gameId} has started! Deploy your logic.`,
-      payload: JSON.stringify({ gameId: game.gameId }),
+      payload: JSON.stringify({ gameId: game.gameId, environment: gameEnvironmentOf(game) }),
     }));
   if (notificationValues.length > 0) {
     await db.insert(schema.notifications).values(notificationValues);
@@ -241,6 +246,7 @@ export async function startWaitingGame(
       body: `${game.name || `Game #${game.gameId}`} has started. Deploy your logic.`,
       url: `/game/${game.publicId || game.gameId}`,
       tag: `game-start-${game.gameId}`,
+      environment: gameEnvironmentOf(game),
     },
   );
   return { started: true, startingPlayers };
@@ -267,11 +273,17 @@ function waitingInfo(game: any, players: any[]): WaitingGameInfo {
  * bot-only match is quietly cancelled. Best-effort for callers.
  * Returns true when the game row changed (started or cancelled).
  */
-export async function tickBotHostedGame(db: any, gameId: number, now = Date.now()): Promise<boolean> {
+export async function tickBotHostedGame(
+  db: any, gameId: number, environment: string, now = Date.now()
+): Promise<boolean> {
   if (!mpBotsEnabled()) return false;
+  await ensureGameEnvironmentColumn(db);
   const game = (await db.select().from(schema.games)
     .where(eq(schema.games.gameId, gameId)).limit(1))[0];
-  if (!game || game.status !== "waiting" || game.isSingleplayer) return false;
+  // Bots only tend matches from their own environment: a dev tick
+  // must never start/cancel a production lobby (or vice versa).
+  if (!game || !isInEnvironment(game, environment) ||
+      game.status !== "waiting" || game.isSingleplayer) return false;
   const players = await db.select().from(schema.gamePlayers)
     .where(eq(schema.gamePlayers.gameId, gameId));
   const info = waitingInfo(game, players);
@@ -287,7 +299,7 @@ export async function tickBotHostedGame(db: any, gameId: number, now = Date.now(
   return false;
 }
 
-async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
+async function createBotHostedGame(db: any, maxPlayers: number, seed: number, environment: string) {
   const gridSize = GAME_DEFAULTS.gridSize;
   const { walls, coins, hazards } = generateBoardElements(false, gridSize, [...GAME_DEFAULTS.enabledHazards]);
   const settings = {
@@ -304,6 +316,7 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
     try {
       const rows = await db.insert(schema.games).values({
         status: "waiting", publicId: generatePublicId(), currentTurn: 1,
+        environment,
         settings: JSON.stringify(settings),
         name: generateGameName() + (attempts > 5 ? ` ${attempts}` : ""),
       }).returning();
@@ -335,14 +348,22 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
  * maintains bot-hosted starters. Best-effort: callers must not
  * fail the lobby if this throws.
  */
-export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<void> {
+export async function ensureMultiplayerBots(
+  db: any, environment: string, now = Date.now()
+): Promise<void> {
   if (!mpBotsEnabled()) return;
+  await ensureGameEnvironmentColumn(db);
+  // Lobby inventory is per-environment: bot starters, grace joins,
+  // stale cancels, and orphan cleanup only ever touch this
+  // environment's matches, and starters are stamped with it.
   const waiting = await db.select().from(schema.games).where(and(
-    eq(schema.games.status, "waiting"), eq(schema.games.isSingleplayer, false)));
+    eq(schema.games.status, "waiting"), eq(schema.games.isSingleplayer, false),
+    eq(schema.games.environment, environment)));
   // Cancel active matches orphaned with bots only (e.g. the sole
   // human deleted their account mid-match).
   const active = await db.select().from(schema.games).where(and(
-    eq(schema.games.status, "active"), eq(schema.games.isSingleplayer, false)));
+    eq(schema.games.status, "active"), eq(schema.games.isSingleplayer, false),
+    eq(schema.games.environment, environment)));
   if (active.length) {
     const activePlayers = await db.select().from(schema.gamePlayers)
       .where(inArray(schema.gamePlayers.gameId, active.map((g: any) => g.gameId)));
@@ -399,6 +420,6 @@ export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<
   const toCreate = botHostedToCreate([...infos.values()]);
   const sizes = [2, 4];
   for (let i = 0; i < toCreate; i++) {
-    await createBotHostedGame(db, sizes[i % sizes.length], Math.floor(now / 3600_000) + i * 3);
+    await createBotHostedGame(db, sizes[i % sizes.length], Math.floor(now / 3600_000) + i * 3, environment);
   }
 }

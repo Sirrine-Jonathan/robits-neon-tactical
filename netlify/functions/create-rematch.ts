@@ -1,7 +1,7 @@
 import type { Handler } from "@netlify/functions";
 import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema";
-import { eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
@@ -14,6 +14,12 @@ import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import { sendPushToUsers } from "./utils/push";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Rematch: creates a waiting lobby with the same settings as a
@@ -30,18 +36,22 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "create-rematch", 10, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
+  const environment = resolveGameEnvironment(event);
   const locked = await lockedResponseIfLocked(db, userId);
   if (locked) return locked;
   const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
   if (rolloutBlocked) return rolloutBlocked;
   try {
+    await ensureGameEnvironmentColumn(db);
     const body = JSON.parse(event.body || "{}");
     // Accept numeric id or unguessable publicId (share-link routes).
     // parseInt(publicId) is NaN, which previously made REMATCH from a
     // share link silently fail to find the game.
     const original = body.gameId == null ? null : await resolveGame(db, String(body.gameId));
     const gameId = original?.gameId;
-    if (!original) return json(404, { message: "Game not found." });
+    if (!original || !isInEnvironment(original, environment)) {
+      return json(404, { message: "Game not found." });
+    }
     if (original.isSingleplayer) return json(400, { message: "Arcade games cannot rematch." });
     if (original.status !== "completed") return json(400, { message: "Rematch is available once the game is completed." });
 
@@ -56,7 +66,10 @@ export const handler: Handler = async (event) => {
     // returned instead of creating duplicates on double-click, and
     // clicking REMATCH again (or as the other player) opts you in.
     const candidates = await db.select().from(schema.games)
-      .where(or(eq(schema.games.status, "waiting"), eq(schema.games.status, "active")));
+      .where(and(
+        or(eq(schema.games.status, "waiting"), eq(schema.games.status, "active")),
+        eq(schema.games.environment, environment)
+      ));
     const existing = candidates.find((g: any) => {
       try { return JSON.parse(g.settings || "{}").rematchOf === gameId; } catch { return false; }
     });
@@ -99,6 +112,7 @@ export const handler: Handler = async (event) => {
         newPublicId = generatePublicId();
         const inserted = await db.insert(schema.games).values({
           status: "waiting", publicId: newPublicId, currentTurn: 1,
+          environment,
           settings: JSON.stringify(settings),
           name: generateGameName() + (attempt > 5 ? ` ${attempt}` : ""),
         }).returning({ gameId: schema.games.gameId });
@@ -134,7 +148,7 @@ export const handler: Handler = async (event) => {
     const notifications = ordered.filter((p) => p.userId !== userId).map((p) => ({
       userId: p.userId!, type: "rematch_invite", title: "Rematch?",
       message: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
-      payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId }),
+      payload: JSON.stringify({ gameId: newGameId, rematchOf: gameId, environment }),
     }));
     if (notifications.length) { await db.insert(schema.notifications).values(notifications); await dispatchForNotifications(db, notifications); }
     await sendPushToUsers(db, notifications.map((n) => n.userId), "invite", {
@@ -142,6 +156,7 @@ export const handler: Handler = async (event) => {
       body: `${hostName} wants a rematch of ${original.name || `Game #${gameId}`}. Opt in to play.`,
       url: `/game/${newGameId}`,
       tag: `rematch-invite-${newGameId}`,
+      environment,
     });
 
     return json(201, { gameId: newGameId, publicId: newPublicId, rematchOf: gameId }, rl.headers);

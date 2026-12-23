@@ -13,6 +13,10 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -38,6 +42,12 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    // Arcade saves are per-environment too: resuming a dev save
+    // under production mechanics (or the reverse) is the same
+    // mismatch multiplayer isolation prevents. Each environment
+    // gets its own active save; the account is shared.
+    const environment = resolveGameEnvironment(event);
     const isTest = event.queryStringParameters?.test === "true";
     const checkOnly = event.queryStringParameters?.checkOnly === "true";
     const forceNew = event.queryStringParameters?.forceNew === "true";
@@ -47,7 +57,8 @@ export const handler: Handler = async (event) => {
         and(
             eq(schema.games.ownerId, userId),
             eq(schema.games.isSingleplayer, true),
-            eq(schema.games.status, 'active')
+            eq(schema.games.status, 'active'),
+            eq(schema.games.environment, environment)
         )
     ).limit(1))[0];
 
@@ -118,6 +129,7 @@ export const handler: Handler = async (event) => {
         const name = generateGameName(); // or specific arcade name
         const newGame = await db.insert(schema.games).values({
             status: 'active',
+            environment,
             isSingleplayer: true,
             ownerId: userId,
             currentTurn: 1,

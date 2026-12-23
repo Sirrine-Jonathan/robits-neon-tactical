@@ -6,6 +6,7 @@ import {
   normalizeChallengeSource,
 } from "../../../src/game/challenge";
 import { generatePublicId } from "./publicId";
+import { PRODUCTION_ENVIRONMENT } from "./gameEnvironment";
 
 /**
  * Challenge-link persistence (migration drizzle/0010_challenges.sql).
@@ -33,11 +34,25 @@ export function ensureChallengesTable(db: any): Promise<void> {
           target_game_id integer,
           snapshot text NOT NULL,
           status varchar(20) NOT NULL DEFAULT 'open',
+          environment varchar(128) NOT NULL DEFAULT 'production',
           accepted_by text,
           accepted_at timestamptz,
           expires_at timestamptz NOT NULL,
           created_at timestamptz NOT NULL DEFAULT now()
         )`);
+      // Environment isolation (migration 0011): tables created
+      // before it get the column with every existing challenge
+      // assigned to production.
+      await db.execute(sql`
+        ALTER TABLE challenges
+        ADD COLUMN IF NOT EXISTS environment varchar(128)
+        NOT NULL DEFAULT 'production'`);
+      await db.execute(sql`
+        UPDATE challenges SET environment = 'production'
+        WHERE environment IS NULL OR environment = ''`);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS challenges_environment_idx
+        ON challenges (environment, status)`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS challenges_challenger_idx
         ON challenges (challenger_id, created_at)`);
@@ -53,7 +68,7 @@ export function ensureChallengesTable(db: any): Promise<void> {
         WHERE id IN (
           SELECT id FROM (
             SELECT id, ROW_NUMBER() OVER (
-              PARTITION BY challenger_id, kind, source_game_id
+              PARTITION BY challenger_id, kind, source_game_id, environment
               ORDER BY created_at, id) AS rn
             FROM challenges
             WHERE status = 'open' AND source_game_id IS NOT NULL
@@ -64,19 +79,27 @@ export function ensureChallengesTable(db: any): Promise<void> {
         WHERE id IN (
           SELECT id FROM (
             SELECT id, ROW_NUMBER() OVER (
-              PARTITION BY challenger_id, kind, md5(snapshot)
+              PARTITION BY challenger_id, kind, md5(snapshot), environment
               ORDER BY created_at, id) AS rn
             FROM challenges
             WHERE status = 'open' AND source_game_id IS NULL
           ) ranked WHERE rn > 1
         )`);
+      // Pre-0011 unique indexes did not include environment: an
+      // identical arcade snapshot challenged in dev would collide
+      // with (and return) the production challenge. Replace them
+      // with environment-scoped versions.
       await db.execute(sql`
-        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_source_unique
-        ON challenges (challenger_id, kind, source_game_id)
+        DROP INDEX IF EXISTS challenges_open_source_unique`);
+      await db.execute(sql`
+        DROP INDEX IF EXISTS challenges_open_snapshot_unique`);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_source_env_unique
+        ON challenges (challenger_id, kind, source_game_id, environment)
         WHERE status = 'open' AND source_game_id IS NOT NULL`);
       await db.execute(sql`
-        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_snapshot_unique
-        ON challenges (challenger_id, kind, md5(snapshot))
+        CREATE UNIQUE INDEX IF NOT EXISTS challenges_open_snapshot_env_unique
+        ON challenges (challenger_id, kind, md5(snapshot), environment)
         WHERE status = 'open' AND source_game_id IS NULL`);
     })().catch((error) => {
       tableReady = null;
@@ -100,6 +123,7 @@ export interface ChallengeRow {
   target_game_id: number | null;
   snapshot: string;
   status: "open" | "accepted" | "expired";
+  environment: string;
   accepted_by: string | null;
   accepted_at: string | null;
   expires_at: string;
@@ -117,6 +141,7 @@ export async function insertChallenge(
     sourceGameId?: number | null;
     targetGameId?: number | null;
     snapshot: ChallengeSnapshot;
+    environment?: string;
   }
 ): Promise<ChallengeRow> {
   await ensureChallengesTable(db);
@@ -127,13 +152,14 @@ export async function insertChallenge(
       const rows = rowsOf(await db.execute(sql`
         INSERT INTO challenges
           (id, kind, source, challenger_id, challenger_name, challenger_is_bot,
-           source_game_id, target_game_id, snapshot, status, expires_at)
+           source_game_id, target_game_id, snapshot, status, environment, expires_at)
         VALUES
           (${id}, ${input.kind}, ${normalizeChallengeSource(input.source)},
            ${input.challengerId}, ${input.challengerName},
            ${input.challengerIsBot === true}, ${input.sourceGameId ?? null},
            ${input.targetGameId ?? null}, ${JSON.stringify(input.snapshot)},
-           'open', ${expiresAt.toISOString()})
+           'open', ${input.environment || PRODUCTION_ENVIRONMENT},
+           ${expiresAt.toISOString()})
         RETURNING *`));
       return rows[0] as ChallengeRow;
     } catch (error: any) {
@@ -145,6 +171,7 @@ export async function insertChallenge(
         challengerId: input.challengerId,
         sourceGameId: input.sourceGameId ?? null,
         snapshot: input.snapshot,
+        environment: input.environment,
       });
       if (existing) return existing;
       // Otherwise it was a challenge-id collision; retry fresh id.
@@ -236,15 +263,18 @@ export async function findOpenChallenge(
     challengerId: string;
     sourceGameId?: number | null;
     snapshot?: ChallengeSnapshot;
+    environment?: string;
   }
 ): Promise<ChallengeRow | null> {
   await ensureChallengesTable(db);
+  const environment = input.environment || PRODUCTION_ENVIRONMENT;
   const rows = input.sourceGameId != null
     ? rowsOf(await db.execute(sql`
         SELECT * FROM challenges
         WHERE challenger_id = ${input.challengerId}
           AND kind = ${input.kind}
           AND source_game_id = ${input.sourceGameId}
+          AND environment = ${environment}
           AND status = 'open' AND expires_at > now()
         ORDER BY created_at, id LIMIT 1`))
     : rowsOf(await db.execute(sql`
@@ -253,6 +283,7 @@ export async function findOpenChallenge(
           AND kind = ${input.kind}
           AND source_game_id IS NULL
           AND snapshot = ${JSON.stringify(input.snapshot)}
+          AND environment = ${environment}
           AND status = 'open' AND expires_at > now()
         ORDER BY created_at, id LIMIT 1`));
   return (rows[0] as ChallengeRow) ?? null;

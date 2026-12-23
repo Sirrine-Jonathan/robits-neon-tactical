@@ -17,6 +17,10 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -63,6 +67,11 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    // Server-derived stamp: any environment in the request body or
+    // query is ignored, so a client cannot create into production
+    // from dev (or the reverse).
+    const environment = resolveGameEnvironment(event);
     const locked = await lockedResponseIfLocked(db, userId);
     if (locked) return locked;
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -132,6 +141,7 @@ export const handler: Handler = async (event) => {
             const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
             const newGame = await db.insert(schema.games).values({
                 status: 'waiting', publicId: (publicId = generatePublicId()),
+                environment,
                 currentTurn: 1,
                 settings: JSON.stringify(boardSettings),
                 name: name

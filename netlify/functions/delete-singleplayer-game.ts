@@ -1,8 +1,12 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import {
+  ensureGameEnvironmentColumn,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -26,13 +30,26 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
-    const arcadeGameId = parseInt(userId.replace(/\D/g, '').substring(0, 8)) * -1; // Construct unique-ish ID from UUID digits
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
 
-    // 1. Wipe everything related to this specific arcade ID
-    await db.delete(schema.turnResults).where(eq(schema.turnResults.gameId, arcadeGameId));
-    await db.delete(schema.gameMoves).where(eq(schema.gameMoves.gameId, arcadeGameId));
-    await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, arcadeGameId));
-    await db.delete(schema.games).where(eq(schema.games.gameId, arcadeGameId));
+    // Delete only this environment's arcade save(s) for the owner.
+    // (The previous implementation targeted a synthetic negative
+    // id that never matched a real row, so it deleted nothing.)
+    const saves = await db.select({ gameId: schema.games.gameId })
+      .from(schema.games)
+      .where(and(
+        eq(schema.games.ownerId, userId),
+        eq(schema.games.isSingleplayer, true),
+        eq(schema.games.environment, environment)
+      ));
+    const saveIds = saves.map((g) => g.gameId);
+    if (saveIds.length > 0) {
+      await db.delete(schema.turnResults).where(inArray(schema.turnResults.gameId, saveIds));
+      await db.delete(schema.gameMoves).where(inArray(schema.gameMoves.gameId, saveIds));
+      await db.delete(schema.gamePlayers).where(inArray(schema.gamePlayers.gameId, saveIds));
+      await db.delete(schema.games).where(inArray(schema.games.gameId, saveIds));
+    }
 
     return {
       statusCode: 200,

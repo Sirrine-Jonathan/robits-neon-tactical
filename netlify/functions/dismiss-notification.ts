@@ -1,8 +1,12 @@
 import type { Handler } from "@netlify/functions";
 import * as schema from "../../db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import {
+  filterNotificationsForEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -39,16 +43,21 @@ export const handler: Handler = async (event) => {
     const db = getDbClient();
     const { notificationId } = JSON.parse(event.body || "{}");
 
-    if (notificationId) {
+    // Dismissal is scoped like listing: dismissing in dev must
+    // not delete production invites (and vice versa).
+    const environment = resolveGameEnvironment(event);
+    const mine = await db.select().from(schema.notifications)
+        .where(eq(schema.notifications.userId, userId));
+    const visible = await filterNotificationsForEnvironment(db, mine, environment);
+    const ids = notificationId
+        ? visible.filter((n: any) => n.id === notificationId).map((n: any) => n.id)
+        : visible.map((n: any) => n.id);
+    if (ids.length > 0) {
         await db.delete(schema.notifications)
             .where(and(
-                eq(schema.notifications.id, notificationId),
+                inArray(schema.notifications.id, ids),
                 eq(schema.notifications.userId, userId)
             ));
-    } else {
-        // If no ID provided, dismiss all notifications for the user
-        await db.delete(schema.notifications)
-            .where(eq(schema.notifications.userId, userId));
     }
 
     return {

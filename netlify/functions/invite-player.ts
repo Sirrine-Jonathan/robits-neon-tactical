@@ -9,6 +9,13 @@ import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -48,6 +55,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const locked = await lockedResponseIfLocked(db, requesterId);
     if (locked) return locked;
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -85,6 +94,11 @@ export const handler: Handler = async (event) => {
         where: eq(schema.games.gameId, gameId),
     });
 
+    if (game && !isInEnvironment(game, environment)) {
+        // Invites cannot pull a player into another environment's
+        // match; the notification would not resolve there anyway.
+        return gameNotInEnvironmentResponse(rl.headers);
+    }
     if (!game || game.status !== 'waiting') {
          return {
           statusCode: 400,
@@ -133,7 +147,7 @@ export const handler: Handler = async (event) => {
         type: "invite",
         title: "Mission Invite",
         message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
-        payload: JSON.stringify({ gameId, inviterId: requesterId }),
+        payload: JSON.stringify({ gameId, inviterId: requesterId, environment: gameEnvironmentOf(game) }),
     };
     await db.insert(schema.notifications).values(inviteNotification);
     await dispatchForNotifications(db, [inviteNotification]);
@@ -143,6 +157,7 @@ export const handler: Handler = async (event) => {
       body: `${requesterName} invited you to join ${game.name || `Game #${gameId}`}.`,
       url: `/game/${game.publicId || gameId}`,
       tag: `invite-${gameId}`,
+      environment: gameEnvironmentOf(game),
     });
 
     return {

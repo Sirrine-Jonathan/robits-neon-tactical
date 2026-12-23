@@ -5,6 +5,10 @@ import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
+import {
+  filterNotificationsForEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -46,13 +50,20 @@ export const handler: Handler = async (event) => {
   try {
     const db = getDbClient();
 
-    // 2. Fetch notifications for user
-    const userNotifications = await db
+    // 2. Fetch notifications for user. Game notifications only
+    // show in their own environment (invites/reminders for a dev
+    // match must not surface in production, where the game link
+    // would not resolve); account-level ones show everywhere.
+    // Over-fetch so filtering cannot starve the list.
+    const fetched = await db
       .select()
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, userId))
       .orderBy(desc(schema.notifications.createdAt))
-      .limit(20);
+      .limit(100);
+    const userNotifications = (
+      await filterNotificationsForEnvironment(db, fetched, resolveGameEnvironment(event))
+    ).slice(0, 20);
 
     return {
       statusCode: 200,

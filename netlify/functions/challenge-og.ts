@@ -2,6 +2,10 @@ import type { Handler, HandlerResponse } from "@netlify/functions";
 import { getDbClient } from "./utils/db";
 import { fetchChallenge, challengeView } from "./utils/challengeDb";
 import { challengeCardSvg } from "../../src/game/challengeCard";
+import {
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Share-card image for /challenge/<id>/card.svg: a 1200x630 SVG
@@ -18,7 +22,7 @@ export const handler: Handler = async (event): Promise<HandlerResponse> => {
   try {
     const db = getDbClient();
     const row = await fetchChallenge(db, id);
-    if (!row) {
+    if (!row || !isInEnvironment(row, resolveGameEnvironment(event))) {
       return {
         statusCode: 404,
         headers: { "Content-Type": "text/plain" },
