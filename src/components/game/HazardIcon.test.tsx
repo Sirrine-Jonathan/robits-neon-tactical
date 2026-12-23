@@ -110,8 +110,10 @@ describe("HazardIcon", () => {
     expect(queryByTestId("slick-icon-static")).toBeNull();
     const large = getByTestId("slick-drop-large") as HTMLElement;
     const small = getByTestId("slick-drop-small") as HTMLElement;
-    expect(large.getAttribute("fill")).toBe("var(--oil-fill, #ffffff)");
-    expect(small.getAttribute("stroke")).toBe("var(--oil-stroke, #94a3b8)");
+    expect(large.getAttribute("fill")).toBe("#000000");
+    expect(large.getAttribute("stroke")).toBe("#ffffff");
+    expect(small.getAttribute("fill")).toBe("#000000");
+    expect(small.getAttribute("stroke")).toBe("#ffffff");
     expect(large.style.width).toBe("52%");
     expect(small.style.width).toBe("26%");
     expect(large.style.left).toBe("44%");
@@ -151,7 +153,7 @@ describe("HazardIcon", () => {
     const segments = getAllByTestId("spawner-progress-segment");
     expect(segments).toHaveLength(4);
     expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
-    expect(segments[0].getAttribute("stroke")).toBe("#FFFFFF");
+    expect(segments[0].getAttribute("stroke")).toBe("var(--spawner-filled, #ffffff)");
     expect(getByTestId("spawner-progress-outline")).toBeTruthy();
     expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
     // Coin present is the coin state: every segment filled. A due
