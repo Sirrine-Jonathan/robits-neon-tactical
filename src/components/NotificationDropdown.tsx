@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { usePolling, POLL_INTERVALS } from "../hooks/usePolling";
+import { bucketCount, track } from "../analytics";
 
 interface Notification {
   id: number;
@@ -150,6 +151,8 @@ const NotificationDropdown: React.FC = () => {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.message || "Failed to join game");
       }
+      track("invite_accepted", { source: "notification", notification_type: n.type });
+      track("match_joined", { source: "notification_invite" });
       toast.success("Invite accepted. You joined the match.");
       const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
       dismissNotification(syntheticEvent, n.id);
@@ -181,6 +184,8 @@ const NotificationDropdown: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
+      track("rematch_opted_in", { surface: "notification", started: !!data.started });
+      if (data.started) track("rematch_started", { surface: "notification" });
       toast.success(data.started ? "Everyone is in. Battle started!" : "You are in for the rematch.");
       const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
       dismissNotification(syntheticEvent, n.id);
@@ -193,6 +198,7 @@ const NotificationDropdown: React.FC = () => {
   };
 
   const handleNotificationClick = (n: Notification) => {
+    track("notification_clicked", { notification_type: String(n.type).toLowerCase() });
     // Dismiss the notification upon interacting with it
     const syntheticEvent = { stopPropagation: () => {} } as React.MouseEvent;
     dismissNotification(syntheticEvent, n.id);
@@ -219,7 +225,7 @@ const NotificationDropdown: React.FC = () => {
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { if (!isOpen) track("notification_opened", { unread_bucket: bucketCount(notifications.length) }); setIsOpen(!isOpen); }}
         aria-label={notifications.length > 0 ? `Notifications, ${notifications.length} unread` : "Notifications"}
         aria-expanded={isOpen}
         className="relative p-2 text-slate-400 hover:text-cyan-400 hover:bg-slate-800/50 rounded transition-all"

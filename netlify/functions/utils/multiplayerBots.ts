@@ -5,6 +5,8 @@ import { GAME_DEFAULTS } from "../../../src/game/defaults";
 import { BOT_PROFILES } from "../../../src/game/bots";
 import { generateGameName } from "./nameGenerator";
 import { generatePublicId } from "./publicId";
+import { dispatchForNotifications } from "./webhookDispatch";
+import { sendPushToUsers } from "./push";
 import { Team } from "../../../src/types";
 
 /** Multiplayer bots are opt-in per environment. Default OFF everywhere. */
@@ -14,6 +16,8 @@ export const mpBotsEnabled = (env: Record<string, string | undefined> = process.
 export const BOT_HOSTED_TARGET = 2;
 export const BOT_GRACE_MS = 10 * 60 * 1000;
 export const BOT_STALE_MS = 60 * 60 * 1000;
+/** Bot-hosted match auto-starts this long after the first human joins. */
+export const BOT_AUTOSTART_MS = 30 * 60 * 1000;
 
 export interface WaitingGameInfo {
   status: string;
@@ -24,6 +28,7 @@ export interface WaitingGameInfo {
   botHosted?: boolean;
   humansOnly?: boolean;
   rematchOf?: unknown;
+  firstHumanJoinedAt?: Date | string | null;
 }
 
 /** Create bot-hosted matches only when no joinable human match exists. */
@@ -54,6 +59,31 @@ export function isStaleBotHosted(g: WaitingGameInfo, now = Date.now()): boolean 
   // or the human host left/deleted) is stale after the window.
   return g.status === "waiting" && g.humans === 0 && g.bots > 0 &&
     now - new Date(g.createdAt).getTime() > BOT_STALE_MS;
+}
+
+/**
+ * Bot-hosted waiting match auto-starts when full, or BOT_AUTOSTART_MS
+ * after the first human joined (later joins do not reset the timer).
+ * A match with no human never auto-starts: it is lobby inventory and
+ * is stale-cancelled instead. Manual start sooner still works.
+ */
+export function shouldAutoStartBotHosted(g: WaitingGameInfo, now = Date.now()): boolean {
+  if (g.status !== "waiting" || !g.botHosted || g.humansOnly || g.rematchOf) return false;
+  if (g.humans === 0 || g.humans + g.bots < 2) return false;
+  if (g.humans + g.bots >= g.maxPlayers) return true;
+  if (!g.firstHumanJoinedAt) return false;
+  return now - new Date(g.firstHumanJoinedAt).getTime() >= BOT_AUTOSTART_MS;
+}
+
+/**
+ * Waiting match filled entirely with bots is unjoinable and useless;
+ * cancel it quietly. An open bot-only starter (slots free) is lobby
+ * inventory and keeps the stale window instead, so replenishment
+ * does not churn create/cancel.
+ */
+export function shouldCancelBotOnlyWaiting(g: WaitingGameInfo): boolean {
+  return g.status === "waiting" && g.humans === 0 && g.bots > 0 &&
+    g.bots >= g.maxPlayers;
 }
 
 /** Active match with bots but no human left can never progress usefully. */
@@ -129,6 +159,133 @@ export async function addBotToGame(
   return robotState;
 }
 
+export type StartWaitingResult =
+  | { started: true; startingPlayers: any[] }
+  | { started: false; reason: "already_started" | "not_enough_players" | "rematch_optins" };
+
+/**
+ * Shared waiting -> active transition for manual start (start-game)
+ * and bot-host auto-start (tick). Claims the transition with a
+ * conditional update first, so concurrent manual/auto starts are
+ * idempotent: only the winner fills bots, kicks rematch non-opt-ins,
+ * and notifies. `actorUserId` (manual starter) is excluded from push.
+ */
+export async function startWaitingGame(
+  db: any, game: any, players: any[], opts: { actorUserId?: string } = {},
+): Promise<StartWaitingResult> {
+  const settings = parseSettings(game.settings);
+  // Rematch lobbies: only opted-in players play; at least 2 must be
+  // in. Bots stay when at least one human opted in.
+  let startingPlayers = players;
+  if (settings.rematchOf) {
+    const optIns: string[] = settings.rematchOptIns || [];
+    startingPlayers = players.filter((p: any) =>
+      (p.userId && optIns.includes(p.userId)) || (!p.userId && optIns.length > 0));
+    if (startingPlayers.length < 2) return { started: false, reason: "rematch_optins" };
+  } else if (players.length < 2 &&
+      !(mpBotsEnabled() && (settings.fillWithBots || settings.botHosted))) {
+    return { started: false, reason: "not_enough_players" };
+  }
+
+  const claimed = await db.update(schema.games)
+    .set({ status: "active", lastTurnAt: new Date() })
+    .where(and(eq(schema.games.gameId, game.gameId), eq(schema.games.status, "waiting")))
+    .returning();
+  if (!claimed.length) return { started: false, reason: "already_started" };
+
+  if (settings.rematchOf) {
+    const startingIds = new Set(startingPlayers.map((p: any) => p.id));
+    for (const p of players.filter((p: any) => !startingIds.has(p.id))) {
+      await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.id, p.id));
+    }
+  } else if (mpBotsEnabled() && (settings.fillWithBots || settings.botHosted)) {
+    // Fill remaining slots with clearly-labeled bots when the match
+    // was advertised that way (bot-hosted or host chose fill).
+    const maxPlayers = settings.maxPlayers || GAME_DEFAULTS.maxPlayers;
+    let current = [...players];
+    while (current.length < maxPlayers) {
+      const inserted = await addBotToGame(db, game, current);
+      if (!inserted) break;
+      current.push({ userId: null, robotState: inserted });
+    }
+    startingPlayers = current;
+  }
+  if (startingPlayers.length < 2) {
+    // Claimed but unplayable (e.g. bot fill unavailable): cancel
+    // quietly rather than strand an active 1-player match.
+    await db.update(schema.games).set({ status: "cancelled", updatedAt: new Date() })
+      .where(eq(schema.games.gameId, game.gameId));
+    return { started: false, reason: "not_enough_players" };
+  }
+
+  const notificationValues = startingPlayers
+    .filter((p: any) => p.userId !== null && p.userId !== undefined)
+    .map((p: any) => ({
+      userId: p.userId,
+      type: "game_start",
+      title: "Mission Initialized",
+      message: `Game #${game.gameId} has started! Deploy your logic.`,
+      payload: JSON.stringify({ gameId: game.gameId }),
+    }));
+  if (notificationValues.length > 0) {
+    await db.insert(schema.notifications).values(notificationValues);
+    await dispatchForNotifications(db, notificationValues);
+  }
+  await sendPushToUsers(
+    db,
+    startingPlayers.filter((p: any) => p.userId && p.userId !== opts.actorUserId).map((p: any) => p.userId),
+    "game_start",
+    {
+      title: "Mission initialized",
+      body: `${game.name || `Game #${game.gameId}`} has started. Deploy your logic.`,
+      url: `/game/${game.publicId || game.gameId}`,
+      tag: `game-start-${game.gameId}`,
+    },
+  );
+  return { started: true, startingPlayers };
+}
+
+function waitingInfo(game: any, players: any[]): WaitingGameInfo {
+  const s = parseSettings(game.settings);
+  const humanJoins = players.filter((p: any) => p.userId && p.joinedAt)
+    .map((p: any) => new Date(p.joinedAt).getTime());
+  return {
+    status: game.status, createdAt: game.createdAt,
+    maxPlayers: s.maxPlayers || GAME_DEFAULTS.maxPlayers,
+    humans: players.filter((p: any) => p.userId).length,
+    bots: players.filter((p: any) => !p.userId).length,
+    botHosted: !!s.botHosted, humansOnly: !!s.humansOnly, rematchOf: s.rematchOf,
+    firstHumanJoinedAt: humanJoins.length ? new Date(Math.min(...humanJoins)) : null,
+  };
+}
+
+/**
+ * Targeted tick for one waiting match, called from the match room
+ * (get-game-state) so a human sitting in a bot-hosted room sees it
+ * auto-start (full, or 30m after first human joined) and a full
+ * bot-only match is quietly cancelled. Best-effort for callers.
+ * Returns true when the game row changed (started or cancelled).
+ */
+export async function tickBotHostedGame(db: any, gameId: number, now = Date.now()): Promise<boolean> {
+  if (!mpBotsEnabled()) return false;
+  const game = (await db.select().from(schema.games)
+    .where(eq(schema.games.gameId, gameId)).limit(1))[0];
+  if (!game || game.status !== "waiting" || game.isSingleplayer) return false;
+  const players = await db.select().from(schema.gamePlayers)
+    .where(eq(schema.gamePlayers.gameId, gameId));
+  const info = waitingInfo(game, players);
+  if (shouldCancelBotOnlyWaiting(info) || isStaleBotHosted(info, now)) {
+    await db.update(schema.games).set({ status: "cancelled", updatedAt: new Date() })
+      .where(and(eq(schema.games.gameId, gameId), eq(schema.games.status, "waiting")));
+    return true;
+  }
+  if (shouldAutoStartBotHosted(info, now)) {
+    const result = await startWaitingGame(db, game, players);
+    return result.started;
+  }
+  return false;
+}
+
 async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
   const gridSize = GAME_DEFAULTS.gridSize;
   const { walls, coins, hazards } = generateBoardElements(false, gridSize, [...GAME_DEFAULTS.enabledHazards]);
@@ -172,9 +329,10 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number) {
 
 /**
  * Opportunistic tick, called on lobby reads when the flag is on.
- * Cancels stale bot-hosted games, seats bots in grace-expired
- * human games, and maintains bot-hosted starters. Best-effort:
- * callers must not fail the lobby if this throws.
+ * Quietly cancels stale/full bot-only games, auto-starts due
+ * bot-hosted games, seats bots in grace-expired human games, and
+ * maintains bot-hosted starters. Best-effort: callers must not
+ * fail the lobby if this throws.
  */
 export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<void> {
   if (!mpBotsEnabled()) return;
@@ -208,20 +366,22 @@ export async function ensureMultiplayerBots(db: any, now = Date.now()): Promise<
   const infos = new Map<number, WaitingGameInfo & { game: any; players: any[] }>();
   for (const game of waiting) {
     const players = playerRows.filter((p: any) => p.gameId === game.gameId);
-    const s = parseSettings(game.settings);
-    infos.set(game.gameId, {
-      game, players, status: game.status, createdAt: game.createdAt,
-      maxPlayers: s.maxPlayers || GAME_DEFAULTS.maxPlayers,
-      humans: players.filter((p: any) => p.userId).length,
-      bots: players.filter((p: any) => !p.userId).length,
-      botHosted: !!s.botHosted, humansOnly: !!s.humansOnly, rematchOf: s.rematchOf,
-    });
+    infos.set(game.gameId, { game, players, ...waitingInfo(game, players) });
   }
   for (const info of infos.values()) {
-    if (isStaleBotHosted(info, now)) {
+    // Quiet cancels, no notifications: stale bot-only, and full
+    // bot-only (unjoinable). Open starters keep the stale window.
+    if (isStaleBotHosted(info, now) || shouldCancelBotOnlyWaiting(info)) {
       await db.update(schema.games).set({ status: "cancelled", updatedAt: new Date() })
-        .where(eq(schema.games.gameId, info.game.gameId));
+        .where(and(eq(schema.games.gameId, info.game.gameId), eq(schema.games.status, "waiting")));
       infos.delete(info.game.gameId);
+    }
+  }
+  for (const info of infos.values()) {
+    // Bot-host auto-start: full, or 30m after the first human joined.
+    if (shouldAutoStartBotHosted(info, now)) {
+      const result = await startWaitingGame(db, info.game, info.players);
+      if (result.started) infos.delete(info.game.gameId);
     }
   }
   for (const info of infos.values()) {

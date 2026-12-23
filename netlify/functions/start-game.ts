@@ -1,5 +1,4 @@
 import type { Handler } from "@netlify/functions";
-import { dispatchForNotifications } from "./utils/webhookDispatch";
 import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
@@ -8,8 +7,7 @@ import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
-import { sendPushToUsers } from "./utils/push";
-import { mpBotsEnabled, addBotToGame } from "./utils/multiplayerBots";
+import { startWaitingGame } from "./utils/multiplayerBots";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -85,7 +83,7 @@ export const handler: Handler = async (event) => {
         return { statusCode: 400, body: JSON.stringify({ message: "Game is already started or finished." }) };
     }
 
-    let players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+    const players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
     const gameSettings = JSON.parse(game.settings || "{}");
     const host = players.find(p => p.team === "PLAYER_1" && p.userId === userId);
     // Bot-hosted matches: any human participant may start.
@@ -95,66 +93,18 @@ export const handler: Handler = async (event) => {
         return { statusCode: 403, body: JSON.stringify({ message: "Forbidden. Only the host can start the game." }) };
     }
 
-    // Fill remaining slots with clearly-labeled bots when the match
-    // was advertised that way (bot-hosted or host chose fill).
-    if (mpBotsEnabled() && (gameSettings.fillWithBots || gameSettings.botHosted) && !gameSettings.rematchOf) {
-        const maxPlayers = gameSettings.maxPlayers || 4;
-        while (players.length < maxPlayers && await addBotToGame(db, game, players)) {
-            players = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
-        }
+    // Shared transition (also used by bot-host auto-start): bot
+    // fill, rematch opt-in pruning, conditional waiting -> active
+    // claim, notifications/push. Only the claim winner notifies.
+    const result = await startWaitingGame(db, game, players, { actorUserId: userId });
+    if (!result.started) {
+        const message = result.reason === "rematch_optins"
+            ? "At least 2 operators must opt in to the rematch before starting."
+            : result.reason === "already_started"
+            ? "Game is already started or finished."
+            : "At least 2 players are required to start.";
+        return { statusCode: 400, body: JSON.stringify({ message }) };
     }
-
-    // Rematch lobbies: only opted-in players play. Starting removes
-    // everyone who never opted in; at least 2 must be in. Bots stay
-    // when at least one human opted in.
-    let startingPlayers = players;
-    if (gameSettings.rematchOf) {
-        const optIns: string[] = gameSettings.rematchOptIns || [];
-        startingPlayers = players.filter(p => (p.userId && optIns.includes(p.userId)) || (!p.userId && optIns.length > 0));
-        if (startingPlayers.length < 2) {
-            return { statusCode: 400, body: JSON.stringify({ message: "At least 2 operators must opt in to the rematch before starting." }) };
-        }
-        const startingIds = new Set(startingPlayers.map(p => p.id));
-        const kicked = players.filter(p => !startingIds.has(p.id));
-        for (const p of kicked) {
-            await db.delete(schema.gamePlayers).where(eq(schema.gamePlayers.id, p.id));
-        }
-    } else if (players.length < 2) {
-        return { statusCode: 400, body: JSON.stringify({ message: "At least 2 players are required to start." }) };
-    }
-
-    // 3. Update game status to active and set lastTurnAt
-    await db.update(schema.games).set({ 
-        status: "active",
-        lastTurnAt: new Date()
-    }).where(eq(schema.games.gameId, gameId));
-
-    // 4. Notify all players
-    const notificationValues = startingPlayers
-      .filter(p => p.userId !== null)
-      .map(p => ({
-          userId: p.userId!,
-          type: "game_start",
-          title: "Mission Initialized",
-          message: `Game #${gameId} has started! Deploy your logic.`,
-          payload: JSON.stringify({ gameId }),
-      }));
-
-    if (notificationValues.length > 0) {
-        await db.insert(schema.notifications).values(notificationValues);
-        await dispatchForNotifications(db, notificationValues);
-    }
-    await sendPushToUsers(
-        db,
-        startingPlayers.filter(p => p.userId && p.userId !== userId).map(p => p.userId),
-        "game_start",
-        {
-            title: "Mission initialized",
-            body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
-            url: `/game/${game.publicId || gameId}`,
-            tag: `game-start-${gameId}`,
-        }
-    );
 
     return {
       statusCode: 200,

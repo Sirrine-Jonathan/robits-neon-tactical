@@ -16,6 +16,12 @@
  * sanitizeAnalyticsProps, which drops identifying keys and
  * free-text values so a careless call site cannot leak PII.
  *
+ * Every event also carries host (window.location.hostname only,
+ * never a full URL/query) and environment (production/dev/
+ * preview/local/other, derived from the hostname in
+ * analyticsEnvironment.ts), so PostHog can split production from
+ * dev/preview traffic. These override any call-site values.
+ *
  * Attribution (UTM / ref / referrer host) follows the same gates:
  * it is read into memory only on the landing page view, never
  * persisted or sent before consent, discarded on denial, and
@@ -24,19 +30,41 @@
  * model deliberately accepts.
  */
 
+import { analyticsHostEnvironmentProps } from "./analyticsEnvironment";
+
+export {
+  analyticsEnvironmentForHost,
+  analyticsHostEnvironmentProps,
+  normalizeAnalyticsHost,
+  type AnalyticsEnvironment,
+} from "./analyticsEnvironment";
+
 export const ANALYTICS_EVENTS = [
-  "landing_viewed", "page_viewed",
+  "session_started", "landing_viewed", "page_viewed", "cta_clicked",
+  "dashboard_viewed",
   "register_started", "register_completed", "register_failed",
-  "login_completed",
-  "tutorial_started", "tutorial_completed", "tutorial_skipped",
-  "arcade_started", "arcade_completed",
+  "login_started", "login_completed", "login_failed", "logout_completed",
+  "tutorial_started", "tutorial_step_viewed", "tutorial_step_completed",
+  "tutorial_completed", "tutorial_skipped",
+  "arcade_started", "arcade_completed", "arcade_exited",
   "unlock_viewed", "unlock_checkout_started",
   "unlock_checkout_returned", "unlock_completed",
+  "invite_sent", "invite_link_copied", "invite_accepted",
   "invite_redeemed", "invite_redeem_failed",
-  "lobby_viewed", "match_created", "match_joined",
-  "match_started", "match_completed",
-  "friend_added", "friend_removed",
-  "account_deleted",
+  "lobby_viewed", "match_create_started", "match_created",
+  "match_create_failed", "match_joined", "match_join_failed",
+  "match_left", "match_cancelled", "match_started", "match_completed",
+  "program_started", "program_submitted", "program_submit_failed",
+  "turn_resolved", "playback_started", "playback_skipped",
+  "playback_completed", "rematch_offered", "rematch_opted_in",
+  "rematch_started",
+  "game_info_opened", "sidebar_section_toggled", "intel_opened",
+  "tile_callout_opened", "board_zoomed", "board_centered",
+  "program_panel_toggled", "settings_changed", "profile_viewed",
+  "notification_opened", "notification_clicked",
+  "push_enabled", "push_disabled", "push_permission_result",
+  "friend_added", "friend_removed", "friend_request_sent",
+  "api_error", "account_deleted",
   "analytics_consent_granted", "analytics_consent_denied",
 ] as const;
 
@@ -51,6 +79,7 @@ const posthogHost: string = env.VITE_POSTHOG_HOST ?? "https://us.i.posthog.com";
 
 export const CONSENT_STORAGE_KEY = "robits_analytics_consent";
 const ANON_ID_KEY = "robits_anon_id";
+let sessionStartedSent = false;
 export const CONSENT_CHANGE_EVENT = "robits:analytics-consent";
 
 export const analyticsConfigured = (): boolean =>
@@ -237,6 +266,8 @@ export function setAnalyticsConsent(
     if (!granted) {
       localStorage.removeItem(ANON_ID_KEY);
       localStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
+      try { sessionStorage.removeItem("robits_analytics_session_started"); } catch {}
+      sessionStartedSent = false;
       sessionAttribution = null;
     }
   } catch {}
@@ -257,6 +288,7 @@ export function setAnalyticsConsent(
     try {
       pathname = window.location.pathname;
     } catch {}
+    trackSessionStarted({ route: routeTemplateForPath(pathname), consent_surface: surface });
     track("analytics_consent_granted", consentGrantedProps(surface, pathname));
   }
 }
@@ -327,15 +359,29 @@ export const getAnalyticsDistinctId = (): string | null => anonymousDistinctId()
 /**
  * Properties for one event: first-touch attribution underneath the
  * call site's own props (explicit props win), both sanitized.
- * Exported pure-ish for unit tests, since the test env cannot
- * configure a provider (env is inlined at build time).
+ * host/environment are added last so every event carries the real
+ * hostname and its derived environment, whatever the call site
+ * passed. Exported pure-ish for unit tests, since the test env
+ * cannot configure a provider (env is inlined at build time);
+ * hostname is injectable for the same reason.
  */
 export function analyticsEventProperties(
-  props?: Props
+  props?: Props,
+  hostname?: string
 ): Record<string, string | number | boolean> {
+  let host = hostname;
+  if (host === undefined) {
+    try {
+      host = window.location.hostname;
+    } catch {
+      host = undefined;
+    }
+  }
   return {
     ...sanitizeAnalyticsProps(getAttributionProps()),
     ...sanitizeAnalyticsProps(props),
+    ...sanitizeAnalyticsProps(deviceContextProps()),
+    ...analyticsHostEnvironmentProps(host),
     $lib: "robits-internal",
     $process_person_profile: false,
     $geoip_disable: true,
@@ -360,9 +406,112 @@ export function track(event: AnalyticsEvent, props?: Props): void {
   } catch {}
 }
 
+
+/** Coarse buckets keep behavior useful without exact timing/size fingerprints. */
+export function bucketCount(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  if (value === 1) return "1";
+  if (value <= 3) return "2-3";
+  if (value <= 5) return "4-5";
+  if (value <= 10) return "6-10";
+  if (value <= 20) return "11-20";
+  return "21+";
+}
+export function bucketSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "unknown";
+  if (seconds < 10) return "0-9s";
+  if (seconds < 30) return "10-29s";
+  if (seconds < 60) return "30-59s";
+  if (seconds < 180) return "1-2m";
+  if (seconds < 600) return "3-9m";
+  return "10m+";
+}
+export function deviceContextProps(
+  width?: number,
+  coarsePointer?: boolean,
+  touchPoints?: number
+): Props {
+  let w = width;
+  let coarse = coarsePointer;
+  let touches = touchPoints;
+  try {
+    if (w === undefined) w = window.innerWidth;
+    if (coarse === undefined) coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
+    if (touches === undefined) touches = navigator.maxTouchPoints;
+  } catch {}
+  const device_type = w === undefined ? "unknown" : w < 640 ? "mobile" : w < 1024 ? "tablet" : "desktop";
+  const viewport_bucket = w === undefined ? "unknown" : w < 640 ? "small" : w < 1024 ? "medium" : w < 1440 ? "large" : "xlarge";
+  return {
+    device_type,
+    viewport_bucket,
+    input_modality: coarse || (touches ?? 0) > 0 ? "touch" : "mouse_keyboard",
+    touch_capable: (touches ?? 0) > 0,
+  };
+}
+
+const COMMAND_PROP: Record<string, string> = {
+  MOVE_FORWARD: "forward_count", TURN_LEFT: "turn_left_count",
+  TURN_RIGHT: "turn_right_count", STAY: "stay_count",
+  SHOOT: "shoot_count", SHIELD: "shield_count", BLAST: "blast_count",
+  MINE: "mine_count", LASER: "laser_count",
+};
+const COMMAND_LABEL: Record<string, string> = {
+  MOVE_FORWARD: "forward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
+  STAY: "stay", SHOOT: "shoot", SHIELD: "shield", BLAST: "blast",
+  MINE: "mine", LASER: "laser",
+};
+/** Aggregate a locked program; exact sequence/board state never sent. */
+export function programCompositionProps(
+  commands: Array<{ type?: string } | string> | null | undefined,
+  extra?: Props
+): Props {
+  const types = (commands ?? []).map((c) => typeof c === "string" ? c : c?.type ?? "");
+  const props: Props = {
+    command_count: types.length,
+    forward_count: 0, turn_left_count: 0, turn_right_count: 0,
+    stay_count: 0, shoot_count: 0, shield_count: 0, blast_count: 0,
+    mine_count: 0, laser_count: 0, other_command_count: 0,
+  };
+  for (const type of types) {
+    const key = COMMAND_PROP[type];
+    if (key) props[key] = Number(props[key]) + 1;
+    else props.other_command_count = Number(props.other_command_count) + 1;
+  }
+  props.special_count = ["shoot_count","shield_count","blast_count","mine_count","laser_count"]
+    .reduce((sum, key) => sum + Number(props[key]), 0);
+  props.used_stay = Number(props.stay_count) > 0;
+  props.used_special = Number(props.special_count) > 0;
+  props.first_command = COMMAND_LABEL[types[0]] ?? "none";
+  props.last_command = COMMAND_LABEL[types[types.length - 1]] ?? "none";
+  return { ...props, ...(extra ?? {}) };
+}
+
+const onceKeys = new Set<string>();
+/** Dedupe meaningful UI opens per page load; key is local only, never sent. */
+export function trackOncePerPageLoad(key: string, event: AnalyticsEvent, props?: Props): void {
+  if (onceKeys.has(key)) return;
+  onceKeys.add(key);
+  track(event, props);
+}
+export function trackSessionStarted(props?: Props): void {
+  if (sessionStartedSent) return;
+  try {
+    if (sessionStorage.getItem("robits_analytics_session_started") === "1") {
+      sessionStartedSent = true; return;
+    }
+  } catch {}
+  // Only mark after consent/configured; track() itself is gated, and
+  // marking pre-consent would suppress the post-grant session event.
+  if (!analyticsConfigured() || getAnalyticsConsent() !== "granted") return;
+  sessionStartedSent = true;
+  try { sessionStorage.setItem("robits_analytics_session_started", "1"); } catch {}
+  track("session_started", props);
+}
+
 /** Landing is its own funnel step; other routes are page_viewed. */
 export function trackPageView(pathname: string): void {
   captureAttribution();
+  trackSessionStarted({ route: routeTemplateForPath(pathname) });
   const route = routeTemplateForPath(pathname);
   if (route === "/") track("landing_viewed", { route });
   else track("page_viewed", { route });

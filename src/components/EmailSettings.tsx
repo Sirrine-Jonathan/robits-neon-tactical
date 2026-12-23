@@ -14,6 +14,7 @@ import {
   readLocalEmailUpdates,
   writeLocalEmailUpdates,
 } from "../emailSettings";
+import { track } from "../analytics";
 
 /**
  * Own-profile email settings: current address + verified status,
@@ -136,6 +137,7 @@ const EmailSettings: React.FC<{ token: string | null; fallbackEmail?: string }> 
   };
 
   const onToggleUpdates = async (enabled: boolean) => {
+    track("settings_changed", { setting: "email_updates", enabled, surface: "profile_settings" });
     setUpdatesEnabled(enabled);
     writeLocalEmailUpdates(enabled);
     setError(null);

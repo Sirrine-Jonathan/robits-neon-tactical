@@ -10,6 +10,7 @@ import {
   setBotSpeechEnabled,
   type BotSpeechModelState,
 } from "../services/botSpeechModel";
+import { track } from "../analytics";
 
 /**
  * Bot speech bubbles settings card: opt-in toggle, model state
@@ -36,6 +37,7 @@ export default function BotSpeechSettings() {
   }, [refreshState]);
 
   const onToggle = async (on: boolean) => {
+    track("settings_changed", { setting: "bot_speech", enabled: on, surface: "profile_settings" });
     setError(null);
     setEnabled(on);
     setBotSpeechEnabled(on);

@@ -66,6 +66,7 @@ no ads or free-account claims.
 | `STRIPE_SECRET_KEY` | test key on preview (restricted `rk_test_...` with Checkout Sessions Write is enough), live key in production later |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook endpoint below |
 | `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $1.99 one-time price (required live) |
+| `STRIPE_AUTOMATIC_TAX_ENABLED` | optional; set `true` only after Stripe Tax dashboard setup is verified (head office, product tax code, price `tax_behavior`, active registration where collecting). Unset/false sends no `automatic_tax` and collects no tax |
 | `APP_URL` | optional Checkout return-origin override; leave unset on Netlify. The return origin is derived from the request Host when it is a Robits host (`robits.fun`, `dev--robits.netlify.app`, `deploy-preview-*--robits.netlify.app`), so previews return to themselves and a stale `APP_URL` is ignored there. Netlify does not expose `DEPLOY_PRIME_URL` to functions at runtime. |
 
 Webhook endpoint: `https://<deploy>/.netlify/functions/stripe-webhook`

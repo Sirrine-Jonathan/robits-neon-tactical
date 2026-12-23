@@ -9,7 +9,7 @@ import { BattleState } from '../types';
 import { API_BASE_URL, MAX_PLAYERS, getColorHex } from '../../constants';
 import { toast } from 'sonner';
 import { pushToDataLayer } from '../utils/gtm';
-import { track } from '../analytics';
+import { track, trackOncePerPageLoad } from '../analytics';
 import Modal from './common/Modal';
 import ProfileLink from './ProfileLink';
 import UserAvatar from './UserAvatar';
@@ -18,7 +18,7 @@ import NotificationDropdown from './NotificationDropdown';
 import { usePolling, POLL_INTERVALS } from '../hooks/usePolling';
 import { specialMovesLabel } from '../game/specials';
 import { HAZARD_OPTIONS } from './HazardPicker';
-import BotBadge from './BotBadge';
+import PlayerTags from './PlayerTags';
 
 const GameRoom: React.FC = () => {
   const { gameId } = useParams<{ gameId: string }>();
@@ -137,10 +137,12 @@ const GameRoom: React.FC = () => {
       prevOpponentNamesRef.current = new Set(opponentNames);
       if (prevStatusRef.current === 'waiting' && data.gameStatus === 'active') {
         toast.success("Battle started!");
-        track('match_started', { role: 'player' });
+        track('match_started', { role: botHosted ? 'bot_host_joiner' : 'player', host_is_bot: botHosted, player_count: (data.gameState?.enemies?.length || 0) + 1, bot_count: (data.gameState?.enemies || []).filter((e: any) => e.isBot).length, human_count: (data.gameState?.enemies || []).filter((e: any) => !e.isBot).length + 1, grid_size: data.gameState?.gridSize, coins_to_win: data.gameState?.coinsToWin, specials_count: data.gameState?.specialMoves?.length || 0, is_rematch: !!data.rematch });
       }
       if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
-        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0 });
+        const robots = data.gameState ? [data.gameState.playerRobot, ...(data.gameState.enemies || [])] : [];
+        const top = Math.max(...robots.map((r: any) => r.coins || 0), 0);
+        track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0, outcome: data.gameState?.playerRobot?.coins >= top ? (robots.filter((r: any) => r.coins === top).length > 1 ? 'tie' : 'win') : 'loss', player_coins: data.gameState?.playerRobot?.coins || 0, winner_coins: top, player_count: robots.length, bot_count: robots.filter((r: any) => r.isBot).length, host_is_bot: botHosted });
       }
       // A poll that started before the host pressed start can land
       // after it; never bounce an active game back to the waiting room.
@@ -235,6 +237,7 @@ const GameRoom: React.FC = () => {
             body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!) })
         });
         if (response.ok) {
+            track('match_left', { status: gameStatus, host_is_bot: botHosted, player_count: (gameState?.enemies?.length || 0) + 1 });
             toast.success("You have left the match.");
             // Stay in the match room: refetch flips us to the join
             // view with the roster updated and Join Match restored.
@@ -280,6 +283,8 @@ const GameRoom: React.FC = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Opt-in failed");
       setRematch((prev: any) => prev ? { ...prev, optIns: data.optIns } : prev);
+      track('rematch_opted_in', { surface: 'match_room', started: !!data.started, opt_ins: data.optIns?.length || 0 });
+      if (data.started) track('rematch_started', { surface: 'match_room', opt_ins: data.optIns?.length || 0 });
       if (data.started) {
         toast.success("Everyone is in. Battle started!");
         prevStatusRef.current = 'active';
@@ -303,6 +308,7 @@ const GameRoom: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Rematch failed");
+      track('rematch_opted_in', { surface: 'completed_match', existing: !!data.existing });
       toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
       navigate(`/game/${data.publicId || data.gameId}`);
     } catch (e: any) {
@@ -330,7 +336,8 @@ const GameRoom: React.FC = () => {
       prevStatusRef.current = 'active';
       setGameStatus('active');
       fetchGameState();
-      track('match_started', { role: 'host' });
+      track('match_started', { role: botHosted ? 'bot_host_joiner' : 'host', host_is_bot: botHosted, player_count: (gameState?.enemies?.length || 0) + 1, bot_count: (gameState?.enemies || []).filter((e: any) => e.isBot).length, human_count: (gameState?.enemies || []).filter((e: any) => !e.isBot).length + 1, grid_size: gameState?.gridSize, coins_to_win: gameState?.coinsToWin, specials_count: gameState?.specialMoves?.length || 0, is_rematch: !!rematch });
+      if (rematch) track('rematch_started', { surface: 'match_room', opt_ins: rematch.optIns?.length || 0 });
       pushToDataLayer({
         event: 'game_started',
         game_mode: 'multiplayer',
@@ -352,6 +359,7 @@ const GameRoom: React.FC = () => {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Bot update failed");
+      track('settings_changed', { setting: 'match_bots', action, human_count: data.humanCount, bot_count: data.botCount, surface: 'match_room' });
       toast.success(`Bots updated: ${data.humanCount} human(s), ${data.botCount} bot(s).`);
       fetchGameState();
     } catch (err: any) { toast.error(err.message); }
@@ -377,6 +385,7 @@ const GameRoom: React.FC = () => {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to terminate game");
       }
+      track('match_cancelled', { status: gameStatus, player_count: (gameState?.enemies?.length || 0) + 1, host_is_bot: botHosted });
       navigate('/lobby');
     } catch (err: any) {
       setError(err.message);
@@ -396,6 +405,7 @@ const GameRoom: React.FC = () => {
         body: JSON.stringify({ gameId: publicGameInfo?.numericGameId || parseInt(gameId!), targetUserId: user.userId })
       });
       if (response.ok) {
+          track('invite_sent', { surface: 'match_room', player_count: (gameState?.enemies?.length || 0) + 1, outstanding_invites: outstandingInvites.length + 1 });
           toast.success(`Invite sent to ${user.username}`);
           setOutstandingInvites(prev => prev.includes(user.username) ? prev : [...prev, user.username]);
           fetchGameState();
@@ -439,6 +449,8 @@ const GameRoom: React.FC = () => {
         throw new Error(errData.message || "Failed to join game");
       }
 
+      track('match_joined', { source: 'match_room_link', host_is_bot: !!(publicGameInfo?.hostIsBot || publicGameInfo?.botHosted), players_present: publicGameInfo?.players?.length || 0, status: publicGameInfo?.status || 'waiting' });
+      track('invite_accepted', { source: 'match_room_link' });
       toast.success("Joined match successfully.");
       // Refetch instead of reloading the page: the private game-state
       // response replaces the public join screen with the match room.
@@ -446,6 +458,7 @@ const GameRoom: React.FC = () => {
       setIsLoading(true);
       await fetchGameState();
     } catch (err: any) {
+      track('match_join_failed', { source: 'match_room_link', error_kind: 'request_failed' });
       toast.error(err.message);
       setIsLoading(false);
     }
@@ -488,7 +501,7 @@ const GameRoom: React.FC = () => {
                 <CopyShareLinkButton shareId={publicGameInfo.publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
                 <button
                   type="button"
-                  onClick={() => setShowGameInfo(true)}
+                  onClick={() => { setShowGameInfo(true); track('game_info_opened', { surface: 'match_room', status: gameStatus }); }}
                   className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
                 >
                   Game Info
@@ -502,8 +515,7 @@ const GameRoom: React.FC = () => {
                 {infoPlayers.map((pl: any, i: number) => (
                   <li key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(pl.color) }}></div>
-                    <span className="inline-flex items-center gap-2"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold" /></span>
-                    {i === 0 && <span className="ml-auto text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+                    <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold" /></span><PlayerTags isHost={!!pl.isHost} isBot={pl.isBot} name={pl.username} /></span>
                   </li>
                 ))}
                 {infoInvites.map((username: string, i: number) => (
@@ -530,7 +542,7 @@ const GameRoom: React.FC = () => {
                     <ol className="flex flex-col space-y-1" aria-label="Standings">
                         {infoPlayers.map((pl: any, i: number) => (
                             <li key={i} className="flex justify-between text-sm bg-slate-950 px-3 py-2 rounded border border-slate-800">
-                                <span className="inline-flex items-center gap-2"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span>
+                                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><span>{i + 1}.</span><UserAvatar username={pl.username} robotShape={pl.robotShape} patternPreset={pl.patternPreset} patternScale={pl.patternScale} patternBg={pl.patternBg} patternFg={pl.patternFg} color={pl.color} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={pl.username} className="font-bold text-slate-200" /></span><PlayerTags isHost={!!pl.isHost} isBot={pl.isBot} name={pl.username} /></span>
                                 <span className="text-cyan-300 font-bold">{pl.coins ?? 0} coins</span>
                             </li>
                         ))}
@@ -563,7 +575,7 @@ const GameRoom: React.FC = () => {
             gridSize={publicGameInfo.gridSize}
             coinsToWin={publicGameInfo.coinsToWin}
             maxPlayers={publicGameInfo.maxPlayers}
-            players={infoPlayers.map((pl: any) => pl.username)}
+            players={infoPlayers.map((pl: any) => ({ username: pl.username, isHost: !!pl.isHost, isBot: !!pl.isBot }))}
             invites={infoInvites}
           />
         </div>
@@ -582,7 +594,7 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-cyan-400 mb-2">MATCH ROOM</h1>
             {gameName && <div className="text-fuchsia-400 font-bold uppercase tracking-widest text-lg mb-2">{gameName}</div>}
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Rematch lobby — opt in to play" : "Waiting for Combatants..."}</p>
-            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : "The board opens once the host initializes the battle."}</p>
+            <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the rematch starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
             <p className="text-slate-400 text-sm mt-2">
               Special moves: {specialMovesLabel(gameState?.specialMoves)}
             </p>
@@ -591,7 +603,7 @@ const GameRoom: React.FC = () => {
                 <CopyShareLinkButton shareId={publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
                 <button
                   type="button"
-                  onClick={() => setShowGameInfo(true)}
+                  onClick={() => { setShowGameInfo(true); track('game_info_opened', { surface: 'match_room', status: gameStatus }); }}
                   className="flex-1 rounded bg-slate-800 px-3 py-3 text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
                 >
                   Game Info
@@ -606,13 +618,12 @@ const GameRoom: React.FC = () => {
             {allPlayers.map((p, i) => p && (
               <div key={i} className="flex items-center gap-3 bg-slate-950 p-3 rounded border border-slate-800/50">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: getColorHex(p.color) }}></div>
-                <span className="inline-flex items-center gap-2"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><ProfileLink username={p.name} className="font-bold" />{(p as any).isBot && <BotBadge name={p.name} />}</span>
+                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={p.name} avatarUrl={p.avatarUrl} patternPreset={p.patternPreset} robotShape={p.robotShape} patternScale={p.patternScale} patternBg={p.patternBg} patternFg={p.patternFg} sizeClass="h-6 w-6" /><span className="min-w-0 truncate"><ProfileLink username={p.name} className="font-bold" /></span><PlayerTags isHost={p.role === 'PLAYER_1'} isBot={(p as any).isBot} name={p.name} /></span>
                 {rematch && (
                   <span className={`ml-auto text-[10px] px-2 py-0.5 rounded border font-black ${rematch.optIns?.includes((p as any).userId) ? "bg-emerald-900/30 text-emerald-400 border-emerald-500/30" : "bg-slate-800 text-slate-400 border-slate-600"}`}>
                     {rematch.optIns?.includes((p as any).userId) ? "OPTED IN" : "NOT IN YET"}
                   </span>
                 )}
-                {p.role === 'PLAYER_1' && <span className={`${rematch ? "" : "ml-auto"} text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black`}>HOST</span>}
               </div>
             ))}
             {outstandingInvites.map((username, i) => (
@@ -706,7 +717,7 @@ const GameRoom: React.FC = () => {
               </>
             ) : (
               <div className="text-center p-4 bg-slate-800/50 rounded border border-slate-700 italic text-slate-400 animate-pulse text-sm">
-                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. You can start it when ready." : "Waiting for host to initialize..."}
+                {rematch ? "Waiting for every operator to opt in — the rematch starts automatically." : botHosted ? "Bot-hosted match. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "Waiting for host to initialize..."}
               </div>
             )}
           </div>
@@ -732,7 +743,7 @@ const GameRoom: React.FC = () => {
           gridSize={gameState?.gridSize}
           coinsToWin={gameState?.coinsToWin}
           maxPlayers={maxPlayers}
-          players={allPlayers.filter(Boolean).map((pl: any) => pl.name)}
+          players={allPlayers.filter(Boolean).map((pl: any) => ({ username: pl.name, isHost: pl.role === 'PLAYER_1', isBot: !!pl.isBot }))}
           invites={outstandingInvites}
         />
         <Modal
@@ -876,7 +887,7 @@ function MatchRoomGameInfo({
   gridSize?: number | null;
   coinsToWin?: number | null;
   maxPlayers?: number | null;
-  players: string[];
+  players: { username: string; isHost?: boolean; isBot?: boolean }[];
   invites: string[];
 }) {
   const hazardLabels = enabledHazards
@@ -903,10 +914,9 @@ function MatchRoomGameInfo({
         <div>
           <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Operators</h3>
           <ul className="flex flex-col space-y-1">
-            {players.map((username, i) => (
-              <li key={i} className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2"><UserAvatar username={username} sizeClass="h-6 w-6" /><ProfileLink username={username} className="font-bold text-slate-100" /></span>
-                {i === 0 && <span className="text-[10px] bg-cyan-900/30 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/30 font-black">HOST</span>}
+            {players.map((player, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1.5"><UserAvatar username={player.username} sizeClass="h-6 w-6" /><span className="min-w-0 truncate" title={player.username}><ProfileLink username={player.username} className="font-bold text-slate-100" /></span><PlayerTags isHost={!!player.isHost} isBot={player.isBot} name={player.username} /></span>
               </li>
             ))}
             {invites.map((username, i) => (

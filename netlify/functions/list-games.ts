@@ -9,6 +9,7 @@ import { turnDeadlineAt } from "./utils/turnDeadline";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { profileImageUrls } from "./utils/s3";
 import { ensureMultiplayerBots } from "./utils/multiplayerBots";
+import { deriveHost, withHostFlags } from "./utils/hostPlayer";
 
 import { MAX_PLAYERS } from "../../constants";
 
@@ -111,11 +112,9 @@ export const handler: Handler = async (event) => {
         lastTurnAt: schema.games.lastTurnAt,
         settings: schema.games.settings,
         playersCount: count(schema.gamePlayers.id),
-        hostName: schema.users.username,
       })
       .from(schema.games)
       .leftJoin(schema.gamePlayers, eq(schema.games.gameId, schema.gamePlayers.gameId))
-      .leftJoin(schema.users, eq(schema.games.ownerId, schema.users.userId))
       .where(and(
         or(eq(schema.games.status, 'waiting'), eq(schema.games.status, 'active')),
         eq(schema.games.isSingleplayer, false)
@@ -127,8 +126,7 @@ export const handler: Handler = async (event) => {
         schema.games.currentTurn, 
         schema.games.createdAt, 
         schema.games.lastTurnAt,
-        schema.games.settings,
-        schema.users.username
+        schema.games.settings
       );
 
     // 2.5 Enrich each game with its players (coins + locked-in status
@@ -142,6 +140,7 @@ export const handler: Handler = async (event) => {
         playerId: schema.gamePlayers.id,
         userId: schema.gamePlayers.userId,
         username: schema.users.username,
+        team: schema.gamePlayers.team,
         robotState: schema.gamePlayers.robotState,
       })
       .from(schema.gamePlayers)
@@ -196,12 +195,17 @@ export const handler: Handler = async (event) => {
             robotShape: p.userId ? appearanceShapes.get(p.userId) ?? null : null,
             ...(p.userId ? appearanceStyles.get(p.userId) : undefined),
             coins,
+            team: p.team,
             isBot: !p.userId,
             hasLockedMoves: lockedPlayerIds.has(p.playerId),
             isYou: p.userId === userId,
           };
         })
         .sort((a, b) => b.coins - a.coins);
+      // Host is the PLAYER_1 seat, never the coin-sorted first row.
+      const playersWithHost = withHostFlags(players).map(
+        ({ team: _team, ...player }) => player
+      );
       let rematchOf: number | null = null;
       let rematchOptInCount = 0;
       try {
@@ -211,18 +215,18 @@ export const handler: Handler = async (event) => {
           rematchOptInCount = (parsed.rematchOptIns || []).length;
         }
       } catch(e) {}
-      const hostPlayer = players.find((p: any) => p.username === game.hostName) || players[0];
+      const { hostName, hostIsBot } = deriveHost(playersWithHost);
       return {
         ...game,
-        hostName: game.hostName || hostPlayer?.username,
-        hostIsBot: !game.hostName && !!hostPlayer?.isBot,
-        humanCount: players.filter((p: any) => !p.isBot).length,
-        botCount: players.filter((p: any) => p.isBot).length,
+        hostName,
+        hostIsBot,
+        humanCount: playersWithHost.filter((p: any) => !p.isBot).length,
+        botCount: playersWithHost.filter((p: any) => p.isBot).length,
         isRematch: rematchOf != null,
         rematchOf,
         rematchOptInCount,
-        players,
-        lockedCount: players.filter(p => p.hasLockedMoves).length,
+        players: playersWithHost,
+        lockedCount: playersWithHost.filter(p => p.hasLockedMoves).length,
         turnDeadlineAt: game.status === 'active' && game.lastTurnAt
           ? turnDeadlineAt(game).toISOString()
           : null,

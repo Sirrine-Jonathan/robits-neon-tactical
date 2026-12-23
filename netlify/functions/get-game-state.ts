@@ -12,7 +12,7 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { mpBotsEnabled } from "./utils/multiplayerBots";
+import { mpBotsEnabled, tickBotHostedGame } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
@@ -155,7 +155,7 @@ export const handler: Handler = async (event) => {
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = safeJsonParse(p.robotState) ?? {};
-            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId };
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1' };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -166,6 +166,21 @@ export const handler: Handler = async (event) => {
     console.log(`[GET GAME STATE] User ${userId} viewing Game ${gameId}. Status: ${game.status}`);
 
     let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+
+    // Bot-host tick: a human sitting in the match room must see the
+    // match auto-start (full, or 30m after the first human joined)
+    // without anyone loading the lobby. Best-effort.
+    if (game.status === 'waiting' && !game.isSingleplayer) {
+        try {
+            if (await tickBotHostedGame(db, gameId)) {
+                const refreshed = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+                if (refreshed) {
+                    game = refreshed;
+                    gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
+                }
+            }
+        } catch (e) { console.error('bot-host tick failed', e); }
+    }
 
     // Bot pre-lock: after each bot's seeded delay, its program locks
     // from public state, before/independent of human programs.

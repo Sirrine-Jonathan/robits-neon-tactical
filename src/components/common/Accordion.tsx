@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { pushToDataLayer } from "../../utils/gtm";
+import { track } from "../../analytics";
 
 interface AccordionProps {
   title: string;
@@ -27,6 +28,9 @@ export const Accordion: React.FC<AccordionProps> = ({
         onClick={() => {
           const nextState = !isOpen;
           setIsOpen(nextState);
+          track("sidebar_section_toggled", { section: title.toLowerCase().replaceAll(" ", "_"), open: nextState, surface: "desktop_sidebar" });
+          if (nextState && title === "Game Info") track("game_info_opened", { surface: "desktop_sidebar" });
+          if (nextState && title === "Intel") track("intel_opened", { surface: "desktop_sidebar" });
           if (nextState) {
             pushToDataLayer({
               event: "accordion_opened",

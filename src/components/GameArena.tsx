@@ -160,7 +160,7 @@ const GameArena: React.FC = () => {
         { replace: true }
       );
     }
-    if (!isTutorial) track("arcade_started", { bot_count: botCount, authenticated: isAuthenticated });
+    if (!isTutorial) track("arcade_started", { bot_count: botCount, authenticated: isAuthenticated, grid_size: newState.gridSize, coins_to_win: newState.coinsToWin, specials_count: normalizeSpecialMoves(newState.specialMoves).length, specials: normalizeSpecialMoves(newState.specialMoves).map((m) => String(m).toLowerCase()).join("+") || "none", hazards_count: newState.hazards.length });
     pushToDataLayer({
       event: "game_started",
       game_mode: "arcade",
@@ -289,9 +289,10 @@ const GameArena: React.FC = () => {
     }
   }, [localBattle, isTutorial, !!scenario, storageKey, isAuthenticated, consentTick]);
 
-  const handleQuit = () => navigate("/");
+  const handleQuit = () => { track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", turn: localBattle?.turnCount || 0, player_coins: localBattle?.playerRobot?.coins || 0, authenticated: isAuthenticated }); navigate("/"); };
 
   const handleTerminate = () => {
+    track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", terminated: true, turn: localBattle?.turnCount || 0, authenticated: isAuthenticated });
     localStorage.removeItem(storageKey);
     navigate("/");
   };

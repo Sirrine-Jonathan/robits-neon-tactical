@@ -100,8 +100,10 @@ describe('GameCard host indication', () => {
       ],
     };
     render(<MemoryRouter><GameCard game={game} isJoined onAction={vi.fn()} /></MemoryRouter>);
-    expect(screen.getByText('Host')).toBeTruthy();
-    expect(screen.getByText(/\(host\)/)).toBeTruthy();
+    // Unified small HOST tag right after the name, in the host header
+    // line and again on the player card; no plain-text "(host)" suffix.
+    expect(screen.getAllByLabelText('HostUser, host')).toHaveLength(2);
+    expect(screen.queryByText(/\(host\)/)).toBeNull();
     expect(screen.getByText('Ready to start')).toBeTruthy();
     expect(screen.queryByText('waiting')).toBeNull();
   });
@@ -136,5 +138,22 @@ describe('GameCard host indication', () => {
     expect(screen.getAllByText('BOT').length).toBeGreaterThan(0);
     expect(screen.getByText(/1 human · 1 bot/)).toBeTruthy();
     expect(screen.getAllByLabelText('SIGMA, bot player')[0]).toBeTruthy();
+  });
+
+  it('does not label the coin-leading bot host when the human created the match', () => {
+    const game = {
+      gameId: 204, name: 'Private Match', status: 'active', currentTurn: 2,
+      playersCount: 4, createdAt: new Date().toISOString(),
+      hostName: 'robits_test_1221c', hostIsBot: false, humanCount: 1, botCount: 3,
+      players: [
+        { username: 'DELTA', coins: 3, hasLockedMoves: false, isBot: true, isHost: false },
+        { username: 'robits_test_1221c', coins: 1, hasLockedMoves: false, isYou: true, isHost: true },
+        { username: 'SIGMA', coins: 0, hasLockedMoves: false, isBot: true, isHost: false },
+      ],
+    };
+    render(<MemoryRouter><GameCard game={game} isJoined onAction={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByLabelText('DELTA, host')).toBeNull();
+    expect(screen.getAllByLabelText('robits_test_1221c, host').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('DELTA, bot player')).toBeTruthy();
   });
 });

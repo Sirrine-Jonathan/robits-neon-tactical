@@ -80,6 +80,111 @@ adding one is a deliberate taxonomy change, not a string literal.
 | `account_deleted` | **not wired yet** (see gaps) | planned: none |
 | `analytics_consent_granted` | consent granted | `consent_surface` (`banner`/`settings`), `route` (template) |
 
+
+## Expanded behavior events (2026-12-21)
+
+Every event also carries coarse device context (`device_type`,
+`viewport_bucket`, `input_modality`, `touch_capable`) in addition
+to `host`/`environment` and first-touch attribution. The anonymous
+`distinct_id` joins events from one consented browser over time;
+it is never joined to username/email/account id, and
+`$process_person_profile=false` remains set. Treat cohorts as
+anonymous browsers, not people: one person can appear on phone +
+desktop, and clearing storage/opting out starts a new id.
+
+New/expanded events:
+
+| Area | Events | Key properties |
+|---|---|---|
+| Session/funnel | `session_started`, `cta_clicked`, `dashboard_viewed`, `login_started`, `login_failed` | route template, cta, surface, authenticated, actionable/my-games buckets |
+| Tutorial | `tutorial_step_viewed`, `tutorial_step_completed` (+ existing started/completed/skipped) | step, total_steps, progress_bucket |
+| Matchmaking | `match_create_started`, `match_create_failed`, `match_join_failed`, `match_left`, `match_cancelled` (+ enriched created/joined/started/completed) | settings, specials/hazards lists as coarse slugs, deadline, humans_only, fill_with_bots, source, host_is_bot, human/bot/player counts, outcome, coins |
+| Programming | `program_started`, `program_submitted`, `program_submit_failed`, `turn_resolved` | mode, turn, authored counts for forward/turn_left/turn_right/stay/shoot/shield/blast/mine/laser, special_count, used_stay, used_special, first/last command, empty/filled-stay slots, adds/removes/clears/edits, draft_restored, time_to_program_bucket, player/bot counts, grid/coins/specials available, coins delta/leader |
+| Playback/rematch | `playback_started`, `playback_skipped`, `playback_completed`, `rematch_offered`, `rematch_opted_in`, `rematch_started` | mode, turn, auto_skip, skipped, spectator, won, existing/started |
+| UI discovery | `game_info_opened`, `sidebar_section_toggled`, `intel_opened`, `tile_callout_opened`, `board_zoomed`, `board_centered`, `program_panel_toggled` | surface (desktop_sidebar/mobile_modal/match_room/board_toolbar), section, open, tile_kind (hazard/robot/coin/wall/mine/bullet/clear), action. Zoom/center/tile kinds dedupe once per page load per kind/action. Desktop sidebar sections default open, so initial visibility is not an open; toggles measure active use. |
+| Social/invites | `invite_sent`, `invite_link_copied`, `invite_accepted`, enriched `friend_added`/`friend_removed` | surface/source, player/outstanding counts, friends bucket. Never target username/id or invite code. |
+| Settings/profile | `settings_changed`, `profile_viewed`, `push_enabled`, `push_disabled`, `push_permission_result`, `notification_opened`, `notification_clicked` | setting category + coarse value (theme id/mode, enabled, push_type), profile_kind own/other/bot, notification_type, unread bucket. Analytics opt-out itself is never reported. |
+| Friction | `api_error`, create/join/program failure events | surface, error_kind, status_bucket. Never error message/free text. |
+| Arcade | enriched `arcade_started`, `arcade_exited` | bot/grid/coins/specials/hazards, turn, player coins, terminated |
+
+`program_submitted` counts are authored commands only. Empty slots
+are reported separately (`empty_slots`, `filled_stay_count`), so
+explicit Stay use is not inflated by padding. Exact command
+sequence, board positions, game ids, names, and messages are never
+sent.
+
+### PostHog insights to build
+
+Filter every insight to `environment = production` for launch
+numbers (dev/preview for testing). Use unique `distinct_id` for
+people/browser counts; raw events for volume.
+
+1. **Signup funnel:** `session_started` -> `landing_viewed` ->
+   `cta_clicked` (cta=register/tutorial/arcade_start) ->
+   `register_started` -> `register_completed` -> `tutorial_completed`
+   -> `arcade_started` -> `lobby_viewed` -> match created/joined.
+   Break down by acquisition_source, device_type.
+2. **Create vs join:** trends for `match_created`, `match_joined`
+   (breakdown source, host_is_bot), `match_started`,
+   `match_completed`; ratio joined/created and started/created.
+   Lobby supply: `lobby_viewed` open_games_bucket +
+   bot_hosted_open_bucket vs create/join conversion.
+3. **Command mix:** sum of forward/turn/stay/each special counts on
+   `program_submitted`, divided by sum command_count; breakdown by
+   mode, turn bucket, device_type, specials_available. Separate
+   explicit `stay_count` from `filled_stay_count`. Power-user cut:
+   distinct_ids in top decile by program_submitted count.
+4. **UI discovery:** unique distinct_ids and events for
+   `game_info_opened`, `intel_opened`, `sidebar_section_toggled`
+   (section/open), `tile_callout_opened` (tile_kind),
+   `board_zoomed`, `board_centered`, `program_panel_toggled`,
+   divided by `program_started` uniques; breakdown device_type/surface.
+5. **Active anonymous cohorts:** DAU/WAU/MAU from `session_started`
+   uniques; sessions per distinct_id; active days per distinct_id;
+   matches per distinct_id (created+joined), programs per
+   distinct_id, arcade vs multiplayer share, creator vs joiner,
+   tutorial completers vs skippers, rematch opt-in rate.
+   Cohort definitions: new (first session_started in window),
+   returning (session in prior 7d), power (top 10% programs or
+   matches), multiplayer-active (match_joined/created >=1),
+   arcade-only, UI explorers (game_info/intel opened).
+6. **Retention:** first `session_started` cohort -> return
+   session_started / program_submitted / match_joined on day 1/7/30.
+7. **Friction:** register/login/create/join/program failure rates,
+   tutorial step drop-off (`tutorial_step_viewed` by step),
+   playback skip rate, match_left/cancelled rate, api_error by surface.
+8. **Settings/preferences:** `settings_changed` by setting/value,
+   theme share, auto-skip, hazard animations, bot speech, push
+   enable/permission result, email updates. Use to fit defaults to
+   active users without identifying them.
+
+Example HogQL (production, last 30 days) for command mix:
+
+```sql
+SELECT
+  sum(toFloat(properties.forward_count)) AS forward,
+  sum(toFloat(properties.stay_count)) AS explicit_stay,
+  sum(toFloat(properties.filled_stay_count)) AS filled_stay,
+  sum(toFloat(properties.shoot_count)) AS shoot,
+  sum(toFloat(properties.shield_count)) AS shield,
+  sum(toFloat(properties.blast_count)) AS blast,
+  sum(toFloat(properties.mine_count)) AS mine,
+  sum(toFloat(properties.laser_count)) AS laser,
+  sum(toFloat(properties.command_count)) AS commands,
+  count() AS programs,
+  count(DISTINCT distinct_id) AS browsers
+FROM events
+WHERE event = 'program_submitted'
+  AND properties.environment = 'production'
+  AND timestamp >= now() - INTERVAL 30 DAY
+```
+
+Example active-browser pattern table: group events by distinct_id
+over 30 days with counts of session_started, program_submitted,
+match_created, match_joined, arcade_started, game_info_opened,
+intel_opened; then segment by deciles in PostHog/SQL. Do not export
+or join distinct_ids to account data.
+
 ### Funnels to build in PostHog
 
 1. **Acquisition:** `landing_viewed` -> `register_started` ->
@@ -115,6 +220,28 @@ Stripe remains the revenue source of truth.
   `unlock_revoked` server-side if churn analysis is ever needed.
   It cannot join a browser funnel (no metadata on charge events),
   so it would be aggregate-only.
+
+## Host / environment (every event)
+
+Every event, client and server, carries `host` and `environment`
+so production traffic can be split from dev/preview in PostHog
+(the capture API sends no `$host`/`$current_url` of its own).
+`host` is the hostname only (`window.location.hostname` on the
+client; the `APP_URL`/`URL` hostname for the server webhook
+event) — never a full URL, path, or query. `environment` is
+derived deterministically from the hostname in
+`src/analyticsEnvironment.ts` and overrides any call-site value:
+
+| Host | `environment` |
+|---|---|
+| `robits.fun`, `www.robits.fun` | `production` |
+| `dev--robits.netlify.app` | `dev` |
+| `deploy-preview-*--robits.netlify.app`, other `*--robits.netlify.app` branch deploys | `preview` |
+| `localhost`, `*.localhost`, `127.0.0.1`, `::1` | `local` |
+| anything else / unknown | `other` |
+
+Filter funnels on `environment = production` for launch numbers;
+events captured before this shipped have neither property.
 
 ## Attribution (UTM / ref / referrer)
 

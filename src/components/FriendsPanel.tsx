@@ -43,7 +43,7 @@ export default function FriendsPanel() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ friendId: friend.userId }),
     }).catch(() => null);
-    if (res?.ok) { track("friend_removed"); toast.success(`${friend.username} removed from friends.`); }
+    if (res?.ok) { track("friend_removed", { source: "friends_panel", friends_bucket: friends.length <= 1 ? "0" : friends.length <= 3 ? "1-3" : "4+" }); toast.success(`${friend.username} removed from friends.`); }
     else toast.error(`Could not remove ${friend.username}.`);
     load();
   };
@@ -62,7 +62,7 @@ export default function FriendsPanel() {
       if (data.friend) {
         setFriends((prev) => prev.some((f) => f.userId === data.friend.userId) ? prev : [...prev, data.friend]);
       }
-      track("friend_added", { source: "friends_panel" });
+      track("friend_added", { source: "friends_panel", friends_bucket: friends.length < 1 ? "1" : friends.length <= 3 ? "2-4" : "5+" });
       toast.success(`${username} added to friends.`);
       load();
     } else { const d = await res?.json().catch(() => ({})); setError(d?.message || "Could not add friend."); }

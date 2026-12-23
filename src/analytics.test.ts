@@ -4,8 +4,14 @@ import {
   ATTRIBUTION_STORAGE_KEY,
   CONSENT_STORAGE_KEY,
   analyticsConfigured,
+  analyticsEnvironmentForHost,
+  analyticsEventProperties,
   arcadeCompletion,
   attributionFromUrl,
+  bucketCount,
+  bucketSeconds,
+  deviceContextProps,
+  programCompositionProps,
   getAnalyticsConsent,
   getAnalyticsDistinctId,
   routeTemplateForPath,
@@ -70,6 +76,70 @@ describe("analytics property sanitizer", () => {
   });
 });
 
+describe("host/environment properties", () => {
+  it("maps hostnames to environments deterministically", () => {
+    const cases: Array<[string, string]> = [
+      ["robits.fun", "production"],
+      ["www.robits.fun", "production"],
+      ["ROBITS.FUN", "production"],
+      ["dev--robits.netlify.app", "dev"],
+      ["deploy-preview-186--robits.netlify.app", "preview"],
+      ["feature-analytics--robits.netlify.app", "preview"],
+      ["localhost", "local"],
+      ["app.localhost", "local"],
+      ["127.0.0.1", "local"],
+      ["::1", "local"],
+      ["robits.netlify.app", "other"],
+      ["example.com", "other"],
+      ["", "other"],
+    ];
+    for (const [host, environment] of cases) {
+      expect(analyticsEnvironmentForHost(host), host).toBe(environment);
+    }
+  });
+
+  it("adds host/environment to every event's properties", () => {
+    // analyticsEventProperties is the single property builder
+    // track() sends for every event in the taxonomy.
+    for (const hostname of [
+      "robits.fun",
+      "dev--robits.netlify.app",
+      "deploy-preview-186--robits.netlify.app",
+      "localhost",
+    ]) {
+      expect(analyticsEventProperties({ route: "/" }, hostname)).toMatchObject({
+        host: hostname,
+        environment: analyticsEnvironmentForHost(hostname),
+      });
+    }
+    // Default: the page's own hostname (jsdom: localhost).
+    expect(analyticsEventProperties({ route: "/" })).toMatchObject({
+      host: "localhost",
+      environment: "local",
+    });
+  });
+
+  it("call sites cannot spoof or omit host/environment", () => {
+    expect(
+      analyticsEventProperties(
+        { host: "robits.fun", environment: "production" },
+        "dev--robits.netlify.app"
+      )
+    ).toMatchObject({ host: "dev--robits.netlify.app", environment: "dev" });
+  });
+
+  it("never sends a URL, path, query, or malformed host", () => {
+    const props = analyticsEventProperties(
+      { route: "/register" },
+      "https://robits.fun/register?email=a@example.com"
+    );
+    expect(props.host).toBe("unknown");
+    expect(props.environment).toBe("other");
+    expect(JSON.stringify(props)).not.toContain("example.com");
+    expect(JSON.stringify(props)).not.toContain("?");
+  });
+});
+
 describe("route templates", () => {
   it("collapses identifying segments", () => {
     expect(routeTemplateForPath("/")).toBe("/");
@@ -86,12 +156,15 @@ describe("event taxonomy", () => {
     expect(new Set(ANALYTICS_EVENTS).size).toBe(ANALYTICS_EVENTS.length);
     for (const event of ANALYTICS_EVENTS) expect(event).toMatch(/^[a-z_]+$/);
     for (const required of [
-      "landing_viewed", "register_completed", "login_completed",
-      "tutorial_completed",
+      "session_started", "landing_viewed", "cta_clicked",
+      "register_completed", "login_completed",
+      "tutorial_step_viewed", "tutorial_completed",
       "arcade_started", "arcade_completed",
       "unlock_viewed", "unlock_checkout_started",
       "unlock_completed", "lobby_viewed", "match_created",
       "match_joined", "match_started", "match_completed",
+      "program_submitted", "game_info_opened", "sidebar_section_toggled",
+      "intel_opened", "tile_callout_opened", "settings_changed",
       "friend_added", "invite_redeemed", "account_deleted",
     ]) {
       expect(ANALYTICS_EVENTS).toContain(required);
@@ -135,6 +208,30 @@ describe("server analytics (webhook unlock_completed)", () => {
     expect(sent.properties.$process_person_profile).toBe(false);
     expect(sent.properties.$geoip_disable).toBe(true);
     expect(JSON.stringify(sent)).not.toContain("user");
+    // No APP_URL configured: labels still present, honestly unknown.
+    expect(sent.properties.host).toBe("unknown");
+    expect(sent.properties.environment).toBe("other");
+  });
+
+  it("derives host/environment from APP_URL, overriding caller props", async () => {
+    let sent: any = null;
+    const fetchImpl = vi.fn(async (_url: string, init: any) => {
+      sent = JSON.parse(init.body);
+      return { ok: true };
+    }) as any;
+    const ok = await captureServerEvent(
+      "unlock_completed", anon,
+      { source: "stripe_webhook", host: "spoofed.example", environment: "production" },
+      {
+        POSTHOG_PROJECT_KEY: "phc_test",
+        APP_URL: "https://dev--robits.netlify.app/some/path?x=1",
+      } as any,
+      fetchImpl
+    );
+    expect(ok).toBe(true);
+    expect(sent.properties.host).toBe("dev--robits.netlify.app");
+    expect(sent.properties.environment).toBe("dev");
+    expect(JSON.stringify(sent.properties)).not.toContain("some/path");
   });
 });
 
@@ -311,5 +408,41 @@ describe("arcade completion detection", () => {
     const c = arcadeCompletion(battle(3, [1], { coins: [{ x: 5, y: 5 }] }))!;
     expect(a.dedupeKey).toBe(b.dedupeKey);
     expect(a.dedupeKey).not.toBe(c.dedupeKey);
+  });
+});
+
+
+describe("expanded behavior analytics helpers", () => {
+  it("aggregates authored program composition including Stay and specials", () => {
+    expect(programCompositionProps([
+      { type: "MOVE_FORWARD" }, { type: "MOVE_FORWARD" },
+      { type: "TURN_LEFT" }, { type: "STAY" },
+      { type: "SHOOT" }, { type: "LASER" }, { type: "LASER" },
+    ])).toMatchObject({
+      command_count: 7, forward_count: 2, turn_left_count: 1,
+      turn_right_count: 0, stay_count: 1, shoot_count: 1,
+      shield_count: 0, blast_count: 0, mine_count: 0, laser_count: 2,
+      special_count: 3, used_stay: true, used_special: true,
+      first_command: "forward", last_command: "laser",
+    });
+    expect(programCompositionProps([])).toMatchObject({
+      command_count: 0, used_stay: false, first_command: "none",
+    });
+  });
+
+  it("buckets counts, time, and device context coarsely", () => {
+    expect(bucketCount(0)).toBe("0");
+    expect(bucketCount(3)).toBe("2-3");
+    expect(bucketCount(25)).toBe("21+");
+    expect(bucketSeconds(5)).toBe("0-9s");
+    expect(bucketSeconds(90)).toBe("1-2m");
+    expect(deviceContextProps(390, true, 5)).toMatchObject({
+      device_type: "mobile", viewport_bucket: "small", input_modality: "touch",
+    });
+    expect(deviceContextProps(1600, false, 0)).toMatchObject({
+      device_type: "desktop", viewport_bucket: "xlarge", input_modality: "mouse_keyboard",
+    });
+    expect(analyticsEventProperties({ device_type: "spoofed" }, "robits.fun"))
+      .not.toMatchObject({ device_type: "spoofed" });
   });
 });
