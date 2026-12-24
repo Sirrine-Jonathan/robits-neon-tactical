@@ -83,6 +83,7 @@ export type EffectSound =
   // Move execution (kept quietest: these fire constantly)
   | "moveForward"
   | "moveBlocked"
+  | "wallHit"
   | "turnLeft"
   | "turnRight"
   | "stay"
@@ -165,6 +166,8 @@ export const SOUND_RECIPES: Record<EffectSound, SoundPart[]> = {
   // --- Move execution: soft servo/step ticks, mirrored turns ---
   moveForward: [noise(700, 420, 0.07, 0.02), tone("triangle", 330, 262, 0.08, 0.028)],
   moveBlocked: [tone("sine", 130, 82, 0.11, 0.045), noise(300, 180, 0.08, 0.025)],
+  // Wall bump: hard metallic thud, clearly louder/sharper than a robot block.
+  wallHit: [noise(1400, 240, 0.09, 0.075), tone("square", 180, 72, 0.16, 0.07), tone("triangle", 720, 360, 0.07, 0.035, 0.015)],
   turnLeft: [tone("triangle", 494, 370, 0.11, 0.032), tone("sine", 740, 554, 0.09, 0.018, 0.04)],
   turnRight: [tone("triangle", 370, 494, 0.11, 0.032), tone("sine", 554, 740, 0.09, 0.018, 0.04)],
   stay: [tone("sine", 220, 220, 0.14, 0.025)],
@@ -190,9 +193,11 @@ export const SOUND_RECIPES: Record<EffectSound, SoundPart[]> = {
   rotatorCcw: [tone("triangle", 1047, 784, 0.14, 0.05), tone("triangle", 784, 523, 0.12, 0.04, 0.1)],
   warp: [tone("sine", 300, 1200, 0.24, 0.055), tone("sine", 1200, 300, 0.18, 0.04, 0.2)],
   warpBlocked: [tone("sine", 300, 620, 0.12, 0.045), tone("sine", 620, 240, 0.14, 0.045, 0.11)],
-  slick: [noise(1800, 500, 0.26, 0.04), tone("sine", 700, 350, 0.26, 0.03)],
+  // Oil slip: slide-whistle fall then wobble, with a wet noise sweep.
+  slick: [noise(2400, 420, 0.42, 0.055), tone("sine", 1150, 380, 0.3, 0.06), tone("sine", 380, 620, 0.14, 0.045, 0.28)],
   slickBlocked: [noise(900, 300, 0.12, 0.035), tone("sine", 350, 220, 0.12, 0.035)],
-  magnet: [tone("sine", 174, 349, 0.2, 0.06), tone("triangle", 87, 174, 0.2, 0.05)],
+  // Magnet pull: rising hum accelerating into a metallic clunk as it grabs.
+  magnet: [tone("sawtooth", 82, 247, 0.28, 0.045), tone("sine", 164, 494, 0.28, 0.055), noise(1800, 500, 0.08, 0.065, 0.26), tone("square", 220, 110, 0.12, 0.06, 0.26)],
   magnetBlocked: [tone("sine", 174, 233, 0.1, 0.05), tone("sine", 233, 155, 0.12, 0.045, 0.09)],
   coinSpawner: [tone("triangle", 988, 1319, 0.1, 0.045), tone("triangle", 1319, 1760, 0.12, 0.04, 0.08)],
   shock: [noise(3200, 900, 0.16, 0.06), tone("sawtooth", 1245, 622, 0.16, 0.04), tone("sawtooth", 932, 466, 0.14, 0.035, 0.1)],
@@ -257,9 +262,9 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
 
   switch (snapshot.commandType) {
     case "CONVEYOR":
-      return /slide/i.test(reason) ? "conveyor" : "conveyorBlocked";
+      return /slide/i.test(reason) ? "conveyor" : /wall/i.test(reason) ? "wallHit" : "conveyorBlocked";
     case "SLICK":
-      return /oil slide$/i.test(reason.trim()) ? "slick" : "slickBlocked";
+      return /oil slide$/i.test(reason.trim()) ? "slick" : /wall/i.test(reason) ? "wallHit" : "slickBlocked";
     case "WARP":
       return /teleported/i.test(reason) ? "warp" : "warpBlocked";
     case "ROTATOR":
@@ -283,7 +288,7 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
     // their blocks) as "MOVE"; turns/stay carry their command type.
     case "MOVE":
     case "MOVE_FORWARD":
-      return /blocked/i.test(reason) ? "moveBlocked" : "moveForward";
+      return /blocked by (wall|board edge)/i.test(reason) ? "wallHit" : /blocked/i.test(reason) ? "moveBlocked" : "moveForward";
     case "TURN_LEFT":
       return "turnLeft";
     case "TURN_RIGHT":
