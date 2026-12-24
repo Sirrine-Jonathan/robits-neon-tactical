@@ -199,12 +199,11 @@ const AboutPage: React.FC = () => {
           </p>
           <div className="grid gap-3 mt-5 sm:grid-cols-3">
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">One action per turn</h3>
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">Play any number</h3>
               <p className="text-slate-400 text-sm mt-1">
-                Either <span className="text-white font-bold">play the card</span> in
-                an extra register (your 7 normal slots stay yours), or{" "}
-                <span className="text-white font-bold">trash the card</span> instead
-                to advance the queue next turn.
+                <span className="text-white font-bold">Play any number of cards</span>,
+                each in its own extra register (your 7 normal slots stay yours),
+                and/or <span className="text-white font-bold">trash one</span>.
               </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -222,18 +221,19 @@ const AboutPage: React.FC = () => {
                 <RefreshCw size={14} aria-hidden="true" /> Refill every turn
               </h3>
               <p className="text-slate-400 text-sm mt-1">
-                After use or trash, the next queued card becomes held next
-                turn and your hand refills. Cards you keep stay in hand.
+                After use or trash, your hand refills next turn.
+                Cards you keep stay in hand.
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-5">
             {[
               { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "Extra register: forward 2 tiles, tile by tile." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "Extra register: turn 180 degrees." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_BACKSTEP" size={22} /></span>, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
             ].map((card) => (
               <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
                 {card.icon}
@@ -252,12 +252,12 @@ const AboutPage: React.FC = () => {
           <figure className="mt-6">
             <img
               src="/screenshots/cards-preview.svg"
-              alt="Preview of the card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, and Backstep cards"
+              alt="Preview of the card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, Backstep, and rare Forward 3 cards"
               className="w-full rounded-xl border border-slate-800"
               loading="lazy"
             />
             <figcaption className="mt-2 text-center text-xs text-slate-500">
-              Your hand sits under your program. Play one card, or trash one, each turn.
+              Your hand sits under your program. Play any number of cards, and/or trash one, each turn.
             </figcaption>
           </figure>
         </section>
@@ -273,7 +273,7 @@ const AboutPage: React.FC = () => {
             <span className="font-bold text-white">public board only</span>:
             positions, facing, and coins, plus their own card hand.
             They never see your programmed moves or your cards, and they are
-            bound by the same one-card-action-per-turn rule as you.
+            bound by the same card rules as you.
           </p>
           <div className="grid gap-3 mt-5 sm:grid-cols-3">
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">

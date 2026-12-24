@@ -668,8 +668,9 @@ export function executeTurn(
   // Locked programs, normalized from bare arrays (legacy) or
   // {commands, cardTrashId} envelopes. Card actions are re-validated
   // here against each robot's real hand, so no caller (client,
-  // bot, or API) can play or trash a card it does not hold, play
-  // two cards, or play and trash in the same turn.
+  // bot, or API) can play or trash a card it does not hold, or
+  // play the same card twice. Any number of distinct cards may
+  // be played in one turn, plus at most one trash.
   const programs: Record<string, ProgramSubmission> = {};
   for (const [robotId, submission] of Object.entries(allMoves ?? {})) {
     programs[robotId] = parseProgramSubmission(submission);
@@ -678,7 +679,6 @@ export function executeTurn(
     robot.cardHand = cardHandSize > 0 ? cleanHand(robot.cardHand) : [];
     robot.cardCount = robot.cardHand.length;
   }
-  const cardActionUsed = new Set<string>();
   // This turn's programming restriction (blast drain) is consumed by
   // the programs already locked; shields never carry across turns.
   for (const robot of allRobots) {
@@ -869,7 +869,6 @@ export function executeTurn(
       if (idx === -1) continue;
       robot.cardHand!.splice(idx, 1);
       robot.cardCount = robot.cardHand!.length;
-      cardActionUsed.add(robot.id);
       pushSnapshot(`${robot.name} trashed a card`, robot.id, "CARD_TRASH", undefined, "EXECUTION_OPENING");
     }
   }
@@ -884,20 +883,17 @@ export function executeTurn(
     const hand = robot.cardHand ?? [];
     const idx = hand.findIndex((c) => c.id === cmd.cardId && c.type === cmd.type);
     const isActive = idx !== -1;
-    if (cardHandSize === 0 || !isActive || cardActionUsed.has(robot.id)) {
+    if (cardHandSize === 0 || !isActive) {
       pushSnapshot(
         cardHandSize === 0
           ? `${label} fizzled: cards are off in this game`
-          : cardActionUsed.has(robot.id)
-            ? `${label} fizzled: only one card action per turn`
-            : `${label} fizzled: that card is not in hand`,
+          : `${label} fizzled: that card is not in hand`,
         robot.id, cmd.type, commandIndex
       );
       return;
     }
     hand.splice(idx, 1);
     robot.cardCount = hand.length;
-    cardActionUsed.add(robot.id);
     pushSnapshot(`${robot.name} played ${label}`, robot.id, cmd.type, commandIndex);
     const step = (direction: Direction, ignoreSkip = false) => {
       const delta = DIRECTIONS[direction];
@@ -919,12 +915,13 @@ export function executeTurn(
         { ignoreSkip }
       );
     };
-    if (cmd.type === CommandType.CARD_DOUBLE_FORWARD) {
-      step(robot.facing);
-      // One command, two tiles: shock picked up on the first tile
-      // skips the NEXT command, not the second half of this card.
-      if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
-        step(robot.facing, true);
+    if (cmd.type === CommandType.CARD_DOUBLE_FORWARD || cmd.type === CommandType.CARD_FORWARD_3) {
+      const steps = cmd.type === CommandType.CARD_FORWARD_3 ? 3 : 2;
+      for (let i = 0; i < steps; i++) {
+        if (i > 0 && allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+        // One command, multiple tiles: shock picked up on an early
+        // tile skips the NEXT command, not the rest of this card.
+        step(robot.facing, i > 0);
       }
     } else if (cmd.type === CommandType.CARD_U_TURN) {
       robot.facing = ((robot.facing + 2) % 4) as Direction;
@@ -1020,8 +1017,8 @@ export function executeTurn(
   //   explosion reveals the tile (see mineVisibility.ts).
   // - Blast: 8 surrounding tiles, one fewer slot next turn.
   // - Cards: card hand (host-configured size, 0 = off). One
-  //   card action per turn: play one card in a program slot, or
-  //   trash one instead. Hands refill after execution.
+  //   any number of cards per turn, each in an extra register, and/or
+  //   trash one as well. Hands refill after execution.
   const hitWithCoinLoss = (target: RobotState): "hit" | "blocked" => {
     if (target.shieldActive) {
       target.shieldActive = false;
@@ -1415,11 +1412,11 @@ export function executeTurn(
   // 2. Interleaved execution: round = command slot. Bullets advance
   // at the start of each round (a bullet fired this round already
   // entered its first tile, so it first advances next round).
-  // Normal registers plus one extra register for a played card;
-  // only run the extra round when a program actually uses it, so
-  // bullets do not gain a free advance in cardless turns.
+  // Normal registers plus one extra register per played card;
+  // only run extra rounds when a program actually uses them, so
+  // bullets do not gain free advances in cardless turns.
   const maxProgramLength = Math.min(
-    PLAYER_MAX_COMMANDS + 1,
+    PLAYER_MAX_COMMANDS + 5,
     Math.max(PLAYER_MAX_COMMANDS, ...allRobots.map((r) => programs[r.id]?.commands?.length ?? 0))
   );
   for (let commandIndex = 0; commandIndex < maxProgramLength; commandIndex++) {

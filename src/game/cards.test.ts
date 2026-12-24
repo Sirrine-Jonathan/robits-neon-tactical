@@ -30,6 +30,8 @@ describe("card hand helpers", () => {
   });
   it("deals, cleans, refills", () => {
     const hand = dealHand(3, () => 0);
+    expect(dealHand(1, () => 0.99)[0].type).toBe(CommandType.CARD_FORWARD_3);
+    expect(dealHand(1, () => 0.9)[0].type).not.toBe(CommandType.CARD_FORWARD_3);
     expect(hand).toHaveLength(3);
     expect(new Set(hand.map((c) => c.id)).size).toBe(3);
     expect(cleanHand([{ id: "a", type: "CARD_BACKSTEP" }, { id: "a", type: "CARD_U_TURN" }, { id: "b", type: "NOPE" }, null]))
@@ -54,16 +56,18 @@ describe("card hand helpers", () => {
     expect(parseProgramSubmission('{"commands":[],"cardTrashId":"b"}').cardTrashId).toBe("b");
     expect(parseProgramSubmission("junk")).toEqual({ commands: [] });
   });
-  it("validates one action, ownership, type, cards off", () => {
-    const hand = [
+  it("validates any number, ownership, type, cards off", () => {
+    const hand: RobotState["cardHand"] = [
       { id: "b", type: CommandType.CARD_U_TURN },
       { id: "a", type: CommandType.CARD_BACKSTEP },
     ];
     const base = { cardHandSize: 3, hand };
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")] })).toBeNull();
     expect(validateCardAction({ ...base, commands: [], cardTrashId: "a" })).toBeNull();
-    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a"), cmd(CommandType.CARD_U_TURN, "b")] })).toMatch(/one card/);
-    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "b" })).toMatch(/not both/);
+    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a"), cmd(CommandType.CARD_U_TURN, "b")] })).toBeNull();
+    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a"), cmd(CommandType.CARD_BACKSTEP, "a")] })).toMatch(/only once/);
+    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "b" })).toBeNull();
+    expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "a" })).toMatch(/both played and trashed/);
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_BACKSTEP, "zzz")] })).toMatch(/not in your hand/);
     expect(validateCardAction({ ...base, commands: [cmd(CommandType.CARD_U_TURN, "a")] })).toMatch(/Backstep/);
     expect(validateCardAction({ ...base, commands: [], cardTrashId: "b" })).toBeNull();
@@ -78,8 +82,9 @@ describe("executeTurn cards", () => {
     [CommandType.CARD_SIDESTEP_LEFT, { x: 5, y: 4 }, Direction.EAST],
     [CommandType.CARD_SIDESTEP_RIGHT, { x: 5, y: 6 }, Direction.EAST],
     [CommandType.CARD_BACKSTEP, { x: 4, y: 5 }, Direction.EAST],
+    [CommandType.CARD_FORWARD_3, { x: 8, y: 5 }, Direction.EAST],
   ])("%s moves correctly and refills", (type, pos, facing) => {
-    const p = robot("p1", 5, 5, [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_BACKSTEP }, { id: "a", type }]);
+    const p = robot("p1", 5, 5, [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_BACKSTEP }, { id: "a", type: type as any }]);
     const e = robot("e1", 9, 9, dealHand(3));
     const { finalState, snapshots } = executeTurn(battle(p, e), {
       p1: [cmd(type, "a")], e1: [cmd(CommandType.STAY)],
@@ -105,20 +110,22 @@ describe("executeTurn cards", () => {
     expect(reasons).not.toMatch(/Backstep/);
   });
 
-  it("forged second / not-in-hand / play+trash fizzle", () => {
-    const hand = [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }, { id: "a", type: CommandType.CARD_BACKSTEP }];
+  it("multiple cards execute; duplicate/not-in-hand/play+trash-same fizzle", () => {
+    const hand: RobotState["cardHand"] = [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_DOUBLE_FORWARD }, { id: "a", type: CommandType.CARD_BACKSTEP }];
     const run = (sub: any) => executeTurn(
       battle(robot("p1", 5, 5, [...hand]), robot("e1", 9, 9, dealHand(3))),
       { p1: sub, e1: [cmd(CommandType.STAY)] }, true);
-    // second card fizzles: backstep applies, u-turn does not
+    // any number: backstep and u-turn both apply
     let r = run([cmd(CommandType.CARD_BACKSTEP, "a"), cmd(CommandType.CARD_U_TURN, "b")]);
     expect(r.finalState.playerRobot.position).toEqual({ x: 4, y: 5 });
-    expect(r.finalState.playerRobot.facing).toBe(Direction.EAST);
-    expect(r.snapshots.map((s) => s.reason).join()).toMatch(/only one card action/);
+    expect(r.finalState.playerRobot.facing).toBe(Direction.WEST);
+    // duplicate play of same card fizzles second time
+    r = run([cmd(CommandType.CARD_BACKSTEP, "a"), cmd(CommandType.CARD_BACKSTEP, "a")]);
+    expect(r.finalState.playerRobot.position).toEqual({ x: 4, y: 5 });
     // not in hand
     r = run([cmd(CommandType.CARD_BACKSTEP, "nope")]);
     expect(r.finalState.playerRobot.position).toEqual({ x: 5, y: 5 });
-    // play + trash: trash wins the action, play fizzles
+    // play + trash same card: trash removes it, play fizzles
     r = run({ commands: [cmd(CommandType.CARD_BACKSTEP, "a")], cardTrashId: "a" });
     expect(r.finalState.playerRobot.position).toEqual({ x: 5, y: 5 });
     // cards off

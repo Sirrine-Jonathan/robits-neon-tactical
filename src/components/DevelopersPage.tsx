@@ -54,7 +54,7 @@ robits_start_game {gameId}
 robits_get_game_state {gameId}   -> includes YOUR hand: gameState.playerRobot.cardHand
 robits_submit_moves {gameId, turnNumber,
   moves:["MOVE_FORWARD", {type:"CARD_BACKSTEP", cardId:"<from your queue>"}, ...],
-  cardTrashId?:"<id from your queue>"}   // play one card OR trash one, not both
+  cardTrashId?:"<id from your queue>"}   // play any number of cards and/or trash one other card
 robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
@@ -62,11 +62,11 @@ robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>
           <strong>Cards:</strong> when <code>cardHandSize</code> is 1-5 (default 3), every
           player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
-          Sidestep Right, and Backstep. Your queue is in{" "}
+          Sidestep Right, Backstep, and rare Forward 3. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
-          opponents expose only <code>cardCount</code>. Per turn you may play at most one
-          card (as a move object with its <code>cardId</code>, using an extra register) or trash
-          one via <code>cardTrashId</code> instead. Hands refill after each turn. A trashed
+          opponents expose only <code>cardCount</code>. Per turn you may play any number of
+          cards (as move objects with their <code>cardId</code>, each using an extra register) and/or trash
+          one via <code>cardTrashId</code>. Hands refill after each turn. A trashed
           card's type is never revealed; a played card is revealed as it executes.
         </p>
         <p>
@@ -119,7 +119,7 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
           any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default all five; empty array = no specials),
           and <code>cardHandSize</code> 0-5 (default 3; 0 turns card hands off).
           Submit-moves accepts card moves as <code>{`{id, type:"CARD_*", cardId}`}</code>{" "}
-          plus an optional top-level <code>cardTrashId</code>; at most one card action per
+          plus an optional top-level <code>cardTrashId</code>; any number of cards may be played per
           turn, validated against your server-side hand (400 otherwise).
           Unknown <code>/api/*</code> paths return 404 JSON, not this app.
         </p>

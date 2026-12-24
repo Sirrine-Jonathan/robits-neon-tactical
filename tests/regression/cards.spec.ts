@@ -1,16 +1,18 @@
 import { test, expect } from "@playwright/test";
 import { mockApi, makeState } from "./mock-api";
 
-/** Cards: card hand, one play/trash action, About teaching. MSW only. */
+/** Cards: card hand, any-number play plus trash, About teaching. MSW only. */
 test.use({ viewport: { width: 1400, height: 900 } });
 
 test.describe("cards", () => {
-  test("arcade deals a card hand; playing one card locks other card actions", async ({ page }) => {
+  test("arcade deals a card hand; any number of cards can be played", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
     const hand = page.getByLabel("Your private card hand");
     await expect(hand).toBeVisible({ timeout: 15000 });
+    // No footer in game view.
+    await expect(page.getByRole("contentinfo")).toHaveCount(0);
     const play = hand.getByRole("button", { name: /Play .* card in the extra register/ });
     await expect(play).toHaveCount(3);
     // Icon itself is the button: no visible Play label, 44px touch target.
@@ -19,22 +21,28 @@ test.describe("cards", () => {
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
     await play.first().click();
-    // One card action per turn: remaining play/trash buttons disable.
+    await play.nth(1).click();
+    // Extra registers appear only for queued cards: 7 normal slots
+    // plus 2 queued cards, no empty extra register.
+    await expect(page.getByTestId("queued-readout")).toContainText(/Queued program/);
     const trash = hand.getByRole("button", { name: /Trash .* card/ });
-    await expect(trash.first()).toBeDisabled();
+    await expect(trash.nth(2)).toBeEnabled();
   });
 
-  test("arcade trash marks one card and blocks playing", async ({ page }) => {
+  test("arcade trash marks one card; other cards still playable", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
     const hand = page.getByLabel("Your private card hand");
     await expect(hand).toBeVisible({ timeout: 15000 });
     await hand.getByRole("button", { name: /Trash .* card/ }).first().click();
-    await expect(hand.getByText(/Card marked to trash/)).toBeVisible();
+    await expect(hand.getByText(/One card marked to trash/)).toBeVisible();
     await expect(
       hand.getByRole("button", { name: /Play .* card in the extra register/ }).first()
     ).toBeDisabled();
+    await expect(
+      hand.getByRole("button", { name: /Play .* card in the extra register/ }).nth(1)
+    ).toBeEnabled();
   });
 
   test("multiplayer mock shows own queue, never enemy card types in queue section", async ({ page }) => {
@@ -54,6 +62,7 @@ test.describe("cards", () => {
     await expect(page.getByText(/CARDS: YOUR PRIVATE HAND/)).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/host can change it at setup/)).toBeVisible();
     await expect(page.getByText("DOUBLE FORWARD")).toBeVisible();
+    await expect(page.getByText("FORWARD 3", { exact: true })).toBeVisible();
     await expect(page.getByText(/Hunters/)).toBeVisible();
   });
 });

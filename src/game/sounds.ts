@@ -209,6 +209,8 @@ interface SnapshotLike {
     hitIds?: string[];
     blockedIds?: string[];
     mineAction?: string;
+    pushBlocked?: boolean;
+    pushedIds?: string[];
   } | null;
 }
 
@@ -286,6 +288,14 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
       return "turnLeft";
     case "TURN_RIGHT":
       return "turnRight";
+    case "CARD_U_TURN":
+      return /U-Turn/i.test(reason) ? "turnRight" : null;
+    case "CARD_DOUBLE_FORWARD":
+    case "CARD_FORWARD_3":
+    case "CARD_SIDESTEP_LEFT":
+    case "CARD_SIDESTEP_RIGHT":
+    case "CARD_BACKSTEP":
+      return null; // step snapshots carry the move sound
     case "STAY":
       return "stay";
     case "SKIP":
@@ -380,6 +390,26 @@ export function playEffectSound(kind: EffectSound): void {
   } catch {
     /* audio is best-effort feedback */
   }
+}
+
+/** Sound for inspecting a hazard tile (click/keyboard select). */
+export function soundForHazard(type: string): EffectSound | null {
+  switch (type) {
+    case "CONVEYOR": return "conveyor";
+    case "SLICK": return "slick";
+    case "WARP": return "warp";
+    case "MAGNET": return "magnet";
+    case "SHOCK": return "shock";
+    case "COIN_SPAWNER": return "coinSpawner";
+    case "INSTANT_ROTATOR_CW": return "rotatorCw";
+    case "INSTANT_ROTATOR_CCW": return "rotatorCcw";
+    default: return null;
+  }
+}
+
+export function playHazardSound(type: string): void {
+  const kind = soundForHazard(type);
+  if (kind) playEffectSound(kind);
 }
 
 /** Play the sound for one execution snapshot, if it has one. */

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { track, trackOncePerPageLoad } from "../analytics";
 import { BoardGrid } from "./game/GameBoard";
 import { BattleState, Direction, RobotState, Team } from "../types";
+import { accumulateActiveTiles } from "../game/activeTiles";
 
 type Turn = { turnNumber: number; executionLog: any[]; movesData?: any[] };
 
@@ -99,6 +100,7 @@ export default function GamePlayback({
         : null,
       bullets: snap.bullets ?? [],
       mines: snap.mines ?? [],
+      activeTiles: accumulateActiveTiles(snapshots, safeSnapIdx),
     };
   }, [snap, board, gridSize, turn, safeTurnIdx, safeSnapIdx]);
 

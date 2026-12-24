@@ -65,7 +65,7 @@ describe("webmcp tool set", () => {
     expect(schema.properties.gridSize).toMatchObject({ minimum: 4, maximum: 24, default: 12 });
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
-    expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD"]);
+    expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
     expect(schema.properties.cardHandSize).toMatchObject({ minimum: 0, maximum: 5, default: 3 });
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
@@ -110,7 +110,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["SHOOT", "SHIELD"], cardHandSize: 3,
+      specials: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: 3,
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",
@@ -134,11 +134,11 @@ describe("webmcp tool set", () => {
   });
 
   it("submit_moves validates the moves array with clear errors", async () => {
-    await expect(tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1 })).rejects.toThrow(/moves must be an array/);
-    await expect(tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: [] })).rejects.toThrow(/moves must be an array/);
+    await expect(tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1 })).rejects.toThrow(/moves must be 1 to 7/);
+    await expect(tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: [] })).rejects.toThrow(/moves must be 1 to 7/);
     await expect(
       tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: Array(8).fill("STAY") })
-    ).rejects.toThrow(/1 to 7/);
+    ).rejects.toThrow(/At most 7/);
     await expect(
       tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: ["JUMP"] })
     ).rejects.toThrow(/command types/);
@@ -167,7 +167,7 @@ describe("webmcp tool set", () => {
     });
   });
 
-  it("submit_moves plays one card with cardId or trashes, never both", async () => {
+  it("submit_moves plays any number of cards and/or trashes one other", async () => {
     await tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 4,
       moves: ["STAY", { type: "CARD_BACKSTEP", cardId: "card-1" }],
@@ -185,17 +185,18 @@ describe("webmcp tool set", () => {
       gameId: 7, turnNumber: 5, moves: ["STAY"], cardTrashId: "card-2",
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).cardTrashId).toBe("card-2");
-    await expect(tool("robits_submit_moves").execute({
+    await tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6,
-      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }, { type: "CARD_U_TURN", cardId: "b" }],
-    })).rejects.toThrow(/one card/);
+      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }, { type: "CARD_FORWARD_3", cardId: "b" }],
+      cardTrashId: "c",
+    });
     await expect(tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6, moves: ["CARD_BACKSTEP"],
     })).rejects.toThrow(/cardId/);
     await expect(tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6,
-      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }], cardTrashId: "b",
-    })).rejects.toThrow(/not both/);
+      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }], cardTrashId: "a",
+    })).rejects.toThrow(/both played and trashed/);
   });
 
   it("search_users validates the query", async () => {

@@ -102,6 +102,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       else if (cmd === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
       else if (cmd === CommandType.MOVE_FORWARD) stepIn(facing);
       else if (cmd === CommandType.CARD_DOUBLE_FORWARD) { stepIn(facing); stepIn(facing); }
+      else if (cmd === CommandType.CARD_FORWARD_3) { stepIn(facing); stepIn(facing); stepIn(facing); }
       else if (cmd === CommandType.CARD_U_TURN) facing = (facing + 2) % 4;
       else if (cmd === CommandType.CARD_SIDESTEP_LEFT) stepIn((facing + 3) % 4);
       else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) stepIn((facing + 1) % 4);
@@ -260,10 +261,33 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     }
   }
 
-  const commands = best?.commands || Array(limit).fill(CommandType.MOVE_FORWARD);
-  const playedCard = commands.some((c) => isCardCommand(c));
-  // Trash decision (only when no card is played, one action per
-  // turn): cycle a duplicate, or the least useful card when every
+  let commands = best?.commands || Array(limit).fill(CommandType.MOVE_FORWARD);
+  const cardPlays: { type: CommandType; cardId: string }[] = [];
+  if (bestCardId) {
+    const first = hand.find((c) => c.id === bestCardId);
+    if (first) cardPlays.push({ type: first.type, cardId: first.id });
+  }
+  // Any number of cards may be played: greedily insert each
+  // remaining card from the bot's own hand wherever it improves
+  // the simulated line (small spend bonus, hands refill).
+  let currentScore = simulate(commands).score + cardPlays.length * 3;
+  for (const card of hand) {
+    if (cardPlays.some((p) => p.cardId === card.id)) continue;
+    let bestInsert: { seq: CommandType[]; score: number } | null = null;
+    for (let slot = 0; slot <= commands.length; slot++) {
+      const seq = [...commands.slice(0, slot), card.type, ...commands.slice(slot)];
+      const score = simulate(seq).score + (cardPlays.length + 1) * 3;
+      if (!bestInsert || score > bestInsert.score) bestInsert = { seq, score };
+    }
+    if (bestInsert && bestInsert.score > currentScore) {
+      commands = bestInsert.seq;
+      currentScore = bestInsert.score;
+      cardPlays.push({ type: card.type, cardId: card.id });
+    }
+  }
+  const playedCard = cardPlays.length > 0;
+  // Trash decision (only when no card is played): cycle a
+  // duplicate, or the least useful card when every
   // card line was clearly worse than the plain program. The
   // replacement is dealt after the turn, same as for humans.
   let cardTrashId: string | null = null;
@@ -280,7 +304,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
 
   return {
     commands,
-    cardId: playedCard ? bestCardId : null,
+    cardId: playedCard ? cardPlays[0].cardId : null,
+    cardPlays,
     cardTrashId,
   };
 }

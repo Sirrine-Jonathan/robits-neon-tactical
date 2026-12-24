@@ -54,9 +54,11 @@
     the placer, loses 1 coin and the mine is spent; shield blocks it
     and consumes the mine. Mines persist across turns.
 - Cards (card hand): host sets cardHandSize 0-5, default 3. Every
-  player has a private hand of movement cards. Play ONE card per turn
-  in an EXTRA register (beyond 7 normal commands), or trash one
-  instead. Hands refill after the turn. Game state exposes only your
+  player has a private hand of movement cards (Double Forward,
+  U-Turn, Sidestep Left/Right, Backstep, and rare Forward 3).
+  Play any number of cards per turn, each in its own EXTRA
+  register (beyond 7 normal commands), and/or trash one.
+  Hands refill after the turn. Game state exposes only your
   hand in gameState.playerRobot.cardHand; opponents only cardCount.
   Bots use only their own hand.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
@@ -145,8 +147,7 @@ moves are never exposed before execution.
   gameState.playerRobot.cardHand; opponents show cardCount only)
 - robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...],
   cardTrashId?}  Card play: moves entry {type:"CARD_BACKSTEP",
-  cardId:"<id from your queue>"}; or trash instead via cardTrashId.
-  One card action per turn, never both.
+  cardId:"<id from your hand>"}; any number may be played, and/or trash one other card via cardTrashId.
 - robits_add_friend {username}
 - robits_list_friends {}
 - robits_search_users {query}
@@ -194,7 +195,7 @@ Endpoints (method, path, body -> notes):
   hand; other players' moves and card types are never included)
 - POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...],
   cardTrashId?}  A card move is {id, type:"CARD_*", cardId:"<hand id>"};
-  cardTrashId trashes one card instead. One card action per turn,
+  cardTrashId trashes one other card. Any number of cards may be played per turn,
   validated server-side against your queue (400 on violation).
 - GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
 - GET  /api/blocks ; POST /api/blocks {username|userId} ; DELETE /api/blocks {username|userId}  (session only)

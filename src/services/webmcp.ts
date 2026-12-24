@@ -53,7 +53,7 @@ export const SPECIAL_MOVES = ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] as co
 export const BASE_MOVES = ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY"] as const;
 export const CARD_MOVES = [
   "CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT",
-  "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP",
+  "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP", "CARD_FORWARD_3",
 ] as const;
 export const ALLOWED_TURN_DEADLINE_HOURS = [1, 6, 12, 24, 48, 72, 168] as const;
 
@@ -103,8 +103,8 @@ function validateSubmitMovesArgs(a: any): { type: string; cardId?: string }[] {
   if (!Number.isInteger(a?.turnNumber) || a.turnNumber < 1) {
     throw new Error("turnNumber must be a positive integer.");
   }
-  if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 8) {
-    throw new Error("moves must be 1 to 7 normal commands plus optionally one card in its extra register, e.g. [\"MOVE_FORWARD\", \"STAY\"] or [{type:\"CARD_BACKSTEP\", cardId:\"<id from your queue>\"}].");
+  if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 12) {
+    throw new Error("moves must be 1 to 7 normal commands plus any number of cards, each in its own extra register, e.g. [\"MOVE_FORWARD\", \"STAY\"] or [{type:\"CARD_BACKSTEP\", cardId:\"<id from your queue>\"}].");
   }
   const allowed = [...BASE_MOVES, ...SPECIAL_MOVES, ...CARD_MOVES] as readonly string[];
   const moves = a.moves.map((m: unknown) => {
@@ -121,19 +121,16 @@ function validateSubmitMovesArgs(a: any): { type: string; cardId?: string }[] {
     throw new Error(`moves entries must be command types (${allowed.join(", ")}); got ${JSON.stringify(bad.type || a.moves[moves.indexOf(bad)])}.`);
   }
   const cardMoves = moves.filter((m) => (CARD_MOVES as readonly string[]).includes(m.type));
-  if (moves.length - cardMoves.length > 7) throw new Error("At most 7 normal commands, plus one card in its extra register.");
-  if (cardMoves.length > 1) {
-    throw new Error("At most one card can be played per turn.");
-  }
-  if (cardMoves.length === 1 && !cardMoves[0].cardId) {
+  if (moves.length - cardMoves.length > 7) throw new Error("At most 7 normal commands, plus cards in extra registers.");
+  if (cardMoves.some((m) => !m.cardId)) {
     throw new Error("A card move needs cardId: the id of that card in your card hand (see gameState.playerRobot.cardHand from robits_get_game_state).");
   }
   if (a?.cardTrashId !== undefined && a.cardTrashId !== null &&
       (typeof a.cardTrashId !== "string" || !a.cardTrashId)) {
     throw new Error("cardTrashId must be the id of a card in your card hand, or omitted.");
   }
-  if (cardMoves.length === 1 && a?.cardTrashId) {
-    throw new Error("Play one card or trash one card per turn, not both.");
+  if (a?.cardTrashId && cardMoves.some((m) => m.cardId === a.cardTrashId)) {
+    throw new Error("A card cannot be both played and trashed in the same turn.");
   }
   return moves;
 }
@@ -197,8 +194,8 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_submit_moves",
-    description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. To play a card, use {type: CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_BACKSTEP, cardId} with the card id from get_game_state; it uses an extra register beyond 7 normal commands. Instead trash the card: pass cardTrashId (its type stays private). Not both. Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
-    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 8 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
+    description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. To play a card, use {type: CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_BACKSTEP|CARD_FORWARD_3, cardId} with the card id from get_game_state; each uses an extra register beyond 7 normal commands; any number may be played. You may also trash one other card: pass cardTrashId (its type stays private). Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
+    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_BACKSTEP"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 12 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
     execute: async (a: any) => { const moves = validateSubmitMovesArgs(a ?? {}); guard("robits_submit_moves", 20); requireSignedIn(); return post("submit-moves", { gameId: a.gameId, turnNumber: a.turnNumber, moves: moves.map((m, i: number) => ({ id: `mcp-${i}`, type: m.type, ...(m.cardId ? { cardId: m.cardId } : {}) })), cardTrashId: a.cardTrashId || null }); },
   },
   {
