@@ -368,7 +368,7 @@ export function ProgramCommands({
 
           {cardsOpen && cardHandSize > 0 && (
             <div
-              className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/70 p-3 sm:items-center"
+              className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/70 safe-area-overlay-sm sm:items-center"
               onClick={(e) => { if (e.target === e.currentTarget) closeCards(); }}
             >
               <section

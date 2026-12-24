@@ -95,7 +95,7 @@ const Modal: React.FC<ModalProps> = ({
 
   const content = (
     <div
-      className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm ${overlayClassName}`}
+      className={`fixed inset-0 z-[10000] flex items-center justify-center safe-area-overlay bg-black/90 backdrop-blur-sm ${overlayClassName}`}
       onClick={handleBackdropClick}
     >
       <div

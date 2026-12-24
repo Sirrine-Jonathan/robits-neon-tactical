@@ -37,7 +37,7 @@ export const AnalyticsConsentBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Analytics consent"
-      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 p-4"
+      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 pt-4 safe-area-banner"
     >
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">
