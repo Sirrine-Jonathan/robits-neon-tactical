@@ -60,7 +60,7 @@ describe("ScoreDisplay", () => {
     }
   });
 
-  it("balances five players into rows of two and three", () => {
+  it("balances five mobile players into rows of at most two", () => {
     render(
       <ScoreDisplay
         battle={{
@@ -84,8 +84,9 @@ describe("ScoreDisplay", () => {
 
     expect(topRow).not.toBe(bottomRow);
     expect(topRow?.children).toHaveLength(2);
-    expect(bottomRow?.children).toHaveLength(3);
-    for (const row of [topRow, bottomRow]) {
+    expect(bottomRow?.children).toHaveLength(2);
+    expect(topRow?.parentElement?.children).toHaveLength(3);
+    for (const row of Array.from(topRow?.parentElement?.children || [])) {
       expect(row?.className).toContain("w-full");
       expect(row?.className).toContain("items-end");
       expect(row?.className).toContain("justify-between");

@@ -4,7 +4,7 @@ import { CommandType, SpecialMove } from "../types";
  * Special moves: five exist, the host picks any count from none to
  * all five per game (setup UI), so a game has four to nine actions:
  * forward, left, right, stay, plus the chosen specials. Legacy games
- * without the setting default to Shoot + Shield everywhere this is
+ * without the setting default to all five specials everywhere this is
  * read; an explicitly empty selection means no specials.
  */
 export const SPECIAL_MOVE_OPTIONS: {
@@ -42,6 +42,9 @@ export const SPECIAL_MOVE_OPTIONS: {
 export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [
   CommandType.SHOOT,
   CommandType.SHIELD,
+  CommandType.BLAST,
+  CommandType.MINE,
+  CommandType.LASER,
 ];
 
 const VALID = new Set<string>(SPECIAL_MOVE_OPTIONS.map((o) => o.id));
@@ -49,7 +52,7 @@ const VALID = new Set<string>(SPECIAL_MOVE_OPTIONS.map((o) => o.id));
 /**
  * Any count (0-5) of distinct valid specials. Missing input
  * (undefined/null, i.e. a legacy game or no query param) defaults to
- * Shoot + Shield; an explicit empty array or empty string is a host
+ * all five specials; an explicit empty array or empty string is a host
  * who chose no specials and stays empty.
  */
 export function normalizeSpecialMoves(input: unknown): SpecialMove[] {

@@ -506,7 +506,7 @@ const GameRoom: React.FC = () => {
                 {publicGameInfo.status === 'waiting' ? "Waiting for Combatants..." : publicGameInfo.status}
               </p>
               <div className="flex gap-2 pt-2">
-                <CopyShareLinkButton shareId={publicGameInfo.publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />
+                {publicGameInfo.status === 'waiting' && <CopyShareLinkButton shareId={publicGameInfo.publicId || String(gameId)} label="Copy invite link" className="flex-1 text-sm py-3" />}
                 <button
                   type="button"
                   onClick={() => { setShowGameInfo(true); track('game_info_opened', { surface: 'match_room', status: gameStatus }); }}
@@ -825,7 +825,6 @@ const GameRoom: React.FC = () => {
             <h1 className="text-3xl font-orbitron font-black text-fuchsia-400">GAME COMPLETED</h1>
             {gameName && <div className="font-bold uppercase tracking-widest text-slate-300">{gameName}</div>}
             {winner && <p role="status" className="text-slate-400">{winner.name} wins</p>}
-            <div><CopyShareLinkButton shareId={publicId || String(gameId)} className="text-[10px]" /></div>
           </div>
           <ol className="space-y-1" aria-label="Final standings">
             {standings.map((r: any, i: number) => (

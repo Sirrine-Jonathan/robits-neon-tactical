@@ -17,9 +17,9 @@ const byId = (s: BattleState) =>
   Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("special move selection", () => {
-  it("pool of five, any count 0-5, legacy defaults Shoot+Shield", () => {
-    expect(normalizeSpecialMoves(undefined)).toEqual(["SHOOT", "SHIELD"]);
-    expect(normalizeSpecialMoves(null)).toEqual(["SHOOT", "SHIELD"]);
+  it("pool of five, any count 0-5, legacy defaults all five", () => {
+    expect(normalizeSpecialMoves(undefined)).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
+    expect(normalizeSpecialMoves(null)).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
     expect(normalizeSpecialMoves([])).toEqual([]);
     expect(normalizeSpecialMoves("")).toEqual([]);
     expect(normalizeSpecialMoves(["MINE"])).toEqual(["MINE"]);

@@ -255,12 +255,12 @@ export function ProgramCommands({
 
 
           {cardHandSize > 0 && (
-            <section aria-label="Your private card hand" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2">
-              <div className="flex flex-wrap items-center gap-2 px-1 pb-2">
+            <section aria-label="Your private card hand" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-1.5 sm:p-2">
+              <div className="flex flex-wrap items-center gap-2 px-1 pb-1 sm:pb-2">
                 <h3 className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
                   <Layers size={14} aria-hidden="true" /> Your cards (private)
                 </h3>
-                <span className="text-[10px] text-slate-400" role="status">
+                <span className="hidden text-[10px] text-slate-400 sm:inline" role="status">
                   {isLocked
                     ? queuedCard
                       ? `Playing ${cardLabel(queuedCard.type)} this turn.`
@@ -277,25 +277,25 @@ export function ProgramCommands({
               {hand.length === 0 ? (
                 <p className="px-1 pb-1 text-xs text-slate-400">No cards in hand. A fresh hand is dealt after this turn.</p>
               ) : (
-                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                <ul className="grid grid-cols-3 gap-1 sm:gap-1.5">
                   {hand.map((card: any) => {
                     const opt = CARD_OPTIONS.find((o) => o.id === card.type)!;
                                         const isQueued = queuedCard?.cardId === card.id;
                     const isTrash = trashMarked === card.id;
                     return (
-                      <li key={card.id} className={`rounded-md border p-2 ${isQueued ? "border-amber-300 bg-amber-400/20" : isTrash ? "border-rose-400 bg-rose-500/10" : "border-amber-500/30 bg-slate-950/60"}`}>
-                        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-300">
+                      <li key={card.id} className={`rounded-md border p-1.5 sm:p-2 ${isQueued ? "border-amber-300 bg-amber-400/20" : isTrash ? "border-rose-400 bg-rose-500/10" : "border-amber-500/30 bg-slate-950/60"}`}>
+                        <div className="flex min-h-8 items-center gap-1 text-[10px] font-black uppercase leading-tight tracking-wide text-amber-300 sm:text-xs">
                           <CardIcon type={card.type} size={16} /> {opt.label}
                         </div>
-                        <p className="mt-1 text-[11px] leading-snug text-slate-400">{opt.desc}</p>
-                        <div className="mt-2 flex gap-1.5">
+                        <p className="mt-1 hidden text-[11px] leading-snug text-slate-400 sm:block">{opt.desc}</p>
+                        <div className="mt-1 flex gap-1 sm:mt-2 sm:gap-1.5">
                           <button
                             type="button"
                             data-tutorial-target={`card-${card.type.toLowerCase()}`}
                             aria-label={`Play ${opt.label} card in the extra register`}
                             disabled={isLocked || cardActionTaken || battle.phase !== "PROGRAMMING"}
                             onClick={() => addCardToQueue?.(card)}
-                            className="flex-1 rounded bg-amber-500 px-2 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-950 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="min-h-11 flex-1 rounded bg-amber-500 px-1 py-1.5 sm:px-2 text-[10px] font-black uppercase tracking-widest text-slate-950 disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             {isQueued ? "Queued" : "Play"}
                           </button>
@@ -305,9 +305,9 @@ export function ProgramCommands({
                             aria-pressed={isTrash}
                             disabled={isLocked || (!!queuedCard) || (!!trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
                             onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
-                            className="flex items-center gap-1 rounded border border-rose-500/60 px-2 py-1.5 text-[10px] font-black uppercase tracking-widest text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex min-h-11 items-center gap-1 rounded border border-rose-500/60 px-1 py-1.5 sm:px-2 text-[10px] font-black uppercase tracking-widest text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
                           >
-                            <Trash2 size={12} aria-hidden="true" /> {isTrash ? "Unmark" : "Trash"}
+                            <Trash2 size={14} aria-hidden="true" /> <span className="hidden sm:inline">{isTrash ? "Unmark" : "Trash"}</span>
                           </button>
                         </div>
                       </li>
@@ -315,7 +315,7 @@ export function ProgramCommands({
                   })}
                 </ul>
               )}
-              <p className="px-1 pt-2 text-[10px] text-slate-500">
+              <p className="hidden px-1 pt-2 text-[10px] text-slate-500 sm:block">
                 Other players see only how many cards you hold, never which ones. A played card is revealed when it executes; a trashed card stays private.
               </p>
             </section>

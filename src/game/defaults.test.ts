@@ -9,7 +9,7 @@ describe("game creation defaults (pinned)", () => {
     expect(GAME_DEFAULTS.maxPlayers).toBe(4);
     expect(GAME_DEFAULTS.turnSequencing).toBe("INTERLEAVED");
     expect(GAME_DEFAULTS.turnDeadlineHours).toBe(24);
-    expect([...GAME_DEFAULTS.specialMoves]).toEqual(["SHOOT", "SHIELD"]);
+    expect([...GAME_DEFAULTS.specialMoves]).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
     expect(GAME_DEFAULTS.cardHandSize).toBe(3);
   });
   it("default hazards match the dialog options exactly", () => {
