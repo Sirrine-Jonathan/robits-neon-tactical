@@ -83,7 +83,12 @@ describe("environment manifests and icons", () => {
       expect(manifest.name).toContain(identity.appName);
       expect(manifest.start_url).toBe(identity.startUrl);
       expect(manifest.scope).toBe("/");
-      expect(manifest.display).toBe("standalone");
+      expect(manifest.display).toBe("fullscreen");
+      expect(manifest.display_override).toEqual([
+        "fullscreen",
+        "standalone",
+        "minimal-ui",
+      ]);
       expect(manifest.background_color).toBe(identity.backgroundColor);
       expect(manifest.theme_color).toBe(identity.themeColor);
       expect(manifest.prefer_related_applications).toBe(false);
@@ -149,6 +154,22 @@ describe("environment manifests and icons", () => {
         expect.objectContaining({ id: "https://www.robits.fun/" }),
       ])
     );
+  });
+});
+
+describe("fullscreen viewport and safe areas", () => {
+  it("index.html opts into the notch area and CSS insets content", () => {
+    const html = readFileSync(join(process.cwd(), "index.html"), "utf8");
+    expect(html).toContain("viewport-fit=cover");
+    expect(html).toContain('name="theme-color"');
+    expect(html).toContain('apple-mobile-web-app-status-bar-style" content="black-translucent"');
+    const css = readFileSync(join(process.cwd(), "src", "index.css"), "utf8");
+    for (const side of ["top", "right", "bottom", "left"]) {
+      expect(css).toContain(`env(safe-area-inset-${side}`);
+    }
+    expect(css).toContain(".app-safe-area");
+    const app = readFileSync(join(process.cwd(), "src", "App.tsx"), "utf8");
+    expect(app).toContain("app-safe-area");
   });
 });
 

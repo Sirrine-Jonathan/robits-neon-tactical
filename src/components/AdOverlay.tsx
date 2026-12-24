@@ -42,7 +42,7 @@ const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
   if (isPremium || !adsEnabled) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center safe-area-overlay bg-black/90 backdrop-blur-xl">
       <div className="relative max-w-lg w-full bg-slate-900 border-2 border-cyan-500/30 rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(6,182,212,0.2)] flex flex-col animate-in zoom-in duration-300">
         {/* Ad Content */}
         <div className="aspect-video bg-slate-950 relative flex flex-col items-center justify-center overflow-hidden min-h-[250px]">

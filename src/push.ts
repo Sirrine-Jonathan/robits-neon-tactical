@@ -19,9 +19,13 @@ export function isIosSafari(): boolean {
 
 export function isStandalonePwa(): boolean {
   if (typeof window === "undefined") return false;
+  // The installed app launches fullscreen (standalone/minimal-ui
+  // are manifest fallbacks), so every installed display mode
+  // counts, not just standalone.
   return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (navigator as any).standalone === true
+    ["fullscreen", "standalone", "minimal-ui", "window-controls-overlay"].some(
+      (mode) => window.matchMedia?.(`(display-mode: ${mode})`).matches
+    ) || (navigator as any).standalone === true
   );
 }
 

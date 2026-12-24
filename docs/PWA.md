@@ -32,6 +32,27 @@ badge PNGs are committed. The badge sits inside the maskable safe
 zone so it survives circular/squircle icon masks. Run
 `node scripts/pwa-icons.mjs` to write local copies for inspection.
 
+## Fullscreen display
+
+Every environment manifest requests `display: "fullscreen"` with
+`display_override: ["fullscreen", "standalone", "minimal-ui"]`, so
+the installed app launches without browser/status bars where the
+platform allows it and falls back to standalone, then minimal-ui,
+where it does not. iOS ignores the manifest display mode and keeps
+its Home Screen standalone behavior; `black-translucent` plus
+`viewport-fit=cover` in `index.html` lets the app paint under the
+status bar and notch there too.
+
+Because fullscreen paints under the notch and home indicator, the
+app root carries `.app-safe-area` padding (`env(safe-area-inset-*)`
+on all four sides, `src/index.css`) and fixed overlays use the
+`.safe-area-overlay` / `.safe-area-overlay-sm` / `.safe-area-banner`
+variants, which keep their usual gutter widened past any inset.
+In a browser tab every inset is 0, so tab layout is unchanged.
+Already-installed copies pick the new display mode up when the
+browser refreshes the manifest; some platforms only apply it after
+reinstalling.
+
 ## Install state signals
 
 `src/pwa.ts` combines the three platform signals; there is no single

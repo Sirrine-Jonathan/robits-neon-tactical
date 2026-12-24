@@ -68,7 +68,7 @@ const AppRoutesContent: React.FC = () => {
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className={isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}
+      className={`app-safe-area ${isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}`}
     >
       <a
         href="#main-content"
