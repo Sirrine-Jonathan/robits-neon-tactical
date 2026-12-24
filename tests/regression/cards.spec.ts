@@ -9,12 +9,12 @@ test.describe("cards", () => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
-    const cardsLink = page.getByRole("button", { name: "Open cards" });
+    const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
     await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
-    const hand = page.getByRole("dialog", { name: "Your private card hand" });
+    const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
     // No footer in game view.
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
@@ -38,12 +38,12 @@ test.describe("cards", () => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
-    const cardsLink = page.getByRole("button", { name: "Open cards" });
+    const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
     await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
-    const hand = page.getByRole("dialog", { name: "Your private card hand" });
+    const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
     await hand.getByRole("button", { name: /Trash .* card/ }).first().click();
     await expect(hand.getByText(/One card marked to trash/)).toBeVisible();
@@ -59,12 +59,12 @@ test.describe("cards", () => {
     const state = makeState({ gameStatus: "active" });
     await mockApi(page, state);
     await page.goto("/game/42");
-    const cardsLink = page.getByRole("button", { name: "Open cards" });
+    const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
     await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
-    const hand = page.getByRole("dialog", { name: "Your private card hand" });
+    const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
     await expect(hand.getByText("Double Forward")).toBeVisible();
     await expect(hand.getByRole("button", { name: /Play .* card/ })).toHaveCount(3);

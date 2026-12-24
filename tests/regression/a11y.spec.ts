@@ -118,7 +118,8 @@ test.describe("keyboard and screen-reader basics", () => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
-    const exit = page.getByTestId("arena-topbar").getByRole("button", { name: "Exit" });
+    await page.getByTestId("circle-settings").click();
+    const exit = page.getByRole("button", { name: /EXIT TO MENU/i });
     await expect(exit).toBeVisible({ timeout: 15000 });
     await exit.click();
     const dialog = page.getByRole("dialog");
