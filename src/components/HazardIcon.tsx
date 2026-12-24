@@ -229,8 +229,8 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           aria-hidden="true"
           className="hazard-anim-warp"
           style={{ color: warpPair?.color ?? "#6366f1" }}
-          data-warp-pair={warpPair?.label}
-          data-warp-symbol={warpPair?.symbol}
+          data-warp-color={warpPair?.colorName}
+          data-warp-border-style={warpPair?.borderStyle}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
           {nodes.map(([x, y], i) => (
