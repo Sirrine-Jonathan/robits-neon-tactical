@@ -447,7 +447,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 rounded-none border-0 relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -469,7 +469,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
               contentStyle={{ width: "100%", height: "100%" }}
             >
               <BoardGrid
-                className="relative grid gap-0.5 w-[min(100%,72dvh)] supports-[width:1cqw]:w-[min(100cqw,100cqh,920px)] max-w-[920px] aspect-square mx-auto"
                 battle={battle}
                 robotVisualDegrees={robotVisualDegrees}
                 coinEffects={coinEffects}

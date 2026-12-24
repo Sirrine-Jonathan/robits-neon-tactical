@@ -85,7 +85,7 @@ describe("BattleArena exit match options", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Exit" }));
+    fireEvent.click(screen.getByRole("button", { name: /EXIT TO MENU/i }));
 
     expect(onQuit).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /Save & Exit/i })).toBeNull();
@@ -104,7 +104,7 @@ describe("BattleArena exit match options", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Exit" }));
+    fireEvent.click(screen.getByRole("button", { name: /EXIT TO MENU/i }));
 
     expect(onQuit).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /Save & Exit/i })).toBeNull();
