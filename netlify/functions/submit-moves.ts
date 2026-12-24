@@ -150,15 +150,16 @@ export const handler: Handler = async (event) => {
         ]);
         const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
         const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
-        const normalMoves = moves.filter((m: any) => !CARD_TYPES.includes(m?.type));
-        if (normalMoves.length > limit || moves.length > limit + 5) {
-            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} normal command slots this turn, plus extra card registers.` : `Max ${PLAYER_MAX_COMMANDS} normal commands, plus extra card registers.` }) };
+        // Cards take register slots: total commands (cards
+        // included) cannot exceed this turn's slot limit.
+        if (moves.length > limit) {
+            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn (cards take a slot).` : `Max ${PLAYER_MAX_COMMANDS} commands (cards take a slot).` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
             return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
         }
-        // Cards: any number may be played, each in an extra
-        // register, validated against the real hand
+        // Cards: any number may be played, each taking a
+        // register slot, validated against the real hand
         // stored server-side. The trash type is never revealed.
         const cardError = validateCardAction({
             cardHandSize: normalizeCardHandSize(settings.cardHandSize),

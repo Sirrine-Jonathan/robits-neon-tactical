@@ -65,7 +65,7 @@ robits_notifications {}        robits_create_rematch {gameId}`}</Code>
           Sidestep Right, Backstep, and rare Forward 3. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
           opponents expose only <code>cardCount</code>. Per turn you may play any number of
-          cards (as move objects with their <code>cardId</code>, each using an extra register) and/or trash
+          cards (as move objects with their <code>cardId</code>, each taking one of your register slots) and/or trash
           one via <code>cardTrashId</code>. Hands refill after each turn. A trashed
           card's type is never revealed; a played card is revealed as it executes.
         </p>

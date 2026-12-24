@@ -13,7 +13,7 @@ test.describe("cards", () => {
     await expect(hand).toBeVisible({ timeout: 15000 });
     // No footer in game view.
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
-    const play = hand.getByRole("button", { name: /Play .* card in the extra register/ });
+    const play = hand.getByRole("button", { name: /Play .* card in a register slot/ });
     await expect(play).toHaveCount(3);
     // Icon itself is the button: no visible Play label, 44px touch target.
     await expect(hand.getByRole("button", { name: "Play", exact: true })).toHaveCount(0);
@@ -22,8 +22,8 @@ test.describe("cards", () => {
     expect(box?.height).toBeGreaterThanOrEqual(44);
     await play.first().click();
     await play.nth(1).click();
-    // Extra registers appear only for queued cards: 7 normal slots
-    // plus 2 queued cards, no empty extra register.
+    // Cards take register slots: 2 queued cards fill 2 of the
+    // 7 slots, leaving 5 empty.
     await expect(page.getByTestId("queued-readout")).toContainText(/Queued program/);
     const trash = hand.getByRole("button", { name: /Trash .* card/ });
     await expect(trash.nth(2)).toBeEnabled();
@@ -38,10 +38,10 @@ test.describe("cards", () => {
     await hand.getByRole("button", { name: /Trash .* card/ }).first().click();
     await expect(hand.getByText(/One card marked to trash/)).toBeVisible();
     await expect(
-      hand.getByRole("button", { name: /Play .* card in the extra register/ }).first()
+      hand.getByRole("button", { name: /Play .* card in a register slot/ }).first()
     ).toBeDisabled();
     await expect(
-      hand.getByRole("button", { name: /Play .* card in the extra register/ }).nth(1)
+      hand.getByRole("button", { name: /Play .* card in a register slot/ }).nth(1)
     ).toBeEnabled();
   });
 

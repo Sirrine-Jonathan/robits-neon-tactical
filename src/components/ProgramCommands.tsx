@@ -66,7 +66,6 @@ export function ProgramCommands({
     : !isLocked && lastProgrammedMoves?.commands
       ? lastProgrammedMoves.commands
       : [];
-  const normalQueued = displayQueue.filter((c: any) => !isCardCommand(c.type)).length;
   // Locking collapses the programming panel so the board gets the
   // space during waiting/playback. The player panel is unaffected,
   // and the locked program is still there if the player reopens it.
@@ -93,11 +92,11 @@ export function ProgramCommands({
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
             if (!displayQueue.length) return cardHandSize > 0
-              ? `No commands queued yet. Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each in its own extra register, and/or trash one.`
+              ? `No commands queued yet. Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trash one.`
               : "No commands queued yet.";
             const steps = displayQueue.map((cmd: any, i: number) => `${i + 1}: ${commandLabel(cmd.type)}`);
             const handText = cardHandSize > 0
-              ? ` Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each in its own extra register, and/or trash one.${trashMarked ? " You marked a card to trash this turn." : ""}`
+              ? ` Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trash one.${trashMarked ? " You marked a card to trash this turn." : ""}`
               : "";
             return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
           })()}
@@ -248,7 +247,7 @@ export function ProgramCommands({
                 );
               })}
               {Array.from({
-                length: Math.max(0, maxCommands - normalQueued),
+                length: Math.max(0, maxCommands - displayQueue.length),
               }).map((_, i) => (
                 <div
                   key={i}
@@ -296,7 +295,7 @@ export function ProgramCommands({
                         : "No card action this turn."
                     : queuedCards.length || trashMarked
                       ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trash." : "Play more cards or trash one."}`
-                      : "Play any number of cards, each in its own extra register, and/or trash one. Hands refill after the turn."}
+                      : "Play any number of cards, each taking one of your register slots, and/or trash one. Hands refill after the turn."}
                 </span>
               </div>
               {hand.length === 0 ? (
@@ -313,10 +312,10 @@ export function ProgramCommands({
                           <button
                             type="button"
                             data-tutorial-target={`card-${card.type.toLowerCase()}`}
-                            aria-label={`Play ${opt.label} card in the extra register`}
+                            aria-label={`Play ${opt.label} card in a register slot`}
                             aria-pressed={isQueued}
                             title={isQueued ? `${opt.label} queued` : `Play ${opt.label} card`}
-                            disabled={isLocked || isQueued || isTrash || battle.phase !== "PROGRAMMING"}
+                            disabled={isLocked || isQueued || isTrash || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
                             onClick={() => addCardToQueue?.(card)}
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-amber-400/60 bg-amber-500/15 text-amber-300 transition hover:bg-amber-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -364,7 +363,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.filter((c: any) => !isCardCommand(c.type)).length >= maxCommands ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-left"
@@ -377,7 +376,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.filter((c: any) => !isCardCommand(c.type)).length >= maxCommands ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-move"
@@ -390,7 +389,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.filter((c: any) => !isCardCommand(c.type)).length >= maxCommands ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-right"
@@ -403,7 +402,7 @@ export function ProgramCommands({
               <button
                 disabled={
                   isLocked ||
-                  commandQueue.filter((c: any) => !isCardCommand(c.type)).length >= maxCommands ||
+                  commandQueue.length >= maxCommands ||
                   battle.phase !== "PROGRAMMING"
                 }
                 data-tutorial-target="cmd-stay"
@@ -419,7 +418,7 @@ export function ProgramCommands({
                 return (
                   <button
                     key={special}
-                    disabled={isLocked || commandQueue.filter((c: any) => !isCardCommand(c.type)).length >= maxCommands || battle.phase !== "PROGRAMMING"}
+                    disabled={isLocked || commandQueue.length >= maxCommands || battle.phase !== "PROGRAMMING"}
                     data-tutorial-target={`special-${special.toLowerCase()}`}
                     onClick={(e) => addToQueue(special, e.detail)}
                     aria-label={`${opt.label}: ${opt.desc}`}

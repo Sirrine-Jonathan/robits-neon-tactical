@@ -873,7 +873,7 @@ export function executeTurn(
     }
   }
 
-  // Card commands use an extra register and move relative to facing
+  // Card commands take a register slot and move relative to facing
   // without changing it (except U-Turn). Movement goes through the
   // same processRobotMove as Forward, so coins, conveyors, oil
   // momentum (the step direction), warps, shock, and blocked-move
@@ -1017,7 +1017,7 @@ export function executeTurn(
   //   explosion reveals the tile (see mineVisibility.ts).
   // - Blast: 8 surrounding tiles, one fewer slot next turn.
   // - Cards: card hand (host-configured size, 0 = off). One
-  //   any number of cards per turn, each in an extra register, and/or
+  //   any number of cards per turn, each taking a register slot, and/or
   //   trash one as well. Hands refill after execution.
   const hitWithCoinLoss = (target: RobotState): "hit" | "blocked" => {
     if (target.shieldActive) {
@@ -1412,13 +1412,9 @@ export function executeTurn(
   // 2. Interleaved execution: round = command slot. Bullets advance
   // at the start of each round (a bullet fired this round already
   // entered its first tile, so it first advances next round).
-  // Normal registers plus one extra register per played card;
-  // only run extra rounds when a program actually uses them, so
-  // bullets do not gain free advances in cardless turns.
-  const maxProgramLength = Math.min(
-    PLAYER_MAX_COMMANDS + 5,
-    Math.max(PLAYER_MAX_COMMANDS, ...allRobots.map((r) => programs[r.id]?.commands?.length ?? 0))
-  );
+  // Cards take register slots, so a program never exceeds the
+  // normal register count; legacy over-long programs truncate.
+  const maxProgramLength = PLAYER_MAX_COMMANDS;
   for (let commandIndex = 0; commandIndex < maxProgramLength; commandIndex++) {
     if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
     advanceBullets(commandIndex);

@@ -202,7 +202,7 @@ const AboutPage: React.FC = () => {
               <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">Play any number</h3>
               <p className="text-slate-400 text-sm mt-1">
                 <span className="text-white font-bold">Play any number of cards</span>,
-                each in its own extra register (your 7 normal slots stay yours),
+                each taking one of your 7 register slots,
                 and/or <span className="text-white font-bold">trash one</span>.
               </p>
             </div>
@@ -228,8 +228,8 @@ const AboutPage: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-5">
             {[
-              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "Extra register: forward 2 tiles, tile by tile." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "Extra register: turn 180 degrees." },
+              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "forward 2 tiles, tile by tile." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "turn 180 degrees." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_BACKSTEP" size={22} /></span>, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
