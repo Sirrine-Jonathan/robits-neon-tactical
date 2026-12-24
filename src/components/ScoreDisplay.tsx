@@ -175,16 +175,13 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   const robots = [battle.playerRobot, ...battle.enemies];
 
-  // Balanced rows, at most 4 per row, every row full width with equal
-  // shares: 5 players render 2 over 3 (50% then 33% each), never 4 + 1.
-  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 4));
-  const baseRowSize = Math.floor(robots.length / rowCount);
-  const largerRows = robots.length % rowCount;
+  // Mobile rows variant: at most 2 per row so names, tags, coins,
+  // and lock status stay readable/tappable. Desktop uses stacked.
+  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 2));
   const rows: (typeof robots)[] = [];
   let cursor = 0;
   for (let row = 0; row < rowCount; row++) {
-    // Smaller rows first so 5 splits 2 + 3, matching the requested layout.
-    const size = baseRowSize + (row >= rowCount - largerRows ? 1 : 0);
+    const size = variant === "stacked" ? 1 : Math.min(2, robots.length - cursor);
     rows.push(robots.slice(cursor, cursor + size));
     cursor += size;
   }
@@ -192,7 +189,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-1.5 py-1 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-2 py-1.5 lg:px-2 lg:py-1 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -222,12 +219,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         color={robot.color}
         isHost={robot.role === 'PLAYER_1'}
         isBot={robot.isBot}
-        avatarSizeClass="h-5 w-5"
+        avatarSizeClass="h-6 w-6 lg:h-5 lg:w-5"
         linkProfile={linkProfiles}
-        nameClassName="text-[10px] lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100"
+        nameClassName="text-xs lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100"
         centerContent
       >
-        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-[11px] lg:text-sm font-bold leading-none">
+        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-xs lg:text-sm font-bold leading-none">
           <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
           {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
         </span>

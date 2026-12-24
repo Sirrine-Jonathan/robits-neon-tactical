@@ -39,7 +39,6 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import CopyShareLinkButton from "./CopyShareLinkButton";
 import ChallengeButton from "./ChallengeButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
@@ -844,9 +843,6 @@ const BattleArena: React.FC<{
                 >
                   Game Info
                 </button>
-                {shareId && (
-                  <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-                )}
                 <button
                   type="button"
                   onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); track("intel_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
@@ -916,9 +912,6 @@ const BattleArena: React.FC<{
              <div className="flex items-center justify-between gap-2">
                {isDesktop ? autoSkipToggle : <span />}
                {isDesktop ? muteToggle : null}
-               {shareId && isDesktop && (
-                 <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-               )}
              </div>
              <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />

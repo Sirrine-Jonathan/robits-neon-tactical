@@ -790,17 +790,12 @@ test.describe("profile links and copy link", () => {
     await expect(page.getByRole("button", { name: "Add Douglas Botworks as friend" })).toBeVisible();
   });
 
-  test("active game page shows Copy Link and player profile links", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("active game page hides Copy Link because it cannot be joined", async ({ page }) => {
     const state = makeState({ gameStatus: "active" });
     await mockApi(page, state);
     await page.goto("/game/42");
-    const copy = page.getByRole("button", { name: "Copy Link" });
-    await expect(copy).toBeVisible({ timeout: 15000 });
-    await copy.click();
-    await expect(page.getByRole("status").filter({ hasText: "Link copied" }).first()).toBeAttached();
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toMatch(/\/game\/.+/);
+    await expect(page.getByRole("button", { name: "Copy Link" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy invite link" })).toHaveCount(0);
   });
 });
 
