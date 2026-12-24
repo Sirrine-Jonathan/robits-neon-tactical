@@ -465,6 +465,7 @@ const COMMAND_PROP: Record<string, string> = {
   CARD_SIDESTEP_LEFT: "card_sidestep_left_count",
   CARD_SIDESTEP_RIGHT: "card_sidestep_right_count",
   CARD_BACKSTEP: "card_backstep_count",
+  CARD_FORWARD_3: "card_forward_3_count",
 };
 const COMMAND_LABEL: Record<string, string> = {
   MOVE_FORWARD: "forward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
@@ -473,6 +474,7 @@ const COMMAND_LABEL: Record<string, string> = {
   CARD_DOUBLE_FORWARD: "card_double_forward", CARD_U_TURN: "card_u_turn",
   CARD_SIDESTEP_LEFT: "card_sidestep_left",
   CARD_SIDESTEP_RIGHT: "card_sidestep_right", CARD_BACKSTEP: "card_backstep",
+  CARD_FORWARD_3: "card_forward_3",
 };
 /** Aggregate a locked program; exact sequence/board state never sent. */
 export function programCompositionProps(
@@ -487,7 +489,7 @@ export function programCompositionProps(
     mine_count: 0, laser_count: 0, other_command_count: 0,
     card_double_forward_count: 0, card_u_turn_count: 0,
     card_sidestep_left_count: 0, card_sidestep_right_count: 0,
-    card_backstep_count: 0,
+    card_backstep_count: 0, card_forward_3_count: 0,
   };
   for (const type of types) {
     const key = COMMAND_PROP[type];
@@ -501,7 +503,7 @@ export function programCompositionProps(
   props.card_count = [
     "card_double_forward_count", "card_u_turn_count",
     "card_sidestep_left_count", "card_sidestep_right_count",
-    "card_backstep_count",
+    "card_backstep_count", "card_forward_3_count",
   ].reduce((sum, key) => sum + Number(props[key]), 0);
   props.used_card = Number(props.card_count) > 0;
   props.first_command = COMMAND_LABEL[types[0]] ?? "none";

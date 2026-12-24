@@ -544,9 +544,9 @@ const BattleArena: React.FC<{
     );
   };
   const addCardToQueue = (card: { id: string; type: CommandType }) => {
-    if (cardTrashId) return;
+    if (cardTrashId === card.id) return;
     setCommandQueue((prev) => {
-      if (prev.some((c) => isCardCommand(c.type))) return prev;
+      if (prev.some((c) => c.cardId === card.id)) return prev;
       programEditsRef.current.adds += 1;
       return [...prev, { id: Math.random().toString(36), type: card.type, cardId: card.id }];
     });
@@ -650,11 +650,16 @@ const BattleArena: React.FC<{
       const planned = scripted
         ? { commands: scripted, cardId: null, cardTrashId: null }
         : await getEnemyMove(authoritative, enemy.id);
-      const moves = planned.commands.map((type) => ({
-        id: Math.random().toString(36),
-        type,
-        ...(planned.cardId && isCardCommand(type) ? { cardId: planned.cardId } : {}),
-      }));
+      const plays = [...(((planned as any).cardPlays ?? []) as any[])];
+      const moves = planned.commands.map((type) => {
+        const idx = plays.findIndex((p: any) => p.type === type);
+        const play = idx >= 0 ? plays.splice(idx, 1)[0] : null;
+        return {
+          id: Math.random().toString(36),
+          type,
+          ...(play ? { cardId: play.cardId } : {}),
+        };
+      });
       progMoves[enemy.id] = { commands: moves, cardTrashId: planned.cardTrashId || null };
     }
     setLastProgrammedMoves(progMoves);
@@ -951,8 +956,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
             <ul className="flex flex-col space-y-1">
@@ -1082,8 +1087,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. One card action per turn: play one card in its extra register, or trash one instead (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
           </div>
           <div>

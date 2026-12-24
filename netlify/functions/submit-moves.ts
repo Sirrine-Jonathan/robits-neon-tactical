@@ -151,14 +151,14 @@ export const handler: Handler = async (event) => {
         const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
         const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
         const normalMoves = moves.filter((m: any) => !CARD_TYPES.includes(m?.type));
-        if (normalMoves.length > limit || moves.length > limit + 1) {
-            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} normal command slots this turn, plus one extra card register.` : `Max ${PLAYER_MAX_COMMANDS} normal commands, plus one extra card register.` }) };
+        if (normalMoves.length > limit || moves.length > limit + 5) {
+            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} normal command slots this turn, plus extra card registers.` : `Max ${PLAYER_MAX_COMMANDS} normal commands, plus extra card registers.` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP) need the cardId of a card in your card hand.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
         }
-        // Cards: play/trash only the card; a played
-        // card uses an extra register, validated against real queue
+        // Cards: any number may be played, each in an extra
+        // register, validated against the real hand
         // stored server-side. The trash type is never revealed.
         const cardError = validateCardAction({
             cardHandSize: normalizeCardHandSize(settings.cardHandSize),

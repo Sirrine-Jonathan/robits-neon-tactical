@@ -3,41 +3,48 @@ import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../
 /**
  * Cards: a private hand of movement cards dealt to every player.
  * Host configures hand size 0-5 (default 3). Only owner sees types;
- * opponents see cardCount. Per turn play ONE card in an EXTRA
- * register (does not consume a normal slot) or trash one instead.
- * Used/trashed cards refill after the turn. Bots use own hand only.
+ * opponents see cardCount. Per turn play any number of cards, each
+ * in its own EXTRA register (does not consume a normal slot), and/or
+ * trash one. Used/trashed cards refill after the turn. Bots use own
+ * hand only. Forward 3 is rare: 5% of deals.
  */
 
-export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: string }[] = [
+export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: string; weight: number }[] = [
   {
     id: CommandType.CARD_DOUBLE_FORWARD,
     label: "Double Forward",
     short: "2× Forward",
-    desc: "Extra register: move forward two tiles, one tile at a time (coins and hazards resolve on each tile).",
+    desc: "Extra register: move forward two tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 19,
   },
   {
     id: CommandType.CARD_U_TURN,
     label: "U-Turn",
     short: "U-Turn",
-    desc: "Extra register: turn 180 degrees.",
+    desc: "Extra register: turn 180 degrees.", weight: 19,
   },
   {
     id: CommandType.CARD_SIDESTEP_LEFT,
     label: "Sidestep Left",
     short: "Step Left",
-    desc: "Extra register: move one tile to your left without turning. Your facing does not change.",
+    desc: "Extra register: move one tile to your left without turning. Your facing does not change.", weight: 19,
   },
   {
     id: CommandType.CARD_SIDESTEP_RIGHT,
     label: "Sidestep Right",
     short: "Step Right",
-    desc: "Extra register: move one tile to your right without turning. Your facing does not change.",
+    desc: "Extra register: move one tile to your right without turning. Your facing does not change.", weight: 19,
   },
   {
     id: CommandType.CARD_BACKSTEP,
     label: "Backstep",
     short: "Backstep",
-    desc: "Extra register: move one tile backward without turning. Your facing does not change.",
+    desc: "Extra register: move one tile backward without turning. Your facing does not change.", weight: 19,
+  },
+  {
+    id: CommandType.CARD_FORWARD_3,
+    label: "Forward 3",
+    short: "3× Forward",
+    desc: "Rare. Extra register: move forward three tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 5,
   },
 ];
 
@@ -84,7 +91,13 @@ export function dealHand(size: number, rng: () => number = Math.random): HandCar
   const count = normalizeCardHandSize(size);
   const hand: HandCard[] = [];
   for (let i = 0; i < count; i++) {
-    const type = CARD_TYPES[Math.min(CARD_TYPES.length - 1, Math.floor(rng() * CARD_TYPES.length))];
+    const totalWeight = CARD_OPTIONS.reduce((sum, o) => sum + o.weight, 0);
+    let roll = rng() * totalWeight;
+    let type = CARD_OPTIONS[CARD_OPTIONS.length - 1].id;
+    for (const option of CARD_OPTIONS) {
+      roll -= option.weight;
+      if (roll < 0) { type = option.id; break; }
+    }
     dealCounter += 1;
     hand.push({
       id: `card-${Date.now().toString(36)}-${dealCounter.toString(36)}-${Math.floor(rng() * 1e9).toString(36)}`,
@@ -217,18 +230,19 @@ export function validateCardAction(args: {
     }
     return null;
   }
-  if (cardCommands.length > 1) {
-    return "At most one card can be played per turn.";
-  }
-  if (cardCommands.length === 1 && trashId) {
-    return "Play one card or trash one card per turn, not both.";
-  }
   const hand = cleanHand(args.hand);
-  if (cardCommands.length === 1) {
-    const cmd = cardCommands[0];
+  const seenCardIds = new Set<string>();
+  for (const cmd of cardCommands) {
+    if (!cmd.cardId || seenCardIds.has(cmd.cardId)) {
+      return "Each card can be played only once per turn.";
+    }
+    seenCardIds.add(cmd.cardId);
     const card = hand.find((c) => c.id === cmd.cardId);
     if (!card) return "That card is not in your hand.";
     if (card.type !== cmd.type) return `Card is ${cardLabel(card.type)}, not ${cardLabel(cmd.type)}.`;
+  }
+  if (trashId && seenCardIds.has(trashId)) {
+    return "A card cannot be both played and trashed in the same turn.";
   }
   if (trashId && !hand.some((c) => c.id === trashId)) {
     return "That card is not in your hand, so it cannot be trashed.";

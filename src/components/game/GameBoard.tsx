@@ -9,6 +9,7 @@ import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
 import { pushToDataLayer } from "../../utils/gtm";
 import { track, trackOncePerPageLoad } from "../../analytics";
+import { playHazardSound } from "../../game/sounds";
 
 interface GameBoardProps {
   battle: BattleState;
@@ -91,6 +92,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
   });
   const handleTileClick = (pos: Position) => {
+    const hazardsHere = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+    if (hazardsHere.length) playHazardSound(hazardsHere[0].type);
     const opening = !(activeTile && isSamePos(activeTile, pos));
     if (opening) {
       const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
@@ -194,6 +197,20 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
     >
       <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
+      {(battle.activeTiles ?? []).map((tile) => (
+        <div
+          key={`active-${tile.x}-${tile.y}`}
+          data-testid="active-move-tile"
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 rounded-sm border-[3px] border-red-500 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.65)]"
+          style={{
+            width: `${100 / gridSize}%`,
+            height: `${100 / gridSize}%`,
+            left: `${(tile.x * 100) / gridSize}%`,
+            top: `${(tile.y * 100) / gridSize}%`,
+          }}
+        />
+      ))}
       {Array.from({ length: gridSize }).map((_, y) => (
         <div key={y} role="row" className="contents">
           {Array.from({ length: gridSize }).map((__, x) => {
@@ -437,6 +454,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         minScale={0.5}
         maxScale={4}
         wheel={{ step: 0.1 }}
+        doubleClick={{ disabled: true }}
         limitToBounds={false}
         centerOnInit
       >

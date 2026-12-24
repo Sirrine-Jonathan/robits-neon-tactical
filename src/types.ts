@@ -28,12 +28,13 @@ export enum CommandType {
   LASER = "LASER",
   // Card commands: playable only from a card hand card (see
   // src/game/cards.ts). Each occupies one program slot, and at
-  // most one card may be used (or trashed) per turn.
+  // any number of cards may be played per turn, plus one trash.
   CARD_DOUBLE_FORWARD = "CARD_DOUBLE_FORWARD",
   CARD_U_TURN = "CARD_U_TURN",
   CARD_SIDESTEP_LEFT = "CARD_SIDESTEP_LEFT",
   CARD_SIDESTEP_RIGHT = "CARD_SIDESTEP_RIGHT",
   CARD_BACKSTEP = "CARD_BACKSTEP",
+  CARD_FORWARD_3 = "CARD_FORWARD_3",
 }
 
 /** The five movement cards that can be dealt into a card hand. */
@@ -42,7 +43,8 @@ export type CardType =
   | CommandType.CARD_U_TURN
   | CommandType.CARD_SIDESTEP_LEFT
   | CommandType.CARD_SIDESTEP_RIGHT
-  | CommandType.CARD_BACKSTEP;
+  | CommandType.CARD_BACKSTEP
+  | CommandType.CARD_FORWARD_3;
 
 /** One dealt card instance. `id` is unique within the hand/game. */
 export interface HandCard {
@@ -218,6 +220,8 @@ export interface BattleState {
   cardHandSize?: number;
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
+  /** Tiles involved in the move currently executing (playback). */
+  activeTiles?: Position[];
   /** In-flight temporal bullets; persist across turns until hit/edge. */
   bullets?: Bullet[];
   /**

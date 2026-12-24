@@ -1,10 +1,16 @@
-import { ArrowDown, ChevronsUp } from "lucide-react";
+import { ArrowDown, ChevronsUp, ChevronsUp as TripleUp } from "lucide-react";
 
 /** Card icons. Sidestep: perpendicular arrow with a line behind it
  * (the facing axis it leaves). U-Turn: arrow up, turning left 180
  * degrees to point back down. */
 export function CardIcon({ type, size = 20 }: { type: string; size?: number }) {
-  if (type === "CARD_DOUBLE_FORWARD") return <ChevronsUp size={size} aria-hidden="true" />;
+  if (type === "CARD_DOUBLE_FORWARD") return <ChevronsUp size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_FORWARD_3") return (
+    <span className="relative inline-flex" data-card-icon={type} aria-hidden="true">
+      <TripleUp size={size} />
+      <span className="absolute -right-1 -top-1 text-[8px] font-black leading-none">3</span>
+    </span>
+  );
   if (type === "CARD_BACKSTEP") return <ArrowDown size={size} aria-hidden="true" />;
   const common = {
     width: size, height: size, viewBox: "0 0 24 24", fill: "none",

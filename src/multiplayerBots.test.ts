@@ -192,7 +192,11 @@ describe("bot card play", () => {
       expect(a.cardTrashId ?? null).toBeNull();
     }
     const cardCmds = a.commands.filter((c: string) => c.startsWith("CARD_"));
-    expect(cardCmds.length).toBeLessThanOrEqual(1);
+    expect(cardCmds.length).toBeLessThanOrEqual(hand.length);
+    expect(a.cardPlays).toHaveLength(cardCmds.length);
+    for (const play of a.cardPlays) {
+      expect(hand.some((c) => c.id === play.cardId && c.type === play.type)).toBe(true);
+    }
   });
   it("cards off: no card action", async () => {
     const r: any = await getEnemyMove(state(

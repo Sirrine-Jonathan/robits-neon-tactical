@@ -3,6 +3,7 @@ import { BattleState, Position } from "../types";
 import { MOVE_ANIMATION_DELAY } from "../game/utils";
 import { pushToDataLayer } from "../utils/gtm";
 import { playSnapshotSound } from "../game/sounds";
+import { accumulateActiveTiles } from "../game/activeTiles";
 
 interface PlaybackOptions {
   currentViewTurn: number;
@@ -118,6 +119,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
           activeEffect: snapshot.effect
             ? { ...snapshot.effect, snapshotIndex: i }
             : null,
+          activeTiles: accumulateActiveTiles(log, i),
         };
       });
 
@@ -146,7 +148,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     setCurrentCommandIndex(-1);
     setCompletedPlayerIds([]);
 
-    options.onReplayComplete({ ...finalState, activeEffect: null });
+    options.onReplayComplete({ ...finalState, activeEffect: null, activeTiles: [] });
   };
 
   return {

@@ -58,9 +58,14 @@ export function ProgramCommands({
       : commandQueue;
   const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
   const hand = cardHandSize > 0 ? cleanHand(battle.playerRobot.cardHand) : [];
-  const queuedCard = displayQueue.find((c: any) => isCardCommand(c.type));
+  const queuedCards = displayQueue.filter((c: any) => isCardCommand(c.type));
+  const queuedCard = queuedCards[0];
   const trashMarked = cardTrashId || lockedCardTrashId || null;
-  const cardActionTaken = !!queuedCard || !!trashMarked;
+  const previousMoves = !isLocked && Array.isArray(lastProgrammedMoves)
+    ? lastProgrammedMoves
+    : !isLocked && lastProgrammedMoves?.commands
+      ? lastProgrammedMoves.commands
+      : [];
   const normalQueued = displayQueue.filter((c: any) => !isCardCommand(c.type)).length;
   // Locking collapses the programming panel so the board gets the
   // space during waiting/playback. The player panel is unaffected,
@@ -88,11 +93,11 @@ export function ProgramCommands({
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
             if (!displayQueue.length) return cardHandSize > 0
-              ? `No commands queued yet. Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play one card in its extra register, or trash one instead.`
+              ? `No commands queued yet. Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each in its own extra register, and/or trash one.`
               : "No commands queued yet.";
             const steps = displayQueue.map((cmd: any, i: number) => `${i + 1}: ${commandLabel(cmd.type)}`);
             const handText = cardHandSize > 0
-              ? ` Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play one card in its extra register, or trash one instead.${trashMarked ? " You marked a card to trash this turn." : ""}`
+              ? ` Your private card hand: ${hand.length ? hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each in its own extra register, and/or trash one.${trashMarked ? " You marked a card to trash this turn." : ""}`
               : "";
             return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${drained ? `Blast drain: ${drained} fewer slot${drained > 1 ? "s" : ""} this turn, ${maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
           })()}
@@ -243,7 +248,7 @@ export function ProgramCommands({
                 );
               })}
               {Array.from({
-                length: Math.max(0, maxCommands - normalQueued) + (cardHandSize > 0 && !queuedCard ? 1 : 0),
+                length: Math.max(0, maxCommands - normalQueued),
               }).map((_, i) => (
                 <div
                   key={i}
@@ -254,6 +259,28 @@ export function ProgramCommands({
           </div>
 
 
+          {previousMoves.length > 0 && (
+            <section aria-label="Previous turn program" data-testid="previous-program" className="rounded-lg border border-slate-800 bg-slate-950/60 p-2 opacity-70">
+              <h3 className="pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Previous turn</h3>
+              <ol className="flex flex-wrap gap-1" aria-label={`Previous program: ${previousMoves.map((c: any, i: number) => `${i + 1}: ${commandLabel(c.type)}`).join(". ")}`}>
+                {previousMoves.map((cmd: any, i: number) => (
+                  <li key={cmd.id ?? i} title={commandLabel(cmd.type)} aria-label={`${i + 1}: ${commandLabel(cmd.type)}`} className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-700 bg-slate-800/60 text-slate-400 grayscale">
+                    {cmd.type === CommandType.MOVE_FORWARD && <ArrowUp size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.TURN_LEFT && <RotateCcw size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.TURN_RIGHT && <RotateCw size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.STAY && <Circle size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.SHOOT && <Crosshair size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.SHIELD && <Shield size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.BLAST && <Bomb size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.MINE && <CircleDot size={16} aria-hidden="true" />}
+                    {cmd.type === CommandType.LASER && <Zap size={16} aria-hidden="true" />}
+                    {isCardCommand(cmd.type) && <CardIcon type={cmd.type} size={16} />}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
           {cardHandSize > 0 && (
             <section aria-label="Your private card hand" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-1.5 sm:p-2">
               <div className="flex flex-wrap items-center gap-2 px-1 pb-1 sm:pb-2">
@@ -262,16 +289,14 @@ export function ProgramCommands({
                 </h3>
                 <span className="hidden text-[10px] text-slate-400 sm:inline" role="status">
                   {isLocked
-                    ? queuedCard
-                      ? `Playing ${cardLabel(queuedCard.type)} this turn.`
+                    ? queuedCards.length
+                      ? `Playing ${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} this turn.`
                       : trashMarked
                         ? "Trashing a card this turn (type stays private)."
                         : "No card action this turn."
-                    : cardActionTaken
-                      ? queuedCard
-                        ? `${cardLabel(queuedCard.type)} queued. Remove it from the program to choose a different card action.`
-                        : "Card marked to trash. Unmark it to play a card instead."
-                      : "One card action per turn: play one card in a program slot, or trash one instead. Hands refill after the turn."}
+                    : queuedCards.length || trashMarked
+                      ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trash." : "Play more cards or trash one."}`
+                      : "Play any number of cards, each in its own extra register, and/or trash one. Hands refill after the turn."}
                 </span>
               </div>
               {hand.length === 0 ? (
@@ -280,7 +305,7 @@ export function ProgramCommands({
                 <ul className="grid grid-cols-3 gap-1 sm:gap-1.5">
                   {hand.map((card: any) => {
                     const opt = CARD_OPTIONS.find((o) => o.id === card.type)!;
-                                        const isQueued = queuedCard?.cardId === card.id;
+                                        const isQueued = queuedCards.some((c: any) => c.cardId === card.id);
                     const isTrash = trashMarked === card.id;
                     return (
                       <li key={card.id} className={`rounded-md border p-1.5 sm:p-2 ${isQueued ? "border-amber-300 bg-amber-400/20" : isTrash ? "border-rose-400 bg-rose-500/10" : "border-amber-500/30 bg-slate-950/60"}`}>
@@ -291,7 +316,7 @@ export function ProgramCommands({
                             aria-label={`Play ${opt.label} card in the extra register`}
                             aria-pressed={isQueued}
                             title={isQueued ? `${opt.label} queued` : `Play ${opt.label} card`}
-                            disabled={isLocked || cardActionTaken || battle.phase !== "PROGRAMMING"}
+                            disabled={isLocked || isQueued || isTrash || battle.phase !== "PROGRAMMING"}
                             onClick={() => addCardToQueue?.(card)}
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-amber-400/60 bg-amber-500/15 text-amber-300 transition hover:bg-amber-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -303,10 +328,10 @@ export function ProgramCommands({
                           </span>
                           <button
                             type="button"
-                            aria-label={isTrash ? `Unmark ${opt.label} card from trash` : `Trash ${opt.label} card instead of playing a card this turn`}
+                            aria-label={isTrash ? `Unmark ${opt.label} card from trash` : `Trash ${opt.label} card this turn`}
                             aria-pressed={isTrash}
                             title={isTrash ? `Unmark ${opt.label} from trash` : `Trash ${opt.label} card`}
-                            disabled={isLocked || (!!queuedCard) || (!!trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
+                            disabled={isLocked || isQueued || (!!trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
                             onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-rose-500/60 text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-30 sm:w-auto sm:px-2"
                           >

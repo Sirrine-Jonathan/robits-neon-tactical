@@ -65,18 +65,22 @@ export async function lockBotMoves(
       isTest: settings.isTest,
       specialMoves: normalizeSpecialMoves(settings.specialMoves),
       cardHandSize: normalizeCardHandSize(settings.cardHandSize),
-      bullets: settings.bullets || [],
-      mines: settings.mines || [],
     } as any, bot.id.toString());
     await db.insert(schema.gameMoves).values({
       gameId: game.gameId, playerId: bot.id, turnNumber,
       moves: JSON.stringify({
-        commands: res.commands.map(c => ({
-          id: Math.random().toString(36),
-          type: c,
-          // The played card instance, so execution can consume it.
-          ...(res.cardId && String(c).startsWith("CARD_") ? { cardId: res.cardId } : {}),
-        })),
+        commands: (() => {
+          const plays = [...((res as any).cardPlays ?? [])];
+          return res.commands.map(c => {
+            const idx = plays.findIndex((p: any) => p.type === c);
+            const play = idx >= 0 ? plays.splice(idx, 1)[0] : null;
+            return {
+              id: Math.random().toString(36),
+              type: c,
+              ...(play ? { cardId: play.cardId } : {}),
+            };
+          });
+        })(),
         cardTrashId: res.cardTrashId || null,
       }),
       lockedAt: new Date(),

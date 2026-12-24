@@ -9,7 +9,7 @@ import { CARD_OPTIONS, normalizeCardHandSize } from "../game/cards";
 import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
 import { CardIcon } from "./CardIcon";
 
-const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(["CARD_DOUBLE_FORWARD","CARD_U_TURN","CARD_SIDESTEP_LEFT","CARD_SIDESTEP_RIGHT","CARD_BACKSTEP"].map((t) => [t, <CardIcon key={t} type={t} size={14} />]));
+const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(["CARD_DOUBLE_FORWARD","CARD_U_TURN","CARD_SIDESTEP_LEFT","CARD_SIDESTEP_RIGHT","CARD_BACKSTEP","CARD_FORWARD_3"].map((t) => [t, <CardIcon key={t} type={t} size={14} />]));
 
 // Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
@@ -74,7 +74,7 @@ export const HazardIntelContent: React.FC<{
       <>
         <p className="text-xs text-slate-400">
           Everyone has a card hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
-          One card action per turn: play the card in its extra register, or trash it instead.
+          Play any number of cards, each in its own extra register, and/or trash one.
           Hands refill after each turn. You see only how many cards others hold, never which ones;
           a played card is revealed as it executes, a trashed card stays private.
         </p>

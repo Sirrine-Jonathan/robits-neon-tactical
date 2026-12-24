@@ -60,9 +60,9 @@ const AnalyticsPageViews: React.FC = () => {
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
   const { pathname } = useLocation();
-  // Game views are exactly 100dvh including the compact legal
-  // footer: main flexes to the remaining space, so the footer is
-  // reachable and never forces page scroll.
+  // Game views are exactly 100dvh with no footer: the board and
+  // program controls get every pixel. Legal/support links live
+  // on non-game pages.
   const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
@@ -126,7 +126,7 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
-      <LegalFooter compact={isGameView} />
+      {!isGameView && <LegalFooter />}
     </div>
   );
 };
