@@ -243,9 +243,11 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       }
     }
     for (const card of cardCandidates) {
-      for (let slot = 0; slot <= limit; slot++) {
-        // Extra register: insert, never replace a normal command.
-        const swapped = [...seq.slice(0, slot), card.type, ...seq.slice(slot)];
+      for (let slot = 0; slot < limit; slot++) {
+        // A card takes a register slot: swap it in, replacing
+        // the normal command that would have used that slot.
+        const swapped = [...seq];
+        swapped[slot] = card.type;
         // Small bonus for spending the card: it refills next turn,
         // so a card line that ties a plain line is worth taking.
         const total = simulate(swapped).score + 3;
@@ -267,15 +269,18 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     const first = hand.find((c) => c.id === bestCardId);
     if (first) cardPlays.push({ type: first.type, cardId: first.id });
   }
-  // Any number of cards may be played: greedily insert each
-  // remaining card from the bot's own hand wherever it improves
-  // the simulated line (small spend bonus, hands refill).
+  // Any number of cards may be played, each taking a register
+  // slot: greedily swap each remaining card from the bot's own
+  // hand into a slot wherever it improves the simulated line
+  // (small spend bonus, hands refill).
   let currentScore = simulate(commands).score + cardPlays.length * 3;
   for (const card of hand) {
     if (cardPlays.some((p) => p.cardId === card.id)) continue;
     let bestInsert: { seq: CommandType[]; score: number } | null = null;
-    for (let slot = 0; slot <= commands.length; slot++) {
-      const seq = [...commands.slice(0, slot), card.type, ...commands.slice(slot)];
+    for (let slot = 0; slot < commands.length; slot++) {
+      if (isCardCommand(commands[slot])) continue;
+      const seq = [...commands];
+      seq[slot] = card.type;
       const score = simulate(seq).score + (cardPlays.length + 1) * 3;
       if (!bestInsert || score > bestInsert.score) bestInsert = { seq, score };
     }

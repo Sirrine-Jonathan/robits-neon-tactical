@@ -4,7 +4,7 @@ import { Layers } from "lucide-react";
 /**
  * Card hand size setup: 0 = cards off, 1-5 = card hand dealt to
  * every player (default 3). Play any number of cards, each in
- * its own extra register, and/or trash one.
+ * one of your register slots, and/or trash one.
  */
 export const CardHandPicker: React.FC<{
   value: number;
@@ -36,7 +36,7 @@ export const CardHandPicker: React.FC<{
     <span className="block text-[9px] text-slate-500">
       {value === 0
         ? "No cards this game."
-        : `Everyone is dealt ${value} private card${value === 1 ? "" : "s"}. Play any number, each in its own extra register, and/or trash one. Hands refill after each turn.`}
+        : `Everyone is dealt ${value} private card${value === 1 ? "" : "s"}. Play any number, each taking one of your register slots, and/or trash one. Hands refill after each turn.`}
     </span>
   </fieldset>
 );

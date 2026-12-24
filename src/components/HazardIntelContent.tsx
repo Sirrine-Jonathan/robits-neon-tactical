@@ -74,7 +74,7 @@ export const HazardIntelContent: React.FC<{
       <>
         <p className="text-xs text-slate-400">
           Everyone has a card hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
-          Play any number of cards, each in its own extra register, and/or trash one.
+          Play any number of cards, each taking one of your register slots, and/or trash one.
           Hands refill after each turn. You see only how many cards others hold, never which ones;
           a played card is revealed as it executes, a trashed card stays private.
         </p>

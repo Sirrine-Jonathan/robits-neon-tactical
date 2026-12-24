@@ -138,7 +138,7 @@ describe("webmcp tool set", () => {
     await expect(tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: [] })).rejects.toThrow(/moves must be 1 to 7/);
     await expect(
       tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: Array(8).fill("STAY") })
-    ).rejects.toThrow(/At most 7/);
+    ).rejects.toThrow(/1 to 7 commands total/);
     await expect(
       tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: ["JUMP"] })
     ).rejects.toThrow(/command types/);
@@ -197,6 +197,11 @@ describe("webmcp tool set", () => {
       gameId: 7, turnNumber: 6,
       moves: [{ type: "CARD_BACKSTEP", cardId: "a" }], cardTrashId: "a",
     })).rejects.toThrow(/both played and trashed/);
+    // Cards take a slot: 7 commands + a card is over the limit.
+    await expect(tool("robits_submit_moves").execute({
+      gameId: 7, turnNumber: 6,
+      moves: [...Array(7).fill("STAY"), { type: "CARD_BACKSTEP", cardId: "a" }],
+    })).rejects.toThrow(/register slot/);
   });
 
   it("search_users validates the query", async () => {

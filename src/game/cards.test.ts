@@ -145,11 +145,14 @@ describe("executeTurn cards", () => {
   });
 });
 
-describe("extra register", () => {
-  it("card executes after 7 normal commands", () => {
+describe("cards take a register slot", () => {
+  it("card in the 7th slot executes; an 8th command does not", () => {
     const p = robot("p1", 5, 5, [{ id: "a", type: CommandType.CARD_U_TURN }]);
-    const cmds = [...Array.from({length:7},(_,i)=>({id:`s${i}`,type:CommandType.STAY})), cmd(CommandType.CARD_U_TURN,"a")];
-    const { finalState } = executeTurn(battle(p, robot("e1",9,9), {cardHandSize:1}), {p1:cmds,e1:[cmd(CommandType.STAY)]}, true);
-    expect(finalState.playerRobot.facing).toBe(Direction.WEST);
+    const inSlot = [...Array.from({length:6},(_,i)=>({id:`s${i}`,type:CommandType.STAY})), cmd(CommandType.CARD_U_TURN,"a")];
+    let r = executeTurn(battle(p, robot("e1",9,9), {cardHandSize:1}), {p1:inSlot,e1:[cmd(CommandType.STAY)]}, true);
+    expect(r.finalState.playerRobot.facing).toBe(Direction.WEST);
+    const overLong = [...Array.from({length:7},(_,i)=>({id:`s${i}`,type:CommandType.STAY})), cmd(CommandType.CARD_U_TURN,"a")];
+    r = executeTurn(battle(robot("p1",5,5,[{ id: "a", type: CommandType.CARD_U_TURN }]), robot("e1",9,9), {cardHandSize:1}), {p1:overLong,e1:[cmd(CommandType.STAY)]}, true);
+    expect(r.finalState.playerRobot.facing).toBe(Direction.EAST);
   });
 });

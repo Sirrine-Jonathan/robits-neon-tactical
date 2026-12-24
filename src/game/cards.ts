@@ -4,8 +4,7 @@ import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../
  * Cards: a private hand of movement cards dealt to every player.
  * Host configures hand size 0-5 (default 3). Only owner sees types;
  * opponents see cardCount. Per turn play any number of cards, each
- * in its own EXTRA register (does not consume a normal slot), and/or
- * trash one. Used/trashed cards refill after the turn. Bots use own
+ * taking one of your register slots, and/or trash one. Used/trashed cards refill after the turn. Bots use own
  * hand only. Forward 3 is rare: 5% of deals.
  */
 
@@ -14,37 +13,37 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
     id: CommandType.CARD_DOUBLE_FORWARD,
     label: "Double Forward",
     short: "2× Forward",
-    desc: "Extra register: move forward two tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 19,
+    desc: "move forward two tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 19,
   },
   {
     id: CommandType.CARD_U_TURN,
     label: "U-Turn",
     short: "U-Turn",
-    desc: "Extra register: turn 180 degrees.", weight: 19,
+    desc: "turn 180 degrees.", weight: 19,
   },
   {
     id: CommandType.CARD_SIDESTEP_LEFT,
     label: "Sidestep Left",
     short: "Step Left",
-    desc: "Extra register: move one tile to your left without turning. Your facing does not change.", weight: 19,
+    desc: "move one tile to your left without turning. Your facing does not change.", weight: 19,
   },
   {
     id: CommandType.CARD_SIDESTEP_RIGHT,
     label: "Sidestep Right",
     short: "Step Right",
-    desc: "Extra register: move one tile to your right without turning. Your facing does not change.", weight: 19,
+    desc: "move one tile to your right without turning. Your facing does not change.", weight: 19,
   },
   {
     id: CommandType.CARD_BACKSTEP,
     label: "Backstep",
     short: "Backstep",
-    desc: "Extra register: move one tile backward without turning. Your facing does not change.", weight: 19,
+    desc: "move one tile backward without turning. Your facing does not change.", weight: 19,
   },
   {
     id: CommandType.CARD_FORWARD_3,
     label: "Forward 3",
     short: "3× Forward",
-    desc: "Rare. Extra register: move forward three tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 5,
+    desc: "Rare. move forward three tiles, one tile at a time (coins and hazards resolve on each tile).", weight: 5,
   },
 ];
 

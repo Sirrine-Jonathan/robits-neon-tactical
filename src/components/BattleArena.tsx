@@ -504,12 +504,12 @@ const BattleArena: React.FC<{
             (isCardCommand(c.type) && hand.some((card) => card.id === c.cardId && card.type === c.type)));
         if (Array.isArray(draftQueue) && draftQueue.length > 0 &&
             draftQueue.every(validCommand) &&
-            draftQueue.filter((c: any) => isCardCommand(c.type)).length <= 1) {
+            new Set(draftQueue.filter((c: any) => isCardCommand(c.type)).map((c: any) => c.cardId)).size === draftQueue.filter((c: any) => isCardCommand(c.type)).length) {
           programEditsRef.current.draftRestored = true;
-          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS) + 1));
+          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
           if (typeof draftTrash === "string" &&
               hand.some((card) => card.id === draftTrash) &&
-              !draftQueue.some((c: any) => isCardCommand(c.type))) {
+              !draftQueue.some((c: any) => c.cardId === draftTrash)) {
             setCardTrashId(draftTrash);
           }
         }
@@ -538,15 +538,17 @@ const BattleArena: React.FC<{
     if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
     lastAddRef.current = { type, at: now };
     const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
-    if (commandQueue.filter((c) => !isCardCommand(c.type)).length < limit) programEditsRef.current.adds += 1;
+    if (commandQueue.length < limit) programEditsRef.current.adds += 1;
     setCommandQueue((prev) =>
-      prev.filter((c) => !isCardCommand(c.type)).length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
+      prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
     );
   };
   const addCardToQueue = (card: { id: string; type: CommandType }) => {
     if (cardTrashId === card.id) return;
+    const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
     setCommandQueue((prev) => {
-      if (prev.some((c) => c.cardId === card.id)) return prev;
+      // A card takes a register slot: no queueing past the limit.
+      if (prev.length >= limit || prev.some((c) => c.cardId === card.id)) return prev;
       programEditsRef.current.adds += 1;
       return [...prev, { id: Math.random().toString(36), type: card.type, cardId: card.id }];
     });
@@ -956,8 +958,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
             <ul className="flex flex-col space-y-1">
@@ -1087,8 +1089,8 @@ const BattleArena: React.FC<{
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
               <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each in its own extra register, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
           </div>
           <div>

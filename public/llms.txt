@@ -56,8 +56,8 @@
 - Cards (card hand): host sets cardHandSize 0-5, default 3. Every
   player has a private hand of movement cards (Double Forward,
   U-Turn, Sidestep Left/Right, Backstep, and rare Forward 3).
-  Play any number of cards per turn, each in its own EXTRA
-  register (beyond 7 normal commands), and/or trash one.
+  Play any number of cards per turn, each taking one of your
+  7 register slots, and/or trash one.
   Hands refill after the turn. Game state exposes only your
   hand in gameState.playerRobot.cardHand; opponents only cardCount.
   Bots use only their own hand.
