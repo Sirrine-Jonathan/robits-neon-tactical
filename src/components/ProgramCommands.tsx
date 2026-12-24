@@ -284,32 +284,36 @@ export function ProgramCommands({
                     const isTrash = trashMarked === card.id;
                     return (
                       <li key={card.id} className={`rounded-md border p-1.5 sm:p-2 ${isQueued ? "border-amber-300 bg-amber-400/20" : isTrash ? "border-rose-400 bg-rose-500/10" : "border-amber-500/30 bg-slate-950/60"}`}>
-                        <div className="flex min-h-8 items-center gap-1 text-[10px] font-black uppercase leading-tight tracking-wide text-amber-300 sm:text-xs">
-                          <CardIcon type={card.type} size={16} /> {opt.label}
-                        </div>
-                        <p className="mt-1 hidden text-[11px] leading-snug text-slate-400 sm:block">{opt.desc}</p>
-                        <div className="mt-1 flex gap-1 sm:mt-2 sm:gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <button
                             type="button"
                             data-tutorial-target={`card-${card.type.toLowerCase()}`}
                             aria-label={`Play ${opt.label} card in the extra register`}
+                            aria-pressed={isQueued}
+                            title={isQueued ? `${opt.label} queued` : `Play ${opt.label} card`}
                             disabled={isLocked || cardActionTaken || battle.phase !== "PROGRAMMING"}
                             onClick={() => addCardToQueue?.(card)}
-                            className="min-h-11 flex-1 rounded bg-amber-500 px-1 py-1.5 sm:px-2 text-[10px] font-black uppercase tracking-widest text-slate-950 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-amber-400/60 bg-amber-500/15 text-amber-300 transition hover:bg-amber-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            {isQueued ? "Queued" : "Play"}
+                            <CardIcon type={card.type} size={24} />
                           </button>
+                          <span className="order-3 w-full min-w-0 text-center text-[10px] sm:order-none sm:w-auto sm:flex-1 sm:text-left font-black uppercase leading-tight tracking-wide text-amber-300 sm:text-xs">
+                            {opt.label}
+                            {isQueued ? <span className="block text-[9px] text-amber-200">Queued</span> : null}
+                          </span>
                           <button
                             type="button"
                             aria-label={isTrash ? `Unmark ${opt.label} card from trash` : `Trash ${opt.label} card instead of playing a card this turn`}
                             aria-pressed={isTrash}
+                            title={isTrash ? `Unmark ${opt.label} from trash` : `Trash ${opt.label} card`}
                             disabled={isLocked || (!!queuedCard) || (!!trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
                             onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
-                            className="flex min-h-11 items-center gap-1 rounded border border-rose-500/60 px-1 py-1.5 sm:px-2 text-[10px] font-black uppercase tracking-widest text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-rose-500/60 text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-30 sm:w-auto sm:px-2"
                           >
-                            <Trash2 size={14} aria-hidden="true" /> <span className="hidden sm:inline">{isTrash ? "Unmark" : "Trash"}</span>
+                            <Trash2 size={16} aria-hidden="true" /> <span className="hidden text-[10px] font-black uppercase tracking-widest sm:inline">{isTrash ? "Unmark" : "Trash"}</span>
                           </button>
                         </div>
+                        <p className="mt-1 hidden text-[11px] leading-snug text-slate-400 sm:block">{opt.desc}</p>
                       </li>
                     );
                   })}

@@ -30,14 +30,18 @@ const PlayerCard: React.FC<{
   nameClassName?: string;
   /** Center avatar+name as one group (score cards). */
   centerContent?: boolean;
+  /** Wrapper sizing/alignment for the robot avatar. */
+  avatarWrapperClassName?: string;
   children?: React.ReactNode;
-}> = ({ username, robotShape, patternPreset, patternScale, patternBg, patternFg, color, avatarSizeClass = "h-8 w-8", linkProfile = true, nameSuffix, isHost, isBot, className = "", nameClassName = "", centerContent = false, children }) => {
+}> = ({ username, robotShape, patternPreset, patternScale, patternBg, patternFg, color, avatarSizeClass = "h-8 w-8", linkProfile = true, nameSuffix, isHost, isBot, className = "", nameClassName = "", centerContent = false, avatarWrapperClassName = "", children }) => {
   const hasChildren = React.Children.count(children) > 0;
   return (
-  <div className={`flex w-full max-w-full items-start gap-2 min-w-0 ${centerContent ? "justify-center" : ""} ${className}`}>
-    <UserAvatar username={username} robotShape={robotShape} patternPreset={patternPreset} patternScale={patternScale} patternBg={patternBg} patternFg={patternFg} color={color} sizeClass={avatarSizeClass} />
-    <div className={`flex min-w-0 max-w-full flex-1 flex-col ${hasChildren ? "" : "self-stretch justify-center"}`}>
-      <span className={`flex min-h-[24px] w-full min-w-0 max-w-full flex-nowrap items-center gap-1 font-bold ${nameClassName}`}>
+  <div className={`flex w-full max-w-full items-start gap-2 min-w-0 ${centerContent ? "justify-center text-center" : ""} ${className}`}>
+    <span className={`flex shrink-0 items-center justify-center ${avatarWrapperClassName}`}>
+      <UserAvatar username={username} robotShape={robotShape} patternPreset={patternPreset} patternScale={patternScale} patternBg={patternBg} patternFg={patternFg} color={color} sizeClass={avatarSizeClass} />
+    </span>
+    <div className={`flex min-w-0 max-w-full flex-col ${centerContent ? "flex-[0_1_auto] items-center" : "flex-1"} ${hasChildren ? "" : "self-stretch justify-center"}`}>
+      <span className={`flex min-h-[24px] w-full min-w-0 max-w-full flex-nowrap items-center gap-1 font-bold ${centerContent ? "justify-center" : ""} ${nameClassName}`}>
         <span className="min-w-0 truncate" title={username}>{linkProfile ? <ProfileLink username={username} /> : username}</span>
         <PlayerTags isHost={isHost} isBot={isBot} name={username} />
         {nameSuffix && <span className="shrink-0 whitespace-nowrap">{nameSuffix}</span>}

@@ -85,19 +85,20 @@ describe("BoardTile", () => {
     expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
   });
 
-  it("puts the warp pair indicator in the bottom-right corner", () => {
+  it("shows warp pair border distinction, no corner letter/symbol", () => {
     const warps = [
       { type: "WARP", pos: { x: 0, y: 0 }, targetPos: { x: 3, y: 3 } },
       { type: "WARP", pos: { x: 3, y: 3 }, targetPos: { x: 0, y: 0 } },
+      { type: "WARP", pos: { x: 1, y: 0 }, targetPos: { x: 4, y: 3 } },
+      { type: "WARP", pos: { x: 4, y: 3 }, targetPos: { x: 1, y: 0 } },
     ] as any[];
-    const { getByTestId } = render(
+    const { getByTestId, queryByTestId } = render(
       <BoardTile {...defaultProps} hazardsOnTile={[warps[0]]} allHazards={warps} />
     );
-    const label = getByTestId("warp-pair-label");
-    expect(label.textContent).toMatch(/^[A-Z]./);
-    expect(label.className).toContain("bottom-[1%]");
-    expect(label.className).toContain("right-[3%]");
-    expect(label.getAttribute("aria-hidden")).toBe("true");
+    const border = getByTestId("warp-pair-border");
+    expect(border.getAttribute("data-warp-border-style")).toBeTruthy();
+    expect(border.className).toContain("inset-[3%]");
+    expect(queryByTestId("warp-pair-label")).toBeNull();
   });
 
   it("renders the player robot", () => {

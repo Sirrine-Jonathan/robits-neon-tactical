@@ -376,19 +376,11 @@ test.describe("desktop board centering", () => {
     const sheetBox0 = await sheet.boundingBox();
     expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(sheetBox0!.y + 1);
     expect(openBox.height).toBeGreaterThan(500);
-    // Warp pair indicator sits in its tile's bottom-right
-    // corner, not over the zigzag center.
-    const warpLabel = page.getByTestId("warp-pair-label").first();
-    if (await warpLabel.count()) {
-      const labelBox = await warpLabel.boundingBox();
-      const tileBox = await warpLabel.evaluate((el) => {
-        const tile = el.closest('[data-testid^="tile-"]')!.getBoundingClientRect();
-        return { x: tile.x, y: tile.y, width: tile.width, height: tile.height };
-      });
-      expect(labelBox!.x).toBeGreaterThan(tileBox.x + tileBox.width / 2);
-      expect(labelBox!.y).toBeGreaterThan(tileBox.y + tileBox.height / 2);
-      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 1);
-      expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(tileBox.y + tileBox.height + 1);
+    // Warp pairs use a colored border distinction, no corner label.
+    await expect(page.getByTestId("warp-pair-label")).toHaveCount(0);
+    const warpBorder = page.getByTestId("warp-pair-border").first();
+    if (await warpBorder.count()) {
+      await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
     const sidebar = await page.getByTestId("arena-sidebar").boundingBox();
     expect(sidebar).not.toBeNull();

@@ -242,12 +242,16 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         return pair ? (
           <span
             aria-hidden="true"
-            data-testid="warp-pair-label"
-            className={`pointer-events-none absolute bottom-[1%] z-30 font-black leading-none ${hasMine ? "right-[32%]" : "right-[3%]"}`}
-            style={{ color: pair.color, fontSize: "clamp(7px, 1.15cqw, 12px)", textShadow: "0 0 3px #020617, 0 1px 2px #020617" }}
-          >
-            {pair.label}{pair.symbol}
-          </span>
+            data-testid="warp-pair-border"
+            data-warp-border-style={pair.borderStyle}
+            className="pointer-events-none absolute inset-[3%] z-[6] rounded-[8%]"
+            style={{
+              borderColor: pair.color,
+              borderStyle: pair.borderStyle,
+              borderWidth: pair.borderStyle === "double" ? 4 : 2,
+              boxShadow: `inset 0 0 0 1px rgba(2,6,23,0.55), 0 0 4px ${pair.color}66`,
+            }}
+          />
         ) : null;
       })()}
       {hasMine && (

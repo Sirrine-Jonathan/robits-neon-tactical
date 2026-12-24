@@ -66,7 +66,7 @@ export const getTileDescription = (
     if (hazard.type === "WARP") {
       const pair = allHazards ? getWarpPairInfo(allHazards, hazard) : null;
       return pair
-        ? `WARP ${pair.label}${pair.symbol} (${info.timing}): Teleports to its paired warp ${pair.label}${pair.symbol} at column ${pair.destination.x + 1}, row ${pair.destination.y + 1}.`
+        ? `WARP (${info.timing}): ${pair.colorName} warp with a ${pair.borderStyle} border. Teleports to its paired ${pair.colorName} ${pair.borderStyle}-border warp at column ${pair.destination.x + 1}, row ${pair.destination.y + 1}.`
         : `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;
     }
     return `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;

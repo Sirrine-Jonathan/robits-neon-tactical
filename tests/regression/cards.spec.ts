@@ -13,6 +13,11 @@ test.describe("cards", () => {
     await expect(hand).toBeVisible({ timeout: 15000 });
     const play = hand.getByRole("button", { name: /Play .* card in the extra register/ });
     await expect(play).toHaveCount(3);
+    // Icon itself is the button: no visible Play label, 44px touch target.
+    await expect(hand.getByRole("button", { name: "Play", exact: true })).toHaveCount(0);
+    const box = await play.first().boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
     await play.first().click();
     // One card action per turn: remaining play/trash buttons disable.
     const trash = hand.getByRole("button", { name: /Trash .* card/ });

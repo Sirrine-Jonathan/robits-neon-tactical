@@ -2,14 +2,15 @@ import { Hazard, Position } from "../types";
 
 export interface WarpPairInfo {
   pairIndex: number;
-  label: string;
-  symbol: string;
   color: string;
+  colorName: string;
+  borderStyle: "solid" | "dashed" | "dotted" | "double";
   destination: Position;
 }
 
 const COLORS = ["#22d3ee", "#f472b6", "#facc15", "#4ade80", "#fb923c", "#a78bfa", "#f87171", "#2dd4bf"];
-const SYMBOLS = ["●", "▲", "■", "◆", "★", "✚", "⬟", "⬢"];
+const COLOR_NAMES = ["cyan", "pink", "yellow", "green", "orange", "purple", "red", "teal"];
+const BORDER_STYLES = ["solid", "dashed", "dotted", "double"] as const;
 const key = (p: Position) => `${p.x},${p.y}`;
 const sortPos = (a: Position, b: Position) => a.y - b.y || a.x - b.x;
 
@@ -70,9 +71,9 @@ export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo
   const destination = pair.find((h) => key(h.pos) !== key(hazard.pos))!.pos;
   return {
     pairIndex,
-    label: String.fromCharCode(65 + (pairIndex % 26)),
-    symbol: SYMBOLS[pairIndex % SYMBOLS.length],
     color: COLORS[pairIndex % COLORS.length],
+    colorName: COLOR_NAMES[pairIndex % COLOR_NAMES.length],
+    borderStyle: BORDER_STYLES[pairIndex % BORDER_STYLES.length],
     destination: { ...destination },
   };
 }
