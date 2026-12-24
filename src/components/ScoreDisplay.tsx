@@ -188,7 +188,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-1 py-1.5 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex items-center justify-center min-w-0 ${variant === "stacked" ? "flex-1 basis-0" : "basis-[calc((100%-0.25rem)/3)] grow-0 shrink"} ${
+      className={`bg-slate-900 border-b-4 px-1 py-1.5 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex items-center justify-center min-w-0 ${"flex-1 basis-0"} ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -239,7 +239,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
-          className="flex w-full items-stretch justify-center gap-0.5 md:gap-1"
+          className="flex w-full items-stretch justify-stretch gap-0.5 md:gap-1"
         >
           {row.map(renderRobot)}
         </div>

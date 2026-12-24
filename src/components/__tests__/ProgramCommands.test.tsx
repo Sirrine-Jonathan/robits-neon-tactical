@@ -178,7 +178,7 @@ describe("CardsPanelContent", () => {
     expect(cardBase.addCardToQueue).toHaveBeenCalledWith(
       expect.objectContaining({ id: "c1", type: CommandType.CARD_DOUBLE_FORWARD })
     );
-    fireEvent.click(screen.getByRole("button", { name: "Trash Backstep card this turn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trade in Backstep card this turn" }));
     expect(cardBase.setCardTrashId).toHaveBeenCalledWith("c2");
   });
 

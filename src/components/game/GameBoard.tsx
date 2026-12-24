@@ -461,7 +461,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="relative flex min-h-0 w-full flex-grow flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-slate-900 p-0">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex min-h-0 w-full flex-grow flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-[var(--theme-bg)] p-0">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -495,7 +495,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           );
         }}
       </TransformWrapper>
-      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45]" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] hidden lg:block" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>
