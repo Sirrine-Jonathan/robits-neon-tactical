@@ -226,3 +226,85 @@ describe("Clear Buffer / Program locked slot", () => {
     expect(screen.getAllByText("Program locked").length).toBeGreaterThan(0);
   });
 });
+
+describe("previous turn ghosts and cards modal", () => {
+  const base = {
+    setCommandQueue: vi.fn(),
+    addToQueue: vi.fn(),
+    executeTurn: vi.fn(),
+    addCardToQueue: vi.fn(),
+    setCardTrashId: vi.fn(),
+    cardTrashId: null,
+    isGameOver: false,
+    isMultiplayer: false,
+    isPending: false,
+  };
+  const battle = {
+    phase: "PROGRAMMING",
+    turnCount: 2,
+    cardHandSize: 3,
+    playerRobot: {
+      id: "p1", position: { x: 1, y: 1 }, facing: 0,
+      cardHand: [
+        { id: "c1", type: CommandType.CARD_DOUBLE_FORWARD },
+        { id: "c2", type: CommandType.CARD_BACKSTEP },
+        { id: "c3", type: CommandType.CARD_U_TURN },
+      ],
+    },
+    enemies: [],
+  };
+
+  it("greys previous moves in top right of empty registers, no previous row", () => {
+    render(
+      <ProgramCommands
+        {...base}
+        battle={battle}
+        commandQueue={[{ id: "m1", type: CommandType.STAY }]}
+        lastProgrammedMoves={[
+          { id: "p1m", type: CommandType.MOVE_FORWARD },
+          { id: "p2m", type: CommandType.TURN_LEFT },
+          { id: "p3m", type: CommandType.CARD_BACKSTEP },
+        ]}
+      />
+    );
+    // Slot 1 is filled, so its previous Forward ghost is gone;
+    // slots 2-3 show their previous moves, later empties none.
+    const ghosts = screen.getAllByTestId("previous-ghost");
+    expect(ghosts).toHaveLength(2);
+    ghosts.forEach((g) => {
+      expect(g.className).toContain("absolute");
+      expect(g.className).toContain("right-1");
+      expect(g.className).toContain("top-1");
+      expect(g.className).toContain("grayscale");
+    });
+    expect(screen.getByRole("img", { name: "Empty register 2. Previous turn: Turn left" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Empty register 3. Previous turn: Backstep" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Previous turn" })).toBeNull();
+    expect(screen.getByTestId("previous-program").className).toContain("sr-only");
+    expect(screen.getByTestId("previous-program").textContent).toContain("1: Forward");
+  });
+
+  it("hides cards behind a textless PlayingCardsFan icon link with count badge; modal plays/trashes", () => {
+    render(<ProgramCommands {...base} battle={battle} commandQueue={[]} />);
+    const link = screen.getByRole("button", { name: "Open cards" });
+    expect(link.textContent?.trim()).toBe("3");
+    expect(screen.getByTestId("cards-count").textContent).toBe("3");
+    expect(link.querySelector("svg.lucide-playing-cards-fan")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Double Forward")).toBeNull();
+
+    fireEvent.click(link);
+    const dialog = screen.getByRole("dialog", { name: "Your private card hand" });
+    expect(dialog).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Play Double Forward card in a register slot" }));
+    expect(base.addCardToQueue).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c1", type: CommandType.CARD_DOUBLE_FORWARD })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Trash Backstep card this turn" }));
+    expect(base.setCardTrashId).toHaveBeenCalledWith("c2");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(link);
+  });
+});
