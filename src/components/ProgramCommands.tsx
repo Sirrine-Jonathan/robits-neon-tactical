@@ -70,11 +70,17 @@ export function ProgramCommands({
   // away; the player can collapse it with the summary bar.
   const [sheetExpanded, setSheetExpanded] = useState(true);
   const [cardsOpen, setCardsOpen] = useState(false);
-  const cardsLinkRef = useRef<HTMLButtonElement>(null);
+  // The cards icon lives in an existing row on each breakpoint:
+  // the summary bar on desktop, the sheet header on mobile
+  // (same pattern as Clear Buffer), so it needs a ref per copy
+  // for focus return.
+  const cardsLinkDesktopRef = useRef<HTMLButtonElement>(null);
+  const cardsLinkMobileRef = useRef<HTMLButtonElement>(null);
   const cardsCloseRef = useRef<HTMLButtonElement>(null);
   const closeCards = () => {
     setCardsOpen(false);
-    cardsLinkRef.current?.focus();
+    const desktop = typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches;
+    (desktop ? cardsLinkDesktopRef : cardsLinkMobileRef).current?.focus();
   };
   useEffect(() => {
     if (!cardsOpen) return;
@@ -128,6 +134,36 @@ export function ProgramCommands({
   const lockLabel = isPending ? "LOCKING..." : isLocked ? "LOCKED" : "LOCK PROGRAM";
   const lockDisabled =
     isLocked || commandQueue.length === 0 || battle.phase !== "PROGRAMMING" || isGameOver;
+  const cardsStatus = isLocked
+    ? queuedCards.length
+      ? `Playing ${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} this turn.`
+      : trashMarked
+        ? "Trashing a card this turn (type stays private)."
+        : "No card action this turn."
+    : queuedCards.length || trashMarked
+      ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trash." : ""}`
+      : "";
+  // Textless playing-cards-fan button with hand-count badge,
+  // rendered into an existing row (desktop summary bar, mobile
+  // sheet header) instead of taking a row of its own.
+  const cardsButton = (ref: any, className: string) => (
+    <button
+      type="button"
+      ref={ref}
+      data-testid="cards-link"
+      aria-label="Open cards"
+      aria-haspopup="dialog"
+      aria-expanded={cardsOpen}
+      title="Cards"
+      onClick={() => setCardsOpen(true)}
+      className={`relative shrink-0 items-center justify-center rounded-md text-amber-300 transition hover:bg-amber-500/15 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${className}`}
+    >
+      <PlayingCardsFan size={26} aria-hidden="true" />
+      <span aria-hidden="true" data-testid="cards-count" className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[10px] font-black leading-none text-slate-950">
+        {hand.length}
+      </span>
+    </button>
+  );
   return (
     <div className="relative w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2">
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
@@ -158,6 +194,14 @@ export function ProgramCommands({
           Program
         </button>
         <span className="flex-1" />
+        {cardHandSize > 0 && (
+          <>
+            <span className="hidden min-w-0 truncate text-[10px] text-slate-400 lg:block" role="status">
+              {cardsStatus}
+            </span>
+            {cardsButton(cardsLinkDesktopRef, "hidden h-8 w-8 lg:flex")}
+          </>
+        )}
         {isLocked ? (
           <span
             role="status"
@@ -211,6 +255,14 @@ export function ProgramCommands({
             >
               Clear Buffer
             </button>
+          )}
+          {cardHandSize > 0 && (
+            <>
+              <span className="min-w-0 flex-1 truncate text-right text-[10px] text-slate-400" role="status">
+                {cardsStatus}
+              </span>
+              {cardsButton(cardsLinkMobileRef, "flex h-11 w-11")}
+            </>
           )}
           <button
             type="button"
@@ -312,38 +364,6 @@ export function ProgramCommands({
             <span className="sr-only" data-testid="previous-program" role="status">
               Previous turn program: {previousMoves.map((c: any, i: number) => `${i + 1}: ${commandLabel(c.type)}`).join(". ")}. Greyed previous moves show in the top right of empty registers.
             </span>
-          )}
-
-          {cardHandSize > 0 && (
-            <div className="flex items-center gap-2 px-1">
-              <button
-                type="button"
-                ref={cardsLinkRef}
-                data-testid="cards-link"
-                aria-label="Open cards"
-                aria-haspopup="dialog"
-                aria-expanded={cardsOpen}
-                title="Cards"
-                onClick={() => setCardsOpen(true)}
-                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-amber-300 underline decoration-amber-400/60 underline-offset-4 transition hover:bg-amber-500/15 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-              >
-                <PlayingCardsFan size={26} aria-hidden="true" />
-                <span aria-hidden="true" data-testid="cards-count" className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[10px] font-black leading-none text-slate-950">
-                  {hand.length}
-                </span>
-              </button>
-              <span className="text-[10px] text-slate-400" role="status">
-                {isLocked
-                    ? queuedCards.length
-                      ? `Playing ${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} this turn.`
-                      : trashMarked
-                        ? "Trashing a card this turn (type stays private)."
-                        : "No card action this turn."
-                    : queuedCards.length || trashMarked
-                      ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trash." : ""}`
-                      : ""}
-              </span>
-            </div>
           )}
 
           {cardsOpen && cardHandSize > 0 && (
