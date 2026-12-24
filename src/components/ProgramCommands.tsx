@@ -101,12 +101,12 @@ export function deriveProgramState(props: any) {
  * Settings panel and the screen-reader readouts.
  */
 export function ActiveProgramBar(props: any) {
-  const { battle, commandQueue, setCommandQueue, onProgramEdit, stripTestId = "active-program" } = props;
+  const { battle, commandQueue, setCommandQueue, onProgramEdit, stripTestId = "active-program", flushTop = false } = props;
   const s = deriveProgramState(props);
   return (
     <div
       data-testid={stripTestId}
-      className="relative z-40 flex w-full flex-shrink-0 items-center border-b border-slate-800 bg-slate-900/90 px-1 pb-1 pt-[calc(0.25rem+env(safe-area-inset-top))] backdrop-blur-sm"
+      className={`relative z-40 flex w-full flex-shrink-0 items-center bg-slate-900/90 backdrop-blur-sm ${flushTop ? "px-0 pb-0 pt-[env(safe-area-inset-top)]" : "px-1 py-1"}`}
     >
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {
