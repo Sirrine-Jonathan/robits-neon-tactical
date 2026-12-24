@@ -24,6 +24,10 @@ test.describe("polytopia circle buttons", () => {
     const strip = page.getByTestId("active-program");
     const stripBox = (await strip.boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(1396);
+    // Program pins to the very top: no band above the slots.
+    expect(stripBox.y).toBeLessThanOrEqual(0.5);
+    const slotBox = (await strip.locator("ol > li").first().boundingBox())!;
+    expect(slotBox.y).toBeLessThanOrEqual(0.5);
     await expect(page.getByTestId("turn-phase")).toHaveCount(0);
 
     // Board fills the height between strip and circle bar.
@@ -31,6 +35,10 @@ test.describe("polytopia circle buttons", () => {
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
     expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
     expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
+    // Circles pin to the very bottom: no band below them.
+    expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(899.5);
+    const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
+    expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(899.5);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
 
     // Program opens fullscreen; queue two moves; Back at bottom.
@@ -44,7 +52,7 @@ test.describe("polytopia circle buttons", () => {
     await page.getByRole("button", { name: "RIGHT", exact: true }).click();
     await expect(page.getByTestId("panel-program-slots").getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     const backBox = (await page.getByTestId("panel-back").boundingBox())!;
-    expect(backBox.y + backBox.height).toBeGreaterThan(820);
+    expect(backBox.y + backBox.height).toBeGreaterThanOrEqual(899.5);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
     await page.getByTestId("panel-back").click();
     await expect(panel).toBeHidden();
@@ -71,11 +79,17 @@ test.describe("polytopia circle buttons", () => {
 
     const stripBox = (await page.getByTestId("active-program").boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(388);
+    expect(stripBox.y).toBeLessThanOrEqual(0.5);
+    const slotBox = (await page.getByTestId("active-program").locator("ol > li").first().boundingBox())!;
+    expect(slotBox.y).toBeLessThanOrEqual(0.5);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
     // No empty bands: board spans strip to circle bar.
     expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
     expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
+    expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(843.5);
+    const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
+    expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(843.5);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
 
     await page.getByTestId("circle-program").click();

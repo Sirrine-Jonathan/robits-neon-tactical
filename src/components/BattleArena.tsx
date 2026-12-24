@@ -863,7 +863,7 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
-      <ActiveProgramBar {...programProps} />
+      <ActiveProgramBar {...programProps} flushTop />
       <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
         <BoardSummary battle={battle} visuallyHidden />
         <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
@@ -955,7 +955,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {skipOrAuto && !activePanel && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
           {skipOrAuto}
         </div>
       )}
@@ -967,7 +967,7 @@ const BattleArena: React.FC<{
           aria-label={panelTitles[activePanel]}
           className="absolute inset-0 z-50 flex flex-col bg-slate-950"
         >
-          <div className="flex flex-shrink-0 items-center px-4 pb-2 pt-[calc(1rem+env(safe-area-inset-top))]">
+          <div className="flex flex-shrink-0 items-center px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
             <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
               {activePanel === "settings"
                 ? gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")
@@ -1025,13 +1025,13 @@ const BattleArena: React.FC<{
           {activePanel === "program" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-program-slots" /></div><ProgramPanelContent {...programProps} /></>)}
           {activePanel === "cards" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-cards-slots" /></div><CardsPanelContent {...programProps} /></>)}
           </div>
-          <div className="flex-shrink-0 border-t border-slate-800 bg-slate-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+          <div className="flex-shrink-0 bg-slate-950 px-0 pb-[env(safe-area-inset-bottom)] pt-0">
             <button
               type="button"
               onClick={closePanel}
               data-testid="panel-back"
               aria-label={`Back from ${panelTitles[activePanel].toLowerCase()}`}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-slate-600 bg-slate-900 text-sm font-black uppercase tracking-widest text-slate-100 transition-colors hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-[0.99]"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-none border-2 border-slate-600 bg-slate-900 text-sm font-black uppercase tracking-widest text-slate-100 transition-colors hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-[0.99]"
             >
               <ArrowLeft size={18} aria-hidden="true" /> Back
             </button>
@@ -1041,7 +1041,7 @@ const BattleArena: React.FC<{
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
-        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 border-t border-slate-800 bg-slate-950/90 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm sm:gap-5"
+        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 bg-transparent px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5"
       >
         {circleButtons.map((button) => {
           const open = activePanel === button.id;
