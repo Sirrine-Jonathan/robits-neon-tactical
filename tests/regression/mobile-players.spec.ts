@@ -7,7 +7,8 @@ for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=5&cardHandSize=3&forceNew=true");
-    await page.getByRole("button", { name: /Players: expand/ }).click();
+    await expect(page.getByTestId("circle-players")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("circle-players").click();
     const display = page.getByTestId("score-display");
     await expect(display).toBeVisible({ timeout: 15000 });
     const rows = display.locator(":scope > div");
@@ -50,7 +51,8 @@ for (const theme of ["neon", "daylight"] as const) {
     }, theme);
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&forceNew=true");
-    await page.getByRole("button", { name: /Players: expand/ }).click();
+    await expect(page.getByTestId("circle-players")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("circle-players").click();
     await expect(page.getByTestId("score-display")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("warp-pair-label")).toHaveCount(0);
     const borders = page.getByTestId("warp-pair-border");

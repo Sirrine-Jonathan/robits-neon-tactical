@@ -17,6 +17,7 @@ test.describe("exit match options", () => {
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
 
+    await page.getByTestId("circle-settings").click();
     await page.getByRole("button", { name: /EXIT TO MENU/i }).click();
     await expect(page.getByRole("button", { name: "Save & Exit" })).toHaveCount(0);
     await expect(page).not.toHaveURL(/\/arcade/, { timeout: 15000 });
@@ -28,6 +29,7 @@ test.describe("exit match options", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
 
+    await page.getByTestId("circle-settings").click();
     const exit = page.getByRole("button", { name: /EXIT TO MENU/i });
     await expect(exit).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: /Save & Exit/i })).toHaveCount(0);
@@ -194,7 +196,7 @@ test.describe("active games detail", () => {
 test.describe("lock program and grid stability", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("submit button says LOCK PROGRAM and grid size is constant into playback", async ({ page }) => {
+  test("program on top, four circle buttons at bottom, grid constant into playback", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
@@ -203,129 +205,81 @@ test.describe("lock program and grid stability", () => {
     await expect(grid).toBeVisible({ timeout: 15000 });
     const programmingBox = await grid.boundingBox();
     expect(programmingBox).not.toBeNull();
-    // Whole board fits the available space above the panel: on
-    // this viewport height is the constraint, so the square grid
-    // is a little narrower than the 390px width.
     expect(programmingBox!.width).toBeGreaterThan(340);
-    // With programming open, the whole board sits centered
-    // horizontally towards the top of the available space above
-    // the panel sheet, fully in view.
-    await expect.poll(async () => {
-      const box = await grid.boundingBox();
-      const sheet = await page.locator("#program-commands-sheet").boundingBox();
-      const header = await page.getByTestId("arena-header").boundingBox();
-      if (!box || !sheet || !header) return 999;
-      const topGap = box.y - (header.y + header.height);
-      const bottomGap = sheet.y - (box.y + box.height);
-      return Math.max(topGap < 40 ? 999 : 0, bottomGap < 0 ? 999 : 0);
-    }, { timeout: 10000 }).toBeLessThan(28);
-    // Zoom toolbar stays centered over the board on mobile (the
-    // desktop draggable toolbar must not pull it off center).
-    const toolbarBox = await page.getByTestId("board-toolbar").boundingBox();
-    expect(toolbarBox).not.toBeNull();
-    expect(Math.abs(toolbarBox!.x + toolbarBox!.width / 2 - 195)).toBeLessThan(2);
-    expect(toolbarBox!.x).toBeGreaterThanOrEqual(0);
-    // No exit in the zoom toolbar; the Players row carries an
-    // icon-only Exit instead.
-    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Quit" })).toHaveCount(0);
-    await expect(page.getByTestId("board-toolbar").getByRole("button", { name: "Exit" })).toHaveCount(0);
-    const headerExit = page.getByTestId("arena-header").getByRole("button", { name: "Exit" });
-    await expect(headerExit).toBeVisible();
-    await expect(headerExit).toHaveText("");
-    // Mobile programming sheet keeps its own header with an X to
-    // close, as before the desktop rework.
-    await expect(page.getByRole("button", { name: "Close programming panel" })).toBeVisible();
-    // Player names/coins start closed on mobile so the board gets
-    // the space; the larger Players row expands them upward again
-    // and houses the hamburger menu and header controls.
-    const playersToggle = page.getByRole("button", { name: "Players: expand player list" });
-    await expect(playersToggle).toHaveAttribute("aria-expanded", "false");
+
+    // Active program strip at the top, above the board.
+    const strip = page.getByTestId("active-program");
+    const stripBox = await strip.boundingBox();
+    expect(stripBox).not.toBeNull();
+    expect(stripBox!.y + stripBox!.height).toBeLessThanOrEqual(programmingBox!.y + 40);
+    await expect(page.getByTestId("turn-phase")).toBeVisible();
+
+    // Four circle buttons at the bottom, in order.
+    const bar = page.getByTestId("circle-bar");
+    const barBox = await bar.boundingBox();
+    expect(barBox).not.toBeNull();
+    expect(barBox!.y + barBox!.height).toBeGreaterThan(800);
+    const order = await bar.locator("button").evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-testid"))
+    );
+    expect(order).toEqual(["circle-settings", "circle-players", "circle-program", "circle-cards"]);
+    for (const id of order) {
+      const box = await page.getByTestId(id!).boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(52);
+      expect(Math.abs(box!.width - box!.height)).toBeLessThan(2);
+    }
+
+    // Program panel is open by default while programming.
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close program" })).toBeVisible();
+
+    // Players circle opens the players panel, closing Program.
     await expect(page.getByTestId("score-display")).toBeHidden();
-    const toggleBox = await playersToggle.boundingBox();
-    expect(toggleBox).not.toBeNull();
-    expect(toggleBox!.height).toBeGreaterThanOrEqual(44);
-    await playersToggle.tap();
+    await page.getByTestId("circle-players").tap();
+    await expect(page.getByTestId("arena-panel-players")).toBeVisible();
     await expect(page.getByTestId("score-display")).toBeVisible();
-    // Bottom row: leader on the left, X icon only at far right.
     await expect(page.getByText("Tie for 1st")).toBeVisible();
-    // Close button sits at the panel's bottom right when opened.
-    const panelBox = await page.locator("#mobile-players-panel").boundingBox();
-    const closePlayers = page.getByRole("button", { name: "Close players" });
-    const closeBox = await closePlayers.boundingBox();
-    expect(panelBox).not.toBeNull();
-    expect(closeBox).not.toBeNull();
-    expect(closeBox!.x + closeBox!.width).toBeGreaterThan(panelBox!.x + panelBox!.width - 16);
-    expect(closeBox!.y + closeBox!.height).toBeGreaterThan(panelBox!.y + panelBox!.height - 16);
-    await expect(closePlayers).toHaveText("");
-    await closePlayers.tap();
+    await expect(page.getByTestId("arena-panel-program")).toBeHidden();
+    await page.getByRole("button", { name: "Close players" }).tap();
     await expect(page.getByTestId("score-display")).toBeHidden();
-    await expect(playersToggle).toBeFocused();
-    // Single mobile header row, now the Players row itself.
-    const headerBox = await page.getByTestId("arena-header").boundingBox();
-    expect(headerBox).not.toBeNull();
-    expect(headerBox!.height).toBeLessThan(56);
-    // The hamburger lives in that same row.
-    const menuInHeader = await page.evaluate((gridSize) => {
-      const header = document.querySelector('[data-testid="arena-header"]');
-      const menu = document.querySelector('button[aria-label="Playback controls"]');
-      return !!header && !!menu && header.contains(menu);
-    });
-    expect(menuInHeader).toBe(true);
-    // Secondary playback controls hide behind the header menu button.
-    await expect(page.getByRole("button", { name: "Skip playback" })).toBeHidden();
-    const menuButton = page.getByRole("button", { name: "Playback controls" });
-    await menuButton.tap();
-    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByLabel("Auto-skip playback")).toBeVisible();
-    // Menu must paint above the board, not behind it (regression:
-    // board container painted over the dropdown, hamburger looked dead).
-    const menuIsTopmost = await page.evaluate((gridSize) => {
-      const menu = document.getElementById("arena-secondary-controls");
-      if (!menu) return false;
-      const rect = menu.getBoundingClientRect();
-      const el = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return !!el && menu.contains(el);
-    });
-    expect(menuIsTopmost).toBe(true);
+    await expect(page.getByTestId("circle-players")).toBeFocused();
+
+    // Settings circle houses auto-skip, sound, game info, exit.
+    await page.getByTestId("circle-settings").tap();
+    await expect(page.getByTestId("arena-panel-settings")).toBeVisible();
     const autoSkip = page.getByLabel("Auto-skip playback");
+    await expect(autoSkip).toBeVisible();
     const wasChecked = await autoSkip.isChecked();
     await page.getByText("Auto-Skip", { exact: true }).tap();
     await expect(autoSkip).toBeChecked({ checked: !wasChecked });
-    await page.keyboard.press("Escape");
-    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByLabel("Auto-skip playback")).toBeHidden();
-    await expect(menuButton).toBeFocused();
-    await menuButton.tap();
-    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    await page.touchscreen.tap(20, 400);
-    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
     // Turn auto-skip back off so playback is observable after locking.
-    if (await autoSkip.isChecked()) {
-      await menuButton.tap();
+    if (!wasChecked) {
       await page.getByText("Auto-Skip", { exact: true }).tap();
       await expect(autoSkip).not.toBeChecked();
-      await page.keyboard.press("Escape");
     }
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("arena-panel-settings")).toBeHidden();
+    await expect(page.getByTestId("circle-settings")).toBeFocused();
 
-    // Programming panel is open by default on mobile; it overlays
-    // the board without resizing the grid.
-    await expect(
-      page.getByRole("button", { name: "Program: collapse programming panel" })
-    ).toHaveAttribute("aria-expanded", "true");
+    // Back to Program; the board never resized while panels
+    // opened and closed over it.
+    await page.getByTestId("circle-program").tap();
+    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
     const expandedBox = await grid.boundingBox();
     expect(Math.abs(expandedBox!.width - programmingBox!.width)).toBeLessThan(1);
     expect(Math.abs(expandedBox!.height - programmingBox!.height)).toBeLessThan(1);
 
-    // No EXECUTE button anywhere; locking in is the wording.
     await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: /FORWARD/ }).click();
     const lockButton = page.getByRole("button", { name: "LOCK PROGRAM", exact: true });
     await expect(lockButton).toBeEnabled();
     await lockButton.click();
 
-    // During playback the panel used to collapse on mobile and the
-    // grid grew; it must now keep the exact same size.
+    // Locking closes the panel; grid keeps the exact same size
+    // into playback, and the locked program stays on top.
     await expect(page.getByText("Replay Active")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("arena-panel-program")).toBeHidden();
     const playbackBox = await grid.boundingBox();
     expect(playbackBox).not.toBeNull();
     expect(Math.abs(playbackBox!.width - programmingBox!.width)).toBeLessThan(1);
@@ -336,111 +290,66 @@ test.describe("lock program and grid stability", () => {
 test.describe("desktop board centering", () => {
   test.use({ viewport: { width: 1400, height: 900 } });
 
-  test("Show whole board and program panel open/close center towards the top; pan is preserved", async ({ page }) => {
+  test("board owns the space between program strip and circle bar; panels overlay without resizing it", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1");
     const grid = page.getByTestId("game-grid");
     await expect(grid).toBeVisible({ timeout: 15000 });
-    const sheet = page.locator("#program-commands-sheet");
-    const toggle = page.getByRole("button", { name: /Program: (collapse|expand) programming panel/ });
-
-    const geometry = async () => {
-      const box = await grid.boundingBox();
-      const sheetBox = await sheet.boundingBox();
-      const toolbar = await page.getByTestId("board-toolbar").boundingBox();
-      if (!box || !toolbar) return null;
-      return { box, sheetBox, toolbar };
-    };
-    // Panel open by default: whole board fits above the panel,
-    // centered horizontally, towards the top of the board area.
+    const toggle = page.getByTestId("circle-program");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.waitForTimeout(800);
-    await expect.poll(async () => {
-      const g = await geometry();
-      if (!g || !g.sheetBox) return 999;
-      return g.box.y + g.box.height - g.sheetBox.y;
-    }, { timeout: 10000 }).toBeLessThan(4);
 
-    const openBox = (await geometry())!.box;
-    // Desktop: no title-only strip above the board; the game
-    // title sits at the top of the sidebar.
-    const sidebarTitle = page.getByTestId("arena-game-title");
-    await expect(sidebarTitle).toBeVisible();
-    const sidebarBox0 = await page.getByTestId("arena-sidebar").boundingBox();
-    const titleBox = await sidebarTitle.boundingBox();
-    expect(titleBox!.y - sidebarBox0!.y).toBeLessThan(24);
-    // Whole board: bottom row fully above the program sheet,
-    // using the maximum space (not capped below the fit).
-    const lastTile = await page.getByTestId("tile-11-11").boundingBox();
-    const sheetBox0 = await sheet.boundingBox();
-    expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(sheetBox0!.y + 1);
+    const openBox = (await grid.boundingBox())!;
+    // No sidebar: the board is centered in the full width.
+    expect(Math.abs(openBox.x + openBox.width / 2 - 700)).toBeLessThan(30);
     expect(openBox.height).toBeGreaterThan(500);
+    // Whole board fits between the top strip and the circle bar.
+    const stripBox = (await page.getByTestId("active-program").boundingBox())!;
+    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
+    expect(openBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 1);
+    expect(openBox.y + openBox.height).toBeLessThanOrEqual(barBox.y + 1);
     // Warp pairs use a colored border distinction, no corner label.
     await expect(page.getByTestId("warp-pair-label")).toHaveCount(0);
     const warpBorder = page.getByTestId("warp-pair-border").first();
     if (await warpBorder.count()) {
       await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
-    const sidebar = await page.getByTestId("arena-sidebar").boundingBox();
-    expect(sidebar).not.toBeNull();
-    // Board center is left of the sidebar, roughly centered in
-    // the remaining width.
-    expect(openBox.x + openBox.width / 2).toBeLessThan(sidebar!.x);
-    expect(openBox.x).toBeGreaterThan(0);
 
-    // Close the panel: board recenters in the taller space.
+    // Closing the panel overlays nothing and resizes nothing.
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    // Maximum fit: closing the panel grows the board to fill
-    // the taller space (its top stays below the toolbar).
-    await expect.poll(async () => {
-      const g = await geometry();
-      return g ? g.box.height - openBox.height : 0;
-    }, { timeout: 10000 }).toBeGreaterThan(10);
-    const closedBox = (await geometry())!.box;
-    expect(closedBox.height).toBeGreaterThan(openBox.height);
-
-    // Reopen: back to the same top-of-available position as
-    // pressing Show whole board with the panel open.
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(async () => {
-      const g = await geometry();
-      return g ? Math.abs(g.box.y - openBox.y) + Math.abs(g.box.height - openBox.height) : 999;
-    }, { timeout: 10000 }).toBeLessThan(4);
+    await page.waitForTimeout(400);
+    const closedBox = (await grid.boundingBox())!;
+    expect(Math.abs(closedBox.width - openBox.width)).toBeLessThan(2);
+    expect(Math.abs(closedBox.height - openBox.height)).toBeLessThan(2);
 
     // Pan the board away, then toggle the panel: the user's
     // repositioning is preserved, not recentered.
-    const before = (await geometry())!.box;
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const before = (await grid.boundingBox())!;
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
     await page.mouse.down();
     await page.mouse.move(before.x + before.width / 2 + 90, before.y + before.height / 2 + 60, { steps: 12 });
     await page.mouse.up();
     await expect.poll(async () => {
-      const g = await geometry();
-      return g ? Math.abs(g.box.x - before.x) : 0;
+      const box = await grid.boundingBox();
+      return box ? Math.abs(box.x - before.x) : 0;
     }, { timeout: 10000 }).toBeGreaterThan(40);
-    const pannedBox = (await geometry())!.box;
+    const pannedBox = (await grid.boundingBox())!;
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(600);
-    const afterToggle = (await geometry())!.box;
+    const afterToggle = (await grid.boundingBox())!;
     expect(Math.abs(afterToggle.x - pannedBox.x)).toBeLessThan(4);
     expect(Math.abs(afterToggle.width - pannedBox.width)).toBeLessThan(4);
 
-    // Show whole board with the panel closed, then open it: same
-    // top-of-available position as before.
+    // Show whole board restores the maximum fit.
     await page.getByRole("button", { name: "Show whole board" }).click();
-    await page.waitForTimeout(600);
-   
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await page.waitForTimeout(800);
-   
     await expect.poll(async () => {
-      const g = await geometry();
-      return g ? Math.abs(g.box.y - openBox.y) + Math.abs(g.box.height - openBox.height) : 999;
+      const box = await grid.boundingBox();
+      return box ? Math.abs(box.y - openBox.y) + Math.abs(box.height - openBox.height) : 999;
     }, { timeout: 10000 }).toBeLessThan(6);
   });
 });
@@ -456,22 +365,24 @@ test.describe("desktop whole board fits at maximum size", () => {
         const grid = page.getByTestId("game-grid");
         await expect(grid).toBeVisible({ timeout: 15000 });
         await page.getByRole("button", { name: "Show whole board" }).click();
+        const bar = page.getByTestId("circle-bar");
         await expect.poll(async () => {
           const tile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
-          const sheet = await page.locator("#program-commands-sheet").boundingBox();
-          return tile && sheet ? tile.y + tile.height - sheet.y : 999;
+          const barBox = await bar.boundingBox();
+          return tile && barBox ? tile.y + tile.height - barBox.y : 999;
         }, { timeout: 10000 }).toBeLessThanOrEqual(1);
         const box = await grid.boundingBox();
-        const sheetBox = await page.locator("#program-commands-sheet").boundingBox();
+        const barBox = await bar.boundingBox();
+        const stripBox = await page.getByTestId("active-program").boundingBox();
         const lastTile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
         expect(box).not.toBeNull();
-        expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(sheetBox!.y + 1);
+        expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(barBox!.y + 1);
         expect(box!.x).toBeGreaterThanOrEqual(0);
-        expect(box!.y).toBeGreaterThanOrEqual(0);
-        // Maximum space: board nearly fills the height above
-        // the sheet (toolbar + margins aside) or the width.
-        const availH = sheetBox!.y;
-        expect(Math.max(box!.height / availH, box!.width / vp.width)).toBeGreaterThan(0.65);
+        expect(box!.y).toBeGreaterThanOrEqual(stripBox!.y + stripBox!.height - 1);
+        // Maximum space: board nearly fills the height between
+        // the program strip and the circle bar, or the width.
+        const availH = barBox!.y - (stripBox!.y + stripBox!.height);
+        expect(Math.max(box!.height / availH, box!.width / vp.width)).toBeGreaterThan(0.8);
       });
     }
   }
@@ -733,8 +644,9 @@ test.describe("blind playability", () => {
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
     await page.keyboard.press("Enter");
-    // Locking collapses the programming panel.
-    await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible({ timeout: 15000 });
+    // Locking closes the Program panel; its circle button remains.
+    await expect(page.getByTestId("arena-panel-program")).toBeHidden({ timeout: 15000 });
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-expanded", "false");
     expect(state.calls).toContain("submit-moves");
   });
 });
@@ -847,7 +759,8 @@ test.describe("tutorial", () => {
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
     // Locking collapses the program panel; the tutorial display
     // hides while the turn plays, then turn 2 begins.
-    await expect(page.getByRole("button", { name: "Program: expand programming panel" })).toBeVisible();
+    await expect(page.getByTestId("arena-panel-program")).toBeHidden();
+    await expect(page.getByTestId("circle-program")).toBeVisible();
     await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
     await move.tap();
     await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();

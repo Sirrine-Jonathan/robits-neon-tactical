@@ -29,12 +29,12 @@ import {
   Zap,
   Logs,
   LogOut,
-  Menu,
-  ChevronDown,
-  ChevronUp,
   X,
   Volume2,
   VolumeX,
+  Settings,
+  Users,
+  ListOrdered,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -44,7 +44,7 @@ import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
-import { ProgramCommands } from "./ProgramCommands";
+import { ActiveProgramBar, CardsPanelContent, PlayingCardsFan, ProgramPanelContent, deriveProgramState } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
@@ -144,52 +144,31 @@ const BattleArena: React.FC<{
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
-  const [showMobileControls, setShowMobileControls] = useState(false);
-  // Mobile player list starts closed so the board gets the space;
-  // the desktop sidebar Players accordion stays open by default.
-  const [playersExpanded, setPlayersExpanded] = useState(false);
-  const [programPanelOpen, setProgramPanelOpen] = useState(true);
-  // Desktop puts turn/phase/auto-skip in the sidebar instead of a
-  // header bar above the board; render each control in one place.
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches
+  // Polytopia-style layout: the active program sits in a strip at
+  // the top, the board owns the middle, and four circle buttons
+  // at the bottom (Settings, Players, Program, Cards) each open
+  // their own panel sheet over the board. The Program panel
+  // opens by itself for programming and closes on lock-in, so
+  // playback gets the full board; the others are manual.
+  type ArenaPanel = "settings" | "players" | "program" | "cards";
+  const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() =>
+    gameStatus !== "completed" && serverBattle?.phase === "PROGRAMMING" ? "program" : null
   );
-  React.useEffect(() => {
-    const mq = window.matchMedia?.("(min-width: 1024px)");
-    if (!mq) return;
-    const onChange = () => setIsDesktop(mq.matches);
-    onChange();
-    mq.addEventListener?.("change", onChange);
-    return () => mq.removeEventListener?.("change", onChange);
+  const circleButtonRefs = React.useRef<Partial<Record<ArenaPanel, HTMLButtonElement | null>>>({});
+  const closePanel = React.useCallback(() => {
+    setActivePanel((current) => {
+      if (current) circleButtonRefs.current[current]?.focus();
+      return null;
+    });
   }, []);
-  const playersToggleRef = React.useRef<HTMLButtonElement>(null);
-  const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
-  const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
-  // Close the mobile playback-controls menu on Escape or outside tap.
   React.useEffect(() => {
-    if (!showMobileControls) return;
+    if (!activePanel) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setShowMobileControls(false);
-        mobileControlsButtonRef.current?.focus();
-      }
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (
-        !mobileControlsMenuRef.current?.contains(target) &&
-        !mobileControlsButtonRef.current?.contains(target)
-      ) {
-        setShowMobileControls(false);
-      }
+      if (e.key === "Escape") closePanel();
     };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [showMobileControls]);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activePanel, closePanel]);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
@@ -457,6 +436,20 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  // Locking closes the Program/Cards panels so playback gets the
+  // full board (the locked program stays visible in the top
+  // strip); the next programming phase reopens Program.
+  const programLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
+  const wasProgramLockedRef = React.useRef(programLocked);
+  React.useEffect(() => {
+    if (programLocked && !wasProgramLockedRef.current) {
+      setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
+    }
+    if (!programLocked && wasProgramLockedRef.current) {
+      setActivePanel("program");
+    }
+    wasProgramLockedRef.current = programLocked;
+  }, [programLocked]);
   const [cardTrashId, setCardTrashId] = useState<string | null>(null);
   const cardTrashTurnRef = React.useRef<number>(battle.turnCount);
   React.useEffect(() => {
@@ -775,8 +768,70 @@ const BattleArena: React.FC<{
     </button>
   ) : null;
 
+  const programProps = {
+    playerLockStatus, commandQueue, setCommandQueue, addToQueue, executeTurn,
+    battle, isGameOver: !!winningRobot, lockedMoves, lockedCardTrashId,
+    cardTrashId, setCardTrashId, addCardToQueue,
+    lastProgrammedMoves: lastProgrammedMoves[battle.playerRobot.id],
+    isMultiplayer, isPending,
+    onProgramEdit: (action: string, count: number) => {
+      if (action === "clear") programEditsRef.current.clears += 1;
+      if (action === "remove") programEditsRef.current.removes += count;
+    },
+  };
+  const programState = deriveProgramState(programProps);
+  const togglePanel = (panel: ArenaPanel) => {
+    track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
+    setActivePanel((current) => (current === panel ? null : panel));
+  };
+  // Polytopia's four circle buttons, in order. Each opens its
+  // own panel sheet; tapping the active one closes it.
+  const circleButtons: {
+    id: ArenaPanel;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+    tutorialTarget?: string;
+    activeClass: string;
+  }[] = [
+    {
+      id: "settings",
+      label: "Settings",
+      icon: <Settings size={22} aria-hidden="true" />,
+      activeClass: "border-slate-300 bg-slate-700 text-white",
+    },
+    {
+      id: "players",
+      label: "Players",
+      icon: <Users size={22} aria-hidden="true" />,
+      tutorialTarget: "players-toggle",
+      activeClass: "border-cyan-300 bg-cyan-500/25 text-cyan-100",
+    },
+    {
+      id: "program",
+      label: "Program",
+      icon: <ListOrdered size={22} aria-hidden="true" />,
+      badge: programState.isLocked ? undefined : commandQueue.length || undefined,
+      tutorialTarget: "program-toggle",
+      activeClass: "border-fuchsia-300 bg-fuchsia-500/25 text-fuchsia-100",
+    },
+    {
+      id: "cards",
+      label: "Cards",
+      icon: <PlayingCardsFan size={22} aria-hidden="true" />,
+      badge: programState.cardHandSize > 0 ? programState.hand.length : undefined,
+      activeClass: "border-amber-300 bg-amber-500/25 text-amber-100",
+    },
+  ];
+  const panelTitles: Record<ArenaPanel, string> = {
+    settings: "Settings",
+    players: "Players",
+    program: "Program",
+    cards: "Your cards (private)",
+  };
+
   return (
-    <div className="h-full min-h-0 w-full max-w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div className="relative flex h-full min-h-0 w-full max-w-full flex-col items-center overflow-hidden bg-[#020617] p-0 font-rajdhani">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -792,199 +847,33 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
-      <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          {!isDesktop && (
-          <div className="flex-shrink-0">
-            {/* One larger mobile row: the Players toggle houses the
-                turn/phase, skip, Exit, and the hamburger menu that
-                used to sit in a separate header row below it. */}
-            <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center gap-1.5 bg-slate-900/80 px-1.5 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
-              <button
-                ref={playersToggleRef}
-                type="button"
-                onClick={() => { track("sidebar_section_toggled", { section: "players", open: !playersExpanded, surface: "mobile" }); setPlayersExpanded((v) => !v); }}
-                aria-expanded={playersExpanded}
-                aria-controls="mobile-players-panel"
-                data-tutorial-target="players-toggle"
-                aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
-                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
-              >
-                {playersExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-                Players
-              </button>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-                <span className="min-w-0 flex-1 text-[10px] leading-tight font-black text-slate-400 uppercase tracking-wide" data-testid="turn-phase">{turnPhaseText}</span>
-              </div>
-              <span className="flex shrink-0">{skipOrAuto}</span>
-              <button
-                type="button"
-                onClick={onQuit}
-                aria-label="Exit"
-                title="Exit"
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-transparent p-2.5 text-red-400"
-              >
-                <LogOut size={16} aria-hidden="true" />
-              </button>
-              <button
-                ref={mobileControlsButtonRef}
-                type="button"
-                onClick={() => setShowMobileControls((v) => !v)}
-                aria-expanded={showMobileControls}
-                aria-controls="arena-secondary-controls"
-                aria-label="Playback controls"
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-2.5 text-cyan-400 hover:bg-slate-700"
-              >
-                <Menu size={20} aria-hidden="true" />
-              </button>
-              <div
-                ref={mobileControlsMenuRef}
-                id="arena-secondary-controls"
-                className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
-              >
-                <button
-                  type="button"
-                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); track("game_info_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
-                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-                >
-                  Game Info
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); track("intel_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
-                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-                >
-                  Intel
-                </button>
-                {autoSkipToggle}
-                {muteToggle}
-              </div>
-            </div>
-            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
-              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-              <div className="flex items-center justify-between gap-2 px-2 py-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
-                  {(() => {
-                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
-                    const top = Math.max(...robots.map((r) => r.coins));
-                    const leaders = robots.filter((r) => r.coins === top);
-                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
-                  })()}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setPlayersExpanded(false); playersToggleRef.current?.focus(); }}
-                  data-tutorial-target="players-toggle"
-                  aria-label="Close players"
-                  className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded bg-slate-800 p-1.5 text-cyan-400 hover:bg-slate-700"
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-          )}
-          <BoardSummary battle={battle} visuallyHidden />
-          <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
-          <GameBoard
-            botSpeech={botSpeech}
-            battle={displayBattle}
-            robotVisualDegrees={robotVisualDegrees}
-            coinEffects={coinEffects}
-            activeTile={activeTile}
-            onTileClick={handleTileClick}
-            isReplaying={isReplaying}
-            isAlwaysSkip={isAlwaysSkip}
-            isSkipping={isSkipping}
-            setIsAlwaysSkip={setIsAlwaysSkip}
-            setIsSkipping={setIsSkipping}
-            onQuit={onQuit}
-            setShowMobileIntel={setShowMobileIntel}
-            gameId={gameId}
-            isMultiplayer={isMultiplayer}
-            gameName={gameName}
-            onReset={handleReset}
-            programPanelOpen={programPanelOpen}
-          />
-        </div>
-        <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</h2>
-             <div className="flex items-center gap-2">
-               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-               {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
-               <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
-             </div>
-             <div className="flex items-center justify-between gap-2">
-               {isDesktop ? autoSkipToggle : <span />}
-               {isDesktop ? muteToggle : null}
-             </div>
-             <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
-             <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
-          </div>
-          {isDesktop && (
-          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true} tutorialTarget="players-toggle">
-            <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-          </Accordion>
-          )}
-          <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
-              <dt className="font-bold text-slate-400">Game</dt>
-              <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
-              <dt className="font-bold text-slate-400">Status</dt>
-              <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
-              <dt className="font-bold text-slate-400">Turn</dt>
-              <dd>{battle.turnCount}</dd>
-              <dt className="font-bold text-slate-400">Phase</dt>
-              <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
-              <dt className="font-bold text-slate-400">Grid</dt>
-              <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
-              <dt className="font-bold text-slate-400">Coins to win</dt>
-              <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
-              <dt className="font-bold text-slate-400">Special moves</dt>
-              <dd>{specialMovesLabel(battle.specialMoves)}</dd>
-              <dt className="font-bold text-slate-400">Cards</dt>
-              <dd>{cardHandLabel(battle.cardHandSize)}</dd>
-              <dt className="font-bold text-slate-400">Turn order</dt>
-              <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
-              <dt className="font-bold text-slate-400">Hazards</dt>
-              <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
-            </dl>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam until a wall stops it, done immediately.</li>
-              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
-              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-            </ul>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
-            <ul className="flex flex-col space-y-1">
-              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
-                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
-                return (
-                  <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
-                      <span className="flex items-center justify-between gap-2">
-                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
-                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
-                      </span>
-                    </PlayerCard>
-                  </li>
-                );
-              })}
-            </ul>
-          </Accordion>
-          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} /></Accordion>
-          <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
-        </div>
+      <ActiveProgramBar {...programProps} turnPhaseText={turnPhaseText} rightSlot={skipOrAuto} />
+      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+        <BoardSummary battle={battle} visuallyHidden />
+        <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
+        <GameBoard
+          botSpeech={botSpeech}
+          battle={displayBattle}
+          robotVisualDegrees={robotVisualDegrees}
+          coinEffects={coinEffects}
+          activeTile={activeTile}
+          onTileClick={handleTileClick}
+          isReplaying={isReplaying}
+          isAlwaysSkip={isAlwaysSkip}
+          isSkipping={isSkipping}
+          setIsAlwaysSkip={setIsAlwaysSkip}
+          setIsSkipping={setIsSkipping}
+          onQuit={onQuit}
+          setShowMobileIntel={setShowMobileIntel}
+          gameId={gameId}
+          isMultiplayer={isMultiplayer}
+          gameName={gameName}
+          onReset={handleReset}
+          programPanelOpen={false}
+        />
       </div>
       {challengeTarget && !winningRobot && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
           </span>
@@ -994,7 +883,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
@@ -1045,11 +934,126 @@ const BattleArena: React.FC<{
         </div>
       )}
       {lockError && (
-        <div role="alert" aria-live="assertive" className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
+        <div role="alert" aria-live="assertive" className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lockedCardTrashId={lockedCardTrashId} cardTrashId={cardTrashId} setCardTrashId={setCardTrashId} addCardToQueue={addCardToQueue} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
+      {activePanel && (
+        <section
+          id={activePanel === "program" ? "program-commands-sheet" : `arena-panel-${activePanel}`}
+          data-testid={`arena-panel-${activePanel}`}
+          role="region"
+          aria-label={panelTitles[activePanel]}
+          className={`absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 max-h-[62dvh] w-[min(720px,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/80 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-md ${activePanel === "program" ? "sm:w-[min(860px,calc(100%-1rem))]" : ""}`}
+        >
+          <div className="mb-2 flex items-center gap-2 px-1">
+            <h2 className="min-w-0 flex-1 truncate text-xs font-black uppercase tracking-widest text-slate-200">
+              {activePanel === "settings"
+                ? gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")
+                : panelTitles[activePanel]}
+            </h2>
+            <button
+              type="button"
+              onClick={closePanel}
+              aria-label={`Close ${panelTitles[activePanel].toLowerCase()}`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          {activePanel === "settings" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{turnPhaseText}</span>
+                {autoSkipToggle}
+                {muteToggle}
+              </div>
+              <div className="flex flex-wrap gap-2 px-1">
+                <button
+                  type="button"
+                  onClick={() => { setShowGameInfo(true); track("game_info_opened", { surface: "settings_panel", mode: analyticsMode }); }}
+                  className="rounded bg-slate-800 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+                >
+                  Game Info
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileIntel(true); track("intel_opened", { surface: "settings_panel", mode: analyticsMode }); }}
+                  className="rounded bg-slate-800 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
+                >
+                  Intel
+                </button>
+              </div>
+              <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
+              <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
+              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
+              <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
+            </div>
+          )}
+          {activePanel === "players" && (
+            <div>
+              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+              <div className="flex items-center justify-between gap-2 px-2 py-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
+                  {(() => {
+                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
+                    const top = Math.max(...robots.map((r) => r.coins));
+                    const leaders = robots.filter((r) => r.coins === top);
+                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
+                  })()}
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  First to {battle.coinsToWin || COINS_TO_WIN} coins
+                </span>
+              </div>
+            </div>
+          )}
+          {activePanel === "program" && <ProgramPanelContent {...programProps} />}
+          {activePanel === "cards" && <CardsPanelContent {...programProps} onClose={closePanel} />}
+        </section>
+      )}
+      <nav
+        aria-label="Game panels"
+        data-testid="circle-bar"
+        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 border-t border-slate-800 bg-slate-950/90 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-sm sm:gap-5"
+      >
+        {circleButtons.map((button) => {
+          const open = activePanel === button.id;
+          return (
+            <button
+              key={button.id}
+              ref={(el) => { circleButtonRefs.current[button.id] = el; }}
+              type="button"
+              onClick={() => togglePanel(button.id)}
+              aria-expanded={open}
+              aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
+              data-tutorial-target={button.tutorialTarget}
+              data-testid={`circle-${button.id}`}
+              className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:h-16 sm:w-16 ${
+                open
+                  ? button.activeClass
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+              }`}
+            >
+              {button.icon}
+              <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
+                {button.label}
+              </span>
+              {button.badge !== undefined && (
+                <span
+                  aria-hidden="true"
+                  data-testid={`${button.id}-count`}
+                  className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
+                    button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
+                  }`}
+                >
+                  {button.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal

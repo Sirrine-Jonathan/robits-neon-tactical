@@ -33,7 +33,6 @@ vi.mock("../../hooks/useGamePlayback", () => ({
 
 vi.mock("../ScoreDisplay", () => ({ default: () => null }));
 vi.mock("../Log", () => ({ Log: () => null }));
-vi.mock("../ProgramCommands", () => ({ ProgramCommands: () => null }));
 vi.mock("../FieldStatus", () => ({ FieldStatus: () => null }));
 vi.mock("../common/Accordion.tsx", () => ({
   Accordion: ({ children }: any) => <div>{children}</div>,
@@ -85,6 +84,7 @@ describe("BattleArena exit match options", () => {
       />
     );
 
+    fireEvent.click(screen.getByTestId("circle-settings"));
     fireEvent.click(screen.getByRole("button", { name: /EXIT TO MENU/i }));
 
     expect(onQuit).toHaveBeenCalledOnce();
@@ -104,10 +104,50 @@ describe("BattleArena exit match options", () => {
       />
     );
 
+    fireEvent.click(screen.getByTestId("circle-settings"));
     fireEvent.click(screen.getByRole("button", { name: /EXIT TO MENU/i }));
 
     expect(onQuit).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /Save & Exit/i })).toBeNull();
     expect(screen.queryByText("Exit Match?")).toBeNull();
+  });
+});
+
+describe("Polytopia circle buttons", () => {
+  it("shows Settings, Players, Program, Cards in order at the bottom, program on top", () => {
+    render(
+      <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
+    );
+    const bar = screen.getByTestId("circle-bar");
+    const labels = ["settings", "players", "program", "cards"].map(
+      (id) => screen.getByTestId(`circle-${id}`)
+    );
+    labels.forEach((btn) => expect(bar.contains(btn)).toBe(true));
+    // DOM order is the visual order.
+    const order = Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"));
+    expect(order).toEqual(["circle-settings", "circle-players", "circle-program", "circle-cards"]);
+    labels.forEach((btn) => expect(btn.className).toContain("rounded-full"));
+    // Active program strip is above the board area / circle bar.
+    const strip = screen.getByTestId("active-program");
+    expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Program panel opens by default while programming.
+    expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "true");
+    expect(screen.getByTestId("arena-panel-program")).toBeTruthy();
+  });
+
+  it("each circle opens its own panel and closes the previous one", () => {
+    render(
+      <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
+    );
+    fireEvent.click(screen.getByTestId("circle-players"));
+    expect(screen.getByTestId("arena-panel-players")).toBeTruthy();
+    expect(screen.queryByTestId("arena-panel-program")).toBeNull();
+    fireEvent.click(screen.getByTestId("circle-cards"));
+    expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
+    expect(screen.queryByTestId("arena-panel-players")).toBeNull();
+    // Tapping the active circle closes its panel.
+    fireEvent.click(screen.getByTestId("circle-cards"));
+    expect(screen.queryByTestId("arena-panel-cards")).toBeNull();
+    expect(screen.getByTestId("circle-cards")).toHaveProperty("ariaExpanded", "false");
   });
 });

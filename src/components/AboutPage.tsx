@@ -257,7 +257,7 @@ const AboutPage: React.FC = () => {
               loading="lazy"
             />
             <figcaption className="mt-2 text-center text-xs text-slate-500">
-              Tap the cards icon under your program to open your hand. Play any number of cards, and/or trash one, each turn.
+              Your program sits at the top of the screen. Tap the Cards button at the bottom to open your hand; Settings, Players, and Program live beside it. Play any number of cards, and/or trash one, each turn.
             </figcaption>
           </figure>
         </section>

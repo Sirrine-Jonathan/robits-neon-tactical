@@ -74,7 +74,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,72dvh)] supports-[width:1cqw]:w-[min(100cqw,100cqh,1100px)] max-w-[1100px] aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
@@ -447,7 +447,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="relative flex min-h-0 w-full flex-grow flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-slate-900 p-0">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
