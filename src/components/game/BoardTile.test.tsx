@@ -85,6 +85,22 @@ describe("BoardTile", () => {
     expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
   });
 
+  it("shows warp pair border distinction, no corner letter/symbol", () => {
+    const warps = [
+      { type: "WARP", pos: { x: 0, y: 0 }, targetPos: { x: 3, y: 3 } },
+      { type: "WARP", pos: { x: 3, y: 3 }, targetPos: { x: 0, y: 0 } },
+      { type: "WARP", pos: { x: 1, y: 0 }, targetPos: { x: 4, y: 3 } },
+      { type: "WARP", pos: { x: 4, y: 3 }, targetPos: { x: 1, y: 0 } },
+    ] as any[];
+    const { getByTestId, queryByTestId } = render(
+      <BoardTile {...defaultProps} hazardsOnTile={[warps[0]]} allHazards={warps} />
+    );
+    const border = getByTestId("warp-pair-border");
+    expect(border.getAttribute("data-warp-border-style")).toBeTruthy();
+    expect(border.className).toContain("inset-[3%]");
+    expect(queryByTestId("warp-pair-label")).toBeNull();
+  });
+
   it("renders the player robot", () => {
     const { getByTestId } = render(
       <BoardTile {...defaultProps} isPlayer={true} />

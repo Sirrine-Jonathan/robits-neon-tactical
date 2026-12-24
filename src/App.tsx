@@ -1,5 +1,5 @@
 // src/App.tsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -7,7 +7,6 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Toaster } from "sonner";
-import { Info, X } from "lucide-react"; // Import Info and X icons
 
 // --- Auth Components ---
 import RegisterForm from "./components/Auth/RegisterForm";
@@ -24,7 +23,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import GameArena from "./components/GameArena";
 import AboutPage from "./components/AboutPage";
 import DevelopersPage from "./components/DevelopersPage";
-import { TermsPage, PrivacyPage, RefundsPage, LegalFooter } from "./components/LegalPages";
+import { TermsPage, PrivacyPage, RefundsPage, SupportPage, LegalFooter } from "./components/LegalPages";
 import { registerWebMCP } from "./services/webmcp";
 import Lobby from "./components/Lobby";
 import GameRoom from "./components/GameRoom";
@@ -34,12 +33,13 @@ import { isAccountLocked } from "./services/accountUnlock";
 import { useRolloutFeature } from "./services/rollout";
 import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
-import PWAInfoModal from "./components/PWAInfoModal"; // Import the new PWAInfoModal
+import ChallengePage from "./components/ChallengePage";
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
 import { trackPageView } from "./analytics";
 import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
+import ChangelogGate from "./components/ChangelogGate";
 
 // Multiplayer routes require the one-time unlock when the gate is on;
 // arcade/tutorial stay free and /unlock explains + sells the unlock.
@@ -60,15 +60,15 @@ const AnalyticsPageViews: React.FC = () => {
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
   const { pathname } = useLocation();
-  // Game views are exactly 100dvh including the compact legal
-  // footer: main flexes to the remaining space, so the footer is
-  // reachable and never forces page scroll.
+  // Game views are exactly 100dvh with no footer: the board and
+  // program controls get every pixel. Legal/support links live
+  // on non-game pages.
   const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className={isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}
+      className={`app-safe-area ${isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}`}
     >
       <a
         href="#main-content"
@@ -95,9 +95,11 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/refunds" element={<RefundsPage />} />
+          <Route path="/support" element={<SupportPage />} />
           <Route path="/arcade" element={<GameArena />} />
           <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
+          <Route path="/challenge/:challengeId" element={<ChallengePage />} />
 
           {/* Protected Game Routes */}
           <Route element={<ProtectedRoute />}>
@@ -124,109 +126,23 @@ const AppRoutesContent: React.FC = () => {
         </Routes>
       )}
       </main>
-      <LegalFooter compact={isGameView} />
+      {!isGameView && <LegalFooter />}
     </div>
   );
 };
 
-// The fixed install banner would cover game controls, so it never
-// renders on full-height game views.
-const InstallBannerGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { pathname } = useLocation();
-  if (pathname === "/arcade" || pathname.startsWith("/game/")) return null;
-  return <>{children}</>;
-};
-
 // Main App Entry
 export default function RootApp() {
-  const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [showPWAInfoModal, setShowPWAInfoModal] = useState(false); // New state for info modal
-
   useEffect(() => { registerWebMCP(); }, []);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      
-      const dismissedUntil = localStorage.getItem('pwa_install_dismissed_until');
-      if (!dismissedUntil || Date.now() > parseInt(dismissedUntil)) {
-        setShowInstallBanner(true);
-      }
-      console.log('beforeinstallprompt event fired!');
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) {
-      return;
-    }
-
-    const promptEvent = deferredPrompt as any; // Cast to any to access prompt()
-    promptEvent.prompt();
-
-    const { outcome } = await promptEvent.userChoice;
-    console.log(`User response to the install prompt: ${outcome}`);
-
-    if (outcome === 'accepted') {
-      console.log('User accepted the PWA install prompt');
-    } else {
-      console.log('User dismissed the PWA install prompt');
-    }
-
-    setDeferredPrompt(null);
-    setShowInstallBanner(false);
-  };
-
-  const handleDismissInstallBanner = () => {
-    setShowInstallBanner(false);
-    // Dismiss for 7 days
-    const nextWeek = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    localStorage.setItem('pwa_install_dismissed_until', nextWeek.toString());
-  };
 
   return (
     <AuthProvider>
       <Toaster position="top-center" theme="dark" />
       <Router>
-        <InstallBannerGate>{showInstallBanner && (
-          <div className="fixed inset-x-0 top-0 p-2 bg-slate-900 border-b border-cyan-500/30 text-slate-300 flex items-center justify-between w-full max-w-full z-50 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
-            <span className="hidden sm:inline text-cyan-400 font-bold uppercase tracking-wider pl-4">Install Robits PWA</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleInstallClick}
-                className="px-4 py-2 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition-all transform hover:scale-105 active:scale-95 neon-glow-cyan text-xs sm:text-sm"
-              >
-                INSTALL
-              </button>
-              <button
-                onClick={() => setShowPWAInfoModal(true)}
-                className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                title="PWA Info"
-              >
-                <Info size={20} />
-              </button>
-              <button
-                onClick={handleDismissInstallBanner}
-                className="p-2 rounded-full bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors ml-2"
-                aria-label="Dismiss"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-        )}</InstallBannerGate>
         <AnalyticsPageViews />
         <AppRoutesContent />
+        <ChangelogGate />
         <AnalyticsConsentBanner />
-        <PWAInfoModal isOpen={showPWAInfoModal} onClose={() => setShowPWAInfoModal(false)} />
       </Router>
     </AuthProvider>
   );

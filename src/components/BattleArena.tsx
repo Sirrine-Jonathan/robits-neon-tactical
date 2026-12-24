@@ -33,11 +33,13 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import CopyShareLinkButton from "./CopyShareLinkButton";
+import ChallengeButton from "./ChallengeButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
@@ -50,6 +52,7 @@ import { HazardIntelContent } from "./HazardIntelContent";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
 import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
+import { cardHandLabel, cleanHand, isCardCommand, normalizeCardHandSize } from "../game/cards";
 import { useGamePlayback } from "../hooks/useGamePlayback";
 import { pushToDataLayer } from "../utils/gtm";
 import GameBoard from "./game/GameBoard";
@@ -60,7 +63,9 @@ import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDuratio
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
-import { bucketSeconds, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
+import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
+import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
+import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
 
 const getContrastingTextColor = (hexcolor: string) => {
   if (hexcolor.startsWith("#")) {
@@ -96,6 +101,7 @@ const BattleArena: React.FC<{
   history?: any[];
   hasLockedMoves?: boolean;
   lockedMoves?: Command[];
+  lockedCardTrashId?: string | null;
   playerLockStatus?: any[];
   gameName?: string | null;
   shareId?: string | null;
@@ -105,6 +111,10 @@ const BattleArena: React.FC<{
   /** Tutorial step from the query param; null when not in the tutorial. */
   tutorialStep?: number | null;
   onTutorialClose?: () => void;
+  /** Arcade challenge: score to beat and who set it. */
+  challengeTarget?: { score: number; challengerName: string } | null;
+  /** This match came from a challenge link (reshare analytics). */
+  challengeReshared?: boolean;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -117,6 +127,7 @@ const BattleArena: React.FC<{
   history,
   hasLockedMoves,
   lockedMoves,
+  lockedCardTrashId,
   playerLockStatus,
   gameName,
   shareId,
@@ -125,6 +136,8 @@ const BattleArena: React.FC<{
   onTerminate,
   tutorialStep,
   onTutorialClose,
+  challengeTarget,
+  challengeReshared,
 }) => {
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -184,6 +197,18 @@ const BattleArena: React.FC<{
     // Respect prefers-reduced-motion: skip playback animation by default.
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   });
+  const [isMuted, setIsMuted] = useState<boolean>(() => soundMuted());
+  // Stay in sync if mute changes in Profile settings or another tab
+  // while the arena is mounted.
+  React.useEffect(() => {
+    const sync = () => setIsMuted(soundMuted());
+    window.addEventListener(SOUND_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SOUND_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const [currentViewTurn, setCurrentViewTurn] = useState<number>(-1);
   const [showAd, setShowAd] = useState(false);
   const lastAdTurnRef = React.useRef<number>(0);
@@ -191,11 +216,21 @@ const BattleArena: React.FC<{
   const [isPending, startTransitionHook] = React.useTransition();
 
   const [battle, setBattle] = useState<BattleState>(serverBattle);
-  // Device-local preset pattern for your own robot when the server
-  // has none yet (pre-migration / pre-sync).
-  const localPreset = getLocalPresetPattern(user?.username);
-  const localShape = getLocalRobotShape(user?.username);
-  const localStyle = getLocalPatternStyle(user?.username);
+  // Arcade rules run locally, so the authoritative battle (every
+  // hidden mine) lives only in this ref. Everything rendered,
+  // logged, or handed to the parent is filtered to the player's
+  // own mines; bots plan from their own mines only.
+  const authoritativeBattleRef = React.useRef<BattleState>(serverBattle);
+  // Robot appearance source of truth: signed in, the database
+  // (multiplayer battle fields, else the auth-sync copy) wins
+  // over any stale device copy, arcade included. Signed out,
+  // the device copy is the only copy. Pre-migration databases
+  // (appearanceAvailable=false) also keep the device copy.
+  const signedIn = isAuthenticated && !!user;
+  const dbAppearance = signedIn && user.appearanceAvailable !== false ? user : null;
+  const localPreset = getLocalPresetPattern(signedIn ? user.username : null);
+  const localShape = getLocalRobotShape(signedIn ? user.username : null);
+  const localStyle = getLocalPatternStyle(signedIn ? user.username : null);
   const displayBattle: BattleState = battle.playerRobot
     ? {
         ...battle,
@@ -208,16 +243,21 @@ const BattleArena: React.FC<{
         }),
         playerRobot: {
           ...battle.playerRobot,
-          ...(localPreset && !battle.playerRobot.patternPreset
-            ? { patternPreset: localPreset }
-            : {}),
-          // Device-local pattern style wins for your own robot.
-          patternScale: localStyle.patternScale,
-          patternBg: localStyle.patternBg ?? battle.playerRobot.patternBg,
-          patternFg: localStyle.patternFg ?? battle.playerRobot.patternFg,
-          ...(!battle.playerRobot.robotShape && localShape
-            ? { robotShape: localShape }
-            : {}),
+          patternPreset:
+            battle.playerRobot.patternPreset ??
+            (dbAppearance ? dbAppearance.patternPreset ?? null : localPreset),
+          patternScale:
+            battle.playerRobot.patternScale ??
+            (dbAppearance ? dbAppearance.patternScale ?? null : localStyle.patternScale),
+          patternBg:
+            battle.playerRobot.patternBg ??
+            (dbAppearance ? dbAppearance.patternBg ?? null : localStyle.patternBg),
+          patternFg:
+            battle.playerRobot.patternFg ??
+            (dbAppearance ? dbAppearance.patternFg ?? null : localStyle.patternFg),
+          robotShape:
+            battle.playerRobot.robotShape ??
+            (dbAppearance ? dbAppearance.robotShape ?? null : localShape),
         },
       }
     : battle;
@@ -225,23 +265,6 @@ const BattleArena: React.FC<{
     Record<string, Command[]>
   >({});
   const lastProcessedTurnRef = React.useRef<number>(serverBattle?.turnCount || 0);
-
-  const playCoinSound = () => {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(800, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
-      gain.gain.setValueAtTime(0.1, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-    } catch (e) { console.error("Audio play failed", e); }
-  };
 
   const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
   const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
@@ -291,7 +314,8 @@ const BattleArena: React.FC<{
     gameId: gameId || "arcade",
     isTest: new URLSearchParams(window.location.search).get("test") === "true",
     onCoinCollect: (pos) => {
-      playCoinSound();
+      // The coin sound itself plays through game/sounds.ts in
+      // useGamePlayback, under the mute/volume settings.
       triggerCoinAnimation(pos);
     },
     onHazardEncounter: (type, activeId) => {
@@ -371,7 +395,7 @@ const BattleArena: React.FC<{
             turnData.movesData.forEach((md: any) => { progMoves[md.playerId] = md.moves; });
             setLastProgrammedMoves(progMoves);
           }
-          track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated });
+          track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated, ...hazardOutcomeProps(executionLog) });
           track("playback_started", { mode: "multiplayer", turn: turnFromServer - 1, auto_skip: isAlwaysSkip });
           await playTurnExecution(executionLog, serverBattle, setBattle);
           track("playback_completed", { mode: "multiplayer", turn: turnFromServer - 1, skipped: isSkipping });
@@ -433,6 +457,14 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  const [cardTrashId, setCardTrashId] = useState<string | null>(null);
+  const cardTrashTurnRef = React.useRef<number>(battle.turnCount);
+  React.useEffect(() => {
+    if (cardTrashTurnRef.current !== battle.turnCount) {
+      cardTrashTurnRef.current = battle.turnCount;
+      setCardTrashId(null);
+    }
+  }, [battle.turnCount]);
   const programEditsRef = React.useRef({ adds: 0, removes: 0, clears: 0, startedAt: Date.now(), turn: -1, draftRestored: false });
   const analyticsMode = isMultiplayer ? "multiplayer" : tutorialStep !== null && tutorialStep !== undefined ? "tutorial" : "arcade";
   React.useEffect(() => {
@@ -462,10 +494,24 @@ const BattleArena: React.FC<{
           CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
           CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
         ]);
-        if (Array.isArray(parsed) && parsed.length > 0 &&
-            parsed.every((c: any) => c && typeof c.id === "string" && validTypes.has(c.type))) {
+        // Drafts are a bare queue (legacy) or {queue, cardTrashId}.
+        const draftQueue = Array.isArray(parsed) ? parsed : parsed?.queue;
+        const draftTrash = Array.isArray(parsed) ? null : parsed?.cardTrashId;
+        const hand = cleanHand(battle.playerRobot.cardHand);
+        const validCommand = (c: any) =>
+          c && typeof c.id === "string" &&
+          (validTypes.has(c.type) ||
+            (isCardCommand(c.type) && hand.some((card) => card.id === c.cardId && card.type === c.type)));
+        if (Array.isArray(draftQueue) && draftQueue.length > 0 &&
+            draftQueue.every(validCommand) &&
+            new Set(draftQueue.filter((c: any) => isCardCommand(c.type)).map((c: any) => c.cardId)).size === draftQueue.filter((c: any) => isCardCommand(c.type)).length) {
           programEditsRef.current.draftRestored = true;
-          setCommandQueue(parsed.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
+          setCommandQueue(draftQueue.slice(0, commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)));
+          if (typeof draftTrash === "string" &&
+              hand.some((card) => card.id === draftTrash) &&
+              !draftQueue.some((c: any) => c.cardId === draftTrash)) {
+            setCardTrashId(draftTrash);
+          }
         }
       }
     } catch { /* corrupt draft: start fresh */ }
@@ -473,10 +519,11 @@ const BattleArena: React.FC<{
   React.useEffect(() => {
     if (!draftKey) return;
     try {
-      if (commandQueue.length > 0) localStorage.setItem(draftKey, JSON.stringify(commandQueue));
-      else localStorage.removeItem(draftKey);
+      if (commandQueue.length > 0 || cardTrashId) {
+        localStorage.setItem(draftKey, JSON.stringify({ queue: commandQueue, cardTrashId }));
+      } else localStorage.removeItem(draftKey);
     } catch { /* storage full/blocked: draft is best-effort */ }
-  }, [draftKey, commandQueue]);
+  }, [draftKey, commandQueue, cardTrashId]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
   // One physical click/tap must program exactly one move. Some
   // devices double-fire click events for a single tap, so ignore
@@ -490,11 +537,21 @@ const BattleArena: React.FC<{
     const now = Date.now();
     if (clickDetail > 0 && lastAddRef.current?.type === type && now - lastAddRef.current.at < 60) return;
     lastAddRef.current = { type, at: now };
-    if (commandQueue.length < commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS)) programEditsRef.current.adds += 1;
     const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    if (commandQueue.length < limit) programEditsRef.current.adds += 1;
     setCommandQueue((prev) =>
       prev.length < limit ? [...prev, { id: Math.random().toString(36), type }] : prev
     );
+  };
+  const addCardToQueue = (card: { id: string; type: CommandType }) => {
+    if (cardTrashId === card.id) return;
+    const limit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
+    setCommandQueue((prev) => {
+      // A card takes a register slot: no queueing past the limit.
+      if (prev.length >= limit || prev.some((c) => c.cardId === card.id)) return prev;
+      programEditsRef.current.adds += 1;
+      return [...prev, { id: Math.random().toString(36), type: card.type, cardId: card.id }];
+    });
   };
   // Tutorial step state lives in the tutorial query param; the
   // programmed queue follows the step, so Back unprograms moves
@@ -530,6 +587,8 @@ const BattleArena: React.FC<{
       grid_size: battle.gridSize, coins_to_win: battle.coinsToWin,
       specials_available: normalizeSpecialMoves(battle.specialMoves).map((m) => String(m).toLowerCase()).join("+") || "none",
       player_coins: battle.playerRobot.coins,
+      card_hand_size: normalizeCardHandSize(battle.cardHandSize),
+      card_action: commandQueue.some((c) => isCardCommand(c.type)) ? "play" : cardTrashId ? "trash" : "none",
     });
     if (isMultiplayer) {
       startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "EXECUTION" })); });
@@ -537,7 +596,7 @@ const BattleArena: React.FC<{
         const response = await fetch(`${API_BASE_URL}/submit-moves`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves }),
+          body: JSON.stringify({ gameId: numericGameId ?? (/^\d+$/.test(gameId || '') ? parseInt(gameId!) : gameId), turnNumber: battle.turnCount, moves: completedMoves, cardTrashId }),
         });
         if (response.status === 401) { logout(); navigate("/login"); return; }
         const data = await response.json().catch(() => ({}));
@@ -559,6 +618,7 @@ const BattleArena: React.FC<{
         if (data.deadlinePassed) toast.info(data.message || "Turn deadline passed; your robit auto-STAYed.");
         else toast.success("Program locked in.");
         setCommandQueue([]);
+        setCardTrashId(null);
         if (!data.turnExecuted) {
           startTransitionHook(() => { setBattle((p) => ({ ...p!, phase: "WAITING" })); });
         }
@@ -573,24 +633,44 @@ const BattleArena: React.FC<{
     }
 
     // Arcade Mode
-    preRoundBattleRef.current = battle;
+    const authoritative =
+      authoritativeBattleRef.current?.turnCount === battle.turnCount &&
+      authoritativeBattleRef.current?.playerRobot?.id === battle.playerRobot.id
+        ? authoritativeBattleRef.current
+        : battle;
+    preRoundBattleRef.current = authoritative;
     setBotSpeech(null); speechTokenRef.current++;
     setBattle((p) => ({ ...p!, isThinking: true }));
-    const aiMoves: Record<string, Command[]> = {};
-    const progMoves: Record<string, Command[]> = { [battle.playerRobot.id]: completedMoves };
+    const progMoves: Record<string, any> = {
+      [battle.playerRobot.id]: { commands: completedMoves, cardTrashId },
+    };
     const isTutorialGame = parseTutorialStep(window.location.search) !== null;
     for (const enemy of battle.enemies) {
       // Tutorial bot runs a fixed script for its two turns so the
       // lesson is deterministic; after that it plays normally.
       const scripted = isTutorialGame ? TUTORIAL_BOT_PROGRAMS[battle.turnCount] : undefined;
-      const commands = scripted ?? (await getEnemyMove(battle, enemy.id)).commands;
-      const moves = commands.map((type) => ({ id: Math.random().toString(36), type }));
-      aiMoves[enemy.id] = moves;
-      progMoves[enemy.id] = moves;
+      const planned = scripted
+        ? { commands: scripted, cardId: null, cardTrashId: null }
+        : await getEnemyMove(authoritative, enemy.id);
+      const plays = [...(((planned as any).cardPlays ?? []) as any[])];
+      const moves = planned.commands.map((type) => {
+        const idx = plays.findIndex((p: any) => p.type === type);
+        const play = idx >= 0 ? plays.splice(idx, 1)[0] : null;
+        return {
+          id: Math.random().toString(36),
+          type,
+          ...(play ? { cardId: play.cardId } : {}),
+        };
+      });
+      progMoves[enemy.id] = { commands: moves, cardTrashId: planned.cardTrashId || null };
     }
     setLastProgrammedMoves(progMoves);
     setBattle((p) => ({ ...p!, isThinking: false }));
-    const { finalState, snapshots } = simExecuteTurn(battle, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    const { finalState, snapshots } = simExecuteTurn(authoritative, progMoves, new URLSearchParams(window.location.search).get("test") === "true", battle.turnSequencing);
+    authoritativeBattleRef.current = finalState;
+    const viewerId = battle.playerRobot.id;
+    const displayFinalState = battleForViewer(finalState, viewerId);
+    const liveSnapshots = executionLogForViewer(snapshots, viewerId, "live");
     setLocalExecutionHistory((previous) => [
       ...previous,
       {
@@ -598,12 +678,16 @@ const BattleArena: React.FC<{
         movesData: [battle.playerRobot, ...battle.enemies].map((robot) => ({
           playerId: robot.id,
           name: robot.name,
-          moves: progMoves[robot.id] || [],
+          // Commands only: a trashed card's type stays private.
+          moves: progMoves[robot.id]?.commands || [],
         })),
-        executionLog: snapshots,
+        // History is playback: other robits' mine placements
+        // hide again; explosions stay revealed.
+        executionLog: executionLogForViewer(snapshots, viewerId, "playback"),
       },
     ].slice(-10));
     setCommandQueue([]);
+    setCardTrashId(null);
     track("program_submitted", programProps);
     track("turn_resolved", {
       mode: analyticsMode, turn: battle.turnCount,
@@ -613,11 +697,12 @@ const BattleArena: React.FC<{
       leader_coins: Math.max(finalState.playerRobot.coins, ...finalState.enemies.map((e) => e.coins)),
       player_leading: finalState.playerRobot.coins >= Math.max(...finalState.enemies.map((e) => e.coins), 0),
       bot_count: battle.enemies.length, authenticated: isAuthenticated,
+      ...hazardOutcomeProps(snapshots),
     });
     track("playback_started", { mode: analyticsMode, turn: battle.turnCount, auto_skip: isAlwaysSkip });
-    await playTurnExecution(snapshots, finalState, setBattle);
+    await playTurnExecution(liveSnapshots, displayFinalState, setBattle);
     track("playback_completed", { mode: analyticsMode, turn: battle.turnCount, skipped: isSkipping });
-    setServerBattle(finalState);
+    setServerBattle(displayFinalState);
   };
 
   const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find((r) => r.coins >= (battle.coinsToWin || COINS_TO_WIN)) : null;
@@ -643,7 +728,7 @@ const BattleArena: React.FC<{
       : battle.phase === "WAITING"
         ? "Waiting for other operators"
         : gameStatus === "completed"
-          ? "Match completed"
+          ? "Game completed"
           : battle.phase === "PROGRAMMING"
             ? "Programming phase"
             : "Playback"}`;
@@ -659,6 +744,19 @@ const BattleArena: React.FC<{
       <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
       <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
     </label>
+  );
+  const muteToggle = (
+    <button
+      type="button"
+      aria-label={isMuted ? "Unmute sounds" : "Mute sounds"}
+      aria-pressed={isMuted}
+      title={isMuted ? "Unmute sounds" : "Mute sounds"}
+      onClick={() => { const next = !isMuted; setIsMuted(next); setSoundMuted(next); track("settings_changed", { setting: "sound_muted", enabled: next, surface: "in_game" }); }}
+      className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded px-2 text-cyan-400 hover:bg-slate-700"
+    >
+      {isMuted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+      <span className="text-[9px] font-bold text-slate-400 uppercase">{isMuted ? "Muted" : "Sound"}</span>
+    </button>
   );
   const skipOrAuto = isAlwaysSkip ? (
     (battle.phase === "PROGRAMMING" || isReplaying) && (
@@ -752,9 +850,6 @@ const BattleArena: React.FC<{
                 >
                   Game Info
                 </button>
-                {shareId && (
-                  <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-                )}
                 <button
                   type="button"
                   onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); track("intel_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
@@ -763,6 +858,7 @@ const BattleArena: React.FC<{
                   Intel
                 </button>
                 {autoSkipToggle}
+                {muteToggle}
               </div>
             </div>
             <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
@@ -814,6 +910,7 @@ const BattleArena: React.FC<{
         </div>
         <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
+             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</h2>
              <div className="flex items-center gap-2">
                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
                {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
@@ -821,9 +918,7 @@ const BattleArena: React.FC<{
              </div>
              <div className="flex items-center justify-between gap-2">
                {isDesktop ? autoSkipToggle : <span />}
-               {shareId && isDesktop && (
-                 <CopyShareLinkButton shareId={shareId} label="Copy Link" className="px-3 py-1 text-[9px] font-black" />
-               )}
+               {isDesktop ? muteToggle : null}
              </div>
              <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
@@ -836,7 +931,7 @@ const BattleArena: React.FC<{
           <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
               <dt className="font-bold text-slate-400">Game</dt>
-              <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+              <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
               <dt className="font-bold text-slate-400">Status</dt>
               <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
               <dt className="font-bold text-slate-400">Turn</dt>
@@ -849,6 +944,8 @@ const BattleArena: React.FC<{
               <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
               <dt className="font-bold text-slate-400">Special moves</dt>
               <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+              <dt className="font-bold text-slate-400">Cards</dt>
+              <dd>{cardHandLabel(battle.cardHandSize)}</dd>
               <dt className="font-bold text-slate-400">Turn order</dt>
               <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
               <dt className="font-bold text-slate-400">Hazards</dt>
@@ -856,11 +953,13 @@ const BattleArena: React.FC<{
             </dl>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
-              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
+              <li>Laser: instant beam until a wall stops it, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
             <ul className="flex flex-col space-y-1">
@@ -879,16 +978,36 @@ const BattleArena: React.FC<{
               })}
             </ul>
           </Accordion>
-          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} /></Accordion>
+          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
       </div>
-      {winningRobot && isMultiplayer && gameId && (() => { trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
+      {challengeTarget && !winningRobot && (
+        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+          <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
+            Challenge target: beat {challengeTarget.score} coins
+          </span>
+          <span className="text-slate-400 text-xs">
+            Set by {challengeTarget.challengerName}. You have {battle.playerRobot.coins} coins.
+          </span>
+        </div>
+      )}
+      {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
         <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
+          {challengeTarget && (
+            <span className="text-slate-200 text-sm font-bold">
+              {battle.playerRobot.coins > challengeTarget.score
+                ? `You beat the challenge target of ${challengeTarget.score} coins with ${battle.playerRobot.coins}.`
+                : battle.playerRobot.coins === challengeTarget.score
+                  ? `You matched the challenge target of ${challengeTarget.score} coins. Beat it to win the challenge.`
+                  : `The challenge target was ${challengeTarget.score} coins. You scored ${battle.playerRobot.coins}.`}
+            </span>
+          )}
+          {isMultiplayer && gameId && (
           <button
             disabled={rematchBusy}
             onClick={async () => {
@@ -901,17 +1020,28 @@ const BattleArena: React.FC<{
                   body: JSON.stringify({ gameId: numericGameId ?? gameId }),
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || "Rematch failed");
+                if (!res.ok) throw new Error(data.message || "Play again failed");
                 track("rematch_opted_in", { mode: "multiplayer", existing: !!data.existing, won: winningRobot.id === battle.playerRobot.id });
-                toast.success(data.existing ? "Rematch lobby is already open. You are in." : "Rematch lobby created. You are in; waiting for the other operators to opt in.");
+                toast.success(data.existing ? "Play-again lobby is already open. You are in." : "Play-again lobby created. You are in; waiting for the other operators to opt in.");
                 navigate(`/game/${data.publicId || data.gameId}`);
-              } catch (e: any) { toast.error(e.message || "Rematch failed"); setRematchBusy(false); }
+              } catch (e: any) { toast.error(e.message || "Play again failed"); setRematchBusy(false); }
             }}
             className="bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest"
           >
-            {rematchBusy ? "Opening rematch..." : "Rematch"}
+            {rematchBusy ? "Opening play-again lobby..." : "Play again"}
           </button>
-          <span className="text-slate-400 text-xs">Same settings. Everyone from this match is invited and must opt in.</span>
+          )}
+          <ChallengeButton
+            kind={isMultiplayer ? "multiplayer" : "arcade"}
+            battle={isMultiplayer ? undefined : battle}
+            gameId={isMultiplayer ? (numericGameId ?? gameId) : undefined}
+            reshared={!!challengeReshared}
+          />
+          <span className="text-slate-400 text-xs">
+            {isMultiplayer
+              ? "Play again invites everyone from this game. Challenge someone sends a link with this result."
+              : "Challenge someone sends a link with this board and your score to beat."}
+          </span>
         </div>
       )}
       {lockError && (
@@ -919,7 +1049,7 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
+      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lockedCardTrashId={lockedCardTrashId} cardTrashId={cardTrashId} setCardTrashId={setCardTrashId} addCardToQueue={addCardToQueue} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -931,7 +1061,7 @@ const BattleArena: React.FC<{
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
             <dt className="font-bold text-slate-400">Game</dt>
-            <dd>{gameName || (isMultiplayer ? "Multiplayer match" : "Arcade")}</dd>
+            <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
             <dt className="font-bold text-slate-400">Status</dt>
             <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
             <dt className="font-bold text-slate-400">Turn</dt>
@@ -944,6 +1074,8 @@ const BattleArena: React.FC<{
             <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
             <dt className="font-bold text-slate-400">Special moves</dt>
             <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+            <dt className="font-bold text-slate-400">Cards</dt>
+            <dd>{cardHandLabel(battle.cardHandSize)}</dd>
             <dt className="font-bold text-slate-400">Turn order</dt>
             <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
             <dt className="font-bold text-slate-400">Hazards</dt>
@@ -952,11 +1084,13 @@ const BattleArena: React.FC<{
           <div>
             <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. Moving onto a bullet also hits you. Your own bullet never hits you.</li>
-              <li>Laser: instant beam across the whole line, done immediately.</li>
+              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
+              <li>Laser: instant beam until a wall stops it, done immediately.</li>
               <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed on your tile, not on a coin spawner. The next other robit to land there loses 1 coin and the mine is spent. Your own mine never triggers on you.</li>
+              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
               <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
             </ul>
           </div>
           <div>
@@ -999,7 +1133,7 @@ const BattleArena: React.FC<{
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
         </div>
       </Modal>
     </div>

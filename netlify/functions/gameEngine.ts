@@ -13,8 +13,10 @@ import * as schema from "../../db/schema";
 import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { normalizeCardHandSize, parseProgramSubmission, publicRobot } from "../../src/game/cards";
 import { sendPushToUsers } from "./utils/push";
 import { withoutPresentViewers } from "./utils/presence";
+import { gameEnvironmentOf } from "./utils/gameEnvironment";
 
 /**
  * Executes a full turn for a multiplayer game using shared rules.
@@ -71,9 +73,10 @@ export async function executeMultiplayerTurn(
   }
 
   // 4. Build allMoves record for executeTurn
-  const allMoves: Record<string, Command[]> = {};
+  const allMoves: Record<string, any> = {};
   for (const m of moves) {
-    allMoves[m.playerId.toString()] = JSON.parse(m.moves);
+    // Bare command array (legacy) or {commands, cardTrashId}.
+    allMoves[m.playerId.toString()] = parseProgramSubmission(m.moves);
   }
 
   // 5. Construct BattleState
@@ -82,6 +85,7 @@ export async function executeMultiplayerTurn(
     coinsToWin,
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+    cardHandSize: normalizeCardHandSize(gameSettings.cardHandSize),
     bullets: gameSettings.bullets || [],
     mines: gameSettings.mines || [],
     turn: Team.PLAYER,
@@ -130,6 +134,7 @@ export async function executeMultiplayerTurn(
           skipCommandFlag: r.skipCommandFlag,
           shieldActive: r.shieldActive ?? false,
           drainedSlots: r.drainedSlots ?? 0,
+          cardCount: Array.isArray(r.cardHand) ? r.cardHand.length : (r.cardCount ?? 0),
           team: r.team,
           avatarUrl: r.avatarUrl ?? null,
           patternScale: r.patternScale ?? null,
@@ -156,10 +161,10 @@ export async function executeMultiplayerTurn(
       gameStatus: getFrameGameStatus(s.robots),
       robots: s.robots.map((r) => {
         const p = players.find((pl) => pl.id.toString() === r.id);
-        return {
+        return publicRobot({
           ...r,
           role: (r as any).role || p?.team,
-        };
+        });
       }),
     })),
   ];
@@ -238,7 +243,7 @@ export async function processTurnExecution(
         return {
             playerId: m.playerId.toString(),
             name: updated?.robotState?.name || (robotState.name ? robotState.name : `Robot ${m.playerId}`),
-            moves: JSON.parse(m.moves),
+            moves: parseProgramSubmission(m.moves).commands,
             lockedAt: m.lockedAt
         };
     });
@@ -311,6 +316,7 @@ export async function processTurnExecution(
             body: `${gameLabel} has ended. See the final standings and playback.`,
             url: gameUrl,
             tag: `game-end-${gameId}`,
+            environment: gameEnvironmentOf(latestGame),
         });
     } else {
         await sendPushToUsers(db, humanIds, "turn_ready", {
@@ -318,6 +324,7 @@ export async function processTurnExecution(
             body: `Everyone locked in for ${gameLabel}. Turn ${turnNumber + 1} is ready to program.`,
             url: gameUrl,
             tag: `turn-ready-${gameId}-${turnNumber + 1}`,
+            environment: gameEnvironmentOf(latestGame),
         });
     }
     return true;

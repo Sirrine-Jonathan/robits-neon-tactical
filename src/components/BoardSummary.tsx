@@ -1,5 +1,6 @@
 import React from "react";
 import { normalizeSpecialMoves, specialMoveLabel } from "../game/specials";
+import { cardLabel, cleanHand, normalizeCardHandSize } from "../game/cards";
 
 const DIRS = ["North", "East", "South", "West"];
 const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
@@ -20,6 +21,9 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
           {normalizeSpecialMoves(battle.specialMoves).length
             ? normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" and ")
             : "none"}.
+          {normalizeCardHandSize(battle.cardHandSize) > 0
+            ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}. Your hand: ${cleanHand(battle.playerRobot.cardHand).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}. Play any number, each taking one of your register slots, and/or trash one.`
+            : " Cards are off in this game."}
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Robits</h3>
         <ul className="space-y-1">
@@ -28,7 +32,10 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
               {r.id === battle.playerRobot.id ? "Your robit" : r.name}: {at(r.position)},
               facing {DIRS[r.facing]}, {r.coins} coins
               {r.shieldActive ? ", shield up" : ""}
-              {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}.
+              {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}
+              {normalizeCardHandSize(battle.cardHandSize) > 0 && r.id !== battle.playerRobot.id
+                ? `, holding ${typeof r.cardCount === "number" ? r.cardCount : cleanHand(r.cardHand).length} cards`
+                : ""}.
             </li>
           ))}
         </ul>
@@ -38,9 +45,14 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
           : "No coins on the board."}</p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Mines and bullets</h3>
         <p>
-          {(battle.mines ?? []).length
-            ? "Mines at " + battle.mines.map((m: any) => at(m.pos)).join("; ") + ". "
-            : "No mines placed. "}
+          {(() => {
+            const ownMines = (battle.mines ?? []).filter(
+              (m: any) => m.ownerId === battle.playerRobot?.id
+            );
+            return ownMines.length
+              ? "Your hidden mines at " + ownMines.map((m: any) => `${at(m.pos)} (${m.armed ? "armed" : "inactive until you leave"})`).join("; ") + ". Other robits' mines are hidden until they explode. "
+              : "No mines of yours placed. Other robits' mines are hidden until they explode. ";
+          })()}
           {(battle.bullets ?? []).length
             ? "Bullets in flight at " + battle.bullets.map((b: any) =>
                 `${at(b.pos)} heading ${DIRS[b.direction]}`).join("; ") + "."
@@ -49,7 +61,7 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
         <p>{(battle.hazards ?? []).length
           ? (battle.hazards ?? []).map((h: any) =>
-              `${String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
+              `${h.type === "SHOCK" ? "lightning" : String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
           : "No hazards."}</p>
         {battle.walls?.length > 0 && (
           <>

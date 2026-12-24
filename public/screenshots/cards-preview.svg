@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 330" role="img" aria-label="Robits private card hand preview">
+<rect width="640" height="330" fill="#020617"/>
+<text x="30" y="42" font-size="24" font-weight="900" fill="#fbbf24" font-family="monospace">YOUR CARDS (PRIVATE)</text>
+<text x="30" y="66" font-size="13" fill="#94a3b8" font-family="monospace">One card action per turn: play one, or trash one.</text>
+<g><rect x="30" y="80" width="112" height="170" rx="12" fill="#1c1005" stroke="#f59e0b" stroke-width="2"/>
+<text x="86" y="130" text-anchor="middle" font-size="34" fill="#fbbf24">⇈</text>
+<text x="86" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">DOUBLE</text>
+<text x="86" y="188" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">FORWARD</text>
+<text x="86" y="222" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="monospace">2 tiles, 1 slot</text></g><g><rect x="152" y="80" width="112" height="170" rx="12" fill="#1c1005" stroke="#f59e0b" stroke-width="2"/>
+<text x="208" y="130" text-anchor="middle" font-size="34" fill="#fbbf24">↩</text>
+<text x="208" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">U-TURN</text>
+<text x="208" y="188" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace"></text>
+<text x="208" y="222" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="monospace">turn 180°</text></g><g><rect x="274" y="80" width="112" height="170" rx="12" fill="#1c1005" stroke="#f59e0b" stroke-width="2"/>
+<text x="330" y="130" text-anchor="middle" font-size="34" fill="#fbbf24">←</text>
+<text x="330" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">SIDESTEP</text>
+<text x="330" y="188" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">LEFT</text>
+<text x="330" y="222" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="monospace">no turn</text></g><g><rect x="396" y="80" width="112" height="170" rx="12" fill="#1c1005" stroke="#f59e0b" stroke-width="2"/>
+<text x="452" y="130" text-anchor="middle" font-size="34" fill="#fbbf24">→</text>
+<text x="452" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">SIDESTEP</text>
+<text x="452" y="188" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">RIGHT</text>
+<text x="452" y="222" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="monospace">no turn</text></g><g><rect x="518" y="80" width="112" height="170" rx="12" fill="#1c1005" stroke="#f59e0b" stroke-width="2"/>
+<text x="574" y="130" text-anchor="middle" font-size="34" fill="#fbbf24">↓</text>
+<text x="574" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace">BACKSTEP</text>
+<text x="574" y="188" text-anchor="middle" font-size="14" font-weight="900" fill="#fde68a" font-family="monospace"></text>
+<text x="574" y="222" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="monospace">no turn</text></g>
+<text x="30" y="292" font-size="13" fill="#94a3b8" font-family="monospace">Nobody sees your hand. Hands refill after each turn.</text>
+</svg>

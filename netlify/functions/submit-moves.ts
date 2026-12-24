@@ -12,8 +12,16 @@ import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
+import { CARD_TYPES, normalizeCardHandSize, validateCardAction } from "../../src/game/cards";
 import { mpBotsEnabled } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 const PLAYER_MAX_COMMANDS = 7; 
 
@@ -63,7 +71,9 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
-    const { gameId, turnNumber, moves } = JSON.parse(event.body || "{}");
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
+    const { gameId, turnNumber, moves, cardTrashId } = JSON.parse(event.body || "{}");
 
     if (!gameId || turnNumber === undefined || !Array.isArray(moves)) {
       return {
@@ -71,6 +81,14 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({ message: "Game ID, turn number, and moves array are required." }),
         headers: { "Content-Type": "application/json" },
       };
+    }
+
+    const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
+    if (game && !isInEnvironment(game, environment)) {
+      // Moves only ever execute under the mechanics of the
+      // environment the match was created in. Checked before
+      // participation so cross-environment ids leak nothing.
+      return gameNotInEnvironmentResponse(rl.headers);
     }
 
     const gamePlayer = (await db.select().from(schema.gamePlayers).where(
@@ -84,8 +102,6 @@ export const handler: Handler = async (event) => {
         headers: { "Content-Type": "application/json" },
       };
     }
-
-    const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
     if (game && !game.isSingleplayer) {
       // Kill switch / stage drop stops existing matches too, not just
       // create/join. Singleplayer arcade submits are never gated.
@@ -101,7 +117,7 @@ export const handler: Handler = async (event) => {
     if (game.status !== 'active') {
       const settings = JSON.parse(game.settings || "{}");
       const message = settings.rematchOf && !(settings.rematchOptIns || []).includes(userId)
-        ? "Opt in to the rematch before locking a program. The board opens once the rematch starts."
+        ? "Opt in to the play-again game before locking a program. The board opens once the new game starts."
         : "The battle has not started yet. Programs can be locked once it starts.";
       return { statusCode: 409, body: JSON.stringify({ message }) };
     }
@@ -130,14 +146,29 @@ export const handler: Handler = async (event) => {
         const allowedTypes = new Set<string>([
             CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
             CommandType.TURN_RIGHT, CommandType.STAY, ...specialMoves,
+            ...CARD_TYPES,
         ]);
         const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
         const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
+        // Cards take register slots: total commands (cards
+        // included) cannot exceed this turn's slot limit.
         if (moves.length > limit) {
-            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn.` : `Max ${PLAYER_MAX_COMMANDS} commands.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn (cards take a slot).` : `Max ${PLAYER_MAX_COMMANDS} commands (cards take a slot).` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
+        }
+        // Cards: any number may be played, each taking a
+        // register slot, validated against the real hand
+        // stored server-side. The trash type is never revealed.
+        const cardError = validateCardAction({
+            cardHandSize: normalizeCardHandSize(settings.cardHandSize),
+            hand: myRobot.cardHand,
+            commands: moves,
+            cardTrashId: typeof cardTrashId === "string" ? cardTrashId : null,
+        });
+        if (cardError) {
+            return { statusCode: 400, body: JSON.stringify({ message: cardError }) };
         }
         
         if (existingMoves.length > 0) {
@@ -145,7 +176,11 @@ export const handler: Handler = async (event) => {
         } else {
             await db.insert(schema.gameMoves).values({
                 gameId, playerId: gamePlayer.id, turnNumber,
-                moves: JSON.stringify(moves), lockedAt: new Date(),
+                moves: JSON.stringify({
+                    commands: moves,
+                    cardTrashId: typeof cardTrashId === "string" && cardTrashId ? cardTrashId : null,
+                }),
+                lockedAt: new Date(),
             });
         }
     }
@@ -178,7 +213,7 @@ export const handler: Handler = async (event) => {
                      type: "turn_execution",
                      title: "Turn Executed",
                      message: `Turn ${turnNumber} for Game #${gameId} has been executed. View the results now.`,
-                     payload: JSON.stringify({ gameId, turnNumber }),
+                     payload: JSON.stringify({ gameId, turnNumber, environment: gameEnvironmentOf(game) }),
                  }));
 
              if (notificationValues.length > 0) {

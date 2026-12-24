@@ -69,14 +69,14 @@ test.describe("Lobby and Game Room Flow", () => {
         // Verify we are in the public/inspection view
         await expect(guestPage.getByText("MISSION DETAILS")).toBeVisible();
         await expect(guestPage.getByText(hostUsername)).toBeVisible();
-        await expect(guestPage.getByRole("button", { name: "JOIN MATCH" })).toBeVisible();
+        await expect(guestPage.getByRole("button", { name: "JOIN GAME" })).toBeVisible();
     });
 
     await test.step("Guest Joins Game from Inspection View", async () => {
-        await guestPage.getByRole("button", { name: "JOIN MATCH" }).click();
+        await guestPage.getByRole("button", { name: "JOIN GAME" }).click();
         
-        // After joining, the page reloads and we should be in the actual match room
-        await expect(guestPage.getByText("MATCH ROOM")).toBeVisible({ timeout: 20000 });
+        // After joining, the page reloads and we should be in the actual game room
+        await expect(guestPage.getByText("GAME ROOM")).toBeVisible({ timeout: 20000 });
         await expect(guestPage.getByText(guestUsername)).toBeVisible();
         await expect(guestPage.getByRole("button", { name: "Leave Game" })).toBeVisible();
     });

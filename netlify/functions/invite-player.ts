@@ -9,6 +9,14 @@ import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
+import { fetchHiddenUserIds } from "./utils/blocks";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -48,6 +56,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const locked = await lockedResponseIfLocked(db, requesterId);
     if (locked) return locked;
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -85,6 +95,11 @@ export const handler: Handler = async (event) => {
         where: eq(schema.games.gameId, gameId),
     });
 
+    if (game && !isInEnvironment(game, environment)) {
+        // Invites cannot pull a player into another environment's
+        // match; the notification would not resolve there anyway.
+        return gameNotInEnvironmentResponse(rl.headers);
+    }
     if (!game || game.status !== 'waiting') {
          return {
           statusCode: 400,
@@ -122,6 +137,23 @@ export const handler: Handler = async (event) => {
         };
     }
 
+    // Blocking: the target cannot be invited by, or into a game
+    // with, anyone in a block relationship with them.
+    const hiddenForTarget = await fetchHiddenUserIds(db, targetUserId);
+    const participants = await db.query.gamePlayers.findMany({
+        where: eq(schema.gamePlayers.gameId, gameId),
+    });
+    if (
+        hiddenForTarget.has(requesterId) ||
+        participants.some((p) => p.userId && hiddenForTarget.has(p.userId))
+    ) {
+        return {
+          statusCode: 403,
+          body: JSON.stringify({ message: "This operator cannot be invited." }),
+          headers: { "Content-Type": "application/json" },
+        };
+    }
+
     // 5. Create Notification
     const requesterName = (await db.query.users.findFirst({
         where: eq(schema.users.userId, requesterId),
@@ -133,7 +165,7 @@ export const handler: Handler = async (event) => {
         type: "invite",
         title: "Mission Invite",
         message: `Operator ${requesterName} has invited you to join ${game.name || `Game #${gameId}`}.`,
-        payload: JSON.stringify({ gameId, inviterId: requesterId }),
+        payload: JSON.stringify({ gameId, inviterId: requesterId, environment: gameEnvironmentOf(game) }),
     };
     await db.insert(schema.notifications).values(inviteNotification);
     await dispatchForNotifications(db, [inviteNotification]);
@@ -143,6 +175,7 @@ export const handler: Handler = async (event) => {
       body: `${requesterName} invited you to join ${game.name || `Game #${gameId}`}.`,
       url: `/game/${game.publicId || gameId}`,
       tag: `invite-${gameId}`,
+      environment: gameEnvironmentOf(game),
     });
 
     return {

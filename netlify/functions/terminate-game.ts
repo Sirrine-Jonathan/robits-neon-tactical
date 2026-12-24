@@ -3,6 +3,12 @@ import * as schema from "../../db/schema";
 import { eq } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -39,6 +45,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const { gameId } = JSON.parse(event.body || "{}");
 
     if (!gameId) {
@@ -51,8 +59,8 @@ export const handler: Handler = async (event) => {
 
     // 2. Fetch game and check if user is host (PLAYER_1)
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game) {
-        return { statusCode: 404, body: JSON.stringify({ message: "Game not found." }) };
+    if (!game || !isInEnvironment(game, environment)) {
+        return gameNotInEnvironmentResponse();
     }
 
     if (game.status !== "waiting") {

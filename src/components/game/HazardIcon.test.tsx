@@ -110,8 +110,10 @@ describe("HazardIcon", () => {
     expect(queryByTestId("slick-icon-static")).toBeNull();
     const large = getByTestId("slick-drop-large") as HTMLElement;
     const small = getByTestId("slick-drop-small") as HTMLElement;
-    expect(large.classList.contains("fill-black")).toBe(true);
-    expect(small.classList.contains("stroke-white")).toBe(true);
+    expect(large.getAttribute("fill")).toBe("#000000");
+    expect(large.getAttribute("stroke")).toBe("#ffffff");
+    expect(small.getAttribute("fill")).toBe("#000000");
+    expect(small.getAttribute("stroke")).toBe("#ffffff");
     expect(large.style.width).toBe("52%");
     expect(small.style.width).toBe("26%");
     expect(large.style.left).toBe("44%");
@@ -131,6 +133,10 @@ describe("HazardIcon", () => {
     expect(nodes.length).toBeGreaterThan(2);
     const delays = Array.from(nodes).map((n) => (n as HTMLElement).style.animationDelay);
     expect(new Set(delays).size).toBe(nodes.length);
+    // Pair indicator lives in the tile corner (BoardTile), not
+    // stamped over the zigzag.
+    expect(container.querySelector('[data-testid="warp-pair-label"]')).toBeNull();
+    expect(container.querySelector("text")).toBeNull();
   });
 
   it("SP15S spawner: segmented progress, one segment per reload turn", () => {
@@ -147,7 +153,7 @@ describe("HazardIcon", () => {
     const segments = getAllByTestId("spawner-progress-segment");
     expect(segments).toHaveLength(4);
     expect(segments.filter((seg) => seg.dataset.filled === "true")).toHaveLength(2);
-    expect(segments[0].getAttribute("stroke")).toBe("#FFFFFF");
+    expect(segments[0].getAttribute("stroke")).toBe("var(--spawner-filled, #ffffff)");
     expect(getByTestId("spawner-progress-outline")).toBeTruthy();
     expect(getByTestId("spawner-progress").dataset.filledSegments).toBe("2");
     // Coin present is the coin state: every segment filled. A due

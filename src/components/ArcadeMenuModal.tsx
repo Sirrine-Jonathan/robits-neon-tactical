@@ -8,6 +8,8 @@ import Modal from './common/Modal';
 import { SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
 import { SpecialMovePicker } from './SpecialMovePicker';
+import { CardHandPicker } from './CardHandPicker';
+import { GAME_DEFAULTS } from '../game/defaults';
 
 interface ArcadeStatus {
     exists: boolean;
@@ -27,6 +29,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   const { isAuthenticated, user, token } = useAuth();
   const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
   const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
+  const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -77,7 +80,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
-    navigate(`/arcade?botCount=${botCount}&specialMoves=${specialMoves.join(',')}${status?.exists ? '&forceNew=true' : ''}`);
+    navigate(`/arcade?botCount=${botCount}&specialMoves=${specialMoves.join(',')}&cardHandSize=${cardHandSize}${status?.exists ? '&forceNew=true' : ''}`);
     onClose();
   };
 
@@ -169,6 +172,9 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
 
                 <div className="w-full text-left">
                     <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+                </div>
+                <div className="w-full text-left">
+                    <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
                 </div>
                 <button
                     onClick={handleStart}

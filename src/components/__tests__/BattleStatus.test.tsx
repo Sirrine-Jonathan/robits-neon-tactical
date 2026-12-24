@@ -27,6 +27,8 @@ describe('BattleStatus', () => {
     render(<BattleStatus battle={battle as any} gameName="Test Arena" />);
 
     expect(screen.getByText(/Test Arena/)).toBeTruthy();
+    // Desktop shows the title at the top of the sidebar instead.
+    expect(screen.getByText(/Test Arena/).closest('div')?.parentElement?.parentElement?.className).toContain('lg:hidden');
   });
 
   it('renders thinking state', () => {

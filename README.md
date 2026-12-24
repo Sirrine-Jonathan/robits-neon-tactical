@@ -16,7 +16,7 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
   - **Arcade:** Test your skills against advanced AI bots in a persistent solo campaign.
   - **Multiplayer:** Challenge friends or random opponents in real-time turn-based duels.
 - **Progression:** Earn wins to unlock cosmetic upgrades and climb the leaderboards.
-- **PWA Support:** Install as a native-like app on mobile or desktop for seamless play.
+- **PWA Support:** Install as a native-like app on mobile or desktop for seamless play. The homepage always offers install/open outside the installed app; dev, preview, and local installs carry badged names/icons so they are never mistaken for production (see [docs/PWA.md](./docs/PWA.md)).
 
 ## Tech Stack
 

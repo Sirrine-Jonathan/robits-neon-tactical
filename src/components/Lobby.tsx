@@ -76,7 +76,7 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; humansOnly?: boolean; fillWithBots?: boolean }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; cardHandSize?: number; humansOnly?: boolean; fillWithBots?: boolean }) => {
     setIsLoading(true);
     track("match_create_started", { surface: "lobby" });
     try {
@@ -88,6 +88,7 @@ const Lobby: React.FC = () => {
       const turnSequencing = settings?.turnSequencing || GAME_DEFAULTS.turnSequencing;
       const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       const specialMoves = settings?.specialMoves || [...GAME_DEFAULTS.specialMoves];
+      const cardHandSize = settings?.cardHandSize ?? GAME_DEFAULTS.cardHandSize;
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -100,6 +101,7 @@ const Lobby: React.FC = () => {
       // Always send, even when empty: "" means the host chose no
       // specials, while omitting it would default to Shoot + Shield.
       params.append("specialMoves", specialMoves.join(","));
+      params.append("cardHandSize", String(cardHandSize));
       if (settings?.humansOnly) params.append("humansOnly", "true");
       if (settings?.fillWithBots) params.append("fillWithBots", "true");
       
@@ -144,11 +146,12 @@ const Lobby: React.FC = () => {
         hazards: enabledHazards.map((h) => String(h).toLowerCase()).join("+") || "none",
         turn_sequencing: String(turnSequencing).toLowerCase(),
         turn_deadline_hours: Number(turnDeadlineHours),
+        card_hand_size: cardHandSize,
         humans_only: !!settings?.humansOnly, fill_with_bots: !!settings?.fillWithBots,
         source: "lobby",
       });
       setIsLoading(false);
-      toast.success("Match created. Waiting for combatants...");
+      toast.success("Game created. Waiting for combatants...");
       // Navigate to the new game room
       navigate(`/game/${data.gameId}`);
     } catch (err: any) {
@@ -189,7 +192,7 @@ const Lobby: React.FC = () => {
         human_count: joining?.humanCount ?? 0, bot_count: joining?.botCount ?? 0,
         status: joining?.status ?? "unknown", current_turn: joining?.currentTurn ?? 0,
       });
-      toast.success("Joined match successfully.");
+      toast.success("Joined game successfully.");
       navigate(`/game/${gameId}`);
     } catch (err: any) {
       setError(err.message);
@@ -216,7 +219,7 @@ const Lobby: React.FC = () => {
             </p>
           </div>
           {/* No manual refresh button: the list polls every 5s,
-              refetches on focus, and bypasses cache, so new matches,
+              refetches on focus, and bypasses cache, so new games,
               joins, and status changes appear on their own. */}
           <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500" role="status">
             <span className="h-2 w-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" aria-hidden="true" />
@@ -239,13 +242,13 @@ const Lobby: React.FC = () => {
             role="button"
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsCreateModalOpen(true); } }}
-            aria-label="Create Match"
+            aria-label="Create Game"
           >
             <div className="w-16 h-16 rounded-full bg-cyan-900/30 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Plus size={32} />
             </div>
             <span className="font-bold text-lg text-cyan-400 group-hover:text-cyan-300 uppercase tracking-tighter">
-              Create Match
+              Create Game
             </span>
           </div>
 
@@ -258,7 +261,7 @@ const Lobby: React.FC = () => {
             {myGames.length > 0 && (
               <div className="space-y-4">
                 <h2 className="text-xl font-bold text-fuchsia-400 uppercase tracking-wide flex items-center gap-2">
-                  <Play size={20} fill="currentColor" /> Your Active Signals
+                  <Play size={20} fill="currentColor" /> Your Active Games
                 </h2>
                 <div className="grid gap-3 xl:grid-cols-2">
                   {myGames.map((game) => (
@@ -276,12 +279,12 @@ const Lobby: React.FC = () => {
             {/* Available Games Section */}
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-slate-300 uppercase tracking-wide flex items-center gap-2">
-                <Users size={20} /> Open Signals
+                <Users size={20} /> Open Games
               </h2>
 
               {availableGames.length === 0 ? (
                 <div className="text-slate-500 italic text-center py-8 bg-slate-900/30 rounded-lg border border-slate-800 border-dashed">
-                  No active signals detected. Start a new match.
+                  No open games. Start a new game.
                 </div>
               ) : (
                 <div className="grid gap-3 xl:grid-cols-2">

@@ -26,6 +26,30 @@ export enum CommandType {
   BLAST = "BLAST",
   MINE = "MINE",
   LASER = "LASER",
+  // Card commands: playable only from a card hand card (see
+  // src/game/cards.ts). Each occupies one program slot, and at
+  // any number of cards may be played per turn, plus one trash.
+  CARD_DOUBLE_FORWARD = "CARD_DOUBLE_FORWARD",
+  CARD_U_TURN = "CARD_U_TURN",
+  CARD_SIDESTEP_LEFT = "CARD_SIDESTEP_LEFT",
+  CARD_SIDESTEP_RIGHT = "CARD_SIDESTEP_RIGHT",
+  CARD_BACKSTEP = "CARD_BACKSTEP",
+  CARD_FORWARD_3 = "CARD_FORWARD_3",
+}
+
+/** The five movement cards that can be dealt into a card hand. */
+export type CardType =
+  | CommandType.CARD_DOUBLE_FORWARD
+  | CommandType.CARD_U_TURN
+  | CommandType.CARD_SIDESTEP_LEFT
+  | CommandType.CARD_SIDESTEP_RIGHT
+  | CommandType.CARD_BACKSTEP
+  | CommandType.CARD_FORWARD_3;
+
+/** One dealt card instance. `id` is unique within the hand/game. */
+export interface HandCard {
+  id: string;
+  type: CardType;
 }
 
 /** Special moves; the host picks any count 0-5 per game. */
@@ -40,7 +64,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING";
   robotId: string;
   from: Position;
   direction?: Direction;
@@ -50,6 +74,12 @@ export interface SpecialEffect {
   tiles: Position[];
   hitIds: string[];
   blockedIds: string[];
+  /** Bullets pushed by another bullet, nearest first. */
+  pushedIds?: string[];
+  /** True when a bullet chain was stopped by a wall or edge. */
+  pushBlocked?: boolean;
+  /** Mine lifecycle shown by this snapshot, when kind is MINE. */
+  mineAction?: "placed" | "exploded" | "blocked" | "failed";
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -57,6 +87,18 @@ export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
 export interface Command {
   id: string;
   type: CommandType;
+  /** For card commands: the card hand card instance being played. */
+  cardId?: string;
+}
+
+/**
+ * One player's locked program for a turn. The trash choice rides
+ * beside the commands (not as a command) so it never occupies a
+ * slot and its card type is never revealed in playback/history.
+ */
+export interface ProgramSubmission {
+  commands: Command[];
+  cardTrashId?: string | null;
 }
 
 export interface Position {
@@ -97,6 +139,13 @@ export interface RobotState extends RobotIdentity {
   /** Programmable slots lost this turn (from last turn's blast). */
   drainedSlots?: number;
   botPersonality?: BotPersonality;
+  /**
+   * Private hand. Server responses include this only on the
+   * requesting player's own robot; everyone else sees cardCount.
+   */
+  cardHand?: HandCard[];
+  /** Public count of cards held (never their types). */
+  cardCount?: number;
 }
 
 export type HazardType =
@@ -140,6 +189,13 @@ export interface Mine {
   id: string;
   ownerId: string;
   pos: Position;
+  /**
+   * False while the placer is still standing on the mine. It arms
+   * permanently the first time the placer leaves the tile; after
+   * that it can trigger on anyone, including the placer.
+   * Legacy mines without the flag are normalized by executeTurn.
+   */
+  armed?: boolean;
 }
 
 export interface BattleState {
@@ -155,13 +211,31 @@ export interface BattleState {
   hazards: Hazard[];
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
-  /** The two special moves enabled for this game. */
+  /** The special moves enabled for this game (host picks 0-5). */
   specialMoves?: SpecialMove[];
+  /**
+   * Private hand size dealt to every player (0 = cards off,
+   * 1-5 = on). Missing on legacy games, which stay cards-off.
+   */
+  cardHandSize?: number;
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
+  /** Tiles involved in the move currently executing (playback). */
+  activeTiles?: Position[];
   /** In-flight temporal bullets; persist across turns until hit/edge. */
   bullets?: Bullet[];
-  /** Placed mines; persist until triggered. */
+  /**
+   * Placed mines; persist until triggered. Authoritative state
+   * carries every mine, but any state handed to a viewer must be
+   * filtered to that viewer's own mines (see mineVisibility.ts):
+   * other robits' mines are invisible until they explode.
+   */
   mines?: Mine[];
   isTest?: boolean;
+  /**
+   * Lightning (SHOCK) tiles reroll to open, unoccupied tiles just
+   * before execution. Only deterministic fixtures (the tutorial)
+   * opt out; undefined means reroll.
+   */
+  lightningReroll?: boolean;
 }

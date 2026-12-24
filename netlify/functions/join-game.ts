@@ -8,8 +8,16 @@ import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
+import { fetchHiddenUserIds } from "./utils/blocks";
 import { RobotState, Team } from "../../src/types";
+import { dealHand, normalizeCardHandSize } from "../../src/game/cards";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -52,6 +60,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     const locked = await lockedResponseIfLocked(db, userId);
     if (locked) return locked;
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -81,20 +91,28 @@ export const handler: Handler = async (event) => {
         .where(eq(schema.games.gameId, gameId))
         .limit(1)
     )[0];
-    if (!game) {
-      return {
-        statusCode: 404,
-        body: JSON.stringify({ message: "Game not found." }),
-        headers: { "Content-Type": "application/json" },
-      };
+    if (!game || !isInEnvironment(game, environment)) {
+      // Cross-environment matches are not joinable and not visible.
+      return gameNotInEnvironmentResponse();
     }
     
     let currentGridSize = GRID_SIZE;
     let maxPlayers = MAX_PLAYERS;
+    let cardHandSize = 0;
     try {
         const settings = JSON.parse(game.settings || "{}");
         if (settings.gridSize) currentGridSize = settings.gridSize;
         if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
+        cardHandSize = normalizeCardHandSize(settings.cardHandSize);
+        // Challenge matches reserve the open seat for the link
+        // recipient, who joins through accept-challenge.
+        if (settings.challengeId) {
+          return {
+            statusCode: 403,
+            body: JSON.stringify({ message: "This is a challenge game. Join through the challenge link." }),
+            headers: { "Content-Type": "application/json" },
+          };
+        }
     } catch(e) {}
 
     if (game.status !== "waiting") {
@@ -126,6 +144,18 @@ export const handler: Handler = async (event) => {
       };
     }
 
+    // Blocking hides games both ways, including direct links:
+    // a game containing anyone in a block relationship with the
+    // joiner cannot be joined. Generic message, no hint who.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
+    if (playersInGame.some((p) => p.userId && hiddenIds.has(p.userId))) {
+      return {
+        statusCode: 403,
+        body: JSON.stringify({ message: "This game is not available to join." }),
+        headers: { "Content-Type": "application/json" },
+      };
+    }
+
     // 3. Add user as a player
     const startPositions = getArenaStartPositions(currentGridSize, maxPlayers);
     const playerColors = PLAYER_COLORS.map(c => c.name);
@@ -143,6 +173,7 @@ export const handler: Handler = async (event) => {
       coins: 0,
       color: playerColors[playerIndex],
       skipCommandFlag: false,
+      cardHand: dealHand(cardHandSize),
     };
 
     await db.insert(schema.gamePlayers).values({
@@ -154,7 +185,7 @@ export const handler: Handler = async (event) => {
 
     console.log(`[JOIN GAME] User ${userId} (${username}) joined Match ${gameId}. Slot: ${playerIndex + 1}`);
 
-    // Joining a rematch lobby counts as opting in, so invited
+    // Joining a play-again lobby counts as opting in, so invited
     // friends are not kicked at start for missing a second click.
     try {
       const settings = JSON.parse(game.settings || "{}");

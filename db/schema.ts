@@ -41,6 +41,12 @@ export const users = pgTable(
     // columns above. They are read/written via raw SQL in
     // netlify/functions/utils/entitlement.ts.
 
+    // NOTE: last_seen_changelog_version (migration
+    // drizzle/0012_changelog.sql) is likewise NOT declared here:
+    // raw SQL in netlify/functions/utils/changelog.ts, added
+    // idempotently on first use. NULL = account predates the
+    // What's new modal; new accounts are stamped current.
+
     // Subscription/Premium status
     isPremiumUser: boolean("is_premium_user").default(false).notNull(),
     premiumExpiresAt: timestamp("premium_expires_at", { withTimezone: true }),
@@ -74,6 +80,15 @@ export const games = pgTable("games", {
   // Status: 'waiting' (for players), 'active' (in progress), 'completed', 'cancelled'
   status: varchar("status", { length: 50 }).notNull().default("waiting"),
   isSingleplayer: boolean("is_singleplayer").default(false).notNull(),
+  // Environment isolation (migration drizzle/0011_game-environment.sql):
+  // 'production' | 'dev' | 'preview:<host>' | 'local' | 'other:<host>'.
+  // Stamped server-side from the routed Host/APP_URL at creation
+  // (netlify/functions/utils/gameEnvironment.ts); accounts are shared
+  // across environments, games are not. Pre-existing rows default to
+  // 'production'. The column is also added idempotently on first use
+  // (ensureGameEnvironmentColumn) so a deploy before the migration
+  // still works.
+  environment: varchar("environment", { length: 128 }).notNull().default("production"),
   ownerId: text("owner_id").references(() => users.userId), // For singleplayer games
   currentTurn: integer("current_turn").notNull().default(1),
   // JSON string storing board configuration (walls, coins, hazards) and game rules
@@ -192,6 +207,23 @@ export const friendships = pgTable(
   })
 );
 
+/**
+ * User blocks (migration 0013): one-directional storage, symmetric
+ * effect (see netlify/functions/utils/blocks.ts). Accessed via raw
+ * SQL so the app works before the migration runs.
+ */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    blockerId: text("blocker_id").notNull(),
+    blockedId: text("blocked_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.blockerId, table.blockedId] }),
+  })
+);
+
 /** Presence lease: user is visibly viewing this game (migration 0008). */
 export const gamePresence = pgTable(
   "game_presence",
@@ -224,4 +256,39 @@ export const stripeUnlockEvents = pgTable("stripe_unlock_events", {
   eventId: text("event_id").primaryKey(),
   type: text("type").notNull(),
   processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Challenge links (migration 0010): a finished match turned into a
+ * shareable challenge. `id` is the unguessable hash in
+ * /challenge/<id>, generated like game publicIds. Arcade challenges
+ * clone `snapshot` (final board + standings + target score) for any
+ * signed-in recipient; multiplayer challenges point at a waiting
+ * game (`target_game_id`) with the challenger seated and labeled
+ * bots filling every seat except the recipient's. Accessed via raw
+ * SQL in netlify/functions/utils/challengeDb.ts so the app works
+ * before the migration runs.
+ */
+export const challenges = pgTable("challenges", {
+  id: varchar("id", { length: 16 }).primaryKey(),
+  kind: varchar("kind", { length: 20 }).notNull(), // 'arcade' | 'multiplayer'
+  source: varchar("source", { length: 20 }).notNull().default("direct"),
+  challengerId: text("challenger_id").notNull(),
+  challengerName: varchar("challenger_name", { length: 255 }).notNull(),
+  challengerIsBot: boolean("challenger_is_bot").default(false).notNull(),
+  // Finished game the challenge came from (null for local arcade).
+  sourceGameId: integer("source_game_id"),
+  // Multiplayer only: the waiting match the recipient joins.
+  targetGameId: integer("target_game_id"),
+  // JSON string: ChallengeSnapshot (src/game/challenge.ts).
+  snapshot: text("snapshot").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("open"),
+  // Same environment stamp as games (migration 0011): a challenge
+  // created in dev/preview is only viewable/acceptable there, arcade
+  // challenges included. Legacy rows default to 'production'.
+  environment: varchar("environment", { length: 128 }).notNull().default("production"),
+  acceptedBy: text("accepted_by"),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

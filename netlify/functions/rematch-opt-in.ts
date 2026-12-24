@@ -7,10 +7,16 @@ import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { requireAuth, json } from "./utils/requireAuth";
 import { apiRateLimit } from "./utils/rateLimit";
 import { sendPushToUsers } from "./utils/push";
+import {
+  ensureGameEnvironmentColumn,
+  gameEnvironmentOf,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
- * Opt in to a rematch lobby you were invited to. When every human
- * player from the original game has opted in, the rematch starts
+ * Opt in to a play-again lobby you were invited to. When every human
+ * player from the original game has opted in, the new game starts
  * automatically (idempotent: the waiting -> active transition is a
  * single conditional UPDATE, so concurrent final opt-ins start it
  * exactly once). The host can still start earlier with >= 2 opted
@@ -23,21 +29,25 @@ export const handler: Handler = async (event) => {
   const rl = apiRateLimit(event, "rematch-opt-in", 20, userId);
   if (rl.response) return rl.response;
   const db = getDbClient();
-  // Opting in is joining, and the final opt-in auto-starts the match:
+  const environment = resolveGameEnvironment(event);
+  // Opting in is joining, and the final opt-in auto-starts the game:
   // the kill switch must stop both, like join-game/start-game.
   const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
   if (rolloutBlocked) return rolloutBlocked;
   const locked = await lockedResponseIfLocked(db, userId);
   if (locked) return locked;
   try {
+    await ensureGameEnvironmentColumn(db);
     const { gameId } = JSON.parse(event.body || "{}");
     const game = (await db.select().from(schema.games)
       .where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game) return json(404, { message: "Game not found." });
+    if (!game || !isInEnvironment(game, environment)) {
+      return json(404, { message: "Game not found." });
+    }
     if (game.status === "active") return json(200, { optedIn: true, started: true, optIns: JSON.parse(game.settings || "{}").rematchOptIns || [] });
-    if (game.status !== "waiting") return json(400, { message: "This rematch is no longer waiting." });
+    if (game.status !== "waiting") return json(400, { message: "This play-again game is no longer waiting." });
     const settings = JSON.parse(game.settings || "{}");
-    if (!settings.rematchOf) return json(400, { message: "Not a rematch lobby." });
+    if (!settings.rematchOf) return json(400, { message: "Not a play-again lobby." });
     const player = (await db.select().from(schema.gamePlayers).where(and(
       eq(schema.gamePlayers.gameId, gameId),
       eq(schema.gamePlayers.userId, userId)
@@ -75,13 +85,14 @@ export const handler: Handler = async (event) => {
           type: "game_start",
           title: "Mission Initialized",
           message: `Game #${gameId} has started! Deploy your logic.`,
-          payload: JSON.stringify({ gameId }),
+          payload: JSON.stringify({ gameId, environment: gameEnvironmentOf(game) }),
         })));
         await sendPushToUsers(db, humans.map((pl) => pl.userId), "game_start", {
-          title: "Rematch started",
+          title: "Game started",
           body: `${game.name || `Game #${gameId}`} has started. Deploy your logic.`,
           url: `/game/${game.publicId || gameId}`,
           tag: `game-start-${gameId}`,
+          environment: gameEnvironmentOf(game),
         });
       } else {
         // Another opt-in won the race and already started it.
@@ -90,7 +101,7 @@ export const handler: Handler = async (event) => {
     }
     return json(200, { optedIn: true, started, optIns }, rl.headers);
   } catch (error: any) {
-    console.error("Rematch opt-in error:", error);
+    console.error("Play again opt-in error:", error);
     return json(500, { message: "Internal Server Error" });
   }
 };

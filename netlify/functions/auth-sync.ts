@@ -5,6 +5,12 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { apiRateLimit } from "./utils/rateLimit";
 import { fetchEntitlement, markNewAccountEntitlement } from "./utils/entitlement";
+import {
+  fetchLastSeenChangelogVersion,
+  markNewAccountChangelogSeen,
+} from "./utils/changelog";
+import { CURRENT_CHANGELOG_VERSION } from "../../src/changelog";
+import { fetchRobotAppearance } from "./utils/profileImagesDb";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -59,9 +65,22 @@ export const handler: Handler = async (event) => {
         }
       }
       const entitlement = await fetchEntitlement(db, userId);
+      // What's new state rides along with the profile. A changelog
+      // read failure must never block sign-in: report null and the
+      // client shows the newest entry once on production.
+      let lastSeenChangelogVersion: number | null = null;
+      try {
+        lastSeenChangelogVersion = await fetchLastSeenChangelogVersion(db, userId);
+      } catch (e) {
+        console.error("Changelog version read failed:", e);
+      }
+      // Database is the source of truth for robot appearance:
+      // the client overwrites its localStorage cache from this
+      // on sign-in / session restore (arcade included).
+      const { appearance, available } = await fetchRobotAppearance(db, userId);
       return {
         statusCode: 200,
-        body: JSON.stringify({ user: { ...profile, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+        body: JSON.stringify({ user: { ...profile, ...appearance, appearanceAvailable: available, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled, lastSeenChangelogVersion, changelogVersion: CURRENT_CHANGELOG_VERSION } }),
         headers: { "Content-Type": "application/json", ...rl.headers },
       };
     }
@@ -105,9 +124,19 @@ export const handler: Handler = async (event) => {
             // grandfathered. API/WebMCP signups sync through here too.
             await markNewAccountEntitlement(db, userId);
             const entitlement = await fetchEntitlement(db, userId);
+            // New accounts start current on the changelog: no
+            // announcements for releases that predate the account.
+            // Failure only means one modal later; never block signup.
+            let lastSeenChangelogVersion: number | null = null;
+            try {
+                lastSeenChangelogVersion = await markNewAccountChangelogSeen(db, userId);
+            } catch (e) {
+                console.error("Changelog version stamp failed:", e);
+            }
+            const { appearance, available } = await fetchRobotAppearance(db, userId);
             return {
                 statusCode: 201,
-                body: JSON.stringify({ user: { ...newUser[0], accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled } }),
+                body: JSON.stringify({ user: { ...newUser[0], ...appearance, appearanceAvailable: available, accountUnlocked: entitlement.unlocked, unlockGateEnabled: entitlement.gateEnabled, lastSeenChangelogVersion, changelogVersion: CURRENT_CHANGELOG_VERSION } }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };
         } catch (e: any) {

@@ -372,7 +372,7 @@ export const TutorialOverlay: React.FC<{
         />
       )}
       <div
-        className={`fixed inset-x-0 z-[80] flex justify-center p-3 pointer-events-none ${
+        className={`fixed inset-x-0 z-[80] flex justify-center safe-area-overlay-sm pointer-events-none ${
           // Fixed placement per step, decided by where the target
           // lives (program controls are at the bottom, so their
           // steps put the card on top). The card never flips sides

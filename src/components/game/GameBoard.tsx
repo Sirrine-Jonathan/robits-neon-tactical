@@ -1,6 +1,6 @@
 import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed, Zap } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
 import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
@@ -9,6 +9,7 @@ import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
 import { pushToDataLayer } from "../../utils/gtm";
 import { track, trackOncePerPageLoad } from "../../analytics";
+import { playEffectSound, playHazardSound } from "../../game/sounds";
 
 interface GameBoardProps {
   battle: BattleState;
@@ -33,6 +34,17 @@ interface GameBoardProps {
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
+
+/** Largest scale that fits the whole square board in the space
+ * below the toolbar, with a small margin on every side. No
+ * artificial cap: Show whole board uses the maximum space. */
+export function wholeBoardScale(wrapperWidth: number, availHeight: number, topInset: number, gridWidth: number, gridHeight: number) {
+  const margin = 8;
+  return Math.min(
+    (wrapperWidth - margin * 2) / gridWidth,
+    (availHeight - topInset - margin) / gridHeight
+  );
+}
 
 export interface BoardGridProps {
   battle: BattleState;
@@ -62,12 +74,17 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] max-h-full aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
+  // Hidden mines: only the viewer's own mines ever render, even if
+  // an authoritative state reaches the board. Spectators see none.
+  const visibleMines = isViewerPlayer
+    ? (battle.mines ?? []).filter((m) => m.ownerId === battle.playerRobot.id)
+    : [];
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
   const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
   const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
@@ -75,15 +92,18 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
   });
   const handleTileClick = (pos: Position) => {
+    const hazardsHere = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+    if (hazardsHere.length) playHazardSound(hazardsHere[0].type);
+    else if (battle.walls.some((w) => isSamePos(w, pos))) playEffectSound("wallHit");
     const opening = !(activeTile && isSamePos(activeTile, pos));
     if (opening) {
       const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
       const kind = isSamePos(battle.playerRobot.position, pos) ? "robot_self"
         : battle.enemies.some((e) => isSamePos(e.position, pos)) ? "robot_other"
         : (battle.bullets ?? []).some((b) => isSamePos(b.pos, pos)) ? "bullet"
-        : (battle.mines ?? []).some((m) => isSamePos(m.pos, pos)) ? "mine"
+        : visibleMines.some((m) => isSamePos(m.pos, pos)) ? "mine"
         : battle.walls.some((w) => isSamePos(w, pos)) ? "wall"
-        : hazards.length ? String(hazards[0].type).toLowerCase()
+        : hazards.length ? (hazards[0].type === "SHOCK" ? "lightning" : String(hazards[0].type).toLowerCase())
         : battle.coins.some((c) => isSamePos(c, pos)) ? "coin" : "clear";
       trackOncePerPageLoad(`tile-${kind}`, "tile_callout_opened", {
         tile_kind: kind, hazard_count: hazards.length,
@@ -154,10 +174,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
     if (battle.walls.some((w) => isSamePos(w, pos))) parts.push("wall");
     if (battle.coins.some((c) => isSamePos(c, pos))) parts.push("coin");
-    if ((battle.mines ?? []).some((m) => isSamePos(m.pos, pos))) parts.push("mine");
+    const ownMine = visibleMines.find((m) => isSamePos(m.pos, pos));
+    if (ownMine) parts.push(ownMine.armed ? "your armed hidden mine" : "your hidden mine, inactive until you leave");
     if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
-      parts.push(`hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+      parts.push(h.type === "SHOCK" ? "hazard lightning" : `hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
     if (parts.length === 1) parts.push("empty");
     return parts.join(", ");
   };
@@ -177,6 +198,20 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
     >
       <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
+      {(battle.activeTiles ?? []).map((tile) => (
+        <div
+          key={`active-${tile.x}-${tile.y}`}
+          data-testid="active-move-tile"
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 rounded-sm border-[3px] border-red-500 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.65)]"
+          style={{
+            width: `${100 / gridSize}%`,
+            height: `${100 / gridSize}%`,
+            left: `${(tile.x * 100) / gridSize}%`,
+            top: `${(tile.y * 100) / gridSize}%`,
+          }}
+        />
+      ))}
       {Array.from({ length: gridSize }).map((_, y) => (
         <div key={y} role="row" className="contents">
           {Array.from({ length: gridSize }).map((__, x) => {
@@ -200,7 +235,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 turnSequencing={battle.turnSequencing}
                 robotVisualDegrees={robotVisualDegrees}
                 coinEffects={coinEffects}
-                hasMine={(battle.mines ?? []).some((m) => isSamePos(m.pos, pos))}
+                hasMine={visibleMines.some((m) => isSamePos(m.pos, pos))}
+                mineArmed={visibleMines.find((m) => isSamePos(m.pos, pos))?.armed}
                 hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                 bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
                 overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
@@ -241,8 +277,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
-  // a reserved strip above the grid (lg:pt-12 on the container) so
-  // it never covers tiles until the player drags it somewhere.
+  // the top of the board container; whole-board fitting reserves
+  // space below it so it never covers tiles in that state.
   const [toolbarVertical, setToolbarVertical] = React.useState(false);
   const [toolbarOffset, setToolbarOffset] = React.useState({ x: 0, y: 0 });
   const toolbarDragRef = React.useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
@@ -271,8 +307,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     settleTimersRef.current = [];
   }, []);
   // The whole-board transform for the current layout: scale that
-  // fits the board in the available space (capped at the default
-  // scale), centered horizontally, and towards the top of the
+  // fits the board in the available space at maximum size,
+  // centered horizontally, and towards the top of the
   // available space while the programming panel is open. On
   // desktop the panel is in flow below the board, so opening it
   // shrinks the wrapper; the fit scale shrinks with it instead of
@@ -312,14 +348,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
       toolbarRect && toolbarRect.bottom > wrapperRect.top
         ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
         : margin;
-    const scale = Math.min(
-      DEFAULT_BOARD_SCALE,
-      (wrapperRect.width - margin * 2) / gridWidth,
-      (availHeight - topInset - margin) / gridHeight
-    );
+    const scale = wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
     if (!(scale > 0)) return null;
-    const gridLeftInContent = (content.offsetWidth - gridWidth) / 2;
-    const gridTopInContent = (content.offsetHeight - gridHeight) / 2;
+    // Actual offsets, not assumed centering: when the grid is
+    // taller than the content box, flex alignment leaves it at
+    // the content top (offset 0), and assuming a negative
+    // centered offset pushed the whole board down off the bottom.
+    const gridLeftInContent = grid?.offsetLeft ?? (content.offsetWidth - gridWidth) / 2;
+    const gridTopInContent = grid?.offsetTop ?? (content.offsetHeight - gridHeight) / 2;
     const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
     const y = panelOpen
       ? topInset - gridTopInContent * scale
@@ -411,7 +447,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 lg:pt-12 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
       <BattleStatus battle={battle} gameName={gameName} />
 
       <TransformWrapper
@@ -419,6 +455,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         minScale={0.5}
         maxScale={4}
         wheel={{ step: 0.1 }}
+        doubleClick={{ disabled: true }}
         limitToBounds={false}
         centerOnInit
       >
@@ -644,7 +681,24 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
+  if (effect.kind === "LIGHTNING") {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {(effect.tiles ?? []).map((t: any) => (
+          <div
+            key={`${t.x}-${t.y}`}
+            data-testid="lightning-strike"
+            className="absolute flex items-center justify-center rounded-sm bg-yellow-300/25 motion-safe:animate-pulse"
+            style={{ width: `${tilePct}%`, height: `${tilePct}%`, left: `${t.x * tilePct}%`, top: `${t.y * tilePct}%` }}
+          >
+            <Zap className="h-3/5 w-3/5 text-yellow-300" fill="currentColor" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (effect.kind === "SHOOT" || effect.kind === "BULLET" || effect.kind === "MINE") {
+    if (effect.kind === "MINE" && !effect.from && !(effect.tiles?.length)) return null;
     const end = effect.to || effect.tiles[effect.tiles.length - 1] || effect.from;
     const hitRobots = [battle.playerRobot, ...battle.enemies].filter((r) => effect.hitIds?.includes(r.id));
     return (
@@ -661,6 +715,18 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
               top: `${(end.y + 0.5) * tilePct}%`,
               borderRadius: "50% 50% 14% 14% / 42% 42% 10% 10%",
               transform: `translate(-50%, -50%) rotate(${(effect.direction ?? 0) * 90}deg)`,
+            }}
+          />
+        )}
+        {effect.kind === "MINE" && (effect.mineAction === "exploded" || effect.mineAction === "blocked") && (
+          <div
+            data-testid="mine-explosion"
+            className="absolute rounded-full border-4 border-orange-400 bg-orange-500/40 motion-safe:animate-ping"
+            style={{
+              width: `${tilePct}%`,
+              height: `${tilePct}%`,
+              left: `${end.x * tilePct}%`,
+              top: `${end.y * tilePct}%`,
             }}
           />
         )}

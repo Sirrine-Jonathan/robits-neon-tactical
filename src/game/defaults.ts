@@ -3,7 +3,7 @@
  *
  * Every creation path must read from here: the mission-configuration
  * dialog, lobby quick-create, the create-game Netlify function (when
- * params are omitted), arcade/singleplayer setup, and rematch.
+ * params are omitted), arcade/singleplayer setup, and play again.
  * Defaults used to be re-declared per path and drifted (dialog said
  * 4 operators while the server defaulted to 10). The pinning test in
  * defaults.test.ts fails if these values change without intent.
@@ -14,7 +14,9 @@ export const GAME_DEFAULTS = {
   maxPlayers: 4,
   turnSequencing: "INTERLEAVED",
   /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
-  specialMoves: ["SHOOT", "SHIELD"],
+  specialMoves: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"],
+  /** Private card hand size; host may set 0 (off) to 5. */
+  cardHandSize: 3,
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [
@@ -33,6 +35,7 @@ export const ARCADE_DEFAULTS = {
   botCount: 3,
   gridSize: GAME_DEFAULTS.gridSize,
   coinsToWin: GAME_DEFAULTS.coinsToWin,
+  cardHandSize: GAME_DEFAULTS.cardHandSize,
 } as const;
 
 export type TurnSequencing = typeof GAME_DEFAULTS.turnSequencing | "INTERLEAVED";

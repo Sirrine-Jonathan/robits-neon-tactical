@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Play, Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
+import { Clock, User, Users, Lock, Coins, Hourglass } from "lucide-react";
 
 import { MAX_PLAYERS } from "../game/utils";
 import ProfileLink from "./ProfileLink";
@@ -89,7 +89,7 @@ const GameCard: React.FC<GameCardProps> = ({
   const youAreHost = players.some(
     (p) => p.isYou && (p.isHost ?? p.username === game.hostName)
   );
-  // A waiting match you host with enough players is not really
+  // A waiting game you host with enough players is not really
   // "waiting": it is ready for you to start it.
   const readyToStart = isWaiting && youAreHost && game.playersCount >= 2;
 
@@ -130,141 +130,132 @@ const GameCard: React.FC<GameCardProps> = ({
     </div>
   );
 
+  // Layout (Jonathan, Dec 23): a clear header at the very top with
+  // the locked-in percentage at its top-right, content immediately
+  // below the header (never vertically centered), player rows
+  // left-aligned at every width, and no arrow/play icon next to
+  // the turn (it read as an accordion toggle).
   return (
     <div
-      className={`bg-slate-900 border rounded-lg p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-all shadow-lg ${
+      data-testid="game-card"
+      className={`flex h-full flex-col items-stretch gap-3 rounded-lg border bg-slate-900 p-4 text-left shadow-lg transition-all ${
         isJoined
           ? "border-fuchsia-500/30 hover:border-fuchsia-500 shadow-[0_0_15px_rgba(217,70,239,0.1)]"
           : "border-slate-800 hover:border-cyan-500/50"
       } ${className}`}
     >
-      <div className="flex-grow space-y-2">
-        {/* Header: Name + Host */}
-        <Link
-          to={`/game/${(game as any).publicId || game.gameId}`}
-          className="flex-grow space-y-2 group"
-          onClick={e => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-2 flex-wrap">
-            <div
-              className={`font-bold text-lg uppercase tracking-tight group-hover:underline ${
+      {/* Header: name + host at top-left, percentage at top-right. */}
+      <div data-testid="game-card-header" className="flex w-full items-start gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5 text-left">
+          <Link
+            to={`/game/${(game as any).publicId || game.gameId}`}
+            className="group block min-w-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span
+              className={`block truncate text-lg font-bold uppercase tracking-tight group-hover:underline ${
                 isJoined ? "text-fuchsia-100" : "text-cyan-100"
               }`}
             >
-              {game.name || `Match #${game.gameId}`}
-            </div>
-          </div>
-        </Link>
-        {game.hostName && (
-          <div className="flex items-center gap-1 text-[10px] bg-slate-950 text-slate-400 px-1.5 py-0.5 rounded border border-slate-800 w-fit">
-            <User size={10} aria-hidden="true" />
-            <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1">{(() => { const host = players.find((pl: any) => pl.isHost ?? pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<span className="min-w-0 truncate max-w-[100px]"><ProfileLink username={game.hostName} className="font-bold" /></span><PlayerTags isHost isBot={game.hostIsBot} name={game.hostName} /></span>
-            {youAreHost && <span className="shrink-0 font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
-          </div>
-        )}
-
-        {/* Details Row */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 font-bold uppercase tracking-wider">
-          
-          {/* Turn (Only if active) */}
-          {!isWaiting && (
-            <div className="flex items-center gap-1 text-slate-300">
-              <Play size={10} />
-              <span>Turn {game.currentTurn}</span>
-            </div>
-          )}
-
-          {/* Player Count */}
-          <div className="flex items-center gap-1">
-            <Users size={10} />
-            <span className={game.playersCount >= maxPlayers ? "text-rose-400" : ""}>
-                {game.playersCount}/{maxPlayers} Ops
+              {game.name || `Game #${game.gameId}`}
             </span>
-            {(game.botCount ?? 0) > 0 && (
-              <span>{game.humanCount ?? 0} human{(game.humanCount ?? 0) === 1 ? "" : "s"} · {game.botCount} bot{(game.botCount ?? 0) === 1 ? "" : "s"}</span>
-            )}
-          </div>
-
-          {/* Status */}
-          <span
-            className={`px-1.5 py-0.5 rounded text-[10px] ${
-              isActive || readyToStart
-                ? "bg-emerald-900/30 text-emerald-400 border border-emerald-500/30"
-                : "bg-yellow-900/30 text-yellow-400 border border-yellow-500/30"
-            }`}
-          >
-            {readyToStart ? "Ready to start" : game.status}
-          </span>
-          {game.isRematch && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] bg-fuchsia-900/30 text-fuchsia-300 border border-fuchsia-500/30">
-              Rematch{game.status === "waiting" ? ` — ${game.rematchOptInCount ?? 0} opted in` : ""}
-            </span>
-          )}
-
-          {/* Time */}
-          {(game.lastTurnAt || game.createdAt) && (
-            <div className="flex items-center gap-1 ml-auto md:ml-0">
-              <Clock size={10} />
-              <span>{getTimeString(game.lastTurnAt || game.createdAt)}</span>
+          </Link>
+          {game.hostName && (
+            <div className="flex w-fit max-w-full items-center gap-1 rounded border border-slate-800 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400">
+              <User size={10} aria-hidden="true" />
+              <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1">{(() => { const host = players.find((pl: any) => pl.isHost ?? pl.username === game.hostName) as any; return <UserAvatar username={game.hostName} robotShape={host?.robotShape} patternPreset={host?.patternPreset} patternScale={host?.patternScale} patternBg={host?.patternBg} patternFg={host?.patternFg} sizeClass="h-5 w-5" />; })()}<span className="min-w-0 truncate max-w-[100px]"><ProfileLink username={game.hostName} className="font-bold" /></span><PlayerTags isHost isBot={game.hostIsBot} name={game.hostName} /></span>
+              {youAreHost && <span className="shrink-0 font-black uppercase tracking-widest text-fuchsia-300">(you)</span>}
             </div>
           )}
         </div>
+        {isActive && <div className="ml-auto shrink-0">{submittedDonut}</div>}
+      </div>
 
-        {/* Players: coins + who has locked in this turn */}
-        {players.length > 0 && (
-          <div className="flex items-center gap-3 pt-1">
-            {isActive && submittedDonut}
-            <ul className="flex flex-col gap-y-1.5 text-xs">
-              {players.map((player, playerIndex) => (
-                <li key={`${player.username}-${playerIndex}`} className={player.isYou ? "text-cyan-300 font-bold" : "text-slate-300"}>
-                  <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" isHost={player.isHost ?? player.username === game.hostName} isBot={player.isBot} nameSuffix={player.isYou ? "(you)" : undefined}>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-0.5 text-yellow-400 font-bold"><Coins size={10} /> {player.coins}</span>
-                      {isActive && (player.hasLockedMoves ? (
-                        <span className="flex items-center gap-0.5 text-emerald-400 font-bold uppercase text-[10px]"><Lock size={10} /> Locked in</span>
-                      ) : (
-                        <span className="flex items-center gap-0.5 text-slate-500 font-bold uppercase text-[10px]"><Hourglass size={10} /> Programming</span>
-                      ))}
-                    </span>
-                  </PlayerCard>
-                </li>
-              ))}
-            </ul>
-          </div>
+      {/* Details row, immediately below the header. */}
+      <div data-testid="game-card-details" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <span
+          className={`rounded px-1.5 py-0.5 text-[10px] ${
+            isActive || readyToStart
+              ? "border border-emerald-500/30 bg-emerald-900/30 text-emerald-400"
+              : "border border-yellow-500/30 bg-yellow-900/30 text-yellow-400"
+          }`}
+        >
+          {readyToStart ? "Ready to start" : game.status}
+        </span>
+        {game.isRematch && (
+          <span className="rounded border border-fuchsia-500/30 bg-fuchsia-900/30 px-1.5 py-0.5 text-[10px] text-fuchsia-300">
+            Play again{game.status === "waiting" ? ` — ${game.rematchOptInCount ?? 0} opted in` : ""}
+          </span>
         )}
-
-        {/* Submission status: deadline + whether we're waiting on you */}
-        {isActive && (timeLeft || youLocked !== undefined) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold uppercase tracking-wider">
-            {timeLeft && (
-              <span className="flex items-center gap-1 text-slate-400">
-                <Clock size={10} /> {timeLeft}
-              </span>
-            )}
-            {youLocked !== undefined &&
-              (youLocked ? (
-                <span className="text-emerald-400">
-                  Your program is locked in
-                </span>
-              ) : (
-                <span className="text-fuchsia-300">
-                  Waiting on your program
-                </span>
-              ))}
-          </div>
+        {!isWaiting && <span className="text-slate-300">Turn {game.currentTurn}</span>}
+        <span className="flex items-center gap-1">
+          <Users size={10} aria-hidden="true" />
+          <span className={game.playersCount >= maxPlayers ? "text-rose-400" : ""}>
+            {game.playersCount}/{maxPlayers} Ops
+          </span>
+          {(game.botCount ?? 0) > 0 && (
+            <span>{game.humanCount ?? 0} human{(game.humanCount ?? 0) === 1 ? "" : "s"} · {game.botCount} bot{(game.botCount ?? 0) === 1 ? "" : "s"}</span>
+          )}
+        </span>
+        {(game.lastTurnAt || game.createdAt) && (
+          <span className="flex items-center gap-1">
+            <Clock size={10} aria-hidden="true" />
+            <span>{getTimeString(game.lastTurnAt || game.createdAt)}</span>
+          </span>
         )}
       </div>
 
-      {/* Action Button */}
+      {/* Players: coins + who has locked in. Rows always start at
+          the card's left edge, on desktop and mobile alike. */}
+      {players.length > 0 && (
+        <ul aria-label="Players" className="flex w-full flex-col items-stretch gap-y-1.5 text-left text-xs">
+          {players.map((player, playerIndex) => (
+            <li
+              key={`${player.username}-${playerIndex}`}
+              className={`w-full text-left ${player.isYou ? "font-bold text-cyan-300" : "text-slate-300"}`}
+            >
+              <PlayerCard username={player.username} robotShape={player.robotShape} patternPreset={player.patternPreset} patternScale={player.patternScale} patternBg={player.patternBg} patternFg={player.patternFg} avatarSizeClass="h-6 w-6" isHost={player.isHost ?? player.username === game.hostName} isBot={player.isBot} nameSuffix={player.isYou ? "(you)" : undefined}>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span className="flex items-center gap-0.5 font-bold text-yellow-400"><Coins size={10} aria-hidden="true" /> {player.coins}</span>
+                  {isActive && (player.hasLockedMoves ? (
+                    <span className="flex items-center gap-0.5 text-[10px] font-bold uppercase text-emerald-400"><Lock size={10} aria-hidden="true" /> Locked in</span>
+                  ) : (
+                    <span className="flex items-center gap-0.5 text-[10px] font-bold uppercase text-slate-500"><Hourglass size={10} aria-hidden="true" /> Programming</span>
+                  ))}
+                </span>
+              </PlayerCard>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Submission status: deadline + whether we're waiting on you */}
+      {isActive && (timeLeft || youLocked !== undefined) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-[11px] font-bold uppercase tracking-wider">
+          {timeLeft && (
+            <span className="flex items-center gap-1 text-slate-400">
+              <Clock size={10} aria-hidden="true" /> {timeLeft}
+            </span>
+          )}
+          {youLocked !== undefined &&
+            (youLocked ? (
+              <span className="text-emerald-400">Your program is locked in</span>
+            ) : (
+              <span className="text-fuchsia-300">Waiting on your program</span>
+            ))}
+        </div>
+      )}
+
+      {/* Action: pinned to the card foot, full width on mobile. */}
       <button
         onClick={(e) => {
           e.stopPropagation();
           onAction();
         }}
-        className={`px-6 py-2 rounded font-black transition-all transform active:scale-95 w-full md:w-auto uppercase tracking-wider text-xs md:text-sm ${
+        className={`mt-auto min-h-[44px] w-full rounded px-6 py-2 text-xs font-black uppercase tracking-wider transition-all active:scale-95 sm:w-auto sm:self-end sm:text-sm ${
           isJoined
-            ? "bg-fuchsia-600 hover:bg-fuchsia-500 text-white shadow-[0_0_10px_rgba(217,70,239,0.4)]"
-            : "bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-slate-700 hover:border-emerald-500"
+            ? "bg-fuchsia-600 text-white shadow-[0_0_10px_rgba(217,70,239,0.4)] hover:bg-fuchsia-500"
+            : "border border-slate-700 bg-slate-800 text-emerald-400 hover:border-emerald-500 hover:bg-emerald-600 hover:text-white"
         }`}
       >
         {actionLabel}

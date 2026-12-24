@@ -6,6 +6,7 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { apiRateLimit } from "./utils/rateLimit";
+import { fetchHiddenUserIds } from "./utils/blocks";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -64,12 +65,17 @@ export const handler: Handler = async (event) => {
         userId: true,
         username: true,
       },
-      limit: 10,
+      limit: 25,
     });
+    // Blocked operators (either direction) are not searchable.
+    const hiddenIds = await fetchHiddenUserIds(db, userId);
+    const visibleUsers = foundUsers
+      .filter((u) => !hiddenIds.has(u.userId))
+      .slice(0, 10);
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ users: foundUsers }),
+      body: JSON.stringify({ users: visibleUsers }),
       headers: { "Content-Type": "application/json", ...rl.headers },
     };
 

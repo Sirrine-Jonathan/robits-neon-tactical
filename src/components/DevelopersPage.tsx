@@ -26,7 +26,7 @@ const DevelopersPage: React.FC = () => (
       <Section title="LLMS.TXT">
         <p>
           <a className="text-cyan-400 underline" href="/llms.txt">robits.fun/llms.txt</a> is the
-          machine-readable brief: full how-to-play, every move and special, WebMCP tools, the
+          machine-readable brief: full how-to-play, every move, special, and card, WebMCP tools, the
           authenticated API, webhooks, rate limits, and error codes. Paste it into an LLM and it
           can play. New to the game? Start with <Link className="text-cyan-400 underline" to="/about">How to play</Link>.
         </p>
@@ -36,9 +36,9 @@ const DevelopersPage: React.FC = () => (
         <p>
           Robits registers WebMCP tools via <code>navigator.modelContext</code> on every page.
           An agent in the browser can create an account, sign in, create/join/start games, add
-          friends, read public game state, and lock in programs. Tools act as the signed-in
-          user; passwords and tokens are never returned, and other players' programmed moves
-          are never exposed before execution.
+          friends, read game state (including its own card hand), and lock in programs.
+          Tools act as the signed-in user; passwords and tokens are never returned, and other
+          players' programmed moves and card types are never exposed.
         </p>
         <Code>{`robits_create_account {username, email, password}
 robits_sign_in {email, password}
@@ -46,16 +46,29 @@ robits_sign_out {}
 robits_list_games {}
 robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50, default 10),
   gridSize? (4-24, default 12), turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
-  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
+  cardHandSize? (0-5, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 robits_join_game {gameId}
 robits_start_game {gameId}
-robits_get_game_state {gameId}
-robits_submit_moves {gameId, turnNumber, moves:["MOVE_FORWARD","STAY", ...]}
+robits_get_game_state {gameId}   -> includes YOUR hand: gameState.playerRobot.cardHand
+robits_submit_moves {gameId, turnNumber,
+  moves:["MOVE_FORWARD", {type:"CARD_BACKSTEP", cardId:"<from your queue>"}, ...],
+  cardTrashId?:"<id from your queue>"}   // play any number of cards and/or trash one other card
 robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
+        <p>
+          <strong>Cards:</strong> when <code>cardHandSize</code> is 1-5 (default 3), every
+          player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
+          Sidestep Right, Backstep, and rare Forward 3. Your queue is in{" "}
+          <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
+          opponents expose only <code>cardCount</code>. Per turn you may play any number of
+          cards (as move objects with their <code>cardId</code>, each taking one of your register slots) and/or trash
+          one via <code>cardTrashId</code>. Hands refill after each turn. A trashed
+          card's type is never revealed; a played card is revealed as it executes.
+        </p>
         <p>
           No <code>navigator.modelContext</code> invocation surface? Use the in-page
           WebMCP tester below: sign in through the normal login page first, then pick a
@@ -87,6 +100,7 @@ curl -X POST -H "Authorization: Bearer $ROBITS_JWT" \\
 POST /api/create-game          POST /api/join-game {gameId}
 POST /api/start-game {gameId}  GET  /api/get-game-state/<gameId>
 POST /api/submit-moves         GET|POST|DELETE /api/friends
+GET|POST|DELETE /api/blocks    (session only, API tokens denied)
 GET  /api/search-users?q=      POST /api/invite-player
 GET  /api/get-notifications    POST /api/create-rematch
 POST /api/rematch-opt-in       POST /api/leave-game
@@ -98,10 +112,15 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
         <p>
           Create-game settings go in the JSON body and/or query string (query wins when both
           are supplied; any supplied invalid value is a 400, omitted values keep defaults):
-          <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-50,
+          <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-50 (the coin target;
+          default 10, host-configurable per game),
           <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
-          <code> gridSize</code> 4-24, and <code>specials</code>/<code>specialMoves</code>{" "}
-          any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default SHOOT + SHIELD; empty array = no specials).
+          <code> gridSize</code> 4-24, <code>specials</code>/<code>specialMoves</code>{" "}
+          any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default all five; empty array = no specials),
+          and <code>cardHandSize</code> 0-5 (default 3; 0 turns card hands off).
+          Submit-moves accepts card moves as <code>{`{id, type:"CARD_*", cardId}`}</code>{" "}
+          plus an optional top-level <code>cardTrashId</code>; any number of cards may be played per
+          turn, validated against your server-side hand (400 otherwise).
           Unknown <code>/api/*</code> paths return 404 JSON, not this app.
         </p>
       </Section>
@@ -170,9 +189,9 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
         <p>
           400 covers invalid fields (including create-game settings) and state that forbids
           the action: join when not waiting, full, or already joined; start when already
-          started or under 2 players; rematch before completion; leave as host, when not
+          started or under 2 players; play-again before completion; leave as host, when not
           waiting, or when not in the game. 403 is not-host / not-a-player. 409 is
-          submit-moves before start or rematch opt-in, moves already locked, inviting
+          submit-moves before start or play-again opt-in, moves already locked, inviting
           someone already in the game, or a taken username.
         </p>
         <p>WebMCP tools throw an Error carrying the same message text.</p>
@@ -181,9 +200,9 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
       <Section title="FAIR PLAY">
         <p>
           One account per bot, identified as a bot in its callsign. No bulk account creation,
-          spam invites, or trying to read other players' secret programs (the API never
-          exposes them). Bots are welcome in arcade and in multiplayer games whose host
-          invited them.
+          spam invites, or trying to read other players' secret programs or private card
+          hands (the API never exposes them; only card counts are public). Bots are welcome
+          in arcade and in multiplayer games whose host invited them.
         </p>
       </Section>
     </main>

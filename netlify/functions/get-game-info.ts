@@ -5,6 +5,12 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { cleanHand, normalizeCardHandSize } from "../../src/game/cards";
+import {
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -33,8 +39,8 @@ export const handler: Handler = async (event) => {
   try {
     const db = getDbClient();
     const game = await resolveGame(db, gameIdParam);
-    if (!game) {
-      return { statusCode: 404, body: JSON.stringify({ message: "Game not found" }) };
+    if (!game || !isInEnvironment(game, resolveGameEnvironment(event))) {
+      return gameNotInEnvironmentResponse();
     }
     const gameId = game.gameId;
     let settings: any = {};
@@ -58,7 +64,8 @@ export const handler: Handler = async (event) => {
             username: p.username || state.name || fallbackName,
             color: state.color || "gray",
             isBot: !p.userId,
-            isHost: p.team === "PLAYER_1"
+            isHost: p.team === "PLAYER_1",
+            cardCount: cleanHand(state.cardHand).length
         };
     });
 
@@ -88,6 +95,7 @@ export const handler: Handler = async (event) => {
         outstandingInvites,
         isSingleplayer: game.isSingleplayer,
         specialMoves: normalizeSpecialMoves(settings.specialMoves),
+        cardHandSize: normalizeCardHandSize(settings.cardHandSize),
         enabledHazards: settings.enabledHazards ?? null,
         gridSize: settings.gridSize ?? null,
         coinsToWin: settings.coinsToWin ?? null,

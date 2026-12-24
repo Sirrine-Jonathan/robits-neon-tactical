@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { syncUserWithBackend } from '../services/authService';
 import { API_BASE_URL } from '../game/utils';
 import { BOT_PROFILES } from '../game/bots';
 import BattleArena from './BattleArena';
@@ -16,7 +17,14 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
+import { cleanHand, dealHand, normalizeCardHandSize, refillHand } from '../game/cards';
+import { GAME_DEFAULTS } from '../game/defaults';
 import { createTutorialBattleForStep } from '../game/tutorial';
+import {
+  loadChallengeBattle,
+  loadPendingChallengeBattle,
+  type StoredChallengeBattle,
+} from '../services/challenge';
 
 const BOT_PERSONALITIES: BotPersonality[] = ['hunter', 'defender', 'balanced'];
 import { pushToDataLayer } from '../utils/gtm';
@@ -56,7 +64,7 @@ class ErrorBoundary extends React.Component<
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated, user } = useAuth();
+  const { token, isAuthenticated, user, setUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
@@ -65,7 +73,39 @@ const GameArena: React.FC = () => {
   const tutorialStep = parseTutorialStep(location.search);
   const isTutorial = tutorialStep !== null;
   const [showTutorial, setShowTutorial] = useState(isTutorial);
-  const storageKey = isTutorial ? 'tutorial_arcade_state' : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+  // Arcade challenge mode: /arcade?challenge=<id> plays the cloned
+  // setup handed over by the challenge landing page, against the
+  // challenger's target score. Progress saves under its own key so
+  // it never overwrites the regular arcade campaign.
+  const challengeId = new URLSearchParams(location.search).get("challenge");
+  const [challengeBattle] = useState<StoredChallengeBattle | null>(() =>
+    challengeId ? loadChallengeBattle(challengeId) : null
+  );
+  const isChallenge = !!challengeId && !!challengeBattle;
+  const pendingChallenge = new URLSearchParams(location.search).get("pendingChallenge") === "1";
+  // A challenge arcade URL without the accepted clone (new device,
+  // cleared storage) goes back to the landing page to accept first.
+  useEffect(() => {
+    if (challengeId && !challengeBattle) {
+      navigate(`/challenge/${challengeId}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId]);
+  const storageKey = isTutorial ? 'tutorial_arcade_state' : isChallenge ? `challenge_arcade_state_${challengeId}` : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+
+  // Signed-in arcade reads robot appearance from the database:
+  // refresh the auth copy (and its localStorage cache) on entry
+  // so a change made on another device shows here, not a stale
+  // device copy. Signed-out arcade uses the device copy.
+  useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    let cancelled = false;
+    syncUserWithBackend(token)
+      .then((data) => { if (!cancelled && data?.user) setUser(data.user); })
+      .catch(() => { /* keep the sign-in copy */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, token]);
 
   // --- 1. Scenario Injection (Immediate Priority) ---
   const queryParams = new URLSearchParams(location.search);
@@ -90,6 +130,10 @@ const GameArena: React.FC = () => {
     const botStarts = getBotStartPositions(currentGridSize);
     const playerStart = getArenaStartPositions(currentGridSize)[0];
     
+    const cardHandSizeParam = queryParams.get("cardHandSize");
+    const cardHandSize = cardHandSizeParam === null
+        ? GAME_DEFAULTS.cardHandSize
+        : normalizeCardHandSize(Number(cardHandSizeParam));
     const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
         facing: getFacingTowardCenter(botStarts[i], currentGridSize)
@@ -112,6 +156,7 @@ const GameArena: React.FC = () => {
         patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
         patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
+        cardHand: dealHand(cardHandSize),
     }));
 
     const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
@@ -122,6 +167,7 @@ const GameArena: React.FC = () => {
         coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
         turnSequencing: "INTERLEAVED",
         specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
+        cardHandSize,
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -141,12 +187,21 @@ const GameArena: React.FC = () => {
             maxHp: 100,
             color: "cyan",
             skipCommandFlag: false,
+            cardHand: dealHand(cardHandSize),
         },
         enemies,
     };
   };
 
   const initNewGame = () => {
+    // Play again inside a challenge replays the cloned setup.
+    if (isChallenge && challengeBattle) {
+      const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+      setLocalBattle(fresh);
+      localStorage.setItem(storageKey, JSON.stringify(fresh));
+      track("challenge_match_started", { kind: "arcade", source: challengeBattle.source, target_score: challengeBattle.targetScore, replay: true });
+      return;
+    }
     const botCount = parseInt(queryParams.get("botCount") || "3");
     const newState = createNewState(botCount);
     setLocalBattle(newState);
@@ -194,16 +249,48 @@ const GameArena: React.FC = () => {
     let cancelled = false;
 
     const initialize = async () => {
+      // Returning from login to share a finished arcade game: restore
+      // the stashed finished board so Challenge someone can create
+      // the link under the signed-in account.
+      if (pendingChallenge && isAuthenticated) {
+        const pending = loadPendingChallengeBattle();
+        if (pending) {
+          pending.specialMoves = normalizeSpecialMoves(pending.specialMoves);
+        pending.cardHandSize = normalizeCardHandSize(pending.cardHandSize);
+          setLocalBattle(pending);
+          return;
+        }
+      }
       const saved = localStorage.getItem(storageKey);
       if (saved && !forceNew) {
         try {
           const parsed = JSON.parse(saved);
           parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
+          parsed.cardHandSize = normalizeCardHandSize(parsed.cardHandSize);
+          if (parsed.cardHandSize > 0 && parsed.playerRobot) {
+            parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize);
+            parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize) }));
+          }
           setLocalBattle(parsed);
           return;
         } catch {
           localStorage.removeItem(storageKey);
         }
+      }
+
+      if (isChallenge && challengeBattle) {
+        const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+        fresh.specialMoves = normalizeSpecialMoves(fresh.specialMoves);
+        fresh.cardHandSize = normalizeCardHandSize(fresh.cardHandSize);
+        if (fresh.cardHandSize > 0) {
+          fresh.playerRobot.cardHand = refillHand(fresh.playerRobot.cardHand, fresh.cardHandSize);
+          fresh.enemies = fresh.enemies.map((e) => ({ ...e, cardHand: refillHand(e.cardHand, fresh.cardHandSize) }));
+        }
+        if (!cancelled) {
+          setLocalBattle(fresh);
+          localStorage.setItem(storageKey, JSON.stringify(fresh));
+        }
+        return;
       }
 
       if (!forceNew && isAuthenticated && token) {
@@ -215,6 +302,7 @@ const GameArena: React.FC = () => {
             const data = await response.json();
             if (data.gameState) {
               data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
+              data.gameState.cardHandSize = normalizeCardHandSize(data.gameState.cardHandSize);
               if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));
@@ -281,6 +369,21 @@ const GameArena: React.FC = () => {
       player_coins: completion.player_coins,
       authenticated: isAuthenticated,
     });
+    if (isChallenge && challengeBattle) {
+      track("challenge_match_finished", {
+        kind: "arcade",
+        source: challengeBattle.source,
+        outcome: completion.player_coins > challengeBattle.targetScore
+          ? "beat_target"
+          : completion.player_coins === challengeBattle.targetScore
+            ? "matched_target"
+            : "missed_target",
+        player_coins: completion.player_coins,
+        target_score: challengeBattle.targetScore,
+        turns: completion.turns,
+        won: completion.won,
+      });
+    }
     arcadeCompletedKeyRef.current = completion.dedupeKey;
     if (analyticsConfigured() && getAnalyticsConsent() === "granted") {
       try {
@@ -358,6 +461,10 @@ const GameArena: React.FC = () => {
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
         onTutorialClose={() => setShowTutorial(false)}
+        challengeTarget={isChallenge && challengeBattle
+          ? { score: challengeBattle.targetScore, challengerName: challengeBattle.challengerName }
+          : null}
+        challengeReshared={isChallenge}
       />
     </div>
   );

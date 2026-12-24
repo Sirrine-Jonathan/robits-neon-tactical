@@ -4,6 +4,10 @@ import * as schema from "../../db/schema";
 import { getDbClient } from "./utils/db";
 import { requireAuth, json } from "./utils/requireAuth";
 import { resolveGame } from "./utils/publicId";
+import {
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /**
  * Presence heartbeat: the game room calls this while visible so
@@ -19,7 +23,9 @@ export const handler: Handler = async (event) => {
     const body = JSON.parse(event.body || "{}");
     if (body.gameId == null) return json(400, { message: "gameId is required." });
     const game = await resolveGame(db, String(body.gameId));
-    if (!game) return json(404, { message: "Game not found." });
+    if (!game || !isInEnvironment(game, resolveGameEnvironment(event))) {
+      return json(404, { message: "Game not found." });
+    }
     const participant = (await db.select({ id: schema.gamePlayers.id })
       .from(schema.gamePlayers)
       .where(and(eq(schema.gamePlayers.userId, userId), eq(schema.gamePlayers.gameId, game.gameId)))

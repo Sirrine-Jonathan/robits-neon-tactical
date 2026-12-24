@@ -77,7 +77,7 @@ describe("PlayerCard HOST/BOT tags", () => {
     // Text column is flex-1/min-w-0 even when centered (was flex-none,
     // which sized to the full name and pushed HOST out of the card).
     const column = row.parentElement!;
-    expect(column.className).toContain("flex-1");
+    expect(column.className).toContain("flex-[0_1_auto]");
     expect(column.className).toContain("min-w-0");
     expect(column.className).toContain("max-w-full");
     expect(column.className).not.toContain("flex-none");

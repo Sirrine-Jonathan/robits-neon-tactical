@@ -12,6 +12,12 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { dealHand } from "../../src/game/cards";
+import { GAME_DEFAULTS } from "../../src/game/defaults";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -37,12 +43,15 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     // Find the existing active arcade game to "reset" (or cancel and create new)
     const existingGame = (await db.select().from(schema.games).where(
         and(
             eq(schema.games.ownerId, userId),
             eq(schema.games.isSingleplayer, true),
-            eq(schema.games.status, 'active')
+            eq(schema.games.status, 'active'),
+            eq(schema.games.environment, environment)
         )
     ).limit(1))[0];
 
@@ -67,13 +76,15 @@ export const handler: Handler = async (event) => {
         coins, 
         hazards,
         isTest,
-        specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves)
+        specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves),
+        cardHandSize: GAME_DEFAULTS.cardHandSize
     };
     
     const name = generateGameName();
 
     const newGame = await db.insert(schema.games).values({
         status: 'active',
+        environment,
         isSingleplayer: true,
         ownerId: userId,
         currentTurn: 1,
@@ -87,7 +98,8 @@ export const handler: Handler = async (event) => {
     const initialRobotState: RobotState = {
         id: `player-${userId}`, team: Team.PLAYER, name: username,
         position: startPositions[0], facing: getFacingTowardCenter(startPositions[0], GRID_SIZE),
-        maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false
+        maxHp: 100, currentHp: 100, coins: 0, color: "cyan", skipCommandFlag: false,
+        cardHand: dealHand(GAME_DEFAULTS.cardHandSize),
     };
 
     await db.insert(schema.gamePlayers).values({
@@ -110,7 +122,8 @@ export const handler: Handler = async (event) => {
         const botState: RobotState = {
             id: `bot-${i}`, team: Team.ENEMY, name: config.name,
             position: config.pos, facing: config.facing,
-            maxHp: 100, currentHp: 100, coins: 0, color: config.color, skipCommandFlag: false
+            maxHp: 100, currentHp: 100, coins: 0, color: config.color, skipCommandFlag: false,
+            cardHand: dealHand(GAME_DEFAULTS.cardHandSize),
         };
         await db.insert(schema.gamePlayers).values({
             gameId: gameId, userId: null, team: `BOT_${i + 1}`,

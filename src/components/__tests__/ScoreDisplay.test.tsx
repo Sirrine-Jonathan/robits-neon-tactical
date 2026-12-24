@@ -31,6 +31,8 @@ describe("ScoreDisplay", () => {
 
     expect(screen.getByText("3/7")).toBeTruthy();
     expect(screen.getByText("6/7")).toBeTruthy();
+    // Coin icon follows the count.
+    expect(screen.getByText("3/7").nextElementSibling?.tagName.toLowerCase()).toBe("svg");
   });
 
   it("fills each row with equal-share player cards, ship beside name", () => {
@@ -51,16 +53,17 @@ describe("ScoreDisplay", () => {
     expect(container?.parentElement?.className).toContain("w-full");
 
     expect(container?.className).toContain("w-full");
-    expect(container?.className).toContain("items-end");
-    expect(container?.className).toContain("justify-between");
+    expect(container?.className).toContain("items-stretch");
+    expect(container?.className).toContain("justify-center");
     for (const card of [playerCard, enemyCard]) {
-      expect(card?.className).toContain("flex-1");
-      expect(card?.className).toContain("basis-0");
+      expect(card?.className).toContain("items-center");
+      expect(card?.className).toContain("justify-center");
+      expect(card?.className).toContain("basis-[calc((100%-0.25rem)/3)]");
       expect(card?.className).not.toContain("lg:max-w-44");
     }
   });
 
-  it("balances five players into rows of two and three", () => {
+  it("balances five mobile players into rows of at most three", () => {
     render(
       <ScoreDisplay
         battle={{
@@ -83,12 +86,13 @@ describe("ScoreDisplay", () => {
     const bottomRow = cardOf("Enemy4")?.parentElement;
 
     expect(topRow).not.toBe(bottomRow);
-    expect(topRow?.children).toHaveLength(2);
-    expect(bottomRow?.children).toHaveLength(3);
-    for (const row of [topRow, bottomRow]) {
+    expect(topRow?.children).toHaveLength(3);
+    expect(bottomRow?.children).toHaveLength(2);
+    expect(topRow?.parentElement?.children).toHaveLength(2);
+    for (const row of Array.from(topRow?.parentElement?.children || [])) {
       expect(row?.className).toContain("w-full");
-      expect(row?.className).toContain("items-end");
-      expect(row?.className).toContain("justify-between");
+      expect(row?.className).toContain("items-stretch");
+      expect(row?.className).toContain("justify-center");
     }
   });
 

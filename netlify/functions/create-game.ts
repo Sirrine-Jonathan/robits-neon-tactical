@@ -7,6 +7,7 @@ import {
     getFacingTowardCenter,
 } from "../../src/game/boardGenerator";
 import { GAME_DEFAULTS } from "../../src/game/defaults";
+import { dealHand } from "../../src/game/cards";
 import { parseCreateGameSettings } from "./utils/createGameSettings";
 import { apiRateLimit } from "./utils/rateLimit";
 import { RobotState, Team } from "../../src/types";
@@ -17,6 +18,10 @@ import { assertTokenScope } from "./utils/apiTokens";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -63,6 +68,11 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    // Server-derived stamp: any environment in the request body or
+    // query is ignored, so a client cannot create into production
+    // from dev (or the reverse).
+    const environment = resolveGameEnvironment(event);
     const locked = await lockedResponseIfLocked(db, userId);
     if (locked) return locked;
     const rolloutBlocked = rolloutResponseIfDisabled("multiplayer");
@@ -99,7 +109,7 @@ export const handler: Handler = async (event) => {
           headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
-    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, humansOnly, fillWithBots } = parsed.settings;
+    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, cardHandSize, humansOnly, fillWithBots } = parsed.settings;
 
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
@@ -118,6 +128,7 @@ export const handler: Handler = async (event) => {
         turnSequencing: "INTERLEAVED",
         turnDeadlineHours,
         specialMoves,
+        cardHandSize,
         humansOnly,
         fillWithBots
     };
@@ -132,6 +143,7 @@ export const handler: Handler = async (event) => {
             const name = generateGameName() + (attempts > 5 ? ` ${attempts}` : ""); // Start appending numbers if struggling
             const newGame = await db.insert(schema.games).values({
                 status: 'waiting', publicId: (publicId = generatePublicId()),
+                environment,
                 currentTurn: 1,
                 settings: JSON.stringify(boardSettings),
                 name: name
@@ -167,7 +179,8 @@ export const handler: Handler = async (event) => {
         currentHp: 100,
         coins: 0,
         color: "cyan",
-        skipCommandFlag: false
+        skipCommandFlag: false,
+        cardHand: dealHand(cardHandSize),
     };
 
     await db.insert(schema.gamePlayers).values({
@@ -185,8 +198,8 @@ export const handler: Handler = async (event) => {
         name: gameName,
         publicId,
         status: "waiting",
-        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, enabledHazards },
-        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves },
+        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, cardHandSize, enabledHazards },
+        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, cardHandSize },
         gameUrl: `/game/${publicId || gameId}`,
         shareLink: `/game/${publicId || gameId}`,
       }),

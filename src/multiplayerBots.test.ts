@@ -161,3 +161,48 @@ describe("lockBotMoves robustness", () => {
     expect(inserted[0].playerId).toBe(11);
   });
 });
+
+describe("bot card play", () => {
+  const robot = (id: string, x: number, y: number, cardHand: any[] = []) => ({
+    id, name: id, team: id === "h1" ? Team.PLAYER : Team.ENEMY,
+    position: { x, y }, facing: 1 as const, maxHp: 100, currentHp: 100,
+    coins: 0, color: "fuchsia", skipCommandFlag: false, cardHand,
+    cardCount: cardHand.length,
+  });
+  const state = (botHand: any[], humanHand: any[], cardHandSize = 3) => ({
+    gridSize: 12, coinsToWin: 10, turn: Team.PLAYER, phase: "PROGRAMMING" as const,
+    isThinking: false, specialMoves: [], cardHandSize,
+    playerRobot: robot("h1", 0, 11, humanHand),
+    enemies: [robot("b1", 5, 5, botHand)],
+    walls: [], coins: [{ x: 7, y: 5 }], hazards: [], turnCount: 1,
+  }) as any;
+  it("plays a useful card with its id, ignores opponent hand", async () => {
+    const hand = [
+      { id: "df", type: CommandType.CARD_DOUBLE_FORWARD },
+      { id: "ut", type: CommandType.CARD_U_TURN },
+      { id: "bs", type: CommandType.CARD_BACKSTEP },
+    ];
+    const a: any = await getEnemyMove(state(hand, [{ id: "x", type: CommandType.CARD_BACKSTEP }]), "b1");
+    const b: any = await getEnemyMove(state(hand, [{ id: "y", type: CommandType.CARD_DOUBLE_FORWARD }]), "b1");
+    expect(a.commands).toEqual(b.commands);
+    expect(a.cardTrashId ?? null).toBe(b.cardTrashId ?? null);
+    if (a.cardId) {
+      expect(hand.some((c) => c.id === a.cardId)).toBe(true);
+      expect(a.commands).toContain(hand.find((c) => c.id === a.cardId)!.type);
+      expect(a.cardTrashId ?? null).toBeNull();
+    }
+    const cardCmds = a.commands.filter((c: string) => c.startsWith("CARD_"));
+    expect(cardCmds.length).toBeLessThanOrEqual(hand.length);
+    expect(a.cardPlays).toHaveLength(cardCmds.length);
+    for (const play of a.cardPlays) {
+      expect(hand.some((c) => c.id === play.cardId && c.type === play.type)).toBe(true);
+    }
+  });
+  it("cards off: no card action", async () => {
+    const r: any = await getEnemyMove(state(
+      [{ id: "df", type: CommandType.CARD_DOUBLE_FORWARD }], [], 0), "b1");
+    expect(r.commands.some((c: string) => c.startsWith("CARD_"))).toBe(false);
+    expect(r.cardId ?? null).toBeNull();
+    expect(r.cardTrashId ?? null).toBeNull();
+  });
+});

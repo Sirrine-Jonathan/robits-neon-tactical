@@ -1,4 +1,5 @@
 import React from "react";
+import { CardIcon } from "./CardIcon";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -14,6 +15,11 @@ import {
   Bomb,
   CircleDot,
   Cpu,
+  Layers,
+  ChevronsUp,
+  EyeOff,
+  RefreshCw,
+  Crosshair as TargetIcon,
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
@@ -40,12 +46,28 @@ const AboutPage: React.FC = () => {
             OBJECTIVE
           </h2>
           <p className="text-base md:text-lg text-slate-300 leading-relaxed">
-            Your goal is to collect{" "}
-            <span className="text-yellow-400 font-bold">10 COINS</span> scattered
-            across the arena. The first robot to reach the target score wins.
-            You are competing against AI bots or other players. Plan your moves
-            carefully—collisions and hazards can disrupt your path!
+            Your goal is to be the first robit to reach the{" "}
+            <span className="text-yellow-400 font-bold">coin target</span> for
+            that game. The target is{" "}
+            <span className="text-yellow-400 font-bold">10 coins by default,
+            but the host can change it at setup</span> (anywhere from 1 to 50
+            in Arcade and multiplayer), so always check Game Info for the
+            target you are actually racing to. Coins come from spawner tiles
+            across the arena. You are competing against AI bots or other
+            players. Plan your moves carefully: collisions and hazards can
+            disrupt your path!
           </p>
+          <figure className="mt-6">
+            <img
+              src="/screenshots/arena-preview.svg"
+              alt="Preview of a Robits arena: robits, coin spawners, and hazard tiles on the grid, first to the coin target"
+              className="w-full rounded-xl border border-slate-800"
+              loading="lazy"
+            />
+            <figcaption className="mt-2 text-center text-xs text-slate-500">
+              The arena: program in secret, then watch every program execute interleaved.
+            </figcaption>
+          </figure>
         </section>
 
         {/* Section 2: Core Mechanics */}
@@ -87,13 +109,21 @@ const AboutPage: React.FC = () => {
                 Plus any special moves the host chose at setup, from none
                 to all five: <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
-                each following round until it hits a robit (loses 1 coin),
-                a wall, or the edge. <span className="font-bold text-white">Laser</span>{" "}
-                is an instant beam across the whole line.{" "}
+                each following round until it hits a robit, a wall, or the
+                edge. A hit robit loses 1 coin only and is never pushed.
+                A bullet that runs into another bullet pushes it, and any
+                contiguous chain of bullets, one tile in its direction;
+                pushed bullets keep their own direction, and a wall or
+                the edge behind the chain stops the chain. <span className="font-bold text-white">Laser</span>{" "}
+                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}
-                <span className="font-bold text-white">Mine</span> sits on
-                your tile until another robit lands there and loses 1 coin.{" "}
+                <span className="font-bold text-white">Mine</span> is hidden
+                on your tile: only you see its marker, placement shows
+                during execution and then hides again, and an explosion
+                reveals it. It is inactive while you stand on it, arms
+                when you leave, and then the next robit to land there,
+                including you, loses 1 coin.{" "}
                 <span className="font-bold text-white">Blast</span> shocks all
                 8 tiles around you; robits hit lose one programmable slot
                 next turn.
@@ -131,8 +161,10 @@ const AboutPage: React.FC = () => {
                 one tile at the start of each round, so a shield raised in
                 an earlier round can block one arriving later. Within a
                 move, conveyor, oil, warp, and instant rotators resolve on
-                the tile you land on, then shock is checked on your final
-                tile. Magnets sweep immediately after each command, topmost
+                the tile you land on, then lightning shock is checked on
+                your final tile. Just before execution, every lightning
+                tile rerolls to a fresh open tile no robit occupies, so
+                you cannot plan around last turn&apos;s lightning. Magnets sweep immediately after each command, topmost
                 row first, then leftmost, scanning robits in player order:
                 when two magnets share an adjacent tile the first in that
                 order wins unless its tile is blocked, and each robit can
@@ -144,10 +176,90 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles: some start with a coin already spawned, and the rest count down the turns until a coin appears, shown by the segmented square around the tile, one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, shock, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
+                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, lightning, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>
+        </section>
+
+
+        {/* Cards */}
+        <section className="bg-slate-900/50 border border-amber-500/30 rounded-xl p-4 md:p-8 backdrop-blur-sm shadow-xl">
+          <h2 className="text-2xl md:text-3xl font-orbitron font-bold text-amber-400 mb-4 flex items-center gap-3">
+            <Layers className="text-amber-400 flex-shrink-0" size={28} />
+            CARDS: YOUR PRIVATE HAND
+          </h2>
+          <p className="text-slate-300 text-sm md:text-base leading-relaxed">
+            Most games deal every player a{" "}
+            <span className="font-bold text-amber-300">private card hand</span>.
+            The host sets the hand size at setup:{" "}
+            <span className="font-bold text-white">3 cards by default, anywhere from 0 (cards off) to 5</span>.
+            Your hand is yours alone: other players see only how many cards
+            you hold, never which ones, and bots play from their own hands.
+          </p>
+          <div className="grid gap-3 mt-5 sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm">Play any number</h3>
+              <p className="text-slate-400 text-sm mt-1">
+                <span className="text-white font-bold">Play any number of cards</span>,
+                each taking one of your 7 register slots,
+                and/or <span className="text-white font-bold">trash one</span>.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm flex items-center gap-1.5">
+                <EyeOff size={14} aria-hidden="true" /> Played vs trashed
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                A played card is revealed as it executes, like any command.
+                A trashed card stays secret: everyone sees that you trashed,
+                never what it was.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-amber-300 text-sm flex items-center gap-1.5">
+                <RefreshCw size={14} aria-hidden="true" /> Refill every turn
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                After use or trash, your hand refills next turn.
+                Cards you keep stay in hand.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-5">
+            {[
+              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "forward 2 tiles, tile by tile." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "turn 180 degrees." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_BACKSTEP" size={22} /></span>, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
+            ].map((card) => (
+              <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
+                {card.icon}
+                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.name}</span>
+                <span className="text-[11px] leading-snug text-slate-400">{card.desc}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-slate-400 text-sm mt-4">
+            Card moves follow the same rules as Forward: walls, robits, and the
+            board edge block them, and coins, conveyors, oil, warps, and shock
+            resolve on every tile you land on. Sidesteps and Backstep keep your
+            facing, which makes them perfect for grabbing a coin beside you
+            without spending turns rotating.
+          </p>
+          <figure className="mt-6">
+            <img
+              src="/screenshots/cards-preview.svg"
+              alt="Preview of the card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, Backstep, and rare Forward 3 cards"
+              className="w-full rounded-xl border border-slate-800"
+              loading="lazy"
+            />
+            <figcaption className="mt-2 text-center text-xs text-slate-500">
+              Tap the cards icon under your program to open your hand. Play any number of cards, and/or trash one, each turn.
+            </figcaption>
+          </figure>
         </section>
 
         {/* Bots */}
@@ -156,18 +268,48 @@ const AboutPage: React.FC = () => {
             <Cpu className="text-cyan-400 flex-shrink-0" size={28} />
             BOTS
           </h2>
-          <p className="text-slate-400 text-sm md:text-base">
-            Bots in Arcade and multiplayer plan from the public board only: positions, facing,
-            and coins. They never see your programmed moves. Each bot has a
-            style: hunters go after the leader and anyone close to winning,
-            defenders play for coins and shield when threatened or leading,
-            and balanced bots mix both. They use whichever two special
-            moves the game was set up with. Multiplayer bots are always
-            labeled BOT, may host starter matches or join a waiting match
-            that has been open a while, and lock their program from the
-            public board. Hosts can add or remove bots, fill empty slots
-            with bots, or set a match to humans only.
+          <p className="text-slate-300 text-sm md:text-base leading-relaxed">
+            Bots in Arcade and multiplayer plan from the{" "}
+            <span className="font-bold text-white">public board only</span>:
+            positions, facing, and coins, plus their own card hand.
+            They never see your programmed moves or your cards, and they are
+            bound by the same card rules as you.
           </p>
+          <div className="grid gap-3 mt-5 sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-rose-300 text-sm flex items-center gap-1.5">
+                <TargetIcon size={14} aria-hidden="true" /> Hunters
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                Offensive. They go after the coin leader and anyone close to
+                the target, and spend specials and cards eagerly.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-cyan-300 text-sm flex items-center gap-1.5">
+                <Shield size={14} aria-hidden="true" /> Defenders
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                Quiet coin collectors. They shield when threatened or leading
+                and only attack a runaway leader.
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <h3 className="font-black uppercase tracking-wide text-fuchsia-300 text-sm flex items-center gap-1.5">
+                <Cpu size={14} aria-hidden="true" /> Balanced
+              </h3>
+              <p className="text-slate-400 text-sm mt-1">
+                A mix of both: coin routes first, opportunistic pressure when
+                the payoff is clear.
+              </p>
+            </div>
+          </div>
+          <ul className="mt-5 space-y-2 text-slate-400 text-sm md:text-base list-disc pl-5">
+            <li>Multiplayer bots are always labeled <span className="font-bold text-white">BOT</span>.</li>
+            <li>They may host starter matches or join a waiting match that has been open a while, and they lock their program from the public board.</li>
+            <li>Hosts can add or remove bots, fill empty slots with bots, or set a match to humans only.</li>
+            <li>Bots use whichever special moves the host chose at setup, from none to all five, and the same card hand size as everyone else.</li>
+          </ul>
         </section>
 
         {/* Section 3: Hazards */}
@@ -191,12 +333,20 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-300">
             You can delete your account any time in Profile &gt; Settings
             &gt; Danger Zone. Deletion removes your sign-in, profile,
-            friends, API tokens, webhooks, and notifications. Games you
+            friends, blocks, API tokens, webhooks, and notifications. Games you
             played remain in other players&apos; history with your robot
             shown as &ldquo;Deleted player&rdquo;. Deleting does not
             transfer a paid unlock to a new account or refund it
             automatically; payment records are kept by Stripe for
             tax and accounting.
+          </p>
+          <p className="text-slate-300 mt-3">
+            You can block another operator from their profile. Blocking
+            hides each of you from the other: neither of you sees the
+            other&apos;s joinable games or full profile, and neither can
+            invite or friend the other. Games you are already in
+            together stay playable, and you can unblock later from the
+            same profile.
           </p>
         </section>
 

@@ -2,11 +2,21 @@ import { clampPatternScale, isPresetPatternId, validPatternColor, type PatternSt
 import { isShipShapeId } from "./shapes";
 
 /**
- * Device-local preset pattern choice. Presets are bundled with the
- * app, so they work with no database migration and no S3 config:
- * the pick is saved in localStorage (per username, per device),
- * applied to your own robot immediately, and synced to the
- * users.pattern_preset column once that migration has run.
+ * Robot appearance (preset pattern, ship shape, pattern style)
+ * storage rules:
+ *
+ * - Signed in, the database is the source of truth everywhere,
+ *   arcade included. localStorage is only a cache of the DB copy:
+ *   it is overwritten from the DB on sign-in/session restore and
+ *   on profile load, and updated on every change so signed-out
+ *   play on this device keeps the same robot.
+ * - Signed out, localStorage (the guest/"operator" keys) is the
+ *   only copy and drives the arcade robot.
+ * - Pre-migration databases (appearance columns absent) are the
+ *   one exception: the device copy stands and syncs up later.
+ *
+ * Writes for a username also mirror to the guest keys, so signing
+ * out does not change the robot.
  */
 const keyFor = (username: string | null | undefined) =>
   `robits_pattern_preset:${(username || "operator").toLowerCase()}`;
@@ -29,8 +39,10 @@ export function setLocalPresetPattern(
   try {
     if (presetId && isPresetPatternId(presetId)) {
       localStorage.setItem(keyFor(username), presetId);
+      localStorage.setItem(keyFor(null), presetId);
     } else {
       localStorage.removeItem(keyFor(username));
+      localStorage.removeItem(keyFor(null));
     }
   } catch {
     // Storage unavailable (private mode etc.): the server copy,
@@ -61,8 +73,10 @@ export function setLocalRobotShape(
   try {
     if (shapeId && isShipShapeId(shapeId)) {
       localStorage.setItem(shapeKeyFor(username), shapeId);
+      localStorage.setItem(shapeKeyFor(null), shapeId);
     } else {
       localStorage.removeItem(shapeKeyFor(username));
+      localStorage.removeItem(shapeKeyFor(null));
     }
   } catch {
     // Storage unavailable: server copy is the fallback.
@@ -94,12 +108,69 @@ export function setLocalPatternStyle(
   style: PatternStyle
 ): void {
   try {
-    localStorage.setItem(styleKeyFor(username), JSON.stringify({
+    const value = JSON.stringify({
       patternScale: clampPatternScale(style.patternScale),
       patternBg: validPatternColor(style.patternBg) ? style.patternBg : null,
       patternFg: validPatternColor(style.patternFg) ? style.patternFg : null,
-    }));
+    });
+    localStorage.setItem(styleKeyFor(username), value);
+    localStorage.setItem(styleKeyFor(null), value);
   } catch {
     // Storage unavailable: server copy is the fallback.
   }
+}
+
+/** Full robot appearance as stored in the database. */
+export interface RobotAppearance {
+  patternPreset: string | null;
+  robotShape: string | null;
+  patternScale: number | null;
+  patternBg: string | null;
+  patternFg: string | null;
+}
+
+/**
+ * Overwrite the device copy with the database copy (sign-in,
+ * session restore, profile load). DB nulls clear stale local
+ * picks: signed in, the DB wins even when it says "solid/default".
+ * Pass available=false for pre-migration databases, where the
+ * device copy is the only copy and must stand.
+ */
+export function syncLocalAppearanceFromDb(
+  username: string | null | undefined,
+  appearance: Partial<RobotAppearance> | null | undefined,
+  available = true
+): void {
+  if (!available || !appearance) return;
+  if ("patternPreset" in appearance) {
+    setLocalPresetPattern(username, appearance.patternPreset ?? null);
+  }
+  if ("robotShape" in appearance) {
+    setLocalRobotShape(username, appearance.robotShape ?? null);
+  }
+  if (
+    "patternScale" in appearance ||
+    "patternBg" in appearance ||
+    "patternFg" in appearance
+  ) {
+    setLocalPatternStyle(username, {
+      patternScale: appearance.patternScale ?? 0,
+      patternBg: appearance.patternBg ?? null,
+      patternFg: appearance.patternFg ?? null,
+    });
+  }
+}
+
+/** Device copy as a full appearance (signed-out play). */
+export function getLocalAppearance(
+  username: string | null | undefined
+): RobotAppearance {
+  const style = getLocalPatternStyle(username);
+  return {
+    patternPreset: getLocalPresetPattern(username),
+    robotShape: getLocalRobotShape(username),
+    patternScale: style.patternScale,
+    patternBg: style.patternBg,
+    patternFg: style.patternFg,
+  };
 }

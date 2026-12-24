@@ -39,7 +39,7 @@ export const UNLOCK_COPY = {
   body:
     "Arcade mode and the tutorial are free. A one-time " +
     `${ACCOUNT_UNLOCK_PRICE_LABEL} unlock (not a subscription) opens ` +
-    "multiplayer matches, friends and rematches, and profile " +
+    "multiplayer games, friends and play-again games, and profile " +
     "customization for this account.",
   lockedMessage:
     `This account has not been unlocked yet. Arcade mode and the ` +

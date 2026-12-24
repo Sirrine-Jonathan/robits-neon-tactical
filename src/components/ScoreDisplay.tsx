@@ -175,16 +175,12 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   const robots = [battle.playerRobot, ...battle.enemies];
 
-  // Balanced rows, at most 4 per row, every row full width with equal
-  // shares: 5 players render 2 over 3 (50% then 33% each), never 4 + 1.
-  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 4));
-  const baseRowSize = Math.floor(robots.length / rowCount);
-  const largerRows = robots.length % rowCount;
+  // Mobile rows variant: 3 per row. Desktop uses stacked.
+  const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 3));
   const rows: (typeof robots)[] = [];
   let cursor = 0;
   for (let row = 0; row < rowCount; row++) {
-    // Smaller rows first so 5 splits 2 + 3, matching the requested layout.
-    const size = baseRowSize + (row >= rowCount - largerRows ? 1 : 0);
+    const size = variant === "stacked" ? 1 : Math.min(3, robots.length - cursor);
     rows.push(robots.slice(cursor, cursor + size));
     cursor += size;
   }
@@ -192,7 +188,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const renderRobot = (robot: (typeof robots)[number]) => (
     <div
       key={robot.id}
-      className={`bg-slate-900 border-b-4 px-1.5 py-1 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex-1 basis-0 min-w-0 ${
+      className={`bg-slate-900 border-b-4 px-1 py-1.5 lg:px-2 lg:py-1 rounded-t-md relative group transition-all duration-300 flex items-center justify-center min-w-0 ${variant === "stacked" ? "flex-1 basis-0" : "basis-[calc((100%-0.25rem)/3)] grow-0 shrink"} ${
         robot.id === activePlayerId ? "animate-pulse" : ""
       }`}
       style={{
@@ -222,14 +218,16 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
         color={robot.color}
         isHost={robot.role === 'PLAYER_1'}
         isBot={robot.isBot}
-        avatarSizeClass="h-5 w-5"
+        avatarSizeClass="h-7 w-7 lg:h-5 lg:w-5"
+        avatarWrapperClassName="h-10 lg:h-10"
         linkProfile={linkProfiles}
-        nameClassName="text-[10px] lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100"
+        nameClassName="h-5 min-h-5! text-[11px] lg:text-[11px] tracking-tighter uppercase leading-none text-slate-100"
         centerContent
       >
-        <span className="flex items-center justify-between lg:justify-center gap-1 lg:gap-2 text-[11px] lg:text-sm font-bold leading-none">
-          <span className="flex items-center gap-0.5 md:gap-1"><Coins size={10} className="md:w-3 md:h-3" /> {robot.coins}/{coinsToWin}</span>
-          {getLockInfo(robot.id) ? <span className="text-[9px] uppercase text-emerald-400">Locked</span> : null}
+        <span className="flex h-5 items-center justify-center gap-1 text-xs lg:text-sm font-bold leading-none">
+          <span>{robot.coins}/{coinsToWin}</span>
+          <Coins size={11} className="md:w-3 md:h-3" aria-hidden="true" />
+          {getLockInfo(robot.id) ? <span className="text-[8px] uppercase text-emerald-400">Locked</span> : null}
         </span>
         {renderMoves(robot.id)}
       </PlayerCard>
@@ -241,7 +239,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       {rows.map((row, rowIndex) => (
         <div
           key={rowIndex}
-          className="flex w-full items-end justify-between gap-0.5 md:gap-1"
+          className="flex w-full items-stretch justify-center gap-0.5 md:gap-1"
         >
           {row.map(renderRobot)}
         </div>

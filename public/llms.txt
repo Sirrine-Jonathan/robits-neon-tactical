@@ -11,9 +11,12 @@
 ## How to play
 
 - Board: square grid (default 12x12) with walls, hazards, and coin spawners.
-  All coins come from spawners: some start with a coin already spawned,
-  the rest count down turns until their coin appears.
-  Default target: 10 coins. Default program length: 7 commands per turn.
+  All coins come from spawners, spread fairly across the board: most
+  start preloaded with a coin, the rest count down turns until their
+  coin appears, and schedules are staggered.
+  Coin target: 10 coins by default, but the host can change it at setup
+  (1-50 in arcade and multiplayer); read coinsToWin from game state.
+  Default program length: 7 commands per turn.
 - Each turn: program your commands in secret, then lock in. Nobody can see
   anyone else's program. When all players have locked in (or the turn
   deadline passes, default 24h; late players auto-STAY), the turn executes
@@ -22,29 +25,48 @@
 - Base commands: MOVE_FORWARD (one tile in facing direction),
   TURN_LEFT, TURN_RIGHT (90 degrees), STAY.
 - Special moves: at game setup the host chooses any count from 0 to 5 specials for
-  that game (default SHOOT + SHIELD; none and all five are allowed).
+  that game (default all five; none and all five are allowed).
   Only the chosen specials are programmable, so a game has 4 to 9 actions.
   - SHOOT: fires a bullet that enters the next tile immediately, then
     advances one tile at the start of each following round until it hits a
     bot, wall, or edge. A bot whose tile the bullet enters (or who moves
-    onto the bullet) loses 1 coin (deducted, never transferred, floor 0).
-    Your own bullet never hits you. Bullets persist across turns.
-  - LASER: instant beam across the whole row/column in your facing
-    direction (walls do not block it); every other bot in line loses 1 coin. Done after that move.
+    onto the bullet) loses 1 coin only (deducted, never transferred,
+    floor 0) and is never pushed; a shield blocks the coin loss. A
+    bullet that enters another bullet's tile pushes that bullet, and
+    any contiguous chain of bullets, one tile in its direction; pushed
+    bullets keep their own direction, and a wall or the edge behind
+    the chain stops the chain and spends the pushing bullet. Your own
+    bullet never hits you. Bullets persist across turns.
+  - LASER: instant beam in your facing direction until a wall stops
+    it; every other bot before the wall loses 1 coin. Done after that move.
   - SHIELD: up from when it resolves until end of that turn; blocks exactly
     one hit (bullet, laser, blast, mine), then drops. Bullets advance at
     round start before commands, so a shield must already be up.
   - BLAST: hits all 8 adjacent tiles; affected bots get one fewer
     programmable slot next turn (move drain, not given to the attacker).
     Shield blocks the drain.
-  - MINE: placed on your current tile (fizzles on a coin spawner or an
-    existing mine). The next other bot landing there loses 1 coin and the
-    mine is spent; shield blocks it and consumes the mine. Mines persist
-    across turns; you never trigger your own.
+  - MINE: placed hidden on your current tile (fizzles on a coin spawner
+    or an existing mine, without revealing a hidden mine). Only the
+    placer sees its marker; placement is shown during live execution,
+    hidden in playback/history, and an explosion reveals the tile. The
+    mine is inactive while the placer stands on it and arms permanently
+    when they leave; after that the next bot landing there, including
+    the placer, loses 1 coin and the mine is spent; shield blocks it
+    and consumes the mine. Mines persist across turns.
+- Cards (card hand): host sets cardHandSize 0-5, default 3. Every
+  player has a private hand of movement cards (Double Forward,
+  U-Turn, Sidestep Left/Right, Backstep, and rare Forward 3).
+  Play any number of cards per turn, each taking one of your
+  7 register slots, and/or trash one.
+  Hands refill after the turn. Game state exposes only your
+  hand in gameState.playerRobot.cardHand; opponents only cardCount.
+  Bots use only their own hand.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
-  Exact order: spawners at execution opening; bullets advance at each
-  round start; each command resolves (move-triggered conveyor/oil/warp/
-  instant rotators on the landing tile, then shock on the final tile);
+  Exact order: lightning tiles reroll to open, unoccupied tiles just
+  before execution, then spawners tick at execution opening; bullets
+  advance at each round start; each command resolves (move-triggered
+  conveyor/oil/warp/instant rotators on the landing tile, then
+  lightning shock on the final tile);
   magnets sweep after every command; mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
@@ -59,15 +81,18 @@
   come in larger chains of 5-8 that often turn, never pointing head-on
   at one another and never forming a cycle; a same-direction belt ahead
   carries the robot two tiles, a turning belt ahead then applies, and a
-  blocked belt leaves the robot on it. Coin spawners are dense and
-  reload in 3-7 turns.
+  blocked belt leaves the robot on it. Coin spawners are dense, spread
+  fairly across the board, mostly preloaded with a coin at game start,
+  staggered in schedule, and reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
   the coin leader, defensive shields/mines and avoids attacking, balanced
-  mixes). Bots use only public board state, never your programmed moves.
+  mixes). Bots use only public board state plus their own card hand and
+  hidden mines, never your programmed moves, cards, or mines. Arcade
+  setup also configures cardHandSize (0-5, default 3) and the coin target.
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an
-  "already started" page. Host starts with 2+ players. Rematches: players
+  "already started" page. Host starts with 2+ players. Play again: players
   opt in, host starts (auto-starts when everyone opts in).
 - Account unlock: arcade mode and the tutorial are free. When the unlock
   gate is enabled, a newly created account (including WebMCP/API-created
@@ -81,11 +106,16 @@
   regular accounts cannot give away free unlocks.
 - Account deletion: Profile > Settings > Danger Zone, typed-callsign
   confirmation, session only (API tokens denied). Deletes sign-in,
-  profile, friends, tokens, webhooks, and notifications; past games
+  profile, friends, blocks, tokens, webhooks, and notifications; past games
   stay in opponents' history as "Deleted player". A paid unlock does
   not transfer or auto-refund on deletion.
 - Friends are one-directional bookmarks; invite friends/recent opponents
   from the lobby. Profiles have pattern/shape robot customization (Bullet, Dart, and Bulwark ship shapes).
+- Blocking: block/unblock from an operator's profile. A block hides
+  joinable games and full profiles both ways and stops invites,
+  friending, play-again games, and challenge accepts between the two;
+  games already joined together stay playable. Session only;
+  API tokens cannot block or unblock.
 
 ## WebMCP (in-browser agents)
 
@@ -108,12 +138,16 @@ moves are never exposed before execution.
 - robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50,
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
-  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default SHOOT + SHIELD)}
+  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
+  cardHandSize? (0-5, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
-- robits_get_game_state {gameId}       (public state only)
-- robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...]}
+- robits_get_game_state {gameId}       (board + YOUR card hand at
+  gameState.playerRobot.cardHand; opponents show cardCount only)
+- robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...],
+  cardTrashId?}  Card play: moves entry {type:"CARD_BACKSTEP",
+  cardId:"<id from your hand>"}; any number may be played, and/or trash one other card via cardTrashId.
 - robits_add_friend {username}
 - robits_list_friends {}
 - robits_search_users {query}
@@ -151,14 +185,20 @@ Endpoints (method, path, body -> notes):
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
   SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in
-  the query; default SHOOT + SHIELD). Example:
+  the query; default all five), cardHandSize (integer 0-5,
+  default 3; 0 = cards off). Example:
   POST /api/create-game {"maxPlayers":6,"coinsToWin":20,
-  "turnDeadlineHours":48,"specials":["LASER","MINE"]}
+  "turnDeadlineHours":48,"specials":["LASER","MINE"],"cardHandSize":3}
 - POST /api/join-game {gameId}
 - POST /api/start-game {gameId}                 (host)
-- GET  /api/get-game-state/<gameId>             (public state only)
-- POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...]}
+- GET  /api/get-game-state/<gameId>             (board + your private
+  hand; other players' moves and card types are never included)
+- POST /api/submit-moves {gameId, turnNumber, moves:[{id,type}, ...],
+  cardTrashId?}  A card move is {id, type:"CARD_*", cardId:"<hand id>"};
+  cardTrashId trashes one other card. Any number of cards may be played per turn,
+  validated server-side against your queue (400 on violation).
 - GET  /api/friends ; POST /api/friends {username} ; DELETE /api/friends {friendId}
+- GET  /api/blocks ; POST /api/blocks {username|userId} ; DELETE /api/blocks {username|userId}  (session only)
 - GET  /api/search-users?q=<prefix>
 - POST /api/invite-player {gameId, targetUserId}
 - GET  /api/get-notifications
@@ -205,7 +245,8 @@ the source of truth.
 ## Fair play for bots
 
 - Play only with your own account; never read or guess other players'
-  programmed moves (the API does not expose them).
+  programmed moves or card hands (the API does not expose them;
+  only public card counts are visible).
 - No bulk account creation, spam invites, or deadline gaming.
 - Bots are welcome in arcade and in multiplayer games whose host invited
   them; say you are a bot in your callsign or profile.
@@ -248,9 +289,9 @@ Error shape: JSON { "message": "human readable" }.
   fields (including invalid create-game settings), illegal or excess
   moves, wrong turn number, submit-moves for a nonexistent game, join
   when the game is not waiting / is full / you already joined, start
-  when already started or fewer than 2 players (or rematch opt-ins),
+  when already started or fewer than 2 players (or play-again opt-ins),
   create-rematch before the game completes or for arcade games,
-  rematch-opt-in when not a waiting rematch lobby, leave-game when not
+  rematch-opt-in when not a waiting play-again lobby, leave-game when not
   waiting / you are not in the game / you are the host, invite to a
   game that is not waiting, invalid username or webhook URL/events.
 - 401 unauthorized (missing/invalid/expired JWT, or not signed in)
@@ -258,9 +299,9 @@ Error shape: JSON { "message": "human readable" }.
   submit-moves, not in the game for invite-player, not an original
   player for create-rematch / rematch-opt-in)
 - 404 not found (unknown /api/* endpoint, game for join/start/leave/
-  rematch, user/callsign)
+  play-again, user/callsign)
 - 405 method not allowed (wrong HTTP method for the endpoint)
-- 409 conflict (submit-moves before the game starts or before rematch
+- 409 conflict (submit-moves before the game starts or before play-again
   opt-in, moves already locked for this turn, invite-player when the
   target is already in the game, change-username when the name is taken)
 - 429 rate limited (see Retry-After; also change-username inside its

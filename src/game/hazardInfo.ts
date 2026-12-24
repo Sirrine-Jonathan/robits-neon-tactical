@@ -2,6 +2,7 @@ import { HazardType, TurnSequencingMode } from "../types";
 
 export type HazardTiming =
   | "Execution opening"
+  | "Execution opening, then on move"
   | "On move"
   | "After each command"
   | "Removed";
@@ -18,7 +19,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Credit Spawner",
     timing: "Execution opening",
     description:
-      "All coins come from spawners. The segmented square fills one segment per elapsed turn, so the unfilled segments are the turns left (reloads take 3-7 turns); a full square with a coin centered on it is ready to collect. At execution opening, a due coin appears here or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
+      "All coins come from spawners, spread fairly across the board so no start has a coin on its doorstep. Most spawners start preloaded with a coin; the rest count down, and schedules are staggered so due turns do not bunch up. The segmented square fills one segment per elapsed turn, so the unfilled segments are the turns left (reloads take 3-7 turns); a full square with a coin centered on it is ready to collect. At execution opening, a due coin appears here or is collected automatically if a robot occupies this tile. If waiting for the tile to clear, its schedule restarts after it becomes empty.",
     group: "static",
   },
   CONVEYOR: {
@@ -39,14 +40,14 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Warp Node",
     timing: "On move",
     description:
-      "Warps come in matched pairs with the same color and label. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
+      "Warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
     group: "onMove",
   },
   SHOCK: {
-    title: "System Shock",
-    timing: "On move",
+    title: "Lightning",
+    timing: "Execution opening, then on move",
     description:
-      "After move-triggered effects resolve, a robot here skips its next command in this turn's sequence. Any remaining shock flag clears at the end of the turn.",
+      "Just before execution, every lightning tile rerolls to a fresh open tile that no robot occupies, so last turn's positions cannot be planned around. After move-triggered effects resolve, a robot ending its move here skips its next command in this turn's sequence. Any remaining shock flag clears at the end of the turn.",
     group: "onMove",
   },
   INSTANT_ROTATOR_CW: {

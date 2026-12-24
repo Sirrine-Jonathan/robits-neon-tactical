@@ -21,12 +21,12 @@ describe("HazardIntelContent", () => {
     expect(screen.getByText(/at most once per turn/i)).toBeTruthy();
   });
 
-  it("shows the oil slick with a black fill and white outline", () => {
+  it("shows the oil slick with black fill and white outline in every theme", () => {
     render(<HazardIntelContent />);
     const slick = screen.getByText("Oil Slick");
     const svg = slick.closest(".flex.gap-3")?.querySelector("svg");
 
-    expect(svg?.classList.contains("fill-black")).toBe(true);
-    expect(svg?.classList.contains("stroke-white")).toBe(true);
+    expect(svg?.getAttribute("fill")).toBe("#000000");
+    expect(svg?.getAttribute("stroke")).toBe("#ffffff");
   });
 });

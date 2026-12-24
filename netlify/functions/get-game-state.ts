@@ -12,8 +12,23 @@ import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import {
+  cleanHand, normalizeCardHandSize, parseProgramSubmission,
+  publicRobot, redactExecutionLog, redactHistory,
+} from "../../src/game/cards";
+import {
+  visibleMines,
+  executionLogForViewer,
+  historyForViewer,
+} from "../../src/game/mineVisibility";
 import { mpBotsEnabled, tickBotHostedGame } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 /** Parse a JSON column; one malformed row must not 500 the game. */
 function safeJsonParse(value: unknown): any {
@@ -68,6 +83,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
 
     // Extract gameId from path parameters
     const pathParts = event.path.split('/');
@@ -80,7 +97,8 @@ export const handler: Handler = async (event) => {
           where: and(
               eq(schema.games.ownerId, userId),
               eq(schema.games.isSingleplayer, true),
-              eq(schema.games.status, 'active')
+              eq(schema.games.status, 'active'),
+              eq(schema.games.environment, environment)
           )
         });
         
@@ -100,6 +118,12 @@ export const handler: Handler = async (event) => {
         : await resolveGame(db, gameIdParam);
     if (game) gameId = game.gameId;
 
+    if (game && !isInEnvironment(game, environment)) {
+      // Active/waiting/completed matches from another environment
+      // (share links included) do not resolve here: mechanics may
+      // differ, so neither play nor playback crosses over.
+      return gameNotInEnvironmentResponse(rl.headers);
+    }
     if (!game) {
       console.error(`[GET GAME STATE] Game ${gameId} not found.`);
       return {
@@ -129,11 +153,13 @@ export const handler: Handler = async (event) => {
         const rows = await db.select().from(schema.turnResults)
           .where(eq(schema.turnResults.gameId, gameId))
           .orderBy(schema.turnResults.turnNumber);
-        history = rows.map((h: any) => ({
+        // Spectators are non-placers for every mine, and hands
+        // are private: apply both playback filters.
+        history = redactHistory(historyForViewer(rows.map((h: any) => ({
           turnNumber: h.turnNumber,
           executionLog: safeJsonParse(h.executionLog),
           movesData: safeJsonParse(h.movesData) ?? [],
-        }));
+        })), null));
       }
       return {
         statusCode: 200,
@@ -146,6 +172,7 @@ export const handler: Handler = async (event) => {
           currentTurn: game.currentTurn,
           maxPlayers: settings.maxPlayers || 4,
           specialMoves: normalizeSpecialMoves(settings.specialMoves),
+          cardHandSize: normalizeCardHandSize(settings.cardHandSize),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
           // Board layout so completed-match playback for share-link
@@ -155,7 +182,7 @@ export const handler: Handler = async (event) => {
           hazards: settings.hazards || [],
           players: players.map((p: any) => {
             const rs = safeJsonParse(p.robotState) ?? {};
-            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1' };
+            return { username: rs.name || `Robot ${p.id}`, coins: rs.coins || 0, team: p.team, isBot: !p.userId, isHost: p.team === 'PLAYER_1', cardCount: cleanHand(rs.cardHand).length };
           }).sort((a: any, b: any) => b.coins - a.coins),
           history,
         }),
@@ -167,12 +194,12 @@ export const handler: Handler = async (event) => {
 
     let gamePlayers = await db.select().from(schema.gamePlayers).where(eq(schema.gamePlayers.gameId, gameId));
 
-    // Bot-host tick: a human sitting in the match room must see the
+    // Bot-host tick: a human sitting in the game room must see the
     // match auto-start (full, or 30m after the first human joined)
     // without anyone loading the lobby. Best-effort.
     if (game.status === 'waiting' && !game.isSingleplayer) {
         try {
-            if (await tickBotHostedGame(db, gameId)) {
+            if (await tickBotHostedGame(db, gameId, environment)) {
                 const refreshed = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
                 if (refreshed) {
                     game = refreshed;
@@ -217,7 +244,10 @@ export const handler: Handler = async (event) => {
 
     const hasLockedMoves = currentTurnMoves.some(m => m.playerId === currentUserPlayer.id);
     const userMovesData = currentTurnMoves.find(m => m.playerId === currentUserPlayer.id);
-    const lockedMoves = userMovesData ? safeJsonParse(userMovesData.moves) : null;
+    const lockedProgram = userMovesData ? parseProgramSubmission(userMovesData.moves) : null;
+    const lockedMoves = lockedProgram ? lockedProgram.commands : null;
+    // Own trash choice only; its card type is never exposed to anyone.
+    const lockedCardTrashId = lockedProgram?.cardTrashId ?? null;
 
     // Map lock status for all players to display in Scoreboard
     const playerLockStatus = currentTurnMoves.map(m => ({
@@ -251,8 +281,14 @@ export const handler: Handler = async (event) => {
     // Convert robot states from JSON string to object
     const robots = gamePlayers.map(p => {
         const robotState = safeJsonParse(p.robotState) ?? {};
+        // Private hands: only the requesting player's robot carries
+        // card types. Everyone else is reduced to a public count,
+        // bots included.
+        const visibleState = p.userId === userId
+            ? { ...robotState, cardHand: cleanHand(robotState.cardHand), cardCount: cleanHand(robotState.cardHand).length }
+            : publicRobot(robotState);
         return {
-            ...robotState,
+            ...visibleState,
             id: p.id.toString(), // Always use game_players.id as the canonical ID
             dbId: p.id,
             userId: p.userId || undefined,
@@ -296,8 +332,11 @@ export const handler: Handler = async (event) => {
                 turnCount: game.currentTurn,
                 turnSequencing: "INTERLEAVED",
                 specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
+                cardHandSize: normalizeCardHandSize(gameSettings.cardHandSize),
                 bullets: gameSettings.bullets || [],
-                mines: gameSettings.mines || [],
+                // Hidden mines: a viewer only ever receives their
+                // own mines in programming state.
+                mines: visibleMines(gameSettings.mines || [], currentUserPlayer.id.toString()),
                 isTest: gameSettings.isTest
             };
     
@@ -341,6 +380,7 @@ export const handler: Handler = async (event) => {
                     isSingleplayer: game.isSingleplayer,
                     hasLockedMoves: hasLockedMoves,
                     lockedMoves: lockedMoves,
+                    lockedCardTrashId: lockedCardTrashId,
                     playerLockStatus: playerLockStatus,
                     outstandingInvites: outstandingInvites.map(i => i.username), // Return list of usernames
                     currentTurn: game.currentTurn,
@@ -348,17 +388,25 @@ export const handler: Handler = async (event) => {
                     botHosted: !!gameSettings.botHosted,
                     humansOnly: !!gameSettings.humansOnly,
                     fillWithBots: !!gameSettings.fillWithBots,
+                    challengeId: gameSettings.challengeId || null,
                     rematch: gameSettings.rematchOf ? {
                         of: gameSettings.rematchOf,
                         optIns: gameSettings.rematchOptIns || [],
                         playerUserIds: gamePlayers.map((p: any) => p.userId),
                     } : null,
-                    executionLog: safeJsonParse(game.executionLog),
-                    history: history.map(h => ({
+                    // Latest log is live execution; completed is
+                    // playback. History is always playback. Card
+                    // hands are stripped in both.
+                    executionLog: redactExecutionLog(executionLogForViewer(
+                        safeJsonParse(game.executionLog),
+                        currentUserPlayer.id.toString(),
+                        game.status === 'completed' ? 'playback' : 'live'
+                    )),
+                    history: redactHistory(historyForViewer(history.map(h => ({
                         turnNumber: h.turnNumber,
                         executionLog: safeJsonParse(h.executionLog),
                         movesData: safeJsonParse(h.movesData) ?? []
-                    }))
+                    })), currentUserPlayer.id.toString()))
                 }),
                 headers: { "Content-Type": "application/json", ...rl.headers },
             };

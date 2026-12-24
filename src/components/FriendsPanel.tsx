@@ -9,7 +9,7 @@ import { track } from "../analytics";
 
 type Person = { userId: string; username: string; avatarUrl?: string | null };
 
-/** Friends list + recent opponents. Invite happens from a match room. */
+/** Friends list + recent opponents. Invite happens from a game room. */
 export default function FriendsPanel() {
   const { token } = useAuth();
   const [friends, setFriends] = useState<Person[]>([]);
@@ -31,7 +31,7 @@ export default function FriendsPanel() {
   };
   useEffect(() => { load(); }, [token]);
   // Keep friends/recent opponents current without a manual refresh
-  // (someone adding you, new recent opponents after a match).
+  // (someone adding you, new recent opponents after a game).
   usePolling(load, 15000, !!token);
 
   const remove = async (friend: Person) => {
@@ -82,7 +82,7 @@ export default function FriendsPanel() {
       />
       {error && <p id="friend-error" role="alert" className="text-rose-400 text-xs font-bold">{error}</p>}
       {friends.length === 0 ? (
-        <p className="text-slate-500 text-xs">No friends yet. Add operators to invite them in one tap from a match room.</p>
+        <p className="text-slate-500 text-xs">No friends yet. Add operators to invite them in one tap from a game room.</p>
       ) : (
         <ul className="space-y-1">
           {friends.map((f) => (

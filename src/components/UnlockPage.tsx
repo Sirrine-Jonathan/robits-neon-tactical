@@ -13,6 +13,7 @@ import {
 import { UNLOCK_COPY } from "../accountUnlock";
 import { track } from "../analytics";
 import { useRolloutFeature } from "../services/rollout";
+import { safeUnlockReturnPath } from "../utils/returnTo";
 
 /**
  * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
@@ -25,6 +26,12 @@ const UnlockPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const checkoutResult = new URLSearchParams(location.search).get("checkout");
+  // Challenge/invite links send locked accounts here with ?next= so
+  // unlocking returns to the same challenge/match, not a generic
+  // lobby. Only validated challenge/game paths are honored, matching
+  // the server check that embeds `next` in the Stripe return URLs.
+  const nextPath = safeUnlockReturnPath(new URLSearchParams(location.search).get("next"));
+  const hasNext = nextPath !== null;
   const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const [status, setStatus] = useState<UnlockStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,12 +90,23 @@ const UnlockPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [checkoutResult, status?.unlocked, refresh, token, setUser]);
 
+  // Once unlocked (webhook grant confirmed after Checkout, invite
+  // redeemed, or already unlocked on arrival), continue straight to
+  // the validated challenge/invite destination instead of stranding
+  // the player on this page behind a manual Continue click.
+  const continuedRef = useRef(false);
+  useEffect(() => {
+    if (!status?.unlocked || !nextPath || continuedRef.current) return;
+    continuedRef.current = true;
+    navigate(nextPath, { replace: true });
+  }, [status?.unlocked, nextPath, navigate]);
+
   const onCheckout = async () => {
     setBusy(true);
     setError(null);
     try {
       track("unlock_checkout_started", { test_mode: !!status?.testMode });
-      const result = await startUnlockCheckout();
+      const result = await startUnlockCheckout(nextPath);
       if (result.alreadyUnlocked) {
         await refresh();
         setNotice("This account is already unlocked.");
@@ -152,8 +170,8 @@ const UnlockPage: React.FC = () => {
             <p className="text-slate-400">Checking your account...</p>
           ) : unlocked ? (
             <div className="flex flex-wrap gap-3">
-              <button onClick={() => navigate("/lobby")} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm">
-                GO TO LOBBY
+              <button onClick={() => navigate(nextPath ?? "/lobby")} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-black py-3 px-6 rounded-sm">
+                {hasNext ? "CONTINUE" : "GO TO LOBBY"}
               </button>
               <Link to="/arcade" className="border border-slate-600 hover:border-cyan-400 text-slate-200 font-orbitron font-bold py-3 px-6 rounded-sm">
                 PLAY ARCADE

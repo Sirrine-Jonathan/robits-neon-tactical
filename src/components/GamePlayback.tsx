@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { track, trackOncePerPageLoad } from "../analytics";
 import { BoardGrid } from "./game/GameBoard";
 import { BattleState, Direction, RobotState, Team } from "../types";
+import { accumulateActiveTiles } from "../game/activeTiles";
 
 type Turn = { turnNumber: number; executionLog: any[]; movesData?: any[] };
 
@@ -11,10 +12,10 @@ const FACING = ["North", "East", "South", "West"];
  * Step through a finished game's recorded turns, snapshot by
  * snapshot. Rendering goes through BoardGrid, the same renderer as
  * live play, so playback shows the real bots, hazards, walls,
- * spawners, bullets, mines, effects, colors, and facing instead of
+ * spawners, bullets, your own mines, effects, colors, and facing instead of
  * a letter-grid approximation.
  *
- * `board` is the match's final BattleState when available. It
+ * `board` is the game's final BattleState when available. It
  * supplies identity/visual fields snapshots may not carry (avatar,
  * pattern, shape) and, for history recorded before snapshots
  * included walls/hazards, the board layout as a fallback. Snapshot
@@ -63,7 +64,7 @@ export default function GamePlayback({
         maxHp: r.maxHp ?? template?.maxHp ?? 10,
         currentHp: r.currentHp ?? template?.currentHp ?? 10,
         skipCommandFlag: r.skipCommandFlag ?? false,
-        // Identity/visual fields always come from the match roster
+        // Identity/visual fields always come from the game roster
         // when known; older snapshots stripped them.
         avatarUrl: template?.avatarUrl ?? r.avatarUrl ?? null,
         patternScale: template?.patternScale ?? r.patternScale ?? null,
@@ -99,6 +100,7 @@ export default function GamePlayback({
         : null,
       bullets: snap.bullets ?? [],
       mines: snap.mines ?? [],
+      activeTiles: accumulateActiveTiles(snapshots, safeSnapIdx),
     };
   }, [snap, board, gridSize, turn, safeTurnIdx, safeSnapIdx]);
 
@@ -108,11 +110,18 @@ export default function GamePlayback({
       `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${FACING[r.facing]}, ${r.coins} coins${r.shieldActive ? ", shield up" : ""}${r.drainedSlots ? `, blast-drained ${r.drainedSlots}` : ""}`).join("; ");
     const extras = [
       (snap.bullets || []).length ? `Bullets: ${snap.bullets.length}.` : "",
-      (snap.mines || []).length ? `Mines: ${snap.mines.length}.` : "",
+      (() => {
+        const own = (snap.mines || []).filter(
+          (m: any) => board?.playerRobot && String(m.ownerId) === String(board.playerRobot.id)
+        );
+        return own.length
+          ? `Your visible mines: ${own.length}. Other mines stay hidden until they explode.`
+          : "";
+      })(),
       snap.effect ? `Effect: ${String(snap.effect.kind).toLowerCase()}.` : "",
     ].filter(Boolean).join(" ");
     return `Turn ${turn?.turnNumber ?? safeTurnIdx + 1}, step ${safeSnapIdx + 1} of ${snapshots.length}: ${String(snap.reason || "").replaceAll("_", " ")}. ${robots}. Coins on board: ${(snap.coins || []).length}.${extras ? ` ${extras}` : ""}`;
-  }, [snap, turn, safeTurnIdx, safeSnapIdx, snapshots.length]);
+  }, [snap, board, turn, safeTurnIdx, safeSnapIdx, snapshots.length]);
 
   if (!history.length) return <p className="text-slate-500 text-sm">No recorded turns to play back.</p>;
 

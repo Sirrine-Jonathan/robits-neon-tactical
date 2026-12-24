@@ -40,10 +40,10 @@ test.describe("axe scans (WCAG 2.2 AA)", () => {
     await expectNoSeriousAxeViolations(page, "register");
   });
 
-  test("lobby with active signals", async ({ page }) => {
+  test("lobby with active games", async ({ page }) => {
     const state = makeState({
       myGames: [{
-        gameId: 42, name: "Regression Match", status: "active", currentTurn: 3,
+        gameId: 42, name: "Regression Game", status: "active", currentTurn: 3,
         playersCount: 2, hostName: "HostBot",
         createdAt: new Date().toISOString(), lastTurnAt: new Date().toISOString(),
         players: [
@@ -56,16 +56,16 @@ test.describe("axe scans (WCAG 2.2 AA)", () => {
     });
     await mockApi(page, state);
     await page.goto("/lobby");
-    await expect(page.getByText("Your Active Signals")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Your Active Games")).toBeVisible({ timeout: 15000 });
     await expectNoSeriousAxeViolations(page, "lobby");
   });
 
-  test("match room", async ({ page }) => {
+  test("game room", async ({ page }) => {
     const state = makeState({ gameStatus: "waiting" });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByText("MATCH ROOM")).toBeVisible({ timeout: 15000 });
-    await expectNoSeriousAxeViolations(page, "match room");
+    await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
+    await expectNoSeriousAxeViolations(page, "game room");
   });
 
   test("arcade programming", async ({ page }) => {
@@ -168,5 +168,52 @@ test.describe("axe scans across all themes and key routes", () => {
         await expectNoSeriousAxeViolations(page, `${theme} ${route.label}`);
       });
     }
+  }
+});
+
+test.describe("oil and coin spawner colors across themes", () => {
+  // Oil: black fill, white border in every theme. Spawner filled
+  // segments: full white on dark themes, full black on light themes.
+  const expectedSpawnerStroke = {
+    neon: "rgb(255, 255, 255)",
+    forge: "rgb(255, 255, 255)",
+    void: "rgb(255, 255, 255)",
+    daylight: "rgb(0, 0, 0)",
+    blueprint: "rgb(0, 0, 0)",
+    solar: "rgb(0, 0, 0)",
+  } as const;
+  for (const [theme, spawnerStroke] of Object.entries(expectedSpawnerStroke)) {
+    test(`oil and spawner filled lines in ${theme}`, async ({ page }) => {
+      const state = makeState();
+      await page.addInitScript((selectedTheme) => {
+        localStorage.setItem("robits_theme", selectedTheme);
+      }, theme);
+      await mockApi(page, state);
+      await page.goto("/arcade?test=true&forceNew=true&gridSize=12&coinsToWin=10&botCount=1");
+      await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+      const colors = await page.evaluate(() => {
+        // Scope to the board so the hazard-intel sidebar icons cannot satisfy this.
+        const grid = document.querySelector('[data-testid="game-grid"]');
+        const drops = grid?.querySelectorAll(
+          '[data-testid="slick-drop-large"], [data-testid="slick-drop-small"]'
+        ) ?? [];
+        const filled = grid?.querySelectorAll(
+          '[data-testid="spawner-progress-segment"][data-filled="true"]'
+        ) ?? [];
+        return {
+          oilFills: [...new Set([...drops].map((d) => getComputedStyle(d).fill))],
+          oilStrokes: [...new Set([...drops].map((d) => getComputedStyle(d).stroke))],
+          spawnerStrokes: [...new Set([...filled].map((s) => getComputedStyle(s).stroke))],
+          filledCount: filled.length,
+        };
+      });
+      expect(colors.oilFills).toEqual(["rgb(0, 0, 0)"]);
+      expect(colors.oilStrokes).toEqual(["rgb(255, 255, 255)"]);
+      expect(colors.filledCount).toBeGreaterThan(0);
+      expect(colors.spawnerStrokes).toEqual([spawnerStroke]);
+      await page.getByTestId("game-grid").screenshot({
+        path: `test-results/oil-spawner-${theme}.png`,
+      });
+    });
   }
 });

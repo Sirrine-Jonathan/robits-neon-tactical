@@ -35,6 +35,22 @@ describe("hazard animations setting", () => {
     expect(keyframes).toMatch(/--slick-enter[^}]*opacity: 0/);
   });
 
+  it("spawner filled lines are white on dark themes and black on light themes", () => {
+    const css = readFileSync("src/index.css", "utf8");
+    const block = (theme?: string) => {
+      const start = theme ? css.indexOf(`:root[data-theme="${theme}"]`) : css.indexOf(":root {");
+      return css.slice(start, css.indexOf("}", start));
+    };
+    // Dark themes (neon is the :root default): full white.
+    expect(block()).toContain("--spawner-filled: #ffffff");
+    for (const t of ["forge", "void"]) expect(block(t)).toContain("--spawner-filled: #ffffff");
+    // Light themes: full black.
+    for (const t of ["daylight", "blueprint", "solar"]) expect(block(t)).toContain("--spawner-filled: #000000");
+    // Oil is not theme-dependent anymore: no per-theme oil vars.
+    expect(css).not.toContain("--oil-fill");
+    expect(css).not.toContain("--oil-stroke");
+  });
+
   it("persists back on", () => {
     setHazardAnimationsEnabled(false);
     setHazardAnimationsEnabled(true);

@@ -8,6 +8,12 @@ import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { startWaitingGame } from "./utils/multiplayerBots";
+import {
+  ensureGameEnvironmentColumn,
+  gameNotInEnvironmentResponse,
+  isInEnvironment,
+  resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -56,6 +62,8 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    const environment = resolveGameEnvironment(event);
     // Kill switch / stage drop stops existing lobbies starting, not
     // just create/join. (start-game is multiplayer-only; arcade games
     // are created active and never pass through here.)
@@ -75,8 +83,8 @@ export const handler: Handler = async (event) => {
 
     // 2. Fetch game and check if user is host (PLAYER_1)
     const game = (await db.select().from(schema.games).where(eq(schema.games.gameId, gameId)).limit(1))[0];
-    if (!game) {
-        return { statusCode: 404, body: JSON.stringify({ message: "Game not found." }) };
+    if (!game || !isInEnvironment(game, environment)) {
+        return gameNotInEnvironmentResponse(rl.headers);
     }
 
     if (game.status !== "waiting") {
@@ -94,12 +102,12 @@ export const handler: Handler = async (event) => {
     }
 
     // Shared transition (also used by bot-host auto-start): bot
-    // fill, rematch opt-in pruning, conditional waiting -> active
+    // fill, play-again opt-in pruning, conditional waiting -> active
     // claim, notifications/push. Only the claim winner notifies.
     const result = await startWaitingGame(db, game, players, { actorUserId: userId });
     if (!result.started) {
         const message = result.reason === "rematch_optins"
-            ? "At least 2 operators must opt in to the rematch before starting."
+            ? "At least 2 operators must opt in to the play-again game before starting."
             : result.reason === "already_started"
             ? "Game is already started or finished."
             : "At least 2 players are required to start.";

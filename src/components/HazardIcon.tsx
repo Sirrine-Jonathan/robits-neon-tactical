@@ -94,7 +94,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
     case "COIN_SPAWNER": {
       // SP15S segmented: the rounded-square arc split into one
       // segment per reload turn (3-7), over
-      // a faint track, wall-tile color, sweeping clockwise from
+      // a faint track, sweeping clockwise from
       // top center as turns elapse. No glow, no ghost slot, center
       // empty except a centered motionless coin when one is ready.
       // Coin present and spawn-due are the same coin state (full
@@ -177,8 +177,8 @@ const HazardIcon: React.FC<HazardIconProps> = ({
                     pathLength={100}
                     strokeDasharray={`${Math.max(0, segmentLength - gap)} ${100 - Math.max(0, segmentLength - gap)}`}
                     strokeDashoffset={-i * segmentLength}
-                    stroke={i < filledSegments ? "#FFFFFF" : "#94a3b8"}
-                    data-stroke={i < filledSegments ? "#FFFFFF" : undefined}
+                    stroke={i < filledSegments ? "var(--spawner-filled, #ffffff)" : "#94a3b8"}
+                    data-stroke={i < filledSegments ? "var(--spawner-filled, #ffffff)" : undefined}
                     opacity={i < filledSegments ? 1 : 0.35}
                   />
                 );
@@ -229,11 +229,10 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           aria-hidden="true"
           className="hazard-anim-warp"
           style={{ color: warpPair?.color ?? "#6366f1" }}
-          data-warp-pair={warpPair?.label}
-          data-warp-symbol={warpPair?.symbol}
+          data-warp-color={warpPair?.colorName}
+          data-warp-border-style={warpPair?.borderStyle}
         >
           <polyline points={nodes.map(([x, y]) => `${x},${y}`).join(" ")} opacity={0.55} />
-          {warpPair && <text x="12" y="12" textAnchor="middle" dominantBaseline="central" fontSize="7" fontWeight="900" fill="currentColor" stroke="#020617" strokeWidth="0.7" data-testid="warp-pair-label">{warpPair.label}{warpPair.symbol}</text>}
           {nodes.map(([x, y], i) => (
             <circle
               key={i}
@@ -273,12 +272,12 @@ const HazardIcon: React.FC<HazardIconProps> = ({
               key={drop.testId}
               data-testid={drop.testId}
               viewBox="0 0 24 24"
-              fill="black"
-              stroke="white"
+              fill="#000000"
+              stroke="#ffffff"
               strokeWidth={1.6}
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="slick-drip absolute top-0 fill-black stroke-white"
+              className="slick-drip absolute top-0"
               style={
                 {
                   left: drop.left,

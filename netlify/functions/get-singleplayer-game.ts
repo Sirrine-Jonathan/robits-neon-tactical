@@ -13,6 +13,12 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
+import { dealHand } from "../../src/game/cards";
+import { GAME_DEFAULTS } from "../../src/game/defaults";
+import {
+    ensureGameEnvironmentColumn,
+    resolveGameEnvironment,
+} from "./utils/gameEnvironment";
 
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== "GET") {
@@ -38,6 +44,12 @@ export const handler: Handler = async (event) => {
 
   try {
     const db = getDbClient();
+    await ensureGameEnvironmentColumn(db);
+    // Arcade saves are per-environment too: resuming a dev save
+    // under production mechanics (or the reverse) is the same
+    // mismatch multiplayer isolation prevents. Each environment
+    // gets its own active save; the account is shared.
+    const environment = resolveGameEnvironment(event);
     const isTest = event.queryStringParameters?.test === "true";
     const checkOnly = event.queryStringParameters?.checkOnly === "true";
     const forceNew = event.queryStringParameters?.forceNew === "true";
@@ -47,7 +59,8 @@ export const handler: Handler = async (event) => {
         and(
             eq(schema.games.ownerId, userId),
             eq(schema.games.isSingleplayer, true),
-            eq(schema.games.status, 'active')
+            eq(schema.games.status, 'active'),
+            eq(schema.games.environment, environment)
         )
     ).limit(1))[0];
 
@@ -112,12 +125,17 @@ export const handler: Handler = async (event) => {
         const turnSequencing = "INTERLEAVED";
 
         const { walls, coins, hazards } = generateBoardElements(isTest, gridSize, enabledHazards);
-        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves) };
+        const cardHandSizeParam = Number.parseInt(event.queryStringParameters?.cardHandSize || "", 10);
+        const cardHandSize = Number.isFinite(cardHandSizeParam)
+            ? Math.min(5, Math.max(0, cardHandSizeParam))
+            : GAME_DEFAULTS.cardHandSize;
+        const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves), cardHandSize };
 
         // Create new game
         const name = generateGameName(); // or specific arcade name
         const newGame = await db.insert(schema.games).values({
             status: 'active',
+            environment,
             isSingleplayer: true,
             ownerId: userId,
             currentTurn: 1,
@@ -140,7 +158,8 @@ export const handler: Handler = async (event) => {
             currentHp: 100,
             coins: 0,
             color: "cyan",
-            skipCommandFlag: false
+            skipCommandFlag: false,
+            cardHand: dealHand(cardHandSize),
         };
 
         await db.insert(schema.gamePlayers).values({
@@ -170,7 +189,8 @@ export const handler: Handler = async (event) => {
                 currentHp: 100,
                 coins: 0,
                 color: config.color,
-                skipCommandFlag: false
+                skipCommandFlag: false,
+                cardHand: dealHand(cardHandSize),
             };
             await db.insert(schema.gamePlayers).values({
                 gameId: gameId, userId: null, team: `BOT_${i + 1}`,

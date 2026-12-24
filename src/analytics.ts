@@ -58,14 +58,19 @@ export const ANALYTICS_EVENTS = [
   "turn_resolved", "playback_started", "playback_skipped",
   "playback_completed", "rematch_offered", "rematch_opted_in",
   "rematch_started",
+  "challenge_created", "challenge_link_copied", "challenge_viewed",
+  "challenge_accepted", "challenge_match_started",
+  "challenge_match_finished", "challenge_reshared",
   "game_info_opened", "sidebar_section_toggled", "intel_opened",
   "tile_callout_opened", "board_zoomed", "board_centered",
   "program_panel_toggled", "settings_changed", "profile_viewed",
   "notification_opened", "notification_clicked",
   "push_enabled", "push_disabled", "push_permission_result",
   "friend_added", "friend_removed", "friend_request_sent",
+  "user_blocked", "user_unblocked", "active_games_toggled",
   "api_error", "account_deleted",
   "analytics_consent_granted", "analytics_consent_denied",
+  "pwa_install_prompt_result", "pwa_installed_detected",
 ] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
@@ -330,6 +335,7 @@ export function routeTemplateForPath(pathname: string): string {
   if (head === "game" && rest.length) return "/game/:gameId";
   if (head === "profile" && rest.length) return "/profile/:username";
   if (head === "bots" && rest.length) return "/bots/:name";
+  if (head === "challenge" && rest.length) return "/challenge/:challengeId";
   if (head === "admin") return "/admin";
   return `/${head}`;
 }
@@ -454,11 +460,21 @@ const COMMAND_PROP: Record<string, string> = {
   TURN_RIGHT: "turn_right_count", STAY: "stay_count",
   SHOOT: "shoot_count", SHIELD: "shield_count", BLAST: "blast_count",
   MINE: "mine_count", LASER: "laser_count",
+  CARD_DOUBLE_FORWARD: "card_double_forward_count",
+  CARD_U_TURN: "card_u_turn_count",
+  CARD_SIDESTEP_LEFT: "card_sidestep_left_count",
+  CARD_SIDESTEP_RIGHT: "card_sidestep_right_count",
+  CARD_BACKSTEP: "card_backstep_count",
+  CARD_FORWARD_3: "card_forward_3_count",
 };
 const COMMAND_LABEL: Record<string, string> = {
   MOVE_FORWARD: "forward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
   STAY: "stay", SHOOT: "shoot", SHIELD: "shield", BLAST: "blast",
   MINE: "mine", LASER: "laser",
+  CARD_DOUBLE_FORWARD: "card_double_forward", CARD_U_TURN: "card_u_turn",
+  CARD_SIDESTEP_LEFT: "card_sidestep_left",
+  CARD_SIDESTEP_RIGHT: "card_sidestep_right", CARD_BACKSTEP: "card_backstep",
+  CARD_FORWARD_3: "card_forward_3",
 };
 /** Aggregate a locked program; exact sequence/board state never sent. */
 export function programCompositionProps(
@@ -471,6 +487,9 @@ export function programCompositionProps(
     forward_count: 0, turn_left_count: 0, turn_right_count: 0,
     stay_count: 0, shoot_count: 0, shield_count: 0, blast_count: 0,
     mine_count: 0, laser_count: 0, other_command_count: 0,
+    card_double_forward_count: 0, card_u_turn_count: 0,
+    card_sidestep_left_count: 0, card_sidestep_right_count: 0,
+    card_backstep_count: 0, card_forward_3_count: 0,
   };
   for (const type of types) {
     const key = COMMAND_PROP[type];
@@ -481,9 +500,74 @@ export function programCompositionProps(
     .reduce((sum, key) => sum + Number(props[key]), 0);
   props.used_stay = Number(props.stay_count) > 0;
   props.used_special = Number(props.special_count) > 0;
+  props.card_count = [
+    "card_double_forward_count", "card_u_turn_count",
+    "card_sidestep_left_count", "card_sidestep_right_count",
+    "card_backstep_count", "card_forward_3_count",
+  ].reduce((sum, key) => sum + Number(props[key]), 0);
+  props.used_card = Number(props.card_count) > 0;
   props.first_command = COMMAND_LABEL[types[0]] ?? "none";
   props.last_command = COMMAND_LABEL[types[types.length - 1]] ?? "none";
   return { ...props, ...(extra ?? {}) };
+}
+
+/**
+ * Aggregate hazard/special outcomes from one turn's snapshots.
+ * Counts only: never positions, robot ids, or mine locations, so
+ * hidden mines cannot leak through analytics.
+ */
+export function hazardOutcomeProps(snapshots: any[] | null | undefined): Props {
+  const props: Props = {
+    bullet_hit_count: 0,
+    bullet_push_count: 0,
+    bullet_chain_push_count: 0,
+    bullet_push_blocked_count: 0,
+    mine_placed_count: 0,
+    mine_explosion_count: 0,
+    lightning_reroll_count: 0,
+    lightning_shock_count: 0,
+    spawner_spawn_count: 0,
+  };
+  for (const snap of snapshots ?? []) {
+    const effect = snap?.effect;
+    if (effect?.kind === "BULLET") {
+      props.bullet_hit_count =
+        Number(props.bullet_hit_count) + (effect.hitIds?.length ?? 0);
+      if ((effect.pushedIds?.length ?? 0) > 0) {
+        props.bullet_push_count = Number(props.bullet_push_count) + 1;
+        if (effect.pushedIds.length > 1) {
+          props.bullet_chain_push_count = Number(props.bullet_chain_push_count) + 1;
+        }
+      }
+      if (effect.pushBlocked) {
+        props.bullet_push_blocked_count = Number(props.bullet_push_blocked_count) + 1;
+      }
+    }
+    if (effect?.kind === "MINE") {
+      if (effect.mineAction === "placed" || /placed a (hidden )?mine/.test(snap.reason ?? "")) {
+        props.mine_placed_count = Number(props.mine_placed_count) + 1;
+      }
+      if (
+        effect.mineAction === "exploded" ||
+        effect.mineAction === "blocked" ||
+        /triggered a (hidden )?mine|shield blocked a (hidden )?mine/.test(snap.reason ?? "")
+      ) {
+        props.mine_explosion_count = Number(props.mine_explosion_count) + 1;
+      }
+    }
+    if (effect?.kind === "LIGHTNING" || snap?.commandType === "LIGHTNING") {
+      if (/rerolled/.test(snap.reason ?? "")) {
+        props.lightning_reroll_count =
+          Number(props.lightning_reroll_count) + (effect?.tiles?.length ?? 1);
+      } else if (/shock/i.test(snap.reason ?? "")) {
+        props.lightning_shock_count = Number(props.lightning_shock_count) + 1;
+      }
+    }
+    if (snap?.commandType === "SPAWN" && snap.reason === "Spawned Coins") {
+      props.spawner_spawn_count = Number(props.spawner_spawn_count) + 1;
+    }
+  }
+  return props;
 }
 
 const onceKeys = new Set<string>();

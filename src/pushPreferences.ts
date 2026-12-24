@@ -12,9 +12,9 @@ export type PushPreferences = Record<PushType, boolean>;
 
 export const PUSH_TYPE_LABELS: Record<PushType, { label: string; description: string }> = {
   turn_ready: { label: "Turn ready", description: "Everyone locked in and your next program is available." },
-  invite: { label: "Game invites", description: "Someone invites you to a match or a rematch." },
-  game_start: { label: "Game starts", description: "A match you are in begins." },
-  game_end: { label: "Game ends", description: "A match you are in finishes." },
+  invite: { label: "Game invites", description: "Someone invites you to a game or a play-again game." },
+  game_start: { label: "Game starts", description: "A game you are in begins." },
+  game_end: { label: "Game ends", description: "A game you are in finishes." },
   friend_add: { label: "Friend adds", description: "Someone adds you as a friend." },
   deadline: { label: "Deadline warning", description: "About 1 hour left to submit your move." },
 };

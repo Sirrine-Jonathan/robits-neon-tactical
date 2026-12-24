@@ -2,7 +2,8 @@ import React, { useState, useRef } from "react";
 import { BattleState, Position } from "../types";
 import { MOVE_ANIMATION_DELAY } from "../game/utils";
 import { pushToDataLayer } from "../utils/gtm";
-import { playEffectSound } from "../game/sounds";
+import { playSnapshotSound } from "../game/sounds";
+import { accumulateActiveTiles } from "../game/activeTiles";
 
 interface PlaybackOptions {
   currentViewTurn: number;
@@ -73,20 +74,19 @@ export const useGamePlayback = (options: PlaybackOptions) => {
         }
       }
 
-      // Special-move sound feedback (skipped during fast-forward).
-      if (!isSkippingRef.current && snapshot.effect) {
-        const kind = snapshot.effect.kind;
-        const hit = (snapshot.effect.hitIds?.length ?? 0) > 0;
-        if (kind === "LASER") playEffectSound("laser");
-        else if (kind === "BULLET" && hit) playEffectSound("bulletHit");
-        else if (kind === "MINE" && hit) playEffectSound("mineHit");
-        else if (kind === "BLAST") playEffectSound("blast");
+      // Procedural sound feedback: a unique quiet sound for every
+      // hazard, special, and move execution (plus coins), respecting the
+      // player's mute/volume settings. Skipped during fast-forward
+      // so a skipped turn never machine-guns sounds.
+      if (!isSkippingRef.current) {
+        playSnapshotSound(snapshot);
       }
 
       // GTM / Logging
       if (
         [
           "SHOCK",
+          "LIGHTNING",
           "CONVEYOR",
           "SLICK",
           "WARP",
@@ -119,6 +119,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
           activeEffect: snapshot.effect
             ? { ...snapshot.effect, snapshotIndex: i }
             : null,
+          activeTiles: accumulateActiveTiles(log, i),
         };
       });
 
@@ -147,7 +148,7 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     setCurrentCommandIndex(-1);
     setCompletedPlayerIds([]);
 
-    options.onReplayComplete({ ...finalState, activeEffect: null });
+    options.onReplayComplete({ ...finalState, activeEffect: null, activeTiles: [] });
   };
 
   return {

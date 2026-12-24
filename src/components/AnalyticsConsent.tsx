@@ -37,12 +37,12 @@ export const AnalyticsConsentBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Analytics consent"
-      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 p-4"
+      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 pt-4 safe-area-banner"
     >
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">
           Help improve Robits? Anonymous usage stats (screens visited,
-          matches played, unlocks, and how you found us, like a campaign
+          games played, unlocks, and how you found us, like a campaign
           link or referring site) with no name, email, or session
           recording. Change your mind anytime in Profile settings.
         </p>
@@ -103,7 +103,7 @@ export const AnalyticsSettings: React.FC = () => {
         <span className="text-sm text-slate-300">
           Share anonymous usage stats
           <span className="block text-xs text-slate-500">
-            Screens, match milestones, and how you found us only. No
+            Screens, game milestones, and how you found us only. No
             name, email, or session recording. Turning this off deletes
             the anonymous id and saved source on this device.
           </span>

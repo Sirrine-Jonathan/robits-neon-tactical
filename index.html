@@ -1,9 +1,9 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pwa-environment="__PWA_ENVIRONMENT__">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- Google Tag Manager, consent-gated: loads only when a real
          container id is configured, the player granted analytics
          consent (same choice as PostHog, Profile > Settings >
@@ -21,7 +21,7 @@
     'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
     })(window,document,'script','dataLayer','%VITE_GTM_ID%');</script>
     <!-- End Google Tag Manager -->
-    <title>Robits: Turn-Based Tactical Programming Game</title>
+    <title>__PWA_DOCUMENT_TITLE__</title>
     <meta name="description" content="Program your Robit's movements to outmaneuver rivals in a challenging race for coins. Navigate arena hazards and refine your path to victory in arcade or multiplayer.">
     <meta name="google-site-verification" content="d5PjdZmELKnFuka4mGXjjBiPihcg9bs27YVeuAuYKl0" />
     <link rel="canonical" href="https://robits.fun/" />
@@ -53,13 +53,31 @@
       } catch (e) { document.documentElement.dataset.theme = 'neon'; }
     </script>
     
-    <!-- PWA Assets: Favicon, Apple Touch Icon, Manifest, Splash Screens -->
-    <link rel="icon" type="image/png" sizes="196x196" href="/favicon-196.png">
-    <link rel="apple-touch-icon" href="/apple-icon-180.png">
-    <link rel="manifest" href="/manifest.json">
+    <script>
+      // Capture Chromium install signals before the app bundle loads.
+      // src/pwa.ts adopts this stash in initPwaInstallCapture(); the
+      // homepage card is the permanent install entry point, so the
+      // browser mini-infobar is always deferred to it.
+      window.__robitsPwaInstallEvents = { prompt: null, installed: false };
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__robitsPwaInstallEvents.prompt = e;
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__robitsPwaInstallEvents.installed = true;
+        window.__robitsPwaInstallEvents.prompt = null;
+      });
+    </script>
+    <!-- PWA Assets: environment-specific manifest/icons are
+         substituted at build time (vite.config.ts) so dev, preview,
+         and local installs never carry the production identity. -->
+    <link rel="icon" type="image/png" sizes="196x196" href="__PWA_FAVICON__">
+    <link rel="apple-touch-icon" href="__PWA_APPLE_TOUCH_ICON__">
+    <link rel="manifest" href="__PWA_MANIFEST__">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Robits">
+    <meta name="apple-mobile-web-app-title" content="__PWA_APP_NAME__">
+    <meta name="mobile-web-app-capable" content="yes">
 
     <!-- Splash Screen Links -->
     <link rel="apple-touch-startup-image" href="/apple-splash-dark-2048-2732.jpg" media="(prefers-color-scheme: dark) and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
