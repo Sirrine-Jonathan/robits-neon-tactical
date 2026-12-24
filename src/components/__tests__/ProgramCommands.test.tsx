@@ -26,11 +26,12 @@ describe("ActiveProgramBar (top strip)", () => {
       <ActiveProgramBar
         {...base}
         commandQueue={[{ id: "m1", type: CommandType.MOVE_FORWARD }]}
-        turnPhaseText="Turn 1 · Programming phase"
       />
     );
     expect(screen.getByTestId("active-program")).toBeTruthy();
-    expect(screen.getByTestId("turn-phase").textContent).toContain("Turn 1");
+    // Slots only at the top: no turn/phase text in the strip.
+    expect(screen.queryByTestId("turn-phase")).toBeNull();
+    expect(screen.getByTestId("active-program").textContent).not.toContain("Turn 1");
     expect(screen.getByRole("button", { name: "Forward, click to remove" })).toBeTruthy();
     expect(screen.getAllByTestId("empty-register")).toHaveLength(6);
     expect(screen.queryByText(/preview/i)).toBeNull();
@@ -53,7 +54,6 @@ describe("ActiveProgramBar (top strip)", () => {
           { id: "p2m", type: CommandType.TURN_LEFT },
           { id: "p3m", type: CommandType.CARD_BACKSTEP },
         ]}
-        turnPhaseText="Turn 2 · Programming phase"
       />
     );
     const ghosts = screen.getAllByTestId("previous-ghost");

@@ -130,9 +130,9 @@ describe("Polytopia circle buttons", () => {
     // Active program strip is above the board area / circle bar.
     const strip = screen.getByTestId("active-program");
     expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Program panel opens by default while programming.
-    expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "true");
-    expect(screen.getByTestId("arena-panel-program")).toBeTruthy();
+    // Board first: no panel until a circle button is tapped.
+    expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "false");
+    expect(screen.queryByTestId("arena-panel-program")).toBeNull();
   });
 
   it("each circle opens its own panel and closes the previous one", () => {
@@ -140,13 +140,18 @@ describe("Polytopia circle buttons", () => {
       <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
     );
     fireEvent.click(screen.getByTestId("circle-players"));
-    expect(screen.getByTestId("arena-panel-players")).toBeTruthy();
-    expect(screen.queryByTestId("arena-panel-program")).toBeNull();
+    const players = screen.getByTestId("arena-panel-players");
+    expect(players.className).toContain("inset-0");
+    // Back button at the bottom closes the fullscreen panel.
+    const back = screen.getByTestId("panel-back");
+    expect(players.contains(back)).toBe(true);
+    expect(back.compareDocumentPosition(players.querySelector("h2")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    fireEvent.click(back);
+    expect(screen.queryByTestId("arena-panel-players")).toBeNull();
     fireEvent.click(screen.getByTestId("circle-cards"));
     expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
-    // Tapping the active circle closes its panel.
-    fireEvent.click(screen.getByTestId("circle-cards"));
+    fireEvent.click(screen.getByTestId("panel-back"));
     expect(screen.queryByTestId("arena-panel-cards")).toBeNull();
     expect(screen.getByTestId("circle-cards")).toHaveProperty("ariaExpanded", "false");
   });

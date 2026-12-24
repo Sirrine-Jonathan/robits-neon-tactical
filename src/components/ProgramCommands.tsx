@@ -94,21 +94,21 @@ export function deriveProgramState(props: any) {
 }
 
 /**
- * The active program, always visible in a slim strip at the top
- * of the game view: turn/phase on the left, the register slots
+ * The active program, always visible at the top of the game
+ * view: just the register slots, full width, no other text
  * (click a queued command to remove it; empty slots ghost last
- * turn's move in their top right), and an optional right-hand
- * slot for the skip-playback control.
+ * turn's move in their top right). Turn/phase lives in the
+ * Settings panel and the screen-reader readouts.
  */
 export function ActiveProgramBar(props: any) {
-  const { battle, commandQueue, setCommandQueue, onProgramEdit, turnPhaseText, rightSlot } = props;
+  const { battle, commandQueue, setCommandQueue, onProgramEdit, stripTestId = "active-program" } = props;
   const s = deriveProgramState(props);
   return (
     <div
-      data-testid="active-program"
-      className="relative z-40 flex w-full flex-shrink-0 items-center gap-2 border-b border-slate-800 bg-slate-900/90 px-2 py-1.5 backdrop-blur-sm"
+      data-testid={stripTestId}
+      className="relative z-40 flex w-full flex-shrink-0 items-center border-b border-slate-800 bg-slate-900/90 px-1 pb-1 pt-[calc(0.25rem+env(safe-area-inset-top))] backdrop-blur-sm"
     >
-      <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
+      <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {
           if (!s.displayQueue.length) return s.cardHandSize > 0
             ? `No commands queued yet. Your private card hand: ${s.hand.length ? s.hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trash one.`
@@ -120,23 +120,14 @@ export function ActiveProgramBar(props: any) {
           return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${s.drained ? `Blast drain: ${s.drained} fewer slot${s.drained > 1 ? "s" : ""} this turn, ${s.maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
         })()}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-        <Zap size={14} aria-hidden="true" className={s.isLocked ? "text-slate-500" : "text-cyan-400"} />
-        <span
-          className="max-w-[7.5rem] text-[10px] font-black uppercase leading-tight tracking-wide text-slate-300 sm:max-w-none"
-          data-testid="turn-phase"
-        >
-          {turnPhaseText}
-        </span>
-      </div>
       <ol
         aria-label="Active program registers"
-        className="flex min-w-0 flex-1 items-stretch justify-center gap-1 sm:gap-1.5"
+        className="flex min-w-0 w-full flex-1 items-stretch gap-1"
       >
         {s.displayQueue.map((cmd: any) => {
           const cmdLabel = commandLabel(cmd.type);
           return (
-            <li key={cmd.id} className="flex min-w-0 flex-1 sm:max-w-16">
+            <li key={cmd.id} className="flex min-w-0 flex-1">
               <button
                 type="button"
                 data-tutorial-target="queue-slot"
@@ -157,7 +148,7 @@ export function ActiveProgramBar(props: any) {
           const slotIndex = s.displayQueue.length + i;
           const prev = s.previousMoves[slotIndex];
           return (
-            <li key={`empty-${i}`} className="flex min-w-0 flex-1 sm:max-w-16">
+            <li key={`empty-${i}`} className="flex min-w-0 flex-1">
               <div
                 data-testid="empty-register"
                 {...(prev ? {
@@ -186,7 +177,6 @@ export function ActiveProgramBar(props: any) {
           Previous turn program: {s.previousMoves.map((c: any, i: number) => `${i + 1}: ${commandLabel(c.type)}`).join(". ")}. Greyed previous moves show in the top right of empty registers.
         </span>
       )}
-      {rightSlot ? <span className="flex shrink-0 items-center">{rightSlot}</span> : null}
     </div>
   );
 }
@@ -339,7 +329,7 @@ export function ProgramPanelContent(props: any) {
  * Opened from the Cards circle button at the bottom.
  */
 export function CardsPanelContent(props: any) {
-  const { battle, commandQueue, addCardToQueue, setCardTrashId, onClose } = props;
+  const { battle, commandQueue, addCardToQueue, setCardTrashId } = props;
   const s = deriveProgramState(props);
   if (s.cardHandSize === 0) {
     return (
@@ -405,15 +395,6 @@ export function CardsPanelContent(props: any) {
       <p className="px-1 pt-2 text-[10px] text-slate-500">
         Other players see only how many cards you hold, never which ones. A played card is revealed when it executes; a trashed card stays private.
       </p>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-3 w-full rounded-md bg-amber-500 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-slate-950 hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-        >
-          Done
-        </button>
-      )}
     </div>
   );
 }

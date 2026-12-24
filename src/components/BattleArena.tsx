@@ -29,7 +29,7 @@ import {
   Zap,
   Logs,
   LogOut,
-  X,
+  ArrowLeft,
   Volume2,
   VolumeX,
   Settings,
@@ -62,7 +62,7 @@ import Modal from "./common/Modal";
 import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
-import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
+import { TutorialOverlay, TUTORIAL_STEPS, parseTutorialStep } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
 import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
@@ -144,16 +144,26 @@ const BattleArena: React.FC<{
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
-  // Polytopia-style layout: the active program sits in a strip at
-  // the top, the board owns the middle, and four circle buttons
+  // Polytopia-style layout: the active program slots sit full
+  // width at the top, the board fills the height between, and
+  // four circle buttons
   // at the bottom (Settings, Players, Program, Cards) each open
-  // their own panel sheet over the board. The Program panel
-  // opens by itself for programming and closes on lock-in, so
-  // playback gets the full board; the others are manual.
+  // their own fullscreen panel with a Back button at the
+  // bottom. Panels open only from their circle button and
+  // close on lock-in, so playback gets the full board.
   type ArenaPanel = "settings" | "players" | "program" | "cards";
-  const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() =>
-    gameStatus !== "completed" && serverBattle?.phase === "PROGRAMMING" ? "program" : null
-  );
+  const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() => {
+    if (gameStatus === "completed" || serverBattle?.phase !== "PROGRAMMING") return null;
+    // Tutorial board-inspection steps need the board; command
+    // steps need the fullscreen Program panel.
+    if (tutorialStep !== null && tutorialStep !== undefined) {
+      const target = TUTORIAL_STEPS[tutorialStep]?.target ?? "";
+      return target.startsWith("cmd-") || target === "lock-program" ? "program" : null;
+    }
+    // Board first: fullscreen panels open only from their
+    // circle button (tutorial command steps excepted above).
+    return null;
+  });
   const circleButtonRefs = React.useRef<Partial<Record<ArenaPanel, HTMLButtonElement | null>>>({});
   const closePanel = React.useCallback(() => {
     setActivePanel((current) => {
@@ -445,9 +455,8 @@ const BattleArena: React.FC<{
     if (programLocked && !wasProgramLockedRef.current) {
       setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
     }
-    if (!programLocked && wasProgramLockedRef.current) {
-      setActivePanel("program");
-    }
+    // No auto-reopen on the next programming phase: the board
+    // stays front and center until a circle button is tapped.
     wasProgramLockedRef.current = programLocked;
   }, [programLocked]);
   const [cardTrashId, setCardTrashId] = useState<string | null>(null);
@@ -468,6 +477,11 @@ const BattleArena: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battle.turnCount, battle.phase]);
   const [lockError, setLockError] = useState<string | null>(null);
+  // A failed lock reopens the fullscreen Program panel (locking
+  // closed it) so the kept queue can be fixed and re-locked.
+  React.useEffect(() => {
+    if (lockError) setActivePanel("program");
+  }, [lockError]);
   const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
@@ -551,6 +565,8 @@ const BattleArena: React.FC<{
   // from later steps and a reload restores the step's program.
   const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
     setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
+    const target = TUTORIAL_STEPS[step]?.target ?? "";
+    setActivePanel(target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tutorial") !== String(step)) {
@@ -847,7 +863,7 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
-      <ActiveProgramBar {...programProps} turnPhaseText={turnPhaseText} rightSlot={skipOrAuto} />
+      <ActiveProgramBar {...programProps} />
       <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
         <BoardSummary battle={battle} visuallyHidden />
         <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
@@ -938,29 +954,27 @@ const BattleArena: React.FC<{
           {lockError} Your queued program was kept.
         </div>
       )}
+      {skipOrAuto && !activePanel && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
+          {skipOrAuto}
+        </div>
+      )}
       {activePanel && (
         <section
           id={activePanel === "program" ? "program-commands-sheet" : `arena-panel-${activePanel}`}
           data-testid={`arena-panel-${activePanel}`}
           role="region"
           aria-label={panelTitles[activePanel]}
-          className={`absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 max-h-[62dvh] w-[min(720px,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/80 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-md ${activePanel === "program" ? "sm:w-[min(860px,calc(100%-1rem))]" : ""}`}
+          className="absolute inset-0 z-50 flex flex-col bg-slate-950"
         >
-          <div className="mb-2 flex items-center gap-2 px-1">
-            <h2 className="min-w-0 flex-1 truncate text-xs font-black uppercase tracking-widest text-slate-200">
+          <div className="flex flex-shrink-0 items-center px-4 pb-2 pt-[calc(1rem+env(safe-area-inset-top))]">
+            <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
               {activePanel === "settings"
                 ? gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")
                 : panelTitles[activePanel]}
             </h2>
-            <button
-              type="button"
-              onClick={closePanel}
-              aria-label={`Close ${panelTitles[activePanel].toLowerCase()}`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
           </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {activePanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
@@ -1008,8 +1022,20 @@ const BattleArena: React.FC<{
               </div>
             </div>
           )}
-          {activePanel === "program" && <ProgramPanelContent {...programProps} />}
-          {activePanel === "cards" && <CardsPanelContent {...programProps} onClose={closePanel} />}
+          {activePanel === "program" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-program-slots" /></div><ProgramPanelContent {...programProps} /></>)}
+          {activePanel === "cards" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-cards-slots" /></div><CardsPanelContent {...programProps} /></>)}
+          </div>
+          <div className="flex-shrink-0 border-t border-slate-800 bg-slate-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+            <button
+              type="button"
+              onClick={closePanel}
+              data-testid="panel-back"
+              aria-label={`Back from ${panelTitles[activePanel].toLowerCase()}`}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-slate-600 bg-slate-900 text-sm font-black uppercase tracking-widest text-slate-100 transition-colors hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-[0.99]"
+            >
+              <ArrowLeft size={18} aria-hidden="true" /> Back
+            </button>
+          </div>
         </section>
       )}
       <nav

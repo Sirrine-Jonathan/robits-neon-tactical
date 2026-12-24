@@ -46,6 +46,15 @@ export function wholeBoardScale(wrapperWidth: number, availHeight: number, topIn
   );
 }
 
+/** Default view scale: the square board fills the full height
+ * between the program slots and the circle buttons (Polytopia
+ * style), centered horizontally; on a tall phone the sides are
+ * off-screen and reachable by panning. "Show whole board" still
+ * fits everything with wholeBoardScale. */
+export function fillHeightScale(availHeight: number, gridHeight: number) {
+  return availHeight / gridHeight;
+}
+
 export interface BoardGridProps {
   battle: BattleState;
   robotVisualDegrees?: Record<string, number>;
@@ -74,7 +83,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,72dvh)] supports-[width:1cqw]:w-[min(100cqw,100cqh,1100px)] max-w-[1100px] aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,72dvh)] supports-[width:1cqw]:w-[min(100cqh,1100px)] max-w-[1100px] aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
@@ -296,6 +305,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // state; any pan or zoom away from it is preserved exactly.
   const boardContainerRef = React.useRef<HTMLDivElement>(null);
   const showWholeBoardRef = React.useRef(true);
+  const boardViewRef = React.useRef<"fill" | "fit">("fill");
   const programmaticTransformUntilRef = React.useRef(0);
   const settleTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
   // Only a real user pan/zoom leaves whole-board state. Layout
@@ -315,7 +325,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // leaving the board overflowing behind the panel. On mobile the
   // panel overlays the board's bottom, so the available height
   // ends where the sheet starts.
-  const desiredWholeBoard = React.useCallback((panelOpen: boolean) => {
+  const desiredWholeBoard = React.useCallback((panelOpen: boolean, view: "fill" | "fit" = boardViewRef.current) => {
     const utils = zoomUtilsRef.current;
     const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
     const content = utils?.instance?.contentComponent as HTMLElement | undefined;
@@ -348,7 +358,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
       toolbarRect && toolbarRect.bottom > wrapperRect.top
         ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
         : margin;
-    const scale = wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
+    const scale = view === "fill"
+      ? fillHeightScale(availHeight, gridHeight)
+      : wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
     if (!(scale > 0)) return null;
     // Actual offsets, not assumed centering: when the grid is
     // taller than the content box, flex alignment leaves it at
@@ -357,16 +369,18 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const gridLeftInContent = grid?.offsetLeft ?? (content.offsetWidth - gridWidth) / 2;
     const gridTopInContent = grid?.offsetTop ?? (content.offsetHeight - gridHeight) / 2;
     const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
-    const y = panelOpen
-      ? topInset - gridTopInContent * scale
-      : topInset + (availHeight - topInset) / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
+    const y = view === "fill"
+      ? -gridTopInContent * scale
+      : panelOpen
+        ? topInset - gridTopInContent * scale
+        : topInset + (availHeight - topInset) / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
     return { x, y, scale };
   }, []);
   const applyWholeBoard = React.useCallback(
-    (panelOpen: boolean, animationTime = 0) => {
+    (panelOpen: boolean, animationTime = 0, view?: "fill" | "fit") => {
       const utils = zoomUtilsRef.current;
       if (!utils) return false;
-      const desired = desiredWholeBoard(panelOpen);
+      const desired = desiredWholeBoard(panelOpen, view);
       if (!desired) return false;
       programmaticTransformUntilRef.current = Date.now() + animationTime + 250;
       utils.setTransform(desired.x, desired.y, desired.scale, animationTime);
@@ -528,7 +542,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   onClick={() => {
                     trackOncePerPageLoad("board-whole", "board_centered", { action: "whole_board", surface: "toolbar" });
                     showWholeBoardRef.current = true;
-                    applyWholeBoard(programPanelOpen, 300);
+                    boardViewRef.current = "fit";
+                    applyWholeBoard(programPanelOpen, 300, "fit");
                   }}
                   aria-label="Show whole board"
                   title="Show whole board"

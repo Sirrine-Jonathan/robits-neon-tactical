@@ -1,6 +1,7 @@
 export function BattleStatus({ battle, gameName }) {
+  if (!gameName && !battle.isThinking) return null;
   return (
-    <div className="flex lg:hidden justify-between items-center px-2 lg:px-3 py-0.5 lg:py-0 flex-shrink-0 w-full">
+    <div className="pointer-events-none absolute inset-x-0 top-10 z-40 flex justify-between items-center px-2 w-full">
       <div className="flex gap-2 sm:gap-4 items-center min-w-0 flex-wrap">
         {gameName && (
             <div className="text-[9px] sm:text-[10px] font-black text-slate-400 tracking-widest uppercase border-r border-slate-700 pr-2 sm:pr-4 whitespace-normal break-words leading-tight">
