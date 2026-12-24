@@ -12,7 +12,7 @@ test.describe("cards", () => {
     const cardsLink = page.getByRole("button", { name: "Open cards" });
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.getByTestId("cards-count")).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
     const hand = page.getByRole("dialog", { name: "Your private card hand" });
     await expect(hand).toBeVisible();
@@ -41,7 +41,7 @@ test.describe("cards", () => {
     const cardsLink = page.getByRole("button", { name: "Open cards" });
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.getByTestId("cards-count")).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
     const hand = page.getByRole("dialog", { name: "Your private card hand" });
     await expect(hand).toBeVisible();
@@ -62,7 +62,7 @@ test.describe("cards", () => {
     const cardsLink = page.getByRole("button", { name: "Open cards" });
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.getByTestId("cards-count")).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
     await cardsLink.click();
     const hand = page.getByRole("dialog", { name: "Your private card hand" });
     await expect(hand).toBeVisible();

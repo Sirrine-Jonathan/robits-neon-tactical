@@ -286,9 +286,22 @@ describe("previous turn ghosts and cards modal", () => {
 
   it("hides cards behind a textless PlayingCardsFan icon link with count badge; modal plays/trashes", () => {
     render(<ProgramCommands {...base} battle={battle} commandQueue={[]} />);
-    const link = screen.getByRole("button", { name: "Open cards" });
+    // One copy per breakpoint, each inside an existing row
+    // (desktop summary bar / mobile sheet header, like Clear
+    // Buffer); CSS shows only one. No dedicated cards row.
+    const links = screen.getAllByRole("button", { name: "Open cards" });
+    expect(links).toHaveLength(2);
+    const link = links[1];
     expect(link.textContent?.trim()).toBe("3");
-    expect(screen.getByTestId("cards-count").textContent).toBe("3");
+    screen.getAllByTestId("cards-count").forEach((badge) => expect(badge.textContent).toBe("3"));
+    // Mobile copy shares the Clear Buffer / close header row.
+    const headerRow = link.parentElement!;
+    expect(headerRow.textContent).toContain("Clear Buffer");
+    expect(headerRow.querySelector('[aria-label="Close programming panel"]')).toBeTruthy();
+    // Desktop copy shares the summary bar with Program/Clear Buffer.
+    const summaryRow = links[0].parentElement!;
+    expect(summaryRow.textContent).toContain("Program");
+    expect(summaryRow.textContent).toContain("Clear Buffer");
     expect(link.querySelector("svg.lucide-playing-cards-fan")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText("Double Forward")).toBeNull();
