@@ -212,7 +212,9 @@ test.describe("lock program and grid stability", () => {
     const stripBox = await strip.boundingBox();
     expect(stripBox).not.toBeNull();
     expect(stripBox!.y + stripBox!.height).toBeLessThanOrEqual(programmingBox!.y + 40);
-    await expect(page.getByTestId("turn-phase")).toBeVisible();
+    // Slots only, full width, no other text in the strip.
+    await expect(page.getByTestId("turn-phase")).toHaveCount(0);
+    expect(stripBox!.width).toBeGreaterThanOrEqual(388);
 
     // Four circle buttons at the bottom, in order.
     const bar = page.getByTestId("circle-bar");
@@ -229,19 +231,28 @@ test.describe("lock program and grid stability", () => {
       expect(Math.abs(box!.width - box!.height)).toBeLessThan(2);
     }
 
-    // Program panel is open by default while programming.
-    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Close program" })).toBeVisible();
+    // Board first; Program circle opens its fullscreen panel.
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-expanded", "false");
+    await page.getByTestId("circle-program").tap();
+    const programPanel = page.getByTestId("arena-panel-program");
+    await expect(programPanel).toBeVisible();
+    const panelBox = (await programPanel.boundingBox())!;
+    expect(panelBox.width).toBeGreaterThanOrEqual(390);
+    expect(panelBox.height).toBeGreaterThanOrEqual(844);
+    const backBox = (await page.getByTestId("panel-back").boundingBox())!;
+    expect(backBox.y + backBox.height).toBeGreaterThan(780);
+    await page.getByTestId("panel-back").tap();
+    await expect(programPanel).toBeHidden();
+    await expect(page.getByTestId("circle-program")).toBeFocused();
 
-    // Players circle opens the players panel, closing Program.
+    // Players circle opens the players fullscreen panel.
     await expect(page.getByTestId("score-display")).toBeHidden();
     await page.getByTestId("circle-players").tap();
     await expect(page.getByTestId("arena-panel-players")).toBeVisible();
     await expect(page.getByTestId("score-display")).toBeVisible();
     await expect(page.getByText("Tie for 1st")).toBeVisible();
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-    await page.getByRole("button", { name: "Close players" }).tap();
+    await page.getByTestId("panel-back").tap();
     await expect(page.getByTestId("score-display")).toBeHidden();
     await expect(page.getByTestId("circle-players")).toBeFocused();
 
@@ -278,7 +289,7 @@ test.describe("lock program and grid stability", () => {
 
     // Locking closes the panel; grid keeps the exact same size
     // into playback, and the locked program stays on top.
-    await expect(page.getByText("Replay Active")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Skip playback/i })).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
     const playbackBox = await grid.boundingBox();
     expect(playbackBox).not.toBeNull();
@@ -297,7 +308,7 @@ test.describe("desktop board centering", () => {
     const grid = page.getByTestId("game-grid");
     await expect(grid).toBeVisible({ timeout: 15000 });
     const toggle = page.getByTestId("circle-program");
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(800);
 
     const openBox = (await grid.boundingBox())!;
@@ -316,18 +327,19 @@ test.describe("desktop board centering", () => {
       await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
 
-    // Closing the panel overlays nothing and resizes nothing.
+    // Opening then Back-ing out of the fullscreen panel
+    // resizes nothing.
     await toggle.click();
+    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
+    await page.getByTestId("panel-back").click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(400);
     const closedBox = (await grid.boundingBox())!;
     expect(Math.abs(closedBox.width - openBox.width)).toBeLessThan(2);
     expect(Math.abs(closedBox.height - openBox.height)).toBeLessThan(2);
 
-    // Pan the board away, then toggle the panel: the user's
-    // repositioning is preserved, not recentered.
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // Pan the board away, then open/close the panel: the
+    // user's repositioning is preserved, not recentered.
     const before = (await grid.boundingBox())!;
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
     await page.mouse.down();
@@ -339,17 +351,22 @@ test.describe("desktop board centering", () => {
     }, { timeout: 10000 }).toBeGreaterThan(40);
     const pannedBox = (await grid.boundingBox())!;
     await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.getByTestId("panel-back").click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(600);
     const afterToggle = (await grid.boundingBox())!;
     expect(Math.abs(afterToggle.x - pannedBox.x)).toBeLessThan(4);
     expect(Math.abs(afterToggle.width - pannedBox.width)).toBeLessThan(4);
 
-    // Show whole board restores the maximum fit.
+    // Show whole board fits the whole board between strip and bar.
     await page.getByRole("button", { name: "Show whole board" }).click();
     await expect.poll(async () => {
       const box = await grid.boundingBox();
-      return box ? Math.abs(box.y - openBox.y) + Math.abs(box.height - openBox.height) : 999;
+      if (!box) return 999;
+      return Math.max(0, stripBox.y + stripBox.height - box.y) +
+        Math.max(0, box.y + box.height - barBox.y) +
+        Math.max(0, box.width - 1400);
     }, { timeout: 10000 }).toBeLessThan(6);
   });
 });
@@ -425,12 +442,13 @@ test.describe("draft autosave + no preview", () => {
     const state = makeState({ gameStatus: "active" });
     await mockApi(page, state);
     await page.goto("/game/42");
+    await page.getByTestId("circle-program").click();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/preview/i)).toHaveCount(0);
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ }).first()).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ }).first()).toBeVisible({ timeout: 15000 });
   });
 });
 
@@ -481,7 +499,7 @@ test.describe("friends + rematch", () => {
     await expect(page.getByText(/Play-again lobby/)).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "Opt in to play again" }).click();
     // Board opens without the host pressing start.
-    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("circle-program")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/Play-again lobby/)).toHaveCount(0);
     expect(state.calls).toContain("rematch-opt-in");
     expect(state.calls).not.toContain("start-game");
@@ -541,7 +559,7 @@ test.describe("friends + rematch", () => {
     await expect(page.getByText("GAME ROOM")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toHaveCount(0);
     await page.getByRole("button", { name: "INITIALIZE BATTLE" }).click();
-    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("circle-program")).toBeVisible({ timeout: 15000 });
     expect(state.calls).toContain("start-game");
   });
 
@@ -552,13 +570,14 @@ test.describe("friends + rematch", () => {
     });
     await mockApi(page, state);
     await page.goto("/game/42");
+    await page.getByTestId("circle-program").click();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ }).first()).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM" }).click();
     await expect(page.getByRole("alert")).toContainText("Opt in to the play-again game", { timeout: 15000 });
     // Queue preserved, still programming.
-    await expect(page.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Forward, click to remove/ }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeEnabled();
     // Clearing the failure lets the same queue lock.
     state.submitMovesError = null;
@@ -620,7 +639,7 @@ test.describe("blind playability", () => {
     const state = makeState({ gameStatus: "active" });
     await mockApi(page, state);
     await page.goto("/game/42");
-    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("circle-program")).toBeVisible({ timeout: 15000 });
 
     // Perceive the board as text (screen-reader board summary; the
     // visible sidebar block is the Game Info accordion).
@@ -628,7 +647,9 @@ test.describe("blind playability", () => {
     await expect(page.getByText(/Your robit: column 2, row 2, facing North, 0 coins/)).toBeAttached();
     await expect(page.getByText(/HostBot: column 4, row 4/)).toBeAttached();
 
-    // Program by keyboard: focus FORWARD, activate with Enter twice, turn right.
+    // Program by keyboard: open Program, focus FORWARD, Enter twice, turn right.
+    await page.getByTestId("circle-program").focus();
+    await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "FORWARD", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -636,7 +657,7 @@ test.describe("blind playability", () => {
     await page.keyboard.press("Enter");
 
     // Queued program read back slot by slot without outcome prediction.
-    const readout = page.getByTestId("queued-readout");
+    const readout = page.getByTestId("active-program-readout");
     await expect(readout).toContainText("1: Forward");
     await expect(readout).toContainText("3: Turn right");
     await expect(readout).not.toContainText("ending at");
@@ -733,7 +754,8 @@ test.describe("tutorial", () => {
     await expect(page.getByText("Inspect the conveyor")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Welcome to Robits")).toBeHidden();
     const move = page.getByRole("button", { name: "FORWARD", exact: true });
-    await move.tap();
+    // Palette is behind the Program circle during inspection.
+    await expect(move).toBeHidden();
     await expect(page.getByText("Inspect the conveyor")).toBeVisible();
     await page.getByTestId("tile-1-0").tap();
     await expect(page.getByText("Dismiss the inspection")).toBeVisible();
@@ -779,6 +801,6 @@ test.describe("tutorial route", () => {
     await mockApi(page, state);
     await page.goto("/tutorial");
     await expect(page).toHaveURL(/\/arcade\?tutorial=0/);
-    await expect(page.getByTestId("turn-phase").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("active-program")).toBeVisible({ timeout: 15000 });
   });
 });

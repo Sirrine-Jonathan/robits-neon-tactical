@@ -35,6 +35,8 @@ test.describe("challenge links", () => {
     await expect(page).toHaveURL(/\/arcade\?challenge=MockChallenge1/, { timeout: 15000 });
     await expect(page.getByText(/Challenge target: beat 2 coins/i)).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("game-grid")).toBeVisible();
+    await page.getByTestId("circle-program").focus();
+    await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "FORWARD", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
@@ -44,7 +46,7 @@ test.describe("challenge links", () => {
     await expect(skip).toBeVisible({ timeout: 15000 });
     await skip.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "LOCK PROGRAM" })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId("circle-program")).toBeVisible({ timeout: 30000 });
     expect(state.calls).toContain("accept-challenge");
   });
 

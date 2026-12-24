@@ -29,7 +29,7 @@ test.describe("cards", () => {
     await play.nth(1).click();
     // Cards take register slots: 2 queued cards fill 2 of the
     // 7 slots, leaving 5 empty.
-    await expect(page.getByTestId("queued-readout")).toContainText(/Queued program/);
+    await expect(page.getByTestId("active-program-readout")).toContainText(/Queued program/);
     const trash = hand.getByRole("button", { name: /Trash .* card/ });
     await expect(trash.nth(2)).toBeEnabled();
   });
@@ -66,7 +66,7 @@ test.describe("cards", () => {
     await cardsLink.click();
     const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
-    await expect(hand.getByText("Double Forward")).toBeVisible();
+    await expect(hand.getByText("Double Forward", { exact: true })).toBeVisible();
     await expect(hand.getByRole("button", { name: /Play .* card/ })).toHaveCount(3);
   });
 

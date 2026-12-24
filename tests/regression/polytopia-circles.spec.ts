@@ -2,12 +2,13 @@ import { test, expect } from "@playwright/test";
 import { mockApi, makeState } from "./mock-api";
 
 /**
- * Polytopia-style layout: active program strip at the top, board
- * in the middle, four circle buttons at the bottom (Settings,
- * Players, Program, Cards) each opening its own panel.
+ * Polytopia-style layout v3: program slots full width at the top
+ * (no other text), board fills the height between, four circle
+ * buttons at the bottom (Settings, Players, Program, Cards) each
+ * opening a fullscreen panel with a Back button at the bottom.
  */
 test.describe("polytopia circle buttons", () => {
-  test("desktop: program on top, circles in order, each panel separate", async ({ page }) => {
+  test("desktop: slots on top, circles in order, fullscreen panels with Back", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
@@ -19,44 +20,78 @@ test.describe("polytopia circle buttons", () => {
     );
     expect(order).toEqual(["circle-settings", "circle-players", "circle-program", "circle-cards"]);
 
-    // Queue two moves so the top strip shows the active program.
+    // Top strip is just the slots, full width, no turn text.
+    const strip = page.getByTestId("active-program");
+    const stripBox = (await strip.boundingBox())!;
+    expect(stripBox.width).toBeGreaterThanOrEqual(1396);
+    await expect(page.getByTestId("turn-phase")).toHaveCount(0);
+
+    // Board fills the height between strip and circle bar.
+    const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
+    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
+    expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
+    expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
+    await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
+
+    // Program opens fullscreen; queue two moves; Back at bottom.
+    await page.getByTestId("circle-program").click();
+    const panel = page.getByTestId("arena-panel-program");
+    await expect(panel).toBeVisible();
+    const panelBox = (await panel.boundingBox())!;
+    expect(panelBox.width).toBeGreaterThanOrEqual(1400);
+    expect(panelBox.height).toBeGreaterThanOrEqual(900);
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "RIGHT", exact: true }).click();
-    await expect(page.getByTestId("active-program").getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
-    await page.screenshot({ path: "test-results/polytopia-circles-desktop-program.png" });
+    await expect(page.getByTestId("panel-program-slots").getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
+    const backBox = (await page.getByTestId("panel-back").boundingBox())!;
+    expect(backBox.y + backBox.height).toBeGreaterThan(820);
+    await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
+    await page.getByTestId("panel-back").click();
+    await expect(panel).toBeHidden();
+    await expect(strip.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
 
-    await page.getByTestId("circle-cards").click();
-    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
-    await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-    await page.screenshot({ path: "test-results/polytopia-circles-desktop-cards.png" });
-
-    await page.getByTestId("circle-players").click();
-    await expect(page.getByTestId("arena-panel-players")).toBeVisible();
-    await page.screenshot({ path: "test-results/polytopia-circles-desktop-players.png" });
-
-    await page.getByTestId("circle-settings").click();
-    await expect(page.getByTestId("arena-panel-settings")).toBeVisible();
-    await page.screenshot({ path: "test-results/polytopia-circles-desktop-settings.png" });
-
-    // Close everything: board alone between strip and circles.
-    await page.getByTestId("circle-settings").click();
-    await expect(page.getByTestId("arena-panel-settings")).toBeHidden();
-    await page.screenshot({ path: "test-results/polytopia-circles-desktop-board.png" });
+    for (const id of ["cards", "players", "settings"]) {
+      await page.getByTestId(`circle-${id}`).click();
+      const p = page.getByTestId(`arena-panel-${id}`);
+      await expect(p).toBeVisible();
+      const box = (await p.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(900);
+      await page.screenshot({ path: `test-results/polytopia-v3-desktop-${id}.png` });
+      await page.getByTestId("panel-back").click();
+      await expect(p).toBeHidden();
+    }
   });
 
-  test("mobile: fullscreen space, program top, circles bottom", async ({ page }) => {
+  test("mobile: board full height, fullscreen panels, Back bottom", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800);
-    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
-    await page.screenshot({ path: "test-results/polytopia-circles-mobile-program.png" });
+
+    const stripBox = (await page.getByTestId("active-program").boundingBox())!;
+    expect(stripBox.width).toBeGreaterThanOrEqual(388);
+    const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
+    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
+    // No empty bands: board spans strip to circle bar.
+    expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
+    expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
+
     await page.getByTestId("circle-program").click();
+    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-program.png" });
+    await page.getByTestId("panel-back").click();
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-    await page.screenshot({ path: "test-results/polytopia-circles-mobile-board.png" });
+
     await page.getByTestId("circle-cards").click();
-    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
-    await page.screenshot({ path: "test-results/polytopia-circles-mobile-cards.png" });
+    const cards = page.getByTestId("arena-panel-cards");
+    await expect(cards).toBeVisible();
+    const cardsBox = (await cards.boundingBox())!;
+    expect(cardsBox.height).toBeGreaterThanOrEqual(844);
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-cards.png" });
+    await page.getByTestId("panel-back").click();
+    await expect(cards).toBeHidden();
   });
 });
