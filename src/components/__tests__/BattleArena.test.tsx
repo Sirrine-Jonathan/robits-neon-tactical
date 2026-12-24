@@ -141,8 +141,8 @@ describe("Polytopia circle buttons", () => {
     );
     fireEvent.click(screen.getByTestId("circle-players"));
     const players = screen.getByTestId("arena-panel-players");
-    expect(players.className).toContain("inset-0");
-    // Back button at the bottom closes the fullscreen panel.
+    expect(players.className).toContain("bottom-0"); expect(players.className).not.toContain("inset-0");
+    // Round Back button at the bottom closes the lower panel.
     const back = screen.getByTestId("panel-back");
     expect(players.contains(back)).toBe(true);
     expect(back.compareDocumentPosition(players.querySelector("h2")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

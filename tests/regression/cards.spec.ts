@@ -30,7 +30,8 @@ test.describe("cards", () => {
     // Cards take register slots: 2 queued cards fill 2 of the
     // 7 slots, leaving 5 empty.
     await expect(page.getByTestId("active-program-readout")).toContainText(/Queued program/);
-    const trash = hand.getByRole("button", { name: /Trash .* card/ });
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("1");
+    const trash = hand.getByRole("button", { name: /Trade in .* card/ });
     await expect(trash.nth(2)).toBeEnabled();
   });
 
@@ -45,8 +46,8 @@ test.describe("cards", () => {
     await cardsLink.click();
     const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
-    await hand.getByRole("button", { name: /Trash .* card/ }).first().click();
-    await expect(hand.getByText(/One card marked to trash/)).toBeVisible();
+    await hand.getByRole("button", { name: /Trade in .* card/ }).first().click();
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("2");
     await expect(
       hand.getByRole("button", { name: /Play .* card in a register slot/ }).first()
     ).toBeDisabled();

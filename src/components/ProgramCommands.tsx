@@ -1,4 +1,4 @@
-import { Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot, Trash2, ArrowUp, createLucideIcon } from "lucide-react";
+import { Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot, ArrowLeftRight, ArrowUp, createLucideIcon } from "lucide-react";
 
 // Lucide "playing-cards-fan" (lucide.dev/icons/playing-cards-fan),
 // added in a newer lucide-react than this repo pins; built with
@@ -81,10 +81,10 @@ export function deriveProgramState(props: any) {
     ? queuedCards.length
       ? `Playing ${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} this turn.`
       : trashMarked
-        ? "Trashing a card this turn (type stays private)."
+        ? "Trading in a card this turn (type stays private)."
         : "No card action this turn."
     : queuedCards.length || trashMarked
-      ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trash." : ""}`
+      ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trade in." : ""}`
       : "";
   return {
     specialMoves, maxCommands, drained, isLocked, displayQueue,
@@ -111,11 +111,11 @@ export function ActiveProgramBar(props: any) {
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {
           if (!s.displayQueue.length) return s.cardHandSize > 0
-            ? `No commands queued yet. Your private card hand: ${s.hand.length ? s.hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trash one.`
+            ? `No commands queued yet. Your private card hand: ${s.hand.length ? s.hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trade one in.`
             : "No commands queued yet.";
           const steps = s.displayQueue.map((cmd: any, i: number) => `${i + 1}: ${commandLabel(cmd.type)}`);
           const handText = s.cardHandSize > 0
-            ? ` Your private card hand: ${s.hand.length ? s.hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trash one.${s.trashMarked ? " You marked a card to trash this turn." : ""}`
+            ? ` Your private card hand: ${s.hand.length ? s.hand.map((c: any) => cardLabel(c.type)).join(", ") : "empty"}. Play any number of cards, each taking one of your register slots, and/or trade one in.${s.trashMarked ? " You marked a card to trade in this turn." : ""}`
             : "";
           return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${s.drained ? `Blast drain: ${s.drained} fewer slot${s.drained > 1 ? "s" : ""} this turn, ${s.maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
         })()}
@@ -194,13 +194,13 @@ export function ProgramPanelContent(props: any) {
   return (
     <div>
       {s.drained > 0 && (
-        <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-amber-400" role="status">
+        <div className="sr-only" role="status">
           Blast drain: {s.drained} fewer programmable slot{s.drained > 1 ? "s" : ""} this turn ({s.maxCommands} of {PLAYER_MAX_COMMANDS})
         </div>
       )}
       {isMultiplayer && (
         <div
-          className="mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-slate-400"
+          className="sr-only"
           aria-live="polite"
           data-testid="lock-status"
         >
@@ -340,13 +340,7 @@ export function CardsPanelContent(props: any) {
   }
   return (
     <div>
-      <p className="px-1 pb-2 text-[11px] text-slate-400" role="status">
-        {s.isLocked
-          ? s.cardsStatus
-          : s.queuedCards.length || s.trashMarked
-            ? `${s.queuedCards.length ? `${s.queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${s.trashMarked ? "One card marked to trash." : "Play more cards or trash one."}`
-            : "Play any number of cards, each taking one of your register slots, and/or trash one. Hands refill after the turn."}
-      </p>
+      <p className="sr-only" role="status">{s.cardsStatus}</p>
       {s.hand.length === 0 ? (
         <p className="px-1 pb-1 text-xs text-slate-400">No cards in hand. A fresh hand is dealt after this turn.</p>
       ) : (
@@ -376,25 +370,21 @@ export function CardsPanelContent(props: any) {
                   </span>
                   <button
                     type="button"
-                    aria-label={isTrash ? `Unmark ${opt.label} card from trash` : `Trash ${opt.label} card this turn`}
+                    aria-label={isTrash ? `Unmark ${opt.label} card from trade in` : `Trade in ${opt.label} card this turn`}
                     aria-pressed={isTrash}
-                    title={isTrash ? `Unmark ${opt.label} from trash` : `Trash ${opt.label} card`}
+                    title={isTrash ? `Unmark ${opt.label} from trade in` : `Trade in ${opt.label} card`}
                     disabled={s.isLocked || isQueued || (!!s.trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
                     onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
                     className="flex h-11 w-auto shrink-0 items-center justify-center gap-1 rounded border border-rose-500/60 px-2 text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-30"
                   >
-                    <Trash2 size={16} aria-hidden="true" /> <span className="text-[10px] font-black uppercase tracking-widest">{isTrash ? "Unmark" : "Trash"}</span>
+                    <ArrowLeftRight size={16} aria-hidden="true" /> <span className="text-[10px] font-black uppercase tracking-widest">{isTrash ? "Unmark" : "Trade in"}</span>
                   </button>
                 </div>
-                <p className="mt-1 text-[11px] leading-snug text-slate-400">{opt.desc}</p>
               </li>
             );
           })}
         </ul>
       )}
-      <p className="px-1 pt-2 text-[10px] text-slate-500">
-        Other players see only how many cards you hold, never which ones. A played card is revealed when it executes; a trashed card stays private.
-      </p>
     </div>
   );
 }

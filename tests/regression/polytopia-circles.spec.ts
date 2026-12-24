@@ -5,10 +5,10 @@ import { mockApi, makeState } from "./mock-api";
  * Polytopia-style layout v3: program slots full width at the top
  * (no other text), board fills the height between, four circle
  * buttons at the bottom (Settings, Players, Program, Cards) each
- * opening a fullscreen panel with a Back button at the bottom.
+ * Settings fullscreen; Players/Program/Cards lower sheets with a round Back button.
  */
 test.describe("polytopia circle buttons", () => {
-  test("desktop: slots on top, circles in order, fullscreen panels with Back", async ({ page }) => {
+  test("desktop: slots on top, circles in order, lower panels with round Back", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
@@ -41,18 +41,22 @@ test.describe("polytopia circle buttons", () => {
     expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(899.5);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
 
-    // Program opens fullscreen; queue two moves; Back at bottom.
+    // Program opens as a lower sheet; queue two moves; round Back centered at bottom.
     await page.getByTestId("circle-program").click();
     const panel = page.getByTestId("arena-panel-program");
     await expect(panel).toBeVisible();
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.width).toBeGreaterThanOrEqual(1400);
-    expect(panelBox.height).toBeGreaterThanOrEqual(900);
+    expect(panelBox.height).toBeLessThan(900);
+    expect(panelBox.y).toBeGreaterThan(0);
+    await expect(page.getByTestId("panel-program-slots")).toHaveCount(0);
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "RIGHT", exact: true }).click();
-    await expect(page.getByTestId("panel-program-slots").getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
+    await expect(strip.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
     const backBox = (await page.getByTestId("panel-back").boundingBox())!;
-    expect(backBox.y + backBox.height).toBeGreaterThanOrEqual(899.5);
+    expect(backBox.width).toBeLessThan(200);
+    expect(Math.abs(backBox.x + backBox.width / 2 - 700)).toBeLessThan(2);
+    expect(backBox.y + backBox.height).toBeLessThanOrEqual(900);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
     await page.getByTestId("panel-back").click();
     await expect(panel).toBeHidden();
@@ -63,14 +67,21 @@ test.describe("polytopia circle buttons", () => {
       const p = page.getByTestId(`arena-panel-${id}`);
       await expect(p).toBeVisible();
       const box = (await p.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(900);
+      if (id === "settings") expect(box.height).toBeGreaterThanOrEqual(900);
+      else expect(box.height).toBeLessThan(900);
+      if (id === "settings") {
+        await p.getByRole("button", { name: /Game Info/ }).click();
+        await expect(p.getByText("Special timing")).toBeVisible();
+        await p.getByRole("button", { name: /Intel/ }).click();
+        await expect(p.getByText(/Hazard Intel|LIGHTNING|CONVEYOR/i).first()).toBeVisible();
+      }
       await page.screenshot({ path: `test-results/polytopia-v3-desktop-${id}.png` });
       await page.getByTestId("panel-back").click();
       await expect(p).toBeHidden();
     }
   });
 
-  test("mobile: board full height, fullscreen panels, Back bottom", async ({ page }) => {
+  test("mobile: board full height, lower panels, round Back, no zoom bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
@@ -90,6 +101,21 @@ test.describe("polytopia circle buttons", () => {
     expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(843.5);
     const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
     expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(843.5);
+    await expect(page.getByTestId("board-toolbar")).toBeHidden();
+    const playBg = await page.getByTestId("play-area").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const barBg = await page.getByTestId("circle-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(playBg).toBe(barBg);
+    for (const theme of ["neon", "forge", "void", "daylight", "blueprint", "solar"]) {
+      const colors = await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+        return [
+          getComputedStyle(document.querySelector('[data-testid="play-area"]')!).backgroundColor,
+          getComputedStyle(document.querySelector('[data-testid="circle-bar"]')!).backgroundColor,
+        ];
+      }, theme);
+      expect(colors[0], theme).toBe(colors[1]);
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = "neon"; });
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
 
     await page.getByTestId("circle-program").click();
@@ -103,7 +129,7 @@ test.describe("polytopia circle buttons", () => {
     const cards = page.getByTestId("arena-panel-cards");
     await expect(cards).toBeVisible();
     const cardsBox = (await cards.boundingBox())!;
-    expect(cardsBox.height).toBeGreaterThanOrEqual(844);
+    expect(cardsBox.height).toBeLessThan(844); expect(cardsBox.y).toBeGreaterThan(0);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-cards.png" });
     await page.getByTestId("panel-back").click();
     await expect(cards).toBeHidden();

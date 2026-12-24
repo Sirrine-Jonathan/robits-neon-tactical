@@ -35,6 +35,7 @@ import {
   Settings,
   Users,
   ListOrdered,
+  Info,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -835,7 +836,9 @@ const BattleArena: React.FC<{
       id: "cards",
       label: "Cards",
       icon: <PlayingCardsFan size={22} aria-hidden="true" />,
-      badge: programState.cardHandSize > 0 ? programState.hand.length : undefined,
+      badge: programState.cardHandSize > 0
+        ? programState.hand.filter((card: any) => !programState.queuedCards.some((queued: any) => queued.cardId === card.id) && card.id !== programState.trashMarked).length || undefined
+        : undefined,
       activeClass: "border-amber-300 bg-amber-500/25 text-amber-100",
     },
   ];
@@ -845,6 +848,63 @@ const BattleArena: React.FC<{
     program: "Program",
     cards: "Your cards (private)",
   };
+
+  const gameInfoContent = (
+<div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
+  <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+    <dt className="font-bold text-slate-400">Game</dt>
+    <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
+    <dt className="font-bold text-slate-400">Status</dt>
+    <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
+    <dt className="font-bold text-slate-400">Turn</dt>
+    <dd>{battle.turnCount}</dd>
+    <dt className="font-bold text-slate-400">Phase</dt>
+    <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
+    <dt className="font-bold text-slate-400">Grid</dt>
+    <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
+    <dt className="font-bold text-slate-400">Coins to win</dt>
+    <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+    <dt className="font-bold text-slate-400">Special moves</dt>
+    <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+    <dt className="font-bold text-slate-400">Cards</dt>
+    <dd>{cardHandLabel(battle.cardHandSize)}</dd>
+    <dt className="font-bold text-slate-400">Turn order</dt>
+    <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+    <dt className="font-bold text-slate-400">Hazards</dt>
+    <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
+  </dl>
+  <div>
+    <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
+    <ul className="list-disc pl-5 space-y-1">
+      <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
+      <li>Laser: instant beam until a wall stops it, done immediately.</li>
+      <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+      <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
+      <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+      <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+      <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+    </ul>
+  </div>
+  <div>
+    <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
+    <ul className="flex flex-col space-y-1">
+      {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
+        const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
+        return (
+          <li key={robot.id}>
+            <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
+              <span className="flex items-center justify-between gap-2">
+                <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+              </span>
+            </PlayerCard>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</div>
+  );
 
   return (
     <div className="relative flex h-full min-h-0 w-full max-w-full flex-col items-center overflow-hidden bg-[#020617] p-0 font-rajdhani">
@@ -965,15 +1025,19 @@ const BattleArena: React.FC<{
           data-testid={`arena-panel-${activePanel}`}
           role="region"
           aria-label={panelTitles[activePanel]}
-          className="absolute inset-0 z-50 flex flex-col bg-slate-950"
+          className={activePanel === "settings"
+            ? "absolute inset-0 z-50 flex flex-col bg-slate-950"
+            : "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col rounded-t-3xl border-t border-slate-700 bg-slate-950 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]"}
         >
-          <div className="flex flex-shrink-0 items-center px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+          {activePanel !== "program" && (
+          <div className={`flex flex-shrink-0 items-center px-4 pb-2 ${activePanel === "settings" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-3"}`}>
             <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
               {activePanel === "settings"
                 ? gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")
                 : panelTitles[activePanel]}
             </h2>
           </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {activePanel === "settings" && (
             <div className="space-y-3">
@@ -982,22 +1046,10 @@ const BattleArena: React.FC<{
                 {autoSkipToggle}
                 {muteToggle}
               </div>
-              <div className="flex flex-wrap gap-2 px-1">
-                <button
-                  type="button"
-                  onClick={() => { setShowGameInfo(true); track("game_info_opened", { surface: "settings_panel", mode: analyticsMode }); }}
-                  className="rounded bg-slate-800 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
-                >
-                  Game Info
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowMobileIntel(true); track("intel_opened", { surface: "settings_panel", mode: analyticsMode }); }}
-                  className="rounded bg-slate-800 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-700"
-                >
-                  Intel
-                </button>
-              </div>
+              <Accordion title="Game Info" icon={<Info size={14} />} defaultOpen={false}>{gameInfoContent}</Accordion>
+              <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
+                <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
+              </Accordion>
               <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
               <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
               <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
@@ -1022,16 +1074,16 @@ const BattleArena: React.FC<{
               </div>
             </div>
           )}
-          {activePanel === "program" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-program-slots" /></div><ProgramPanelContent {...programProps} /></>)}
-          {activePanel === "cards" && (<><div className="-mx-4 mb-3"><ActiveProgramBar {...programProps} stripTestId="panel-cards-slots" /></div><CardsPanelContent {...programProps} /></>)}
+          {activePanel === "program" && <ProgramPanelContent {...programProps} />}
+          {activePanel === "cards" && <CardsPanelContent {...programProps} />}
           </div>
-          <div className="flex-shrink-0 bg-slate-950 px-0 pb-[env(safe-area-inset-bottom)] pt-0">
+          <div className="flex flex-shrink-0 justify-center bg-slate-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
             <button
               type="button"
               onClick={closePanel}
               data-testid="panel-back"
               aria-label={`Back from ${panelTitles[activePanel].toLowerCase()}`}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-none border-2 border-slate-600 bg-slate-900 text-sm font-black uppercase tracking-widest text-slate-100 transition-colors hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-[0.99]"
+              className="flex h-14 min-w-14 items-center justify-center gap-2 rounded-full border-2 border-cyan-300 bg-cyan-500 px-5 text-sm font-black uppercase tracking-widest text-slate-950 shadow-lg transition-colors hover:bg-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95"
             >
               <ArrowLeft size={18} aria-hidden="true" /> Back
             </button>
@@ -1041,7 +1093,7 @@ const BattleArena: React.FC<{
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
-        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 bg-transparent px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5"
+        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 bg-[var(--theme-bg)] px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5"
       >
         {circleButtons.map((button) => {
           const open = activePanel === button.id;
@@ -1088,60 +1140,7 @@ const BattleArena: React.FC<{
         title="Game Info"
         className="max-w-lg max-h-[85vh]"
       >
-        <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <dt className="font-bold text-slate-400">Game</dt>
-            <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
-            <dt className="font-bold text-slate-400">Status</dt>
-            <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
-            <dt className="font-bold text-slate-400">Turn</dt>
-            <dd>{battle.turnCount}</dd>
-            <dt className="font-bold text-slate-400">Phase</dt>
-            <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
-            <dt className="font-bold text-slate-400">Grid</dt>
-            <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
-            <dt className="font-bold text-slate-400">Coins to win</dt>
-            <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
-            <dt className="font-bold text-slate-400">Special moves</dt>
-            <dd>{specialMovesLabel(battle.specialMoves)}</dd>
-            <dt className="font-bold text-slate-400">Cards</dt>
-            <dd>{cardHandLabel(battle.cardHandSize)}</dd>
-            <dt className="font-bold text-slate-400">Turn order</dt>
-            <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
-            <dt className="font-bold text-slate-400">Hazards</dt>
-            <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
-          </dl>
-          <div>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam until a wall stops it, done immediately.</li>
-              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
-              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
-            <ul className="flex flex-col space-y-1">
-              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
-                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
-                return (
-                  <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
-                      <span className="flex items-center justify-between gap-2">
-                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
-                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
-                      </span>
-                    </PlayerCard>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        {gameInfoContent}
       </Modal>
       {tutorialStep !== null && tutorialStep !== undefined && onTutorialClose && (
         <TutorialOverlay
