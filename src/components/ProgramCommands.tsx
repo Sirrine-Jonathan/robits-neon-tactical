@@ -165,7 +165,7 @@ export function ProgramCommands({
     </button>
   );
   return (
-    <div className="relative w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2">
+    <div className="relative w-full max-w-none flex-shrink-0 mt-1">
       <div className="sr-only" role="status" aria-live="polite" data-testid="queued-readout">
           {(() => {
             if (!displayQueue.length) return cardHandSize > 0
@@ -180,7 +180,7 @@ export function ProgramCommands({
         </div>
       {/* Summary bar (mobile pattern, both breakpoints): expand
           toggle, program status, Clear Buffer, Lock on mobile. */}
-      <div className="flex items-center gap-2 bg-slate-900 border-t border-slate-800 px-2 py-1.5 lg:rounded-t-xl lg:border-x">
+      <div className="flex items-center gap-2 bg-slate-900/95 border-t border-slate-800 px-2 py-0.5 backdrop-blur-sm">
         <button
           type="button"
           onClick={() => { track("program_panel_toggled", { open: !sheetExpanded, surface: "summary_bar" }); setSheetExpanded((v) => !v); }}
@@ -232,7 +232,7 @@ export function ProgramCommands({
 
       <div
         id="program-commands-sheet"
-        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:max-h-none lg:overflow-visible bg-slate-900 border-t border-slate-800 p-3 rounded-t-xl lg:rounded-t-none shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none lg:relative`}
+        className={`${sheetExpanded ? "block" : "hidden"} absolute inset-x-0 bottom-full z-40 max-h-[70svh] overflow-y-auto lg:static lg:max-h-none lg:overflow-visible bg-slate-900/95 border-t border-slate-800 p-2 backdrop-blur-sm rounded-t-xl lg:rounded-t-none shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none lg:relative`}
       >
         {/* Mobile sheet header, as before the desktop rework:
             Clear Buffer / status, locked banner, X to close.
@@ -305,10 +305,10 @@ export function ProgramCommands({
         )}
 
 
-        <div className="grid grid-cols-1 gap-3 items-stretch">
+        <div className="grid grid-cols-1 gap-2 items-stretch lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {/* Current Queue */}
           <div className="relative">
-            <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[64px]`}>
+            <div className={`flex items-stretch justify-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800 overflow-x-auto min-h-[52px] lg:min-h-[64px] lg:h-full`}>
               {displayQueue.map((cmd, cmdIdx) => {
                 const cmdLabel = commandLabel(cmd.type);
                 
@@ -483,7 +483,7 @@ export function ProgramCommands({
                 }
                 data-tutorial-target="cmd-left"
                 onClick={(e) => addToQueue(CommandType.TURN_LEFT, e.detail)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 px-1 py-1.5 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCcw size={18} /> 
                 LEFT
@@ -496,7 +496,7 @@ export function ProgramCommands({
                 }
                 data-tutorial-target="cmd-move"
                 onClick={(e) => addToQueue(CommandType.MOVE_FORWARD, e.detail)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 px-1 py-1.5 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <ArrowUp size={18} /> 
                 FORWARD
@@ -509,7 +509,7 @@ export function ProgramCommands({
                 }
                 data-tutorial-target="cmd-right"
                 onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 px-1 py-1.5 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <RotateCw size={18} /> 
                 RIGHT
@@ -522,7 +522,7 @@ export function ProgramCommands({
                 }
                 data-tutorial-target="cmd-stay"
                 onClick={(e) => addToQueue(CommandType.STAY, e.detail)}
-                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
+                className="bg-slate-800 hover:bg-slate-700 disabled:opacity-30 px-1 py-1.5 rounded text-[9px] font-bold text-slate-300 flex flex-col items-center gap-1 transition-all active:bg-cyan-900/40" 
               >
                 <Circle size={18} />
                 STAY
@@ -538,7 +538,7 @@ export function ProgramCommands({
                     onClick={(e) => addToQueue(special, e.detail)}
                     aria-label={`${opt.label}: ${opt.desc}`}
                     title={opt.desc}
-                    className="bg-fuchsia-950/60 hover:bg-fuchsia-900/60 disabled:opacity-30 p-2 rounded text-[9px] font-bold text-fuchsia-200 border border-fuchsia-800/50 flex flex-col items-center gap-1 transition-all active:bg-fuchsia-900/40"
+                    className="bg-fuchsia-950/60 hover:bg-fuchsia-900/60 disabled:opacity-30 px-1 py-1.5 rounded text-[9px] font-bold text-fuchsia-200 border border-fuchsia-800/50 flex flex-col items-center gap-1 transition-all active:bg-fuchsia-900/40"
                   >
                     <Icon size={18} />
                     {opt.label.toUpperCase()}
@@ -550,7 +550,7 @@ export function ProgramCommands({
               data-tutorial-target="lock-program"
               onClick={executeTurn}
               disabled={lockDisabled}
-              className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-2 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"
+              className="hidden lg:block w-full max-w-full box-border bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-30 disabled:grayscale text-white font-black py-1.5 px-6 rounded-md text-xs transition-colors active:scale-[0.98] neon-glow-magenta"
             >
               {lockLabel}
             </button>

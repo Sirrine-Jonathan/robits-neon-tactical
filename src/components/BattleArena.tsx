@@ -149,6 +149,11 @@ const BattleArena: React.FC<{
   // the desktop sidebar Players accordion stays open by default.
   const [playersExpanded, setPlayersExpanded] = useState(false);
   const [programPanelOpen, setProgramPanelOpen] = useState(true);
+  // Polytopia-style experiment: the desktop sidebar is an overlay
+  // drawer on the right edge, closed by default, so the board
+  // owns the full width. Compact status/player chips live on the
+  // top edge instead.
+  const [panelOpen, setPanelOpen] = useState(false);
   // Desktop puts turn/phase/auto-skip in the sidebar instead of a
   // header bar above the board; render each control in one place.
   const [isDesktop, setIsDesktop] = useState(
@@ -776,7 +781,7 @@ const BattleArena: React.FC<{
   ) : null;
 
   return (
-    <div className="h-full min-h-0 w-full max-w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div className="h-full min-h-0 w-full max-w-full bg-[#020617] flex flex-col items-center justify-between p-0 font-rajdhani overflow-hidden relative">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -792,10 +797,10 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
-      <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
+      <div className="relative w-full max-w-none flex-grow min-h-0 overflow-hidden">
+        <div className="flex flex-col gap-1 h-full min-h-0 overflow-hidden relative">
           {!isDesktop && (
-          <div className="flex-shrink-0">
+          <div className="relative z-50 flex-shrink-0">
             {/* One larger mobile row: the Players toggle houses the
                 turn/phase, skip, Exit, and the hamburger menu that
                 used to sit in a separate header row below it. */}
@@ -861,7 +866,7 @@ const BattleArena: React.FC<{
                 {muteToggle}
               </div>
             </div>
-            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
+            <div id="mobile-players-panel" className={playersExpanded ? "absolute inset-x-0 top-full z-40 max-h-[60dvh] overflow-y-auto bg-slate-900/95 backdrop-blur-sm shadow-2xl" : "hidden"}>
               <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
               <div className="flex items-center justify-between gap-2 px-2 py-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
@@ -908,22 +913,49 @@ const BattleArena: React.FC<{
             programPanelOpen={programPanelOpen}
           />
         </div>
-        <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
+        {isDesktop && (
+          <div data-testid="arena-topbar" className="absolute left-2 right-2 top-2 z-40 flex items-start gap-2 pointer-events-none">
+            <div className="pointer-events-auto flex min-w-0 max-w-[44vw] items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/85 py-1 pl-3 pr-2 shadow-lg backdrop-blur-sm">
+              <Zap size={14} className={isSkipping ? "shrink-0 text-slate-500" : "shrink-0 text-cyan-400"} />
+              <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-widest text-slate-300" data-testid="turn-phase">{turnPhaseText}</span>
+              <span className="hidden xl:flex">{skipOrAuto}</span>
+              <ul aria-label="Players and coins" className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot: any) => (
+                  <li key={robot.id} title={`${robot.name}: ${robot.coins} of ${battle.coinsToWin || COINS_TO_WIN} coins${robot.isBot ? " (bot)" : ""}`} className="flex shrink-0 items-center gap-1 rounded-full bg-slate-800/90 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: robot.color || "#22d3ee" }} />
+                    <span className="max-w-[7rem] truncate">{robot.name}</span>
+                    <span aria-label={`${robot.coins} coins`}>{robot.coins}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <span className="flex-1" />
+            <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-slate-700/70 bg-slate-900/85 p-1 shadow-lg backdrop-blur-sm">
+              <button type="button" onClick={onQuit} aria-label="Exit" title="Exit" className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full text-red-400 hover:bg-slate-800">
+                <LogOut size={16} aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => { track("sidebar_section_toggled", { section: "panel", open: !panelOpen, surface: "desktop" }); setPanelOpen((v) => !v); }} aria-expanded={panelOpen} aria-controls="arena-panel" aria-label={panelOpen ? "Close game panel" : "Open game panel"} title="Players, intel, log" className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full text-cyan-400 hover:bg-slate-800">
+                {panelOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        )}
+        {isDesktop && (
+        <div id="arena-panel" data-testid="arena-sidebar" aria-label="Game panel" className={`${panelOpen ? "flex" : "hidden"} absolute bottom-2 right-2 top-16 z-40 w-[min(340px,calc(100vw-1rem))] flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border border-slate-700/70 bg-slate-950/90 p-2 shadow-2xl backdrop-blur-md`}>
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
              <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</h2>
              <div className="flex items-center gap-2">
-               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-               {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
-               <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
+               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{turnPhaseText}</span>
+               <span className="ml-auto flex">{skipOrAuto}</span>
              </div>
              <div className="flex items-center justify-between gap-2">
-               {isDesktop ? autoSkipToggle : <span />}
-               {isDesktop ? muteToggle : null}
+               {autoSkipToggle}
+               {muteToggle}
              </div>
              <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
           </div>
-          {isDesktop && (
+          {(
           <Accordion title="Players" icon={<User size={14} />} defaultOpen={true} tutorialTarget="players-toggle">
             <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
           </Accordion>
@@ -982,9 +1014,10 @@ const BattleArena: React.FC<{
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
         </div>
+        )}
       </div>
       {challengeTarget && !winningRobot && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
           </span>
@@ -994,7 +1027,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
@@ -1045,7 +1078,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {lockError && (
-        <div role="alert" aria-live="assertive" className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
+        <div role="alert" aria-live="assertive" className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
           {lockError} Your queued program was kept.
         </div>
       )}

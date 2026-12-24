@@ -17,7 +17,7 @@ test.describe("exit match options", () => {
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
 
-    await page.getByRole("button", { name: /EXIT TO MENU/i }).click();
+    await page.getByTestId("arena-topbar").getByRole("button", { name: "Exit" }).click();
     await expect(page.getByRole("button", { name: "Save & Exit" })).toHaveCount(0);
     await expect(page).not.toHaveURL(/\/arcade/, { timeout: 15000 });
     await expect(page.getByText(/Continue Your Arcade Game/i)).toBeVisible({ timeout: 15000 });
@@ -28,7 +28,7 @@ test.describe("exit match options", () => {
     await mockApi(page, state);
     await page.goto("/game/42");
 
-    const exit = page.getByRole("button", { name: /EXIT TO MENU/i });
+    const exit = page.getByTestId("arena-topbar").getByRole("button", { name: "Exit" });
     await expect(exit).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: /Save & Exit/i })).toHaveCount(0);
 
@@ -363,13 +363,19 @@ test.describe("desktop board centering", () => {
     }, { timeout: 10000 }).toBeLessThan(4);
 
     const openBox = (await geometry())!.box;
-    // Desktop: no title-only strip above the board; the game
-    // title sits at the top of the sidebar.
+    // Polytopia experiment: game panel is a right-edge overlay
+    // drawer, closed by default; board owns the full width and
+    // the top edge carries turn/phase plus player coin chips.
+    await expect(page.getByTestId("arena-topbar")).toBeVisible();
+    await expect(page.getByTestId("arena-sidebar")).toBeHidden();
+    await page.getByRole("button", { name: "Open game panel" }).click();
     const sidebarTitle = page.getByTestId("arena-game-title");
     await expect(sidebarTitle).toBeVisible();
     const sidebarBox0 = await page.getByTestId("arena-sidebar").boundingBox();
     const titleBox = await sidebarTitle.boundingBox();
-    expect(titleBox!.y - sidebarBox0!.y).toBeLessThan(24);
+    expect(titleBox!.y - sidebarBox0!.y).toBeLessThan(40);
+    await page.getByRole("button", { name: "Close game panel" }).click();
+    await expect(page.getByTestId("arena-sidebar")).toBeHidden();
     // Whole board: bottom row fully above the program sheet,
     // using the maximum space (not capped below the fit).
     const lastTile = await page.getByTestId("tile-11-11").boundingBox();
@@ -382,11 +388,9 @@ test.describe("desktop board centering", () => {
     if (await warpBorder.count()) {
       await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
-    const sidebar = await page.getByTestId("arena-sidebar").boundingBox();
-    expect(sidebar).not.toBeNull();
-    // Board center is left of the sidebar, roughly centered in
-    // the remaining width.
-    expect(openBox.x + openBox.width / 2).toBeLessThan(sidebar!.x);
+    // Board is centered in the full viewport width now that the
+    // sidebar column is gone.
+    expect(Math.abs(openBox.x + openBox.width / 2 - 700)).toBeLessThan(60);
     expect(openBox.x).toBeGreaterThan(0);
 
     // Close the panel: board recenters in the taller space.

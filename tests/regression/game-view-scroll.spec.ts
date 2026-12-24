@@ -34,8 +34,10 @@ for (const viewport of [
         expect(m.bSW).toBeLessThanOrEqual(m.iw);
         expect(m.deSH).toBeLessThanOrEqual(m.ih);
         expect(m.bSH).toBeLessThanOrEqual(m.ih);
+        // Footer was removed from the game view (PR #220) to give
+        // the board the space; legal links live on non-game pages.
         for (const label of ["Terms", "Privacy", "Support", "Developers"]) {
-          await expect(page.getByRole("link", { name: label, exact: true })).toBeVisible();
+          await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
         }
       });
     }
