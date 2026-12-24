@@ -98,7 +98,7 @@ describe("soundForSnapshot coverage", () => {
 
   it("maps every hazard to its own sound", () => {
     expect(soundForSnapshot({ commandType: "CONVEYOR", reason: "Conveyor Slide" })).toBe("conveyor");
-    expect(soundForSnapshot({ commandType: "CONVEYOR", reason: "Conveyor blocked by wall" })).toBe("conveyorBlocked");
+    expect(soundForSnapshot({ commandType: "CONVEYOR", reason: "Conveyor blocked" })).toBe("conveyorBlocked");
     expect(soundForSnapshot({ commandType: "ROTATOR", reason: "Instant Rotate CW" })).toBe("rotatorCw");
     expect(soundForSnapshot({ commandType: "ROTATOR", reason: "Instant Rotate CCW" })).toBe("rotatorCcw");
     expect(soundForSnapshot({ commandType: "WARP", reason: "Teleported" })).toBe("warp");
@@ -116,8 +116,10 @@ describe("soundForSnapshot coverage", () => {
   it("maps every move execution to its own sound", () => {
     expect(soundForSnapshot({ commandType: "MOVE", reason: "Moved to 3,4" })).toBe("moveForward");
     expect(soundForSnapshot({ commandType: "MOVE_FORWARD", reason: "Moved to 3,4" })).toBe("moveForward");
-    expect(soundForSnapshot({ commandType: "MOVE", reason: "Move blocked by wall" })).toBe("moveBlocked");
-    expect(soundForSnapshot({ commandType: "MOVE", reason: "Move blocked by board edge" })).toBe("moveBlocked");
+    expect(soundForSnapshot({ commandType: "MOVE", reason: "Move blocked by wall" })).toBe("wallHit");
+    expect(soundForSnapshot({ commandType: "MOVE", reason: "Move blocked by board edge" })).toBe("wallHit");
+    expect(soundForSnapshot({ commandType: "SLICK", reason: "Oil slide blocked by wall" })).toBe("wallHit");
+    expect(soundForSnapshot({ commandType: "CONVEYOR", reason: "Conveyor blocked by wall" })).toBe("wallHit");
     expect(soundForSnapshot({ commandType: "MOVE", reason: "Move blocked by another robot" })).toBe("moveBlocked");
     expect(soundForSnapshot({ commandType: "TURN_LEFT", reason: "Turned Left" })).toBe("turnLeft");
     expect(soundForSnapshot({ commandType: "TURN_RIGHT", reason: "Turned Right" })).toBe("turnRight");

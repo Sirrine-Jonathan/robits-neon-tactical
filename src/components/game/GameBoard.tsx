@@ -9,7 +9,7 @@ import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
 import { pushToDataLayer } from "../../utils/gtm";
 import { track, trackOncePerPageLoad } from "../../analytics";
-import { playHazardSound } from "../../game/sounds";
+import { playEffectSound, playHazardSound } from "../../game/sounds";
 
 interface GameBoardProps {
   battle: BattleState;
@@ -94,6 +94,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const handleTileClick = (pos: Position) => {
     const hazardsHere = battle.hazards.filter((h) => isSamePos(h.pos, pos));
     if (hazardsHere.length) playHazardSound(hazardsHere[0].type);
+    else if (battle.walls.some((w) => isSamePos(w, pos))) playEffectSound("wallHit");
     const opening = !(activeTile && isSamePos(activeTile, pos));
     if (opening) {
       const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
