@@ -7,41 +7,46 @@ describe("create-game settings validation", () => {
     const r = parseCreateGameSettings({}, {});
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.settings).toEqual({
-        gridSize: 12,
-        coinsToWin: 10,
-        maxPlayers: 4,
-        turnDeadlineHours: 24,
-        specialMoves: ["SHOOT", "SHIELD"],
-        humansOnly: false,
-        fillWithBots: false,
-      });
+      expect(r.settings.gridSize).toBe(12);
+      expect(r.settings.coinsToWin).toBe(10);
+      expect(r.settings.maxPlayers).toBe(4);
+      expect(r.settings.turnDeadlineHours).toBe(24);
+      expect(r.settings.specialMoves).toEqual(["LASER"]);
+      expect(r.settings.cardHandSize).toBe(3);
+      expect(r.settings.enabledCards).toHaveLength(14);
+      expect(r.settings.humansOnly).toBe(false);
+      expect(r.settings.fillWithBots).toBe(false);
     }
   });
 
-  it("accepts body specials and query settings", () => {
+  it("legacy body specials translate to card toggles; Laser stays constant", () => {
     const r = parseCreateGameSettings(
       { maxPlayers: "6", turnDeadlineHours: "48", gridSize: "16" },
-      { coinsToWin: 20, specials: ["laser", "mine"] }
+      { coinsToWin: 18, specials: ["laser", "mine"] }
     );
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.settings.maxPlayers).toBe(6);
-      expect(r.settings.coinsToWin).toBe(20);
+      expect(r.settings.coinsToWin).toBe(18);
       expect(r.settings.turnDeadlineHours).toBe(48);
       expect(r.settings.gridSize).toBe(16);
-      expect(r.settings.specialMoves).toEqual(["LASER", "MINE"]);
+      expect(r.settings.specialMoves).toEqual(["LASER"]);
+      expect(r.settings.enabledCards).toContain("CARD_MINE");
+      expect(r.settings.enabledCards).toContain("CARD_BACKWARD");
+      expect(r.settings.enabledCards).not.toContain("CARD_SHOOT");
     }
   });
 
   it("accepts specialMoves as a comma string and query wins over body", () => {
     const r = parseCreateGameSettings(
       { specialMoves: "BLAST,SHIELD", coinsToWin: "5" },
-      { specials: ["LASER", "MINE"], coinsToWin: 20 }
+      { specials: ["LASER", "MINE"], coinsToWin: 18 }
     );
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.settings.specialMoves).toEqual(["BLAST", "SHIELD"]);
+      expect(r.settings.specialMoves).toEqual(["LASER"]);
+      expect(r.settings.enabledCards).toEqual(expect.arrayContaining(["CARD_BLAST", "CARD_SHIELD", "CARD_BACKWARD"]));
+      expect(r.settings.enabledCards).not.toContain("CARD_MINE");
       expect(r.settings.coinsToWin).toBe(5);
     }
   });

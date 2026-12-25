@@ -5,14 +5,13 @@ import { eq, and } from "drizzle-orm";
 import { verifyNeonToken } from "./utils/auth";
 import { assertTokenScope } from "./utils/apiTokens";
 import { processTurnExecution } from "./gameEngine";
-import { CommandType } from "../../src/types";
 import { getDbClient } from "./utils/db";
 import { lockedResponseIfLocked } from "./utils/entitlement";
 import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
-import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
-import { CARD_TYPES, normalizeCardHandSize, normalizeEnabledCards, validateCardAction } from "../../src/game/cards";
+import { CONSTANT_MOVES, commandLimitFor } from "../../src/game/specials";
+import { CARD_TYPES, normalizeCardHandSize, resolveEnabledCards, validateCardAction } from "../../src/game/cards";
 import { mpBotsEnabled } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
 import {
@@ -142,12 +141,11 @@ export const handler: Handler = async (event) => {
 
     if (!isTimeout) {
         const settings = JSON.parse(game.settings || "{}");
-        const specialMoves = normalizeSpecialMoves(settings.specialMoves);
-        const allowedTypes = new Set<string>([
-            CommandType.MOVE_FORWARD, CommandType.MOVE_BACKWARD, CommandType.TURN_LEFT,
-            CommandType.TURN_RIGHT, CommandType.STAY, ...specialMoves,
-            ...CARD_TYPES,
-        ]);
+        // New submissions: constant moves (Left, Forward, Right,
+        // Stay, Laser) plus cards. Backward/Shoot/Shield/Blast/Mine
+        // as bare constants are rejected; play the card instead.
+        // Already-locked legacy programs still execute in rules.
+        const allowedTypes = new Set<string>([...CONSTANT_MOVES, ...CARD_TYPES]);
         const myRobot = (() => { try { return JSON.parse(gamePlayer.robotState); } catch { return {}; } })();
         const limit = commandLimitFor(myRobot, PLAYER_MAX_COMMANDS);
         // Cards take register slots: total commands (cards
@@ -156,14 +154,14 @@ export const handler: Handler = async (event) => {
             return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn (cards take a slot).` : `Max ${PLAYER_MAX_COMMANDS} commands (cards take a slot).` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use constant moves (${CONSTANT_MOVES.join(", ")}) or card commands (${CARD_TYPES.join(", ")}) with the cardId of a card in your card hand. Backward, Shoot, Shield, Blast, and Mine are cards now, not constants.` }) };
         }
         // Cards: any number may be played, each taking a
         // register slot, validated against the real hand
         // stored server-side. The trash type is never revealed.
         const cardError = validateCardAction({
             cardHandSize: normalizeCardHandSize(settings.cardHandSize),
-            enabledCards: settings.enabledCards,
+            enabledCards: resolveEnabledCards(settings.enabledCards, settings.specialMoves),
             hand: myRobot.cardHand,
             commands: moves,
             cardTrashId: typeof cardTrashId === "string" ? cardTrashId : null,

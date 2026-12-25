@@ -40,6 +40,8 @@ interface BoardTileProps {
   overlayRobotIds?: string[];
   /** Direction a stationary bullet on this tile is travelling. */
   bulletDirection?: number;
+  /** Conveyor movement phase: every belt tile scrolls. */
+  conveyorMoving?: boolean;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -67,6 +69,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   magnetPullRobotId,
   overlayRobotIds,
   bulletDirection,
+  conveyorMoving = false,
 }) => {
   const { x, y } = pos;
   const [calloutPage, setCalloutPage] = React.useState(0);
@@ -176,6 +179,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 isOccupied={isPlayer || !!enemyRobot}
                 pos={pos}
                 warpPair={h.type === "WARP" ? getWarpPairInfo(allHazards ?? hazardsOnTile, h) : undefined}
+                conveyorMoving={conveyorMoving}
               />
             </div>
           ))}
@@ -244,14 +248,28 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             aria-hidden="true"
             data-testid="warp-pair-border"
             data-warp-border-style={pair.borderStyle}
+            data-player-warp={pair.playerPlaced ? pair.pairLabel : undefined}
             className="pointer-events-none absolute inset-[3%] z-[6] rounded-[8%]"
             style={{
               borderColor: pair.color,
               borderStyle: pair.borderStyle,
-              borderWidth: pair.borderStyle === "double" ? 4 : 2,
-              boxShadow: `inset 0 0 0 1px rgba(2,6,23,0.55), 0 0 4px ${pair.color}66`,
+              borderWidth: pair.playerPlaced ? 4 : pair.borderStyle === "double" ? 4 : 2,
+              boxShadow: pair.playerPlaced
+                ? `inset 0 0 0 2px rgba(2,6,23,0.85), inset 0 0 0 4px ${pair.color}, 0 0 6px ${pair.color}88`
+                : `inset 0 0 0 1px rgba(2,6,23,0.55), 0 0 4px ${pair.color}66`,
             }}
-          />
+          >
+            {pair.playerPlaced && (
+              <span
+                aria-hidden="true"
+                data-testid="player-warp-badge"
+                className="absolute -top-[7%] -right-[7%] flex h-[34%] min-w-[34%] items-center justify-center rounded-full px-[2px] text-[8px] font-black leading-none text-slate-950"
+                style={{ backgroundColor: pair.color }}
+              >
+                {pair.pairLabel?.[0]}{pair.ownerName ? `·${pair.ownerName[0].toUpperCase()}` : ""}
+              </span>
+            )}
+          </span>
         ) : null;
       })()}
       {hasMine && (

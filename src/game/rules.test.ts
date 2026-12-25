@@ -292,6 +292,40 @@ describe('Hazard Logic Unit Tests', () => {
             expect(finalState.playerRobot.position).toEqual({ x: 3, y: 2 });
             expect(finalState.playerRobot.facing).toBe(Direction.EAST);
         });
+
+        it('conveyor snapshots carry glide riders only on the first carried snapshot', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            const enemy = createBaseRobot({ x: 4, y: 4 });
+            enemy.id = 'enemy'; enemy.team = Team.ENEMY;
+            const battle: BattleState = {
+                gridSize: 8, coinsToWin: 10, turn: Team.PLAYER, phase: 'PROGRAMMING',
+                isThinking: false, playerRobot: robot, enemies: [enemy], walls: [],
+                coins: [], turnCount: 1, specialMoves: [], cardHandSize: 0,
+                hazards: [
+                    { type: 'CONVEYOR', pos: { x: 1, y: 1 }, dir: Direction.EAST },
+                    { type: 'CONVEYOR', pos: { x: 4, y: 4 }, dir: Direction.SOUTH },
+                    { type: 'CONVEYOR', pos: { x: 6, y: 6 }, dir: Direction.WEST },
+                ],
+            };
+            const cmd = (type: CommandType) => ({ id: type, type });
+            const { snapshots } = executeTurn(battle, {
+                'test-robit': [cmd(CommandType.STAY)],
+                enemy: [cmd(CommandType.STAY)],
+            }, true);
+            const conveyor = snapshots.filter((s: any) => s.effect?.kind === 'CONVEYOR');
+            expect(conveyor.length).toBeGreaterThanOrEqual(2);
+            // First carried snapshot glides every rider together.
+            expect(conveyor[0].effect!.riders).toEqual(expect.arrayContaining([
+                { robotId: 'test-robit', from: { x: 1, y: 1 }, to: { x: 2, y: 1 } },
+                { robotId: 'enemy', from: { x: 4, y: 4 }, to: { x: 4, y: 5 } },
+            ]));
+            // Later narration keeps the phase (belts scroll) with no glide replay.
+            for (const s of conveyor.slice(1)) expect(s.effect!.riders).toEqual([]);
+            // Non-conveyor snapshots carry no conveyor effect: belts are static.
+            for (const s of snapshots.filter((x: any) => x.commandType !== 'CONVEYOR')) {
+                expect(s.effect?.kind).not.toBe('CONVEYOR');
+            }
+        });
     });
 
     describe('hazard edge cases', () => {

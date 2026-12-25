@@ -1,12 +1,21 @@
 import { CommandType, SpecialMove } from "../types";
 
 /**
- * Special moves: five exist, the host picks any count from none to
- * all five per game (setup UI), so a game has four to nine actions:
- * forward, left, right, stay, plus the chosen specials. Legacy games
- * without the setting default to all five specials everywhere this is
- * read; an explicitly empty selection means no specials.
+ * Constant moves, in palette order: Left, Forward, Right, Stay,
+ * Laser. Backward, Shoot, Shield, Blast, and Mine are cards now
+ * (per-card setup toggles). The stored `specialMoves` field is
+ * legacy: it normalizes to ["LASER"] for new games, and a legacy
+ * selection is translated into enabled cards by
+ * resolveEnabledCards in cards.ts. SPECIAL_MOVE_OPTIONS keeps the
+ * effect descriptions for Intel/docs.
  */
+export const CONSTANT_MOVES: CommandType[] = [
+  CommandType.TURN_LEFT,
+  CommandType.MOVE_FORWARD,
+  CommandType.TURN_RIGHT,
+  CommandType.STAY,
+  CommandType.LASER,
+];
 export const SPECIAL_MOVE_OPTIONS: {
   id: SpecialMove;
   label: string;
@@ -39,37 +48,23 @@ export const SPECIAL_MOVE_OPTIONS: {
   },
 ];
 
-export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [
-  CommandType.SHOOT,
-  CommandType.SHIELD,
-  CommandType.BLAST,
-  CommandType.MINE,
-  CommandType.LASER,
-];
+export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [CommandType.LASER];
 
 const VALID = new Set<string>(SPECIAL_MOVE_OPTIONS.map((o) => o.id));
 
 /**
- * Any count (0-5) of distinct valid specials. Missing input
- * (undefined/null, i.e. a legacy game or no query param) defaults to
- * all five specials; an explicit empty array or empty string is a host
- * who chose no specials and stays empty.
+ * Laser is a constant move in every game now, so the legacy field
+ * always normalizes to ["LASER"] regardless of the stored legacy
+ * selection. (The legacy selection still matters once, when
+ * resolveEnabledCards translates it into card toggles.)
  */
-export function normalizeSpecialMoves(input: unknown): SpecialMove[] {
-  if (input === undefined || input === null) return [...DEFAULT_SPECIAL_MOVES];
-  const list = Array.isArray(input)
-    ? input
-    : typeof input === "string"
-      ? input.split(",")
-      : [];
-  return [...new Set(list.map((v) => String(v).trim().toUpperCase()))]
-    .filter((v) => VALID.has(v)) as SpecialMove[];
+export function normalizeSpecialMoves(_input?: unknown): SpecialMove[] {
+  return [...DEFAULT_SPECIAL_MOVES];
 }
 
-/** Display form: "Shoot + Shield", or "None" for no specials. */
-export function specialMovesLabel(input: unknown): string {
-  const moves = normalizeSpecialMoves(input);
-  return moves.length ? moves.map(specialMoveLabel).join(" + ") : "None";
+/** Display form for the constant special. */
+export function specialMovesLabel(_input?: unknown): string {
+  return "Left, Forward, Right, Stay, Laser";
 }
 
 export function specialMoveLabel(move: string): string {

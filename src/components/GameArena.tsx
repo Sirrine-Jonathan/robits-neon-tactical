@@ -17,7 +17,7 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
-import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand } from '../game/cards';
+import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand, resolveEnabledCards } from '../game/cards';
 import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from '../game/defaults';
 import { createTutorialBattleForStep } from '../game/tutorial';
 import {
@@ -135,9 +135,11 @@ const GameArena: React.FC = () => {
         ? GAME_DEFAULTS.cardHandSize
         : normalizeCardHandSize(Number(cardHandSizeParam));
     const enabledCardsParam = queryParams.get("enabledCards");
-    const enabledCards = enabledCardsParam === null
-        ? normalizeEnabledCards(GAME_DEFAULTS.enabledCards)
-        : normalizeEnabledCards(enabledCardsParam);
+    // Legacy specialMoves query param translates to card toggles.
+    const enabledCards = resolveEnabledCards(
+        enabledCardsParam === null ? undefined : enabledCardsParam,
+        queryParams.get("specialMoves") ?? undefined
+    );
     const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
         facing: getFacingTowardCenter(botStarts[i], currentGridSize)
@@ -260,10 +262,10 @@ const GameArena: React.FC = () => {
       if (pendingChallenge && isAuthenticated) {
         const pending = loadPendingChallengeBattle();
         if (pending) {
+          pending.enabledCards = resolveEnabledCards(pending.enabledCards, pending.specialMoves);
           pending.specialMoves = normalizeSpecialMoves(pending.specialMoves);
         pending.cardHandSize = normalizeCardHandSize(pending.cardHandSize);
-          pending.enabledCards = normalizeEnabledCards(pending.enabledCards);
-          setLocalBattle(pending);
+                    setLocalBattle(pending);
           return;
         }
       }
@@ -271,10 +273,10 @@ const GameArena: React.FC = () => {
       if (saved && !forceNew) {
         try {
           const parsed = JSON.parse(saved);
+          parsed.enabledCards = resolveEnabledCards(parsed.enabledCards, parsed.specialMoves);
           parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
           parsed.cardHandSize = normalizeCardHandSize(parsed.cardHandSize);
-          parsed.enabledCards = normalizeEnabledCards(parsed.enabledCards);
-          if (parsed.cardHandSize > 0 && parsed.playerRobot) {
+                    if (parsed.cardHandSize > 0 && parsed.playerRobot) {
             parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards);
             parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards) }));
           }
@@ -287,10 +289,10 @@ const GameArena: React.FC = () => {
 
       if (isChallenge && challengeBattle) {
         const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+        fresh.enabledCards = resolveEnabledCards(fresh.enabledCards, fresh.specialMoves);
         fresh.specialMoves = normalizeSpecialMoves(fresh.specialMoves);
         fresh.cardHandSize = normalizeCardHandSize(fresh.cardHandSize);
-        fresh.enabledCards = normalizeEnabledCards(fresh.enabledCards);
-        if (fresh.cardHandSize > 0) {
+                if (fresh.cardHandSize > 0) {
           fresh.playerRobot.cardHand = refillHand(fresh.playerRobot.cardHand, fresh.cardHandSize, Math.random, fresh.enabledCards);
           fresh.enemies = fresh.enemies.map((e) => ({ ...e, cardHand: refillHand(e.cardHand, fresh.cardHandSize, Math.random, fresh.enabledCards) }));
         }
@@ -309,10 +311,10 @@ const GameArena: React.FC = () => {
           if (response.ok) {
             const data = await response.json();
             if (data.gameState) {
+              data.gameState.enabledCards = resolveEnabledCards(data.gameState.enabledCards, data.gameState.specialMoves);
               data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
               data.gameState.cardHandSize = normalizeCardHandSize(data.gameState.cardHandSize);
-              data.gameState.enabledCards = normalizeEnabledCards(data.gameState.enabledCards);
-              if (!cancelled) {
+                            if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));
               }

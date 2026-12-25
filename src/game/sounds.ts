@@ -305,6 +305,11 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
     case "CARD_SIDESTEP_LEFT":
     case "CARD_SIDESTEP_RIGHT":
     case "CARD_BACKSTEP":
+    case "CARD_BACKWARD":
+    case "CARD_SHOOT":
+    case "CARD_SHIELD":
+    case "CARD_BLAST":
+    case "CARD_MINE":
       return null; // step snapshots carry the move sound
     case "STAY":
       return "stay";

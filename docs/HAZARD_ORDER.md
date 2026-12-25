@@ -105,7 +105,11 @@ Turning belts never rotate facing. Riders move simultaneously: a
 rider behind a blocked rider is blocked, swaps/cycles move together,
 and a wall, edge, or non-riding robot blocks. Destination oil, warp,
 and rotator hazards then resolve; belts do not chain in the phase.
-Generation rejects conveyor cycles and head-on belts.
+Generation rejects conveyor cycles and head-on belts. Presentation:
+belt tiles scroll only during the conveyor movement phase (every
+belt tile, not just occupied ones), riders glide one tile with the
+belt instead of snapping, and reduced-motion / hazard-animations-off
+stills both.
 
 ## Instant hazards (oil, warp, instant rotators)
 

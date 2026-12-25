@@ -25,7 +25,7 @@ import {
   cloneArcadeBattle,
 } from "../../src/game/challenge";
 import { Team } from "../../src/types";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards } from "../../src/game/cards";
 import {
   gameEnvironmentOf,
   isInEnvironment,
@@ -190,7 +190,7 @@ export const handler: Handler = async (event) => {
         maxHp: 100, currentHp: 100, coins: 0,
         color: PLAYER_COLORS[slot % PLAYER_COLORS.length].name,
         skipCommandFlag: false,
-        cardHand: dealHand(normalizeCardHandSize(settings.cardHandSize), Math.random, settings.enabledCards),
+        cardHand: dealHand(normalizeCardHandSize(settings.cardHandSize), Math.random, resolveEnabledCards(settings.enabledCards, settings.specialMoves)),
       }),
     });
 

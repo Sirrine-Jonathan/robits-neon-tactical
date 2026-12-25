@@ -17,7 +17,7 @@ import {
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
 import {
   cleanHand, isCardCommand, cardLabel, normalizeCardHandSize, warpPairIdForCard,
-  normalizeEnabledCards, parseProgramSubmission, publicRobot, refillHand,
+  normalizeEnabledCards, parseProgramSubmission, publicRobot, refillHand, resolveEnabledCards,
 } from "./cards";
 import type { ProgramSubmission } from "../types";
 import { getWarpPairInfo } from "./warps";
@@ -621,7 +621,7 @@ export function executeTurn(
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
-  const enabledCards = normalizeEnabledCards(battle.enabledCards);
+  const enabledCards = resolveEnabledCards(battle.enabledCards, battle.specialMoves);
   // Locked programs, normalized from bare arrays (legacy) or
   // {commands, cardTrashId} envelopes. Card actions are re-validated
   // here against each robot's real hand, so no caller (client,
@@ -916,15 +916,25 @@ export function executeTurn(
       collectOccupiedCoin(robot, commandIndex);
     } else if (warpPairIdForCard(cmd.type)) {
       const pairId = warpPairIdForCard(cmd.type)!;
-      const occupiedEndpoint = currentHazards.some(
-        (h) => h.type === "WARP" && isSamePos(h.pos, robot.position)
-      );
-      if (occupiedEndpoint) {
-        // No stacking endpoints. The card returns to hand.
+      // Endpoints only on empty tiles. Empty means, apart from
+      // the placer standing there: no wall, no hazard of any kind
+      // (conveyor, slick, shock, rotator, magnet, coin spawner, or
+      // an existing warp endpoint), no coin, no bullet, and no
+      // other robot. Hidden mines do not block: they are hidden,
+      // and blocking would leak their location to anyone probing
+      // with a warp card. The card returns to hand on failure.
+      const blockers: string[] = [];
+      if (battle.walls.some((w) => isSamePos(w, robot.position))) blockers.push("a wall");
+      const hazardHere = currentHazards.find((h) => isSamePos(h.pos, robot.position));
+      if (hazardHere) blockers.push(hazardHere.type === "WARP" ? "an existing warp" : "a hazard");
+      if (currentCoins.some((c) => isSamePos(c, robot.position))) blockers.push("a coin");
+      if (currentBullets.some((b) => isSamePos(b.pos, robot.position))) blockers.push("a bullet");
+      if (allRobots.some((r) => r.id !== robot.id && isSamePos(r.position, robot.position))) blockers.push("another robot");
+      if (blockers.length) {
         hand.push({ id: cmd.cardId!, type: cmd.type as any });
         robot.cardCount = hand.length;
         pushSnapshot(
-          `${label} could not place an endpoint on another warp; card returned to hand`,
+          `${label} could not place an endpoint here: the tile is not empty (${blockers.join(", ")}); card returned to hand`,
           robot.id, cmd.type, commandIndex
         );
         return;
@@ -937,6 +947,7 @@ export function executeTurn(
         pos: { ...robot.position },
         warpPairId: pairId,
         warpOwnerId: robot.id,
+        warpOwnerName: robot.name,
         warpActive: !!mate,
         ...(mate ? { targetPos: { ...mate.pos } } : {}),
       };
@@ -955,8 +966,14 @@ export function executeTurn(
           robot.id, cmd.type, commandIndex
         );
       }
-    } else if (cmd.type === CommandType.CARD_BACKSTEP) {
+    } else if (cmd.type === CommandType.CARD_BACKSTEP || cmd.type === CommandType.CARD_BACKWARD) {
       step(((robot.facing + 2) % 4) as Direction);
+    } else if (
+      cmd.type === CommandType.CARD_SHOOT || cmd.type === CommandType.CARD_SHIELD ||
+      cmd.type === CommandType.CARD_BLAST || cmd.type === CommandType.CARD_MINE
+    ) {
+      const effectType = cmd.type.replace("CARD_", "");
+      executeSpecial(robot, effectType, commandIndex, cmd.type);
     }
   };
 
@@ -1302,14 +1319,14 @@ export function executeTurn(
     armMinesWhosePlacerLeft();
   };
 
-  const executeSpecial = (robot: RobotState, type: string, commandIndex: number) => {
-    if (!specialMoves.includes(type as never)) {
-      pushSnapshot(`${type} is not enabled in this game`, robot.id, type, commandIndex);
-      return;
-    }
+  const executeSpecial = (robot: RobotState, type: string, commandIndex: number, displayType: string = type) => {
+    // Laser is constant; Shoot/Shield/Blast/Mine arrive here either
+    // as validated cards (displayType CARD_*) or as already-locked
+    // legacy constant programs, which must still resolve. New
+    // submissions are gated at submit time, not here.
     if (type === CommandType.SHIELD) {
       robot.shieldActive = true;
-      pushSnapshot(`${robot.name} raised Shield`, robot.id, type, commandIndex, undefined, {
+      pushSnapshot(`${robot.name} raised Shield`, robot.id, displayType, commandIndex, undefined, {
         kind: "SHIELD", robotId: robot.id, from: { ...robot.position },
         tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
       });
@@ -1325,7 +1342,7 @@ export function executeTurn(
       bulletEnterTile(bullet, first, commandIndex);
       pushSnapshot(
         `${robot.name} shot ${DIRECTIONS[robot.facing].name.toLowerCase()}`,
-        robot.id, type, commandIndex, undefined,
+        robot.id, displayType, commandIndex, undefined,
         { kind: "SHOOT", robotId: robot.id, from: { ...robot.position }, to: first,
           direction: robot.facing, tiles: [first], hitIds: [], blockedIds: [] }
       );
@@ -1362,7 +1379,7 @@ export function executeTurn(
       }
       pushSnapshot(
         `${robot.name} fired Laser ${DIRECTIONS[robot.facing].name.toLowerCase()}${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}${stoppedByWall ? " (beam stopped by a wall)" : ""}`,
-        robot.id, type, commandIndex, undefined,
+        robot.id, displayType, commandIndex, undefined,
         { kind: "LASER", robotId: robot.id, from: { ...robot.position },
           direction: robot.facing, tiles, hitIds, blockedIds }
       );
@@ -1378,7 +1395,7 @@ export function executeTurn(
         // another placer's mine to anyone who tries this tile.
         pushSnapshot(
           `${robot.name} could not place a mine here${onSpawner ? " (coin spawner)" : ""}`,
-          robot.id, type, commandIndex, undefined,
+          robot.id, displayType, commandIndex, undefined,
           { kind: "MINE", robotId: robot.id, from: { ...robot.position },
             tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
             mineAction: "failed" }
@@ -1391,7 +1408,7 @@ export function executeTurn(
       });
       pushSnapshot(
         `${robot.name} placed a mine at column ${robot.position.x + 1}, row ${robot.position.y + 1}`,
-        robot.id, type, commandIndex, undefined,
+        robot.id, displayType, commandIndex, undefined,
         { kind: "MINE", robotId: robot.id, from: { ...robot.position },
           tiles: [{ ...robot.position }], hitIds: [], blockedIds: [],
           mineAction: "placed" }
@@ -1431,7 +1448,7 @@ export function executeTurn(
     }
     pushSnapshot(
       `${robot.name} blasted${notes.length ? `: ${notes.join(", ")}` : ", hitting no one"}`,
-      robot.id, type, commandIndex, undefined,
+      robot.id, displayType, commandIndex, undefined,
       { kind: "BLAST", robotId: robot.id, from: { ...robot.position }, tiles, hitIds, blockedIds }
     );
   };
@@ -1502,17 +1519,30 @@ export function executeTurn(
               : "another robot";
         pushSnapshot(
           `Conveyor blocked by ${reason}`,
-          rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND"
+          rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND",
+          // Belts scroll during the conveyor phase even when this
+          // rider is blocked; nobody glides.
+          { kind: "CONVEYOR", robotId: rider.robot.id, from: rider.from, to: rider.from, tiles: [rider.from], hitIds: [], blockedIds: [rider.robot.id], riders: [] }
         );
       }
     }
     const moved = riders.filter((r) => movable.has(r.robot.id));
     for (const rider of moved) rider.robot.position = { ...rider.to };
+    let glideShown = false;
     for (const rider of moved) {
       pushSnapshot(
         `Conveyor carried ${rider.robot.name} ${DIRECTIONS[rider.dir].name.toLowerCase()}`,
-        rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND"
+        rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND",
+        {
+          kind: "CONVEYOR", robotId: rider.robot.id, from: rider.from, to: rider.to,
+          tiles: [rider.from, rider.to], hitIds: moved.map((r) => r.robot.id), blockedIds: [],
+          // All riders glide together on the first carried snapshot;
+          // later per-rider narration keeps belts scrolling without
+          // replaying the glide.
+          riders: glideShown ? [] : moved.map((r) => ({ robotId: r.robot.id, from: r.from, to: r.to })),
+        }
       );
+      glideShown = true;
       checkSpawnerVacated(rider.from, currentHazards, allRobots, battle.turnCount);
       collectOccupiedCoin(rider.robot, commandIndex);
       resolveInstantHazards(

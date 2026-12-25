@@ -203,6 +203,7 @@ test.describe("lock program and grid stability", () => {
 
     const grid = page.getByTestId("game-grid");
     await expect(grid).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(3200); // intro zoom settles
     const programmingBox = await grid.boundingBox();
     expect(programmingBox).not.toBeNull();
     expect(programmingBox!.width).toBeGreaterThan(340);
@@ -246,14 +247,12 @@ test.describe("lock program and grid stability", () => {
     await expect(page.getByTestId("circle-program")).toBeFocused();
 
     // Players circle opens the players fullscreen panel.
-    await expect(page.getByTestId("score-display")).toBeHidden();
     await page.getByTestId("circle-players").tap();
     await expect(page.getByTestId("arena-panel-players")).toBeVisible();
-    await expect(page.getByTestId("score-display")).toBeVisible();
     await expect(page.getByText("Tie for 1st")).toBeVisible();
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
     await page.getByTestId("circle-players").tap();
-    await expect(page.getByTestId("score-display")).toBeHidden();
+    await expect(page.getByTestId("arena-panel-players")).toBeHidden();
     await expect(page.getByTestId("circle-players")).toBeFocused();
 
     // Settings circle houses auto-skip, sound, game info, exit.
@@ -273,13 +272,15 @@ test.describe("lock program and grid stability", () => {
     await expect(page.getByTestId("arena-panel-settings")).toBeHidden();
     await expect(page.getByTestId("circle-settings")).toBeFocused();
 
-    // Back to Program; the board never resized while panels
-    // opened and closed over it.
+    // Back to Program; the board refits above the lower sheet
+    // (never covered by it) and returns to full size on close.
     await page.getByTestId("circle-program").tap();
-    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
-    const expandedBox = await grid.boundingBox();
-    expect(Math.abs(expandedBox!.width - programmingBox!.width)).toBeLessThan(1);
-    expect(Math.abs(expandedBox!.height - programmingBox!.height)).toBeLessThan(1);
+    const sheet = page.getByTestId("arena-panel-program");
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(900);
+    const expandedBox = (await grid.boundingBox())!;
+    const sheetBox = (await sheet.boundingBox())!;
+    expect(expandedBox.y + expandedBox.height).toBeLessThanOrEqual(sheetBox.y + 2);
 
     await expect(page.getByRole("button", { name: "EXECUTE", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: /FORWARD/ }).click();
@@ -309,7 +310,7 @@ test.describe("desktop board centering", () => {
     await expect(grid).toBeVisible({ timeout: 15000 });
     const toggle = page.getByTestId("circle-program");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(3200); // intro zoom settles
 
     const openBox = (await grid.boundingBox())!;
     // No sidebar: the board is centered in the full width.

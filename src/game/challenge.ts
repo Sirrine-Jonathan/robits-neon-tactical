@@ -1,7 +1,7 @@
 import { BattleState, BotPersonality, Hazard, Position, RobotState, Team } from "../types";
 import { getArenaStartPositions, getBotStartPositions, getFacingTowardCenter } from "./boardGenerator";
-import { normalizeSpecialMoves, specialMoveLabel } from "./specials";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards, publicRobot } from "./cards";
+import { normalizeSpecialMoves } from "./specials";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, publicRobot, resolveEnabledCards } from "./cards";
 
 /**
  * Challenge links: a finished game becomes a shareable challenge.
@@ -267,7 +267,7 @@ export function sanitizeFinishedBattle(
       // Hand size is public setup; the hands themselves are
       // private and are never carried in a challenge snapshot.
       cardHandSize: normalizeCardHandSize(input.cardHandSize),
-      enabledCards: normalizeEnabledCards(input.enabledCards),
+      enabledCards: resolveEnabledCards(input.enabledCards, input.specialMoves),
       bullets: [],
       mines: [],
     },
@@ -279,13 +279,12 @@ export function setupLineFor(battle: BattleState): string {
     h.type === "SHOCK"
       ? "lightning"
       : String(h.type).toLowerCase().replaceAll("_", " ")))];
-  const specials = normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel);
   const parts = [
     `${battle.gridSize}x${battle.gridSize} arena`,
     `first to ${battle.coinsToWin} coins`,
   ];
   if (hazards.length) parts.push(`hazards: ${hazards.join(", ")}`);
-  if (specials.length) parts.push(`specials: ${specials.join(", ")}`);
+  parts.push("constants: Left, Forward, Right, Stay, Laser");
   const handSize = normalizeCardHandSize(battle.cardHandSize);
   parts.push(handSize > 0 ? `card hand: ${handSize}` : "cards off");
   return parts.join(" · ");
@@ -316,7 +315,7 @@ export function snapshotFromBattle(
       mines: [],
       bullets: [],
       cardHandSize: normalizeCardHandSize(battle.cardHandSize),
-      enabledCards: normalizeEnabledCards(battle.enabledCards),
+      enabledCards: resolveEnabledCards(battle.enabledCards, battle.specialMoves),
       playerRobot: publicRobot(battle.playerRobot),
       enemies: battle.enemies.map((e) => publicRobot(e)),
     },
@@ -431,7 +430,7 @@ export function cloneArcadeBattle(
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(source.specialMoves),
     cardHandSize: normalizeCardHandSize(source.cardHandSize),
-    enabledCards: normalizeEnabledCards(source.enabledCards),
+    enabledCards: resolveEnabledCards(source.enabledCards, source.specialMoves),
     bullets: [],
     mines: [],
   };

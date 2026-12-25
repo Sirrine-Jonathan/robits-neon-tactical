@@ -4,7 +4,6 @@ import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from '../game/defaults';
 import { normalizeEnabledCards } from '../game/cards';
 import { CardType, SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
-import { SpecialMovePicker } from './SpecialMovePicker';
 import { CardHandPicker } from './CardHandPicker';
 import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -25,7 +24,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [enabledHazards, setEnabledHazards] = useState<string[]>([...GAME_DEFAULTS.enabledHazards]);
     const [turnDeadlineHours, setTurnDeadlineHours] = useState<number>(GAME_DEFAULTS.turnDeadlineHours);
     const [showHazards, setShowHazards] = useState(true);
-    const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
+    const specialMoves = normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]);
     const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
     const [enabledCards, setEnabledCards] = useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
     const [humansOnly, setHumansOnly] = useState(false);
@@ -155,7 +154,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     <span className="block text-[9px] text-slate-500">Bots are always labeled BOT and plan from the public board only. They never see programmed moves.</span>
                 </fieldset>
 
-                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+                <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast, and Mine are cards; toggle them in the card setup below.</p>
 
                 <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />
 

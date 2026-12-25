@@ -9,14 +9,13 @@ import { HAZARD_OPTIONS } from "./CreateGameModal";
 import { HazardPicker } from "./HazardPicker";
 import { CardType, SpecialMove } from "../types";
 import { normalizeSpecialMoves } from "../game/specials";
-import { SpecialMovePicker } from "./SpecialMovePicker";
 import { CardHandPicker } from "./CardHandPicker";
 import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from "../game/defaults";
 import { normalizeEnabledCards } from "../game/cards";
 import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
-import { UNLOCK_COPY } from "../accountUnlock";
+import { INVITE_ONLY_UNLOCK_COPY, UNLOCK_COPY, shouldShowPaidUnlockCopy } from "../accountUnlock";
 import { useRolloutFeature } from "../services/rollout";
 import { bucketCount, track, trackOncePerPageLoad } from "../analytics";
 
@@ -41,12 +40,18 @@ export const MainMenuUI: React.FC<{
   const [coinsToWin, setCoinsToWin] = React.useState(COINS_TO_WIN);
   const [enabledHazards, setEnabledHazards] = React.useState(HAZARD_OPTIONS.map(({ id }) => id));
   const [showHazards, setShowHazards] = React.useState(true);
-  const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
+  const specialMoves = normalizeSpecialMoves(undefined);
   const [cardHandSize, setCardHandSize] = React.useState<number>(GAME_DEFAULTS.cardHandSize);
   const [enabledCards, setEnabledCards] = React.useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
   const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
+  const multiplayerOpen = useRolloutFeature("multiplayer");
+  const paidUnlockOpen = useRolloutFeature("paidUnlock");
+  const showPaidUnlockCopy = shouldShowPaidUnlockCopy({
+    gateEnabled: accountUnlockGateEnabled(),
+    paidUnlockOpen,
+  });
   React.useEffect(() => {
     if (!isAuthenticated || !token || isAccountLocked(user)) return;
     fetch(`${API_BASE_URL}/list-games`, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
@@ -128,8 +133,10 @@ export const MainMenuUI: React.FC<{
         Create an account
       </h2>
       <p className="text-slate-200">
-        {accountUnlockGateEnabled()
+        {showPaidUnlockCopy
           ? UNLOCK_COPY.body
+          : accountUnlockGateEnabled()
+          ? INVITE_ONLY_UNLOCK_COPY.body
           : "An account unlocks multiplayer games against other operators, friends and play-again games, your profile, and customization: your own robot pattern and ship shape that follow you into every game."}
       </p>
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
@@ -156,7 +163,7 @@ export const MainMenuUI: React.FC<{
         <h1 className="text-7xl md:text-8xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-500 tracking-tighter drop-shadow-lg mb-4">
           ROBITS
         </h1>
-        <p className="text-xl text-cyan-200 font-medium tracking-widest uppercase">
+        <p className="text-xl text-cyan-300 font-medium tracking-widest uppercase">
           Tactical Programming Combat
         </p>
       </div>
@@ -277,7 +284,7 @@ export const MainMenuUI: React.FC<{
 
 
             <div className="w-full text-left">
-                <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+                <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast, and Mine are cards; toggle them in the card setup below.</p>
             </div>
 
             <div className="w-full text-left">
@@ -384,8 +391,6 @@ export const MainMenuUI: React.FC<{
     </p>
   );
   const locked = isAccountLocked(user);
-  const multiplayerOpen = useRolloutFeature("multiplayer");
-  const paidUnlockOpen = useRolloutFeature("paidUnlock");
   const dashboardCards: { label: string; desc: string; href: string }[] = [
     { label: "Profile", desc: "Stats, robot, pattern", href: "/profile" },
     { label: "Settings", desc: "Email, theme, push, tokens", href: "/profile?settings=1" },
@@ -400,8 +405,8 @@ export const MainMenuUI: React.FC<{
     <div className="w-full space-y-8">
       {(locked && (multiplayerOpen || paidUnlockOpen)) && (
         <section aria-label="Account locked" className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 text-center space-y-3">
-          <h2 className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{UNLOCK_COPY.headline}</h2>
-          <p className="text-slate-200">{UNLOCK_COPY.body}</p>
+          <h2 className="text-2xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide">{showPaidUnlockCopy ? UNLOCK_COPY.headline : INVITE_ONLY_UNLOCK_COPY.headline}</h2>
+          <p className="text-slate-200">{showPaidUnlockCopy ? UNLOCK_COPY.body : INVITE_ONLY_UNLOCK_COPY.body}</p>
           <button onClick={() => { track("cta_clicked", { cta: "unlock", surface: "dashboard", authenticated: true }); navigate("/unlock"); }} className="bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-orbitron font-black py-3 px-8 rounded-sm">
             UNLOCK OR REDEEM INVITE
           </button>

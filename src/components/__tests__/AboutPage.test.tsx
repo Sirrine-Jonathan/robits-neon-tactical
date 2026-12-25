@@ -26,5 +26,8 @@ describe('AboutPage', () => {
 
     // Verify back button exists
     expect(screen.getByText('BACK TO MAIN MENU')).toBeTruthy();
+    expect(document.body.textContent).toContain("anywhere from 1 to 18");
+    expect(document.body.textContent).not.toContain("1 to 50");
+    expect(document.body.textContent).toContain("Belt tiles scroll only while conveyors are carrying");
   });
 });

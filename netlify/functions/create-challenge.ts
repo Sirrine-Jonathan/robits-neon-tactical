@@ -22,7 +22,7 @@ import {
   snapshotFromBattle,
 } from "../../src/game/challenge";
 import { BattleState, Team } from "../../src/types";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards } from "../../src/game/cards";
 import {
   ensureGameEnvironmentColumn,
   isInEnvironment,
@@ -178,7 +178,7 @@ export const handler: Handler = async (event) => {
       turnSequencing: "INTERLEAVED",
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       cardHandSize: normalizeCardHandSize(old.cardHandSize),
-      enabledCards: normalizeEnabledCards(old.enabledCards),
+      enabledCards: resolveEnabledCards(old.enabledCards, old.specialMoves),
       bullets: old.bullets || [],
       mines: old.mines || [],
     };
@@ -199,7 +199,7 @@ export const handler: Handler = async (event) => {
       turnDeadlineHours: old.turnDeadlineHours,
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       cardHandSize: normalizeCardHandSize(old.cardHandSize),
-      enabledCards: normalizeEnabledCards(old.enabledCards),
+      enabledCards: resolveEnabledCards(old.enabledCards, old.specialMoves),
       humansOnly: false,
       fillWithBots: mpBotsEnabled(),
       challengeOf: original.gameId,

@@ -1,6 +1,6 @@
 import { BattleState, BotPersonality, CommandType, RobotState } from "../src/types";
 import { DIRECTIONS, isSamePos, BOT_MAX_COMMANDS } from "../src/game/utils";
-import { normalizeSpecialMoves, commandLimitFor } from "../src/game/specials";
+import { commandLimitFor } from "../src/game/specials";
 import { cleanHand, isCardCommand, normalizeCardHandSize } from "../src/game/cards";
 
 const BASE_COMMANDS = [
@@ -45,7 +45,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   await new Promise((resolve) => setTimeout(resolve, 300));
 
   const personality = botPersonality(robot);
-  const specials = normalizeSpecialMoves(state.specialMoves);
+  // Laser is constant; Backward/Shoot/Shield/Blast/Mine are cards
+  // the bot may only play from its own hand.
   const others = [state.playerRobot, ...state.enemies].filter(
     (r) => r && r.id !== robot.id
   );
@@ -59,22 +60,22 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     r.coins * 40 + Math.max(0, r.coins - (coinsToWin - 3)) * 160;
 
   const threatened =
-    (specials.includes(CommandType.SHOOT) &&
-      others.some((o) => {
-        const d = DIRECTIONS[o.facing];
-        return (
-          (d.dx !== 0 && o.position.y === robot.position.y &&
-            Math.sign(robot.position.x - o.position.x) === d.dx) ||
-          (d.dy !== 0 && o.position.x === robot.position.x &&
-            Math.sign(robot.position.y - o.position.y) === d.dy)
-        );
-      })) ||
-    (specials.includes(CommandType.BLAST) &&
-      others.some(
-        (o) =>
-          Math.abs(o.position.x - robot.position.x) <= 1 &&
-          Math.abs(o.position.y - robot.position.y) <= 1
-      ));
+    // Anyone can Laser down their facing line; a Blast card could
+    // come from any adjacent robit's private hand.
+    others.some((o) => {
+      const d = DIRECTIONS[o.facing];
+      return (
+        (d.dx !== 0 && o.position.y === robot.position.y &&
+          Math.sign(robot.position.x - o.position.x) === d.dx) ||
+        (d.dy !== 0 && o.position.x === robot.position.x &&
+          Math.sign(robot.position.y - o.position.y) === d.dy)
+      );
+    }) ||
+    others.some(
+      (o) =>
+        Math.abs(o.position.x - robot.position.x) <= 1 &&
+        Math.abs(o.position.y - robot.position.y) <= 1
+    );
   const leading =
     robot.coins > 0 && others.every((o) => robot.coins >= o.coins);
 
@@ -108,7 +109,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       else if (cmd === CommandType.CARD_U_TURN) facing = (facing + 2) % 4;
       else if (cmd === CommandType.CARD_SIDESTEP_LEFT) stepIn((facing + 3) % 4);
       else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) stepIn((facing + 1) % 4);
-      else if (cmd === CommandType.CARD_BACKSTEP) stepIn((facing + 2) % 4);
+      else if (cmd === CommandType.CARD_BACKSTEP || cmd === CommandType.CARD_BACKWARD) stepIn((facing + 2) % 4);
       else if (cmd === CommandType.CARD_MAGNET_PULL) {
         for (let i = coinsLeft.length - 1; i >= 0; i--) {
           const c = coinsLeft[i];
@@ -118,7 +119,14 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
           }
         }
       } else if (cmd.startsWith("CARD_WARP_")) {
-        bonus += 8;
+        // Endpoints only place on empty tiles (apart from the
+        // placer); a warp card on a hazard/coin/wall tile would
+        // bounce back to hand and waste the slot.
+        const empty = !walls.some((w) => isSamePos(w, pos)) &&
+          !state.hazards.some((h) => isSamePos(h.pos, pos)) &&
+          !coinsLeft.some((c) => isSamePos(c, pos)) &&
+          !others.some((o) => isSamePos(o.position, pos));
+        bonus += empty ? 8 : -200;
       }
     }
     let minDist = 0;
@@ -143,13 +151,15 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     facing: number,
     slot: number
   ): number => {
-    if (type === CommandType.SHIELD) {
+    // Converted cards value like their old special; Laser is constant.
+    const effect = (type as string).replace("CARD_", "") as CommandType;
+    if (effect === CommandType.SHIELD) {
       if (!threatened && !leading) return personality === "defender" ? 10 : -50;
       const base = personality === "defender" ? 420 : personality === "balanced" ? 300 : 180;
       // Earlier shield covers more of the turn.
       return base - slot * 25 + robot.coins * 20;
     }
-    if (type === CommandType.MINE) {
+    if (effect === CommandType.MINE) {
       // Worth placing where opponents are close enough to plausibly
       // cross this tile, or to guard a lead. Not on a coin spawner.
       if (state.hazards.some((h) => h.type === "COIN_SPAWNER" && isSamePos(h.pos, pos))) return -100;
@@ -165,14 +175,14 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       return base - nearest * 30 + (leading ? 80 : 0);
     }
     let hits: RobotState[] = [];
-    if (type === CommandType.SHOOT || type === CommandType.LASER) {
+    if (effect === CommandType.SHOOT || effect === CommandType.LASER) {
       const d = DIRECTIONS[facing];
       hits = others.filter((o) => {
         const aligned = d.dx !== 0
           ? o.position.y === pos.y && Math.sign(o.position.x - pos.x) === d.dx
           : o.position.x === pos.x && Math.sign(o.position.y - pos.y) === d.dy;
         if (!aligned) return false;
-        if (type !== CommandType.LASER) return true;
+        if (effect !== CommandType.LASER) return true;
         // Laser stops at walls: no hit through a wall tile.
         let x = pos.x + d.dx, y = pos.y + d.dy;
         while (x !== o.position.x || y !== o.position.y) {
@@ -181,7 +191,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         }
         return true;
       });
-      if (type === CommandType.SHOOT && hits.length) {
+      if (effect === CommandType.SHOOT && hits.length) {
         // Temporal bullet: it takes a round per tile, so distant
         // targets will likely have moved. Discount by distance to
         // the nearest hit; laser is instant and undiscounted.
@@ -194,7 +204,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         const runaway = hits.some((h) => h.coins >= coinsToWin - 2);
         return runaway ? discounted : discounted * 0.08;
       }
-    } else if (type === CommandType.BLAST) {
+    } else if (effect === CommandType.BLAST) {
       hits = others.filter(
         (o) => Math.abs(o.position.x - pos.x) <= 1 && Math.abs(o.position.y - pos.y) <= 1
       );
@@ -239,16 +249,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   const cardGain = new Map<string, number>();
 
   for (const { seq, before } of scored.slice(0, 256)) {
-    for (let slot = 0; slot < limit; slot++) {
-      const swapped = [...seq];
-      swapped[slot] = CommandType.MOVE_BACKWARD;
-      const total = simulate(swapped).score;
-      if (!best || total > best.score) {
-        best = { commands: swapped, score: total };
-        bestCardId = null;
-      }
-    }
-    for (const special of specials) {
+    for (const special of [CommandType.LASER]) {
       for (let slot = 0; slot < limit; slot++) {
         const value = specialValue(special, before[slot].pos, before[slot].facing, slot);
         if (value <= 0) continue;
@@ -272,7 +273,12 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         swapped[slot] = card.type;
         // Small bonus for spending the card: it refills next turn,
         // so a card line that ties a plain line is worth taking.
-        const total = simulate(swapped).score + 3;
+        // Converted action cards (Shoot/Shield/Blast/Mine) also
+        // earn their effect value at that slot.
+        const effectValue = [CommandType.CARD_SHOOT, CommandType.CARD_SHIELD, CommandType.CARD_BLAST, CommandType.CARD_MINE].includes(card.type)
+          ? Math.max(0, specialValue(card.type, before[slot].pos, before[slot].facing, slot))
+          : 0;
+        const total = simulate(swapped).score + 3 + effectValue;
         const gain = total - (scored[0]?.score ?? 0);
         if (gain > (cardGain.get(card.type) ?? -Infinity)) {
           cardGain.set(card.type, gain);

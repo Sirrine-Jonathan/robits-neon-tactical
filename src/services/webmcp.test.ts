@@ -66,9 +66,10 @@ describe("webmcp tool set", () => {
     expect(schema.properties.gridSize).toMatchObject({ minimum: 4, maximum: 24, default: 12 });
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
-    expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
+    expect(schema.properties.specials.default).toBeUndefined(); // legacy translation input only
     expect(schema.properties.cardHandSize.enum).toEqual([0, 3, 6]);
-    expect(schema.properties.enabledCards.items.enum).toHaveLength(9);
+    expect(schema.properties.enabledCards.items.enum).toHaveLength(14);
+    expect(schema.properties.enabledCards.items.enum).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE"]));
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
@@ -80,7 +81,7 @@ describe("webmcp tool set", () => {
     expect(tool("robits_create_game").description).not.toMatch(/mirror the create-game form/);
   });
 
-  it("create_game sends chosen specials and settings in the body", async () => {
+  it("create_game sends legacy specials for server translation and settings in the body", async () => {
     const result = await tool("robits_create_game").execute({
       maxPlayers: 6,
       coinsToWin: 18,
@@ -104,7 +105,7 @@ describe("webmcp tool set", () => {
     });
     expect(result.appliedSettings).toEqual({
       maxPlayers: 6, coinsToWin: 18, gridSize: 16, turnDeadlineHours: 48,
-      specials: ["LASER", "MINE"], cardHandSize: 3, enabledCards: ["CARD_SIDESTEP_RIGHT"],
+      specials: ["LASER"], legacySpecials: ["LASER", "MINE"], cardHandSize: 3, enabledCards: ["CARD_SIDESTEP_RIGHT"],
     });
     expect(result.gameUrl).toContain("/game/42");
     expect(result.shareLink).toBe(result.gameUrl);
@@ -114,7 +115,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"],
+      specials: ["LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"],
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",

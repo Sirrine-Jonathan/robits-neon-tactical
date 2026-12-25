@@ -37,6 +37,15 @@ changes, newest first.
 
 ## Entries
 
+### Version 4 - 2026-12-25 - Floating registers, circle buttons, and new cards
+
+- A new board layout: your program registers float at the top, the whole grid fills the screen, and Menu, Players, Program, and Cards are circle buttons at the bottom. Panels open as lower sheets, Players shows your position badge, and tapping a player centers them.
+- Cards now take a register slot when played, the Cards button shows a New badge for fresh cards, and the host can enable or disable each card type at setup. Coins to win caps at 18.
+- Constant moves are now Left, Forward, Right, Stay, and Laser. Backward, Shoot, Shield, Blast, and Mine are cards you play from your hand. Magnet Pull collects every coin next to you, and Warp Alpha, Beta, and Gamma endpoint pairs teleport once both ends are placed on empty tiles, in reserved colors with letter badges so they never look like board warps.
+- Conveyors now carry riders after each register (landing on another belt waits for the next register, and turning belts never rotate your facing). Belts scroll only while carrying, and riders glide along.
+- The tutorial is rewritten in short beats, and the final moves always replay before a winner is declared.
+- New Verdant and Verdant Light themes join the theme picker, and you can switch any of the 8 themes from the in-game Menu (saved on this device, applies immediately), lightning rerolls after lock-in, lightning rerolls after lock-in, and magnets, shocks, and previous moves are clearer during playback.
+
 ### Version 3 - 2026-12-23 - Challenge links and a clearer board
 
 - Finished a match you are proud of? Turn it into a challenge link and send it to a friend. They play the same setup and try to beat your score.

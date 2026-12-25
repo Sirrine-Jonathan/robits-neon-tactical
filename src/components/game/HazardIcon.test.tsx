@@ -9,7 +9,9 @@ describe("HazardIcon", () => {
     const { container } = render(
       <HazardIcon type="CONVEYOR" dir={0} pos={{ x: 0, y: 0 }} />
     );
-    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
+    // Static outside the conveyor movement phase.
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeNull();
+    expect(container.querySelector('[data-testid="conveyor-belt"]')?.getAttribute("data-conveyor-moving")).toBe("false");
     // SINGLE C8 scaled to the whole tile: one square riveted
     // panel fills the tile, one arrow per panel, tile-relative
     // SVG units so it scales with tile and zoom.
@@ -20,6 +22,14 @@ describe("HazardIcon", () => {
     const arrows = container.querySelectorAll('[data-testid="conveyor-arrow"]');
     expect(arrows.length).toBe(3);
     expect(arrows[0].getAttribute("fill")).toBe("#ffd34d");
+  });
+
+  it("conveyor scrolls only during the movement phase", () => {
+    const { container } = render(
+      <HazardIcon type="CONVEYOR" dir={1} pos={{ x: 2, y: 2 }} conveyorMoving />
+    );
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
+    expect(container.querySelector('[data-testid="conveyor-belt"]')?.getAttribute("data-conveyor-moving")).toBe("true");
   });
 
   it("shows turns until the next spawn and explains occupancy", () => {

@@ -157,7 +157,8 @@ describe("cloneArcadeBattle", () => {
     expect(clone.coinsToWin).toBe(3);
     expect(clone.walls).toEqual(view.snapshot.battle.walls);
     expect(clone.hazards.map((h) => h.type)).toEqual(["SLICK", "WARP"]);
-    expect(clone.specialMoves).toEqual(["SHOOT", "MINE"]);
+    expect(clone.specialMoves).toEqual(["LASER"]);
+    expect(clone.enabledCards).toEqual(expect.arrayContaining(["CARD_SHOOT", "CARD_MINE", "CARD_BACKWARD"]));
     expect(clone.enemies.map((e) => e.botPersonality)).toEqual(["hunter", "defender"]);
     expect(clone.enemies.every((e) => e.isBot && e.coins === 0)).toBe(true);
     expect(clone.playerRobot).toMatchObject({ name: "Me", coins: 0 });

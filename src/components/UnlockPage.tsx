@@ -10,7 +10,7 @@ import {
   startUnlockCheckout,
   type UnlockStatus,
 } from "../services/accountUnlock";
-import { UNLOCK_COPY } from "../accountUnlock";
+import { INVITE_ONLY_UNLOCK_COPY, UNLOCK_COPY } from "../accountUnlock";
 import { track } from "../analytics";
 import { useRolloutFeature } from "../services/rollout";
 import { safeUnlockReturnPath } from "../utils/returnTo";
@@ -149,9 +149,9 @@ const UnlockPage: React.FC = () => {
         <section className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 space-y-4" aria-labelledby="unlock-heading">
           <h1 id="unlock-heading" className="text-3xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide flex items-center gap-3">
             {unlocked ? <Unlock aria-hidden="true" /> : <Lock aria-hidden="true" />}
-            {unlocked ? "Account unlocked" : UNLOCK_COPY.headline}
+            {unlocked ? "Account unlocked" : paidUnlockOpen ? UNLOCK_COPY.headline : INVITE_ONLY_UNLOCK_COPY.headline}
           </h1>
-          <p className="text-slate-200">{UNLOCK_COPY.body}</p>
+          <p className="text-slate-200">{paidUnlockOpen ? UNLOCK_COPY.body : INVITE_ONLY_UNLOCK_COPY.body}</p>
           {status?.testMode && (
             <p className="text-amber-300 text-sm font-bold uppercase tracking-widest">
               Test mode: use a Stripe test card, no real charge.

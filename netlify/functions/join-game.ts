@@ -10,7 +10,7 @@ import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { fetchHiddenUserIds } from "./utils/blocks";
 import { RobotState, Team } from "../../src/types";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards } from "../../src/game/cards";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 import {
   ensureGameEnvironmentColumn,
@@ -105,7 +105,7 @@ export const handler: Handler = async (event) => {
         if (settings.gridSize) currentGridSize = settings.gridSize;
         if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
         cardHandSize = normalizeCardHandSize(settings.cardHandSize);
-        enabledCards = normalizeEnabledCards(settings.enabledCards);
+        enabledCards = resolveEnabledCards(settings.enabledCards, settings.specialMoves);
         // Challenge matches reserve the open seat for the link
         // recipient, who joins through accept-challenge.
         if (settings.challengeId) {

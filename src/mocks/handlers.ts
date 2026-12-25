@@ -114,7 +114,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     battle: {
       gridSize: 4, coinsToWin: 2, turn: "PLAYER", phase: "PROGRAMMING",
       isThinking: false, turnCount: 5, turnSequencing: "INTERLEAVED",
-      specialMoves: ["SHOOT", "SHIELD"],
+      specialMoves: ["LASER"],
       cardHandSize: 3,
       walls: [{ x: 1, y: 1 }], coins: [{ x: 2, y: 2 }],
       hazards: [{ type: "SLICK", pos: { x: 3, y: 1 } }],
@@ -140,7 +140,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     challengerName: "Challenger",
     challengerIsBot: false,
     turns: 5,
-    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield · card hand of 3 cards",
+    setupLine: "4x4 arena · first to 2 coins · hazards: slick · constants: Left, Forward, Right, Stay, Laser · card hand: 3",
   },
   ...overrides,
 });
@@ -218,7 +218,7 @@ const battleState = (state: MockApiState) => ({
   gridSize: 12,
   coinsToWin: 10,
   turnSequencing: "INTERLEAVED",
-  specialMoves: ["SHOOT", "SHIELD"],
+  specialMoves: ["LASER"],
   cardHandSize: 3,
   turn: "PLAYER",
   phase: "PROGRAMMING",

@@ -614,7 +614,7 @@ const GameRoom: React.FC = () => {
             <p className="text-slate-400 tracking-widest uppercase text-sm">{rematch ? "Play-again lobby — opt in to play" : "Waiting for Combatants..."}</p>
             <p className="text-slate-500 text-sm mt-2">{rematch ? "The board opens once the new game starts. It starts automatically when every operator has opted in, or the host can start it once at least 2 are in." : botHosted ? "Bot-hosted game. It starts automatically about 30 minutes after the first operator joins, or when full. You can start it now." : "The board opens once the host initializes the battle."}</p>
             <p className="text-slate-400 text-sm mt-2">
-              Special moves: {specialMovesLabel(gameState?.specialMoves)}
+              Constant moves: {specialMovesLabel(gameState?.specialMoves)}
               <br />Cards: {cardHandLabel(gameState?.cardHandSize, gameState?.enabledCards)}
             </p>
             <div className="mt-4 space-y-2">
@@ -933,7 +933,7 @@ function MatchRoomGameInfo({
           <dd>{name || "Multiplayer game"}</dd>
           <dt className="font-bold text-slate-400">Status</dt>
           <dd className="capitalize">{status || "waiting"}</dd>
-          <dt className="font-bold text-slate-400">Special moves</dt>
+          <dt className="font-bold text-slate-400">Constant moves</dt>
           <dd>{specialMovesLabel(specialMoves)}</dd>
           <dt className="font-bold text-slate-400">Cards</dt>
           <dd>{cardHandLabel(cardHandSize, enabledCards)}</dd>

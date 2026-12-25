@@ -147,11 +147,10 @@ describe("ProgramPanelContent", () => {
     expect(props.executeTurn).toHaveBeenCalledOnce();
   });
 
-  it("shows only the two chosen specials and the blast-drain limit", () => {
-    render(
+  it("constant palette is Left, Forward, Right, Stay, Laser; converted moves are cards only", () => {
+    const { container } = render(
       <ProgramPanelContent
         {...base}
-        commandQueue={[{ id: "s1", type: CommandType.SHOOT }]}
         battle={{
           ...baseBattle,
           turnCount: 2,
@@ -161,9 +160,13 @@ describe("ProgramPanelContent", () => {
         }}
       />
     );
-    expect(screen.getByRole("button", { name: /Shoot:/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Blast:/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Shield:/ })).toBeNull();
+    const palette = container.querySelector('[data-testid="move-commands"]')!;
+    expect([...palette.querySelectorAll("button")].map((b) => b.textContent?.trim()))
+      .toEqual(["LEFT", "FORWARD", "RIGHT", "STAY", "LASER"]);
+    expect(screen.queryByRole("button", { name: /Backward/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Shoot:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Blast:/ })).toBeNull();
+    expect(container.querySelector('[data-testid="special-commands"]')).toBeNull();
     expect(screen.getByText(/Blast drain: 1 fewer programmable slot/)).toBeTruthy();
   });
 

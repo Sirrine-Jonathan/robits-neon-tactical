@@ -27,7 +27,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Standard Conveyor",
     timing: "After each register",
     description:
-      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Blocked by a wall, edge, or robot, it stays on the belt.",
+      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Blocked by a wall, edge, or robot, it stays on the belt. Belt tiles scroll only while conveyors are carrying robits, and riders glide along instead of snapping.",
     group: "onMove",
   },
   SLICK: {
@@ -41,7 +41,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Warp Node",
     timing: "On move",
     description:
-      "Warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
+      "Board warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row. Player-placed Warp Alpha/Beta/Gamma endpoints are different: Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps.",
     group: "onMove",
   },
   SHOCK: {

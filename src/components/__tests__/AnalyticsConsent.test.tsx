@@ -35,7 +35,11 @@ describe("analytics consent UI", () => {
         <AnalyticsSettings />
       </>
     );
-    expect(screen.getByRole("region", { name: "Analytics consent" })).toBeTruthy();
+    const banner = screen.getByRole("region", { name: "Analytics consent" });
+    expect(banner).toBeTruthy();
+    // Floats above the 56px circle bar so game circles stay reachable.
+    expect(banner.className).toContain("bottom-[calc(4.25rem+env(safe-area-inset-bottom))]");
+    expect(banner.className).not.toContain("bottom-0");
     const toggle = screen.getByLabelText(
       "Share anonymous usage stats"
     ) as HTMLInputElement;

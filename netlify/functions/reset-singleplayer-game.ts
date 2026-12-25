@@ -12,7 +12,7 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { dealHand } from "../../src/game/cards";
+import { dealHand, resolveEnabledCards } from "../../src/game/cards";
 import { GAME_DEFAULTS } from "../../src/game/defaults";
 import {
     ensureGameEnvironmentColumn,
@@ -78,7 +78,7 @@ export const handler: Handler = async (event) => {
         isTest,
         specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves),
         cardHandSize: GAME_DEFAULTS.cardHandSize,
-        enabledCards: [...GAME_DEFAULTS.enabledCards]
+        enabledCards: resolveEnabledCards(event.queryStringParameters?.enabledCards, event.queryStringParameters?.specialMoves)
     };
     
     const name = generateGameName();

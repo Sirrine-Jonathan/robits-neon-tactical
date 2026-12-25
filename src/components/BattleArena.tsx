@@ -21,6 +21,7 @@ import {
   getColorHex,
   API_BASE_URL,
   fillCommandQueue,
+  coinLabel,
 } from "../game/utils";
 import { getEnemyMove } from "../../services/geminiService";
 import {
@@ -38,6 +39,7 @@ import {
   Info,
   Lock,
   LockOpen,
+  Palette,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -52,6 +54,7 @@ import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
+import { ThemePicker } from "./ThemePicker";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
 import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
@@ -924,7 +927,7 @@ const BattleArena: React.FC<{
       icon: <Users size={22} aria-hidden="true" />,
       badge: playerRankLabel,
       badgeKind: "position",
-      ariaLabel: `Players, you are in ${playerRankLabel} place with ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
+      ariaLabel: `Players ${playerRankLabel}, you are in ${playerRankLabel} place with ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
       tutorialTarget: "players-toggle",
     },
     {
@@ -944,7 +947,7 @@ const BattleArena: React.FC<{
       icon: <PlayingCardsFan size={22} aria-hidden="true" />,
       badge: hasUnseenCards ? "New" : undefined,
       badgeKind: "new",
-      ariaLabel: hasUnseenCards ? "Cards, new cards unseen" : "Cards",
+      ariaLabel: hasUnseenCards ? "Cards New, new cards unseen" : "Cards",
       tutorialTarget: "cards-toggle",
     },
   ];
@@ -970,7 +973,7 @@ const BattleArena: React.FC<{
     <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
     <dt className="font-bold text-slate-400">Coins to win</dt>
     <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
-    <dt className="font-bold text-slate-400">Special moves</dt>
+    <dt className="font-bold text-slate-400">Constant moves</dt>
     <dd>{specialMovesLabel(battle.specialMoves)}</dd>
     <dt className="font-bold text-slate-400">Cards</dt>
     <dd>{cardHandLabel(battle.cardHandSize, battle.enabledCards)}</dd>
@@ -1021,13 +1024,13 @@ const BattleArena: React.FC<{
           const final = snaps.length ? snaps[snaps.length - 1] : null;
           if (!final || battle.turnCount <= 1) return "";
           const robots = (final.robots || []).map((r: any) =>
-            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${coinLabel(r.coins)}${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
           const specials = snaps.filter((s: any) => s.effect).map((s: any) => s.reason).join(". ");
           return `Turn ${battle.turnCount - 1} results: ${specials ? specials + ". " : ""}${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
         })()}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
-        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
+        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${coinLabel(battle.playerRobot.coins)}.`}
       </div>
       <ActiveProgramBar {...programProps} flushTop />
       <div className="absolute inset-0 flex min-h-0 w-full flex-col overflow-hidden">
@@ -1051,7 +1054,7 @@ const BattleArena: React.FC<{
           isMultiplayer={isMultiplayer}
           gameName={gameName}
           onReset={handleReset}
-          programPanelOpen={false}
+          programPanelOpen={!!renderedPanel && renderedPanel !== "settings"}
           centerRequest={centerRequest}
           initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
         />
@@ -1062,7 +1065,7 @@ const BattleArena: React.FC<{
             Challenge target: beat {challengeTarget.score} coins
           </span>
           <span className="text-slate-400 text-xs">
-            Set by {challengeTarget.challengerName}. You have {battle.playerRobot.coins} coins.
+            Set by {challengeTarget.challengerName}. You have {coinLabel(battle.playerRobot.coins)}.
           </span>
         </div>
       )}
@@ -1158,6 +1161,7 @@ const BattleArena: React.FC<{
               <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
                 <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
               </Accordion>
+              <Accordion title="Theme" icon={<Palette size={14} />} defaultOpen={false}><ThemePicker surface="game_menu" compact /></Accordion>
               <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
               <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
               <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
@@ -1215,7 +1219,7 @@ const BattleArena: React.FC<{
               {open ? <X size={24} aria-hidden="true" data-testid="circle-close-icon" /> : button.icon}
               <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
                 {open ? "Close" : button.label}
-              </span>
+              </span>{" "}
               {button.badge !== undefined && (
                 <span
                   aria-hidden="true"

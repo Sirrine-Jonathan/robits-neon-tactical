@@ -94,13 +94,7 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
     // the first register and trades in U-Turn.
     cardHandSize: 3,
     turnSequencing: "INTERLEAVED",
-    specialMoves: [
-      CommandType.SHOOT,
-      CommandType.SHIELD,
-      CommandType.MINE,
-      CommandType.LASER,
-      CommandType.BLAST,
-    ],
+    specialMoves: [CommandType.LASER],
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,

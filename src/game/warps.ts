@@ -6,7 +6,25 @@ export interface WarpPairInfo {
   colorName: string;
   borderStyle: "solid" | "dashed" | "dotted" | "double";
   destination: Position;
+  /** Card-placed endpoint: reserved palette + letter badge, never a board-warp style. */
+  playerPlaced?: boolean;
+  pairLabel?: string;
+  ownerName?: string;
+  active?: boolean;
 }
+
+/**
+ * Reserved styles for player-placed warp endpoints. These colors
+ * are not in the board-warp palette below, each pair also gets a
+ * distinct border style and a letter badge (A/B/G plus owner
+ * initial), so a placed endpoint can never be mistaken for a
+ * board warp or for another pair. Mates share the exact style.
+ */
+export const PLAYER_WARP_STYLES: Record<string, { color: string; colorName: string; borderStyle: WarpPairInfo["borderStyle"]; label: string }> = {
+  alpha: { color: "#f8fafc", colorName: "white", borderStyle: "double", label: "Alpha" },
+  beta: { color: "#3b82f6", colorName: "blue", borderStyle: "dashed", label: "Beta" },
+  gamma: { color: "#a3e635", colorName: "lime", borderStyle: "dotted", label: "Gamma" },
+};
 
 const COLORS = ["#22d3ee", "#f472b6", "#facc15", "#4ade80", "#fb923c", "#a78bfa", "#f87171", "#2dd4bf"];
 const COLOR_NAMES = ["cyan", "pink", "yellow", "green", "orange", "purple", "red", "teal"];
@@ -24,22 +42,24 @@ const sortPos = (a: Position, b: Position) => a.y - b.y || a.x - b.x;
 export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo | null {
   if (hazard.type !== "WARP") return null;
   if (hazard.warpPairId) {
-    // Card-placed endpoint: inert until its named mate is placed.
-    if (!hazard.warpActive) return null;
+    // Card-placed endpoint: reserved style even while inert, so
+    // the first endpoint already reads as its pair.
+    const style = PLAYER_WARP_STYLES[hazard.warpPairId] ?? PLAYER_WARP_STYLES.alpha;
     const mate = hazards.find(
       (h) => h.type === "WARP" && h.warpPairId === hazard.warpPairId &&
         h.warpOwnerId === hazard.warpOwnerId && h.warpActive &&
         key(h.pos) !== key(hazard.pos)
     );
-    if (!mate) return null;
-    const pairIndex = ["alpha", "beta", "gamma"].indexOf(hazard.warpPairId);
-    const idx = pairIndex >= 0 ? pairIndex + 3 : 0;
     return {
-      pairIndex: idx,
-      color: COLORS[idx % COLORS.length],
-      colorName: COLOR_NAMES[idx % COLOR_NAMES.length],
-      borderStyle: BORDER_STYLES[idx % BORDER_STYLES.length],
-      destination: { ...mate.pos },
+      pairIndex: ["alpha", "beta", "gamma"].indexOf(hazard.warpPairId),
+      color: style.color,
+      colorName: style.colorName,
+      borderStyle: style.borderStyle,
+      destination: mate ? { ...mate.pos } : { ...hazard.pos },
+      playerPlaced: true,
+      pairLabel: style.label,
+      ownerName: hazard.warpOwnerName,
+      active: !!mate,
     };
   }
   const warps = hazards.filter((h) => h.type === "WARP" && !h.warpPairId);

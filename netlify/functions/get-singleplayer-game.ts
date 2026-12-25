@@ -13,7 +13,7 @@ import { RobotState, Team } from "../../src/types";
 import { generateGameName } from "./utils/nameGenerator";
 import { getDbClient } from "./utils/db";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards } from "../../src/game/cards";
 import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from "../../src/game/defaults";
 import {
     ensureGameEnvironmentColumn,
@@ -129,7 +129,7 @@ export const handler: Handler = async (event) => {
         const cardHandSize = Number.isFinite(cardHandSizeParam)
             ? normalizeCardHandSize(cardHandSizeParam)
             : GAME_DEFAULTS.cardHandSize;
-        const enabledCards = normalizeEnabledCards(event.queryStringParameters?.enabledCards);
+        const enabledCards = resolveEnabledCards(event.queryStringParameters?.enabledCards, event.queryStringParameters?.specialMoves);
         const boardSettings = { gridSize, walls, coins, hazards, isTest, coinsToWin, enabledHazards, turnSequencing, specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves), cardHandSize, enabledCards };
 
         // Create new game

@@ -35,7 +35,7 @@ const PERSONALITY_INFO: Record<BotPersonality, {
   hunter: {
     label: "Offensive hunter",
     risk: "High. Chases coin leaders and near-winners, and will cross hazards to close distance.",
-    aversion: "Low. Uses offensive specials (Shoot, Laser, Blast) eagerly and rarely saves them.",
+    aversion: "Low. Uses Laser and offensive cards (Shoot, Blast) eagerly and rarely saves them.",
     style: "Targets the leader, pressures whoever is closest to winning, and trades safety for coin swings.",
   },
   defender: {
@@ -47,7 +47,7 @@ const PERSONALITY_INFO: Record<BotPersonality, {
   balanced: {
     label: "Balanced tactician",
     risk: "Medium. Weighs coin gain against hazard and hit risk each turn.",
-    aversion: "Moderate. Uses whichever chosen specials fit the board, defensive or offensive.",
+    aversion: "Moderate. Uses Laser and whichever cards fit the board, defensive or offensive.",
     style: "Mixes coin routing with opportunistic pressure on leaders when the payoff is clear.",
   },
 };

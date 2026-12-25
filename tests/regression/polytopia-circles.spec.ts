@@ -15,7 +15,7 @@ test.describe("polytopia circle buttons", () => {
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(3200) // intro zoom settles;
 
     const order = await page.getByTestId("circle-bar").locator("button").evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-testid"))
@@ -26,10 +26,12 @@ test.describe("polytopia circle buttons", () => {
     const strip = page.getByTestId("active-program");
     const stripBox = (await strip.boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(1396);
-    // Program pins to the very top: no band above the slots.
+    // Program strip pins to the top with a 4px inset so the
+    // scaled current register is never clipped at the edge.
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
     const slotBox = (await strip.getByTestId("program-registers").locator("> li").first().boundingBox())!;
-    expect(slotBox.y).toBeLessThanOrEqual(0.5);
+    expect(slotBox.y).toBeGreaterThanOrEqual(3);
+    expect(slotBox.y).toBeLessThanOrEqual(8);
     // Same seven registers as mobile, with side margins.
     await expect(strip.getByTestId("program-registers").locator("> li")).toHaveCount(7);
     expect(slotBox.x).toBeGreaterThanOrEqual(15.5);
@@ -58,7 +60,9 @@ test.describe("polytopia circle buttons", () => {
     await page.getByRole("button", { name: "Show whole board" }).click();
     await page.waitForTimeout(600);
     const wholeBox = (await page.getByTestId("game-grid").boundingBox())!;
-    expect(wholeBox.height).toBeGreaterThan(gridBox.height);
+    // Initial fit may already be whole-board on desktop; whole
+    // board must never be smaller than the initial fit.
+    expect(wholeBox.height).toBeGreaterThanOrEqual(gridBox.height - 1);
     expect(wholeBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
     expect(wholeBox.y + wholeBox.height).toBeLessThanOrEqual(circleBox.y + 2);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-whole-board.png" });
@@ -128,13 +132,14 @@ test.describe("polytopia circle buttons", () => {
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(3200) // intro zoom settles;
 
     const stripBox = (await page.getByTestId("active-program").boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(388);
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
     const slotBox = (await page.getByTestId("program-registers").locator("> li").first().boundingBox())!;
-    expect(slotBox.y).toBeLessThanOrEqual(0.5);
+    expect(slotBox.y).toBeGreaterThanOrEqual(3);
+    expect(slotBox.y).toBeLessThanOrEqual(8);
     // Same seven registers as desktop, with side margins.
     await expect(page.getByTestId("program-registers").locator("> li")).toHaveCount(7);
     expect(slotBox.x).toBeGreaterThanOrEqual(11.5);
