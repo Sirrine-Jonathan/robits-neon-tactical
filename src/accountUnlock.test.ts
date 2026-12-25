@@ -2,7 +2,9 @@ import { createHmac } from "crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   ACCOUNT_UNLOCK_PRICE_LABEL,
+  INVITE_ONLY_UNLOCK_COPY,
   UNLOCK_COPY,
+  shouldShowPaidUnlockCopy,
   inviteLinkForCode,
   normalizeInviteBatchSize,
   normalizeInviteCode,
@@ -51,6 +53,14 @@ describe("entitlement resolution", () => {
     expect(UNLOCK_COPY.body).toContain("not a subscription");
     expect(UNLOCK_COPY.body.toLowerCase()).toContain("arcade");
     expect(UNLOCK_COPY.body.toLowerCase()).not.toContain("free account");
+  });
+  it("price copy only when gate AND paid-unlock stage are open", () => {
+    expect(shouldShowPaidUnlockCopy({ gateEnabled: true, paidUnlockOpen: true })).toBe(true);
+    // Stage 1 production shape: gate may be on, Stripe/unlock off.
+    expect(shouldShowPaidUnlockCopy({ gateEnabled: true, paidUnlockOpen: false })).toBe(false);
+    expect(shouldShowPaidUnlockCopy({ gateEnabled: false, paidUnlockOpen: true })).toBe(false);
+    expect(shouldShowPaidUnlockCopy({ gateEnabled: false, paidUnlockOpen: false })).toBe(false);
+    expect(INVITE_ONLY_UNLOCK_COPY.headline + INVITE_ONLY_UNLOCK_COPY.body).not.toContain("$");
   });
   it("client locked check needs gate on and explicit locked flag", () => {
     expect(isAccountLocked({ accountUnlocked: false, unlockGateEnabled: true })).toBe(true);

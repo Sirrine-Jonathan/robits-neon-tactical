@@ -7,7 +7,6 @@ import { useAuth } from '../contexts/AuthContext';
 import Modal from './common/Modal';
 import { CardType, SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
-import { SpecialMovePicker } from './SpecialMovePicker';
 import { CardHandPicker } from './CardHandPicker';
 import { GAME_DEFAULTS } from '../game/defaults';
 import { normalizeEnabledCards } from '../game/cards';
@@ -29,7 +28,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   const navigate = useNavigate();
   const { isAuthenticated, user, token } = useAuth();
   const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
-  const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
+  const specialMoves = normalizeSpecialMoves(undefined);
   const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
   const [enabledCards, setEnabledCards] = useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
@@ -173,7 +172,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 </div>
 
                 <div className="w-full text-left">
-                    <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
+                    <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast, and Mine are cards; toggle them in the card setup below.</p>
                 </div>
                 <div className="w-full text-left">
                     <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />

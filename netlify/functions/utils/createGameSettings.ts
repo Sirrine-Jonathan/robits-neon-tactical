@@ -1,5 +1,5 @@
 import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from "../../../src/game/defaults";
-import { CARD_TYPES, normalizeEnabledCards } from "../../../src/game/cards";
+import { CARD_TYPES, normalizeEnabledCards, resolveEnabledCards } from "../../../src/game/cards";
 import type { CardType } from "../../../src/types";
 import { SPECIAL_MOVE_OPTIONS } from "../../../src/game/specials";
 import type { SpecialMove } from "../../../src/types";
@@ -120,21 +120,27 @@ export function parseCreateGameSettings(
     return { ok: false, message: turnDeadlineHours.message };
   }
 
-  // specials / specialMoves, body first then query; both validated.
-  let specialMoves: SpecialMove[] = [...GAME_DEFAULTS.specialMoves] as SpecialMove[];
+  // specials / specialMoves is a legacy input: Laser is constant
+  // and Shoot/Shield/Blast/Mine are cards now. A supplied legacy
+  // selection is validated, stored as ["LASER"], and translated
+  // into enabledCards below when enabledCards itself is omitted.
+  let legacySpecials: SpecialMove[] | undefined;
   for (const supplied of [b.specials, b.specialMoves, q.specials, q.specialMoves]) {
     if (supplied === undefined) continue;
     const parsed = parseSpecials(supplied);
     if (!parsed) {
       return {
         ok: false,
-        message: `specials must be 0-5 distinct values from ${VALID_SPECIALS.join(", ")}.`,
+        message: `specials must be 0-5 distinct values from ${VALID_SPECIALS.join(", ")} (legacy; Laser is constant and Shoot/Shield/Blast/Mine are cards).`,
       };
     }
-    specialMoves = parsed;
+    legacySpecials = parsed;
   }
+  const specialMoves: SpecialMove[] = [...GAME_DEFAULTS.specialMoves] as SpecialMove[];
 
-  let enabledCards: CardType[] = normalizeEnabledCards(GAME_DEFAULTS.enabledCards);
+  let enabledCards: CardType[] = legacySpecials === undefined
+    ? normalizeEnabledCards(GAME_DEFAULTS.enabledCards)
+    : resolveEnabledCards(undefined, legacySpecials);
   for (const supplied of [b.enabledCards, q.enabledCards]) {
     if (supplied === undefined) continue;
     const list = Array.isArray(supplied)

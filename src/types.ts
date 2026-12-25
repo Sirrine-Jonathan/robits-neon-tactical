@@ -40,6 +40,11 @@ export enum CommandType {
   CARD_WARP_ALPHA = "CARD_WARP_ALPHA",
   CARD_WARP_BETA = "CARD_WARP_BETA",
   CARD_WARP_GAMMA = "CARD_WARP_GAMMA",
+  CARD_BACKWARD = "CARD_BACKWARD",
+  CARD_SHOOT = "CARD_SHOOT",
+  CARD_SHIELD = "CARD_SHIELD",
+  CARD_BLAST = "CARD_BLAST",
+  CARD_MINE = "CARD_MINE",
 }
 
 /** The movement cards that can be dealt into a card hand. */
@@ -52,7 +57,12 @@ export type CardType =
   | CommandType.CARD_MAGNET_PULL
   | CommandType.CARD_WARP_ALPHA
   | CommandType.CARD_WARP_BETA
-  | CommandType.CARD_WARP_GAMMA;
+  | CommandType.CARD_WARP_GAMMA
+  | CommandType.CARD_BACKWARD
+  | CommandType.CARD_SHOOT
+  | CommandType.CARD_SHIELD
+  | CommandType.CARD_BLAST
+  | CommandType.CARD_MINE;
 
 /** One dealt card instance. `id` is unique within the hand/game. */
 export interface HandCard {
@@ -60,7 +70,7 @@ export interface HandCard {
   type: CardType;
 }
 
-/** Special moves; the host picks any count 0-5 per game. */
+/** Legacy special-move ids. Laser is now a constant move; Shoot, Shield, Blast, and Mine are cards. Kept for stored games and already-locked legacy programs. */
 export type SpecialMove =
   | CommandType.SHOOT
   | CommandType.SHIELD
@@ -72,7 +82,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING" | "CONVEYOR";
   robotId: string;
   from: Position;
   direction?: Direction;
@@ -88,6 +98,8 @@ export interface SpecialEffect {
   pushBlocked?: boolean;
   /** Mine lifecycle shown by this snapshot, when kind is MINE. */
   mineAction?: "placed" | "exploded" | "blocked" | "failed";
+  /** Conveyor phase riders gliding from belt tile to destination. */
+  riders?: { robotId: string; from: Position; to: Position }[];
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -189,6 +201,7 @@ export interface Hazard {
   /** Card-placed warp endpoint: named pair, owner, active once both placed. */
   warpPairId?: string;
   warpOwnerId?: string;
+  warpOwnerName?: string;
   warpActive?: boolean;
 }
 

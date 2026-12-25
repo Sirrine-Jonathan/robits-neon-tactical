@@ -299,7 +299,8 @@ export const handler: Handler = async (event) => {
           for (const m of moves) {
             const type = String(typeof m === "string" ? m : m?.type ?? "").toUpperCase();
             if (type) commandsQueued++;
-            if (specialUses[type] !== undefined) specialUses[type]++;
+            const effectType = type.replace(/^CARD_/, "");
+            if (specialUses[effectType] !== undefined) specialUses[effectType]++;
           }
         } catch {}
       }

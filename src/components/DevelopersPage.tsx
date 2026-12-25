@@ -46,8 +46,7 @@ robits_sign_out {}
 robits_list_games {}
 robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-18, default 10),
   gridSize? (4-24, default 12), turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
-  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-9 of CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3, CARD_MAGNET_PULL, CARD_WARP_ALPHA, CARD_WARP_BETA, CARD_WARP_GAMMA; default all)}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-14 of CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3, CARD_MAGNET_PULL, CARD_WARP_ALPHA, CARD_WARP_BETA, CARD_WARP_GAMMA, CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE; default all 14). Constant moves: TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY, LASER. Legacy specials? still accepted, translated to card toggles when enabledCards is omitted}
   -> echoes appliedSettings plus gameUrl/shareLink
 robits_join_game {gameId}
 robits_start_game {gameId}
@@ -62,7 +61,7 @@ robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>
           <strong>Cards:</strong> when <code>cardHandSize</code> is 3 or 6 (default 3), every
           player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
-          Sidestep Right, rare Forward 3, Magnet Pull (collect adjacent coins), and Warp Alpha/Beta/Gamma endpoint pairs (two copies each per deck, inert until both endpoints are placed, never reshuffled). Backward is a constant move (MOVE_BACKWARD), not a card. Conveyors ride one tile after each register and never rotate facing. Your queue is in{" "}
+          Sidestep Right, rare Forward 3, Magnet Pull (collect adjacent coins), Backward, Shoot, Shield, Blast, Mine, and Warp Alpha/Beta/Gamma endpoint pairs (two copies each per deck, inert until both endpoints are placed, never reshuffled). Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps. Constant moves are Left, Forward, Right, Stay, Laser. Conveyors ride one tile after each register and never rotate facing. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
           opponents expose only <code>cardCount</code>. Per turn you may play any number of
           cards (as move objects with their <code>cardId</code>, each taking one of your register slots) and/or trash
@@ -115,9 +114,7 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
           <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-18 (the coin target;
           default 10, host-configurable per game),
           <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
-          <code> gridSize</code> 4-24, <code>specials</code>/<code>specialMoves</code>{" "}
-          any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default all five; empty array = no specials),
-          and <code>cardHandSize</code> 0, 3, or 6 (default 3; 0 turns card hands off), and <code>enabledCards</code> choosing which card types may be dealt (default all six).
+          <code> gridSize</code> 4-24, <code>cardHandSize</code> 0, 3, or 6 (default 3; 0 turns card hands off), and <code>enabledCards</code> choosing which of the 14 card types may be dealt (default all 14). Constant moves are TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY, LASER; Backward/Shoot/Shield/Blast/Mine are cards. Legacy <code>specials</code>/<code>specialMoves</code> is still accepted and translated to card toggles when <code>enabledCards</code> is omitted.
           Submit-moves accepts card moves as <code>{`{id, type:"CARD_*", cardId}`}</code>{" "}
           plus an optional top-level <code>cardTrashId</code>; any number of cards may be played per
           turn, validated against your server-side hand (400 otherwise).

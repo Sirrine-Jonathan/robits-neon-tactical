@@ -49,11 +49,17 @@ function withAbsoluteGameUrls<T extends Record<string, any>>(result: T): T {
   return { ...result, gameUrl: absolute, shareLink: absolute };
 }
 
-export const SPECIAL_MOVES = ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] as const;
-export const BASE_MOVES = ["MOVE_FORWARD", "MOVE_BACKWARD", "TURN_LEFT", "TURN_RIGHT", "STAY"] as const;
+/** Constant moves in palette order. Backward/Shoot/Shield/Blast/Mine are cards. */
+export const CONSTANT_MOVES = ["TURN_LEFT", "MOVE_FORWARD", "TURN_RIGHT", "STAY", "LASER"] as const;
+export const BASE_MOVES = CONSTANT_MOVES;
+/** Legacy special ids, accepted only as a create-game translation input. */
+export const LEGACY_SPECIAL_MOVES = ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] as const;
+export const SPECIAL_MOVES = ["LASER"] as const;
 export const CARD_MOVES = [
   "CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT",
-  "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3",
+  "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA",
+  "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT",
+  "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3",
 ] as const;
 export const ALLOWED_TURN_DEADLINE_HOURS = [1, 6, 12, 24, 48, 72, 168] as const;
 
@@ -65,9 +71,9 @@ function validateSpecials(specials: unknown): string[] | undefined {
   if (
     list.length > 5 ||
     new Set(list).size !== list.length ||
-    list.some((v) => !(SPECIAL_MOVES as readonly string[]).includes(v))
+    list.some((v) => !(LEGACY_SPECIAL_MOVES as readonly string[]).includes(v))
   ) {
-    throw new Error(`specials must be 0-5 distinct values from ${SPECIAL_MOVES.join(", ")}.`);
+    throw new Error(`specials (legacy) must be 0-5 distinct values from ${LEGACY_SPECIAL_MOVES.join(", ")}; Laser is constant and Shoot/Shield/Blast/Mine are cards.`);
   }
   return list;
 }
@@ -94,11 +100,11 @@ function validateCreateGameArgs(a: any) {
     throw new Error(`turnDeadlineHours must be one of ${ALLOWED_TURN_DEADLINE_HOURS.join(", ")}.`);
   }
   if (a?.enabledCards !== undefined) {
-    const cards = ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"];
-    if (!Array.isArray(a.enabledCards) || a.enabledCards.length > 9 ||
+    const cards = ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"];
+    if (!Array.isArray(a.enabledCards) || a.enabledCards.length > 14 ||
         new Set(a.enabledCards).size !== a.enabledCards.length ||
         a.enabledCards.some((v: unknown) => typeof v !== "string" || !cards.includes(v))) {
-      throw new Error(`enabledCards must be 0-9 distinct values from ${cards.join(", ")}.`);
+      throw new Error(`enabledCards must be 0-14 distinct values from ${cards.join(", ")}.`);
     }
   }
   return validateSpecials(a?.specials ?? a?.specialMoves);
@@ -114,7 +120,7 @@ function validateSubmitMovesArgs(a: any): { type: string; cardId?: string }[] {
   if (!Array.isArray(a?.moves) || a.moves.length < 1 || a.moves.length > 7) {
     throw new Error("moves must be 1 to 7 commands total; cards take a register slot, e.g. [\"MOVE_FORWARD\", \"STAY\"] or [{type:\"CARD_U_TURN\", cardId:\"<id from your queue>\"}].");
   }
-  const allowed = [...BASE_MOVES, ...SPECIAL_MOVES, ...CARD_MOVES] as readonly string[];
+  const allowed = [...CONSTANT_MOVES, ...CARD_MOVES] as readonly string[];
   const moves = a.moves.map((m: unknown) => {
     if (typeof m === "string") return { type: m.trim().toUpperCase() };
     if (m && typeof m === "object") {
@@ -178,9 +184,9 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_create_game",
-    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10, default 2 in the tester prefill), coinsToWin (1-18, default 10), gridSize (4-24, default 12), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168; default 24), specials (choose any 0-5 of SHOOT, SHIELD, BLAST, MINE, LASER; default all five), cardHandSize (0, 3, or 6, default 3; 0 turns card hands off), enabledCards (choose any 0-9 card types to allow; default all six). Returns the new game with the applied settings echoed plus gameUrl/shareLink to share.",
-    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10, default: 2 }, coinsToWin: { type: "integer", minimum: 1, maximum: 18, default: 10 }, gridSize: { type: "integer", minimum: 4, maximum: 24, default: 12 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168], default: 24 }, specials: { type: "array", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true, default: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, cardHandSize: { type: "integer", enum: [0, 3, 6], default: 3 }, enabledCards: { type: "array", items: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"] }, minItems: 0, maxItems: 9, uniqueItems: true, default: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"] } } },
-    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); const appliedSettings = { maxPlayers: a?.maxPlayers ?? 2, coinsToWin: a?.coinsToWin ?? 10, gridSize: a?.gridSize ?? 12, turnDeadlineHours: a?.turnDeadlineHours ?? 24, specials: specials ?? ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: a?.cardHandSize ?? 3, enabledCards: a?.enabledCards ?? ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"] }; const result = await post("create-game", { ...appliedSettings, specialMoves: appliedSettings.specials }); return withAbsoluteGameUrls({ ...result, settings: result.settings ?? appliedSettings, appliedSettings: result.appliedSettings ?? result.settings ?? appliedSettings }); },
+    description: "Create a multiplayer game. Optional settings: maxPlayers (2-10, default 2 in the tester prefill), coinsToWin (1-18, default 10), gridSize (4-24, default 12), turnDeadlineHours (1, 6, 12, 24, 48, 72, or 168; default 24), cardHandSize (0, 3, or 6, default 3; 0 turns card hands off), enabledCards (choose any 0-14 card types to allow, including CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE; default all 14). Constant moves are always TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY, LASER. Legacy specials input is still accepted and translated to card toggles when enabledCards is omitted. Returns the new game with the applied settings echoed plus gameUrl/shareLink to share.",
+    inputSchema: { type: "object", properties: { maxPlayers: { type: "integer", minimum: 2, maximum: 10, default: 2 }, coinsToWin: { type: "integer", minimum: 1, maximum: 18, default: 10 }, gridSize: { type: "integer", minimum: 4, maximum: 24, default: 12 }, turnDeadlineHours: { type: "integer", enum: [1, 6, 12, 24, 48, 72, 168], default: 24 }, specials: { type: "array", description: "Legacy only: translated to enabledCards when enabledCards is omitted. Laser is constant.", items: { type: "string", enum: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, minItems: 0, maxItems: 5, uniqueItems: true }, cardHandSize: { type: "integer", enum: [0, 3, 6], default: 3 }, enabledCards: { type: "array", items: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"] }, minItems: 0, maxItems: 14, uniqueItems: true, default: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"] } } },
+    execute: async (a: any) => { const specials = validateCreateGameArgs(a ?? {}); guard("robits_create_game", 10); requireSignedIn(); const appliedSettings = { maxPlayers: a?.maxPlayers ?? 2, coinsToWin: a?.coinsToWin ?? 10, gridSize: a?.gridSize ?? 12, turnDeadlineHours: a?.turnDeadlineHours ?? 24, specials: ["LASER"], ...(specials !== undefined ? { legacySpecials: specials } : {}), cardHandSize: a?.cardHandSize ?? 3, enabledCards: a?.enabledCards ?? (specials !== undefined ? undefined : ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"]) }; const { legacySpecials: _legacy, ...bodySettings } = appliedSettings as any; const result = await post("create-game", { ...bodySettings, ...(specials !== undefined ? { specials } : {}), specialMoves: specials ?? ["LASER"] }); return withAbsoluteGameUrls({ ...result, settings: result.settings ?? appliedSettings, appliedSettings: result.appliedSettings ?? result.settings ?? appliedSettings }); },
   },
   {
     name: "robits_join_game",
@@ -202,8 +208,8 @@ export const WEBMCP_TOOLS = [
   },
   {
     name: "robits_submit_moves",
-    description: "Lock in your program for a turn. moves is an ordered array of command types: MOVE_FORWARD, MOVE_BACKWARD, TURN_LEFT, TURN_RIGHT, STAY, plus the game's chosen specials (SHOOT, LASER, SHIELD, BLAST, MINE) when enabled. To play a card, use {type: CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_FORWARD_3|CARD_MAGNET_PULL|CARD_WARP_ALPHA|CARD_WARP_BETA|CARD_WARP_GAMMA, cardId} with the card id from get_game_state; each takes one of your 7 register slots; any number may be played as long as they fit. You may also trash one other card: pass cardTrashId (its type stays private). Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
-    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["MOVE_FORWARD", "MOVE_BACKWARD", "TURN_LEFT", "TURN_RIGHT", "STAY", "SHOOT", "SHIELD", "BLAST", "MINE", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 7 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
+    description: "Lock in your program for a turn. moves is an ordered array of constant command types TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY, LASER, or card objects. Backward, Shoot, Shield, Blast, and Mine are cards: use {type: CARD_BACKWARD|CARD_SHOOT|CARD_SHIELD|CARD_BLAST|CARD_MINE|CARD_DOUBLE_FORWARD|CARD_U_TURN|CARD_SIDESTEP_LEFT|CARD_SIDESTEP_RIGHT|CARD_FORWARD_3|CARD_MAGNET_PULL|CARD_WARP_ALPHA|CARD_WARP_BETA|CARD_WARP_GAMMA, cardId} with the card id from get_game_state; each takes one of your 7 register slots; any number may be played as long as they fit. You may also trash one other card: pass cardTrashId (its type stays private). Programs are secret until every player locks in and the turn executes interleaved, one command per player in rotation.",
+    inputSchema: { type: "object", properties: { gameId: { type: "integer", minimum: 1 }, turnNumber: { type: "integer", minimum: 1 }, moves: { type: "array", items: { anyOf: [{ type: "string", enum: ["TURN_LEFT", "MOVE_FORWARD", "TURN_RIGHT", "STAY", "LASER"] }, { type: "object", properties: { type: { type: "string", enum: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"] }, cardId: { type: "string" } }, required: ["type", "cardId"] }] }, minItems: 1, maxItems: 7 }, cardTrashId: { type: "string" } }, required: ["gameId", "turnNumber", "moves"] },
     execute: async (a: any) => { const moves = validateSubmitMovesArgs(a ?? {}); guard("robits_submit_moves", 20); requireSignedIn(); return post("submit-moves", { gameId: a.gameId, turnNumber: a.turnNumber, moves: moves.map((m, i: number) => ({ id: `mcp-${i}`, type: m.type, ...(m.cardId ? { cardId: m.cardId } : {}) })), cardTrashId: a.cardTrashId || null }); },
   },
   {

@@ -4,12 +4,12 @@ import HazardIcon from "./HazardIcon";
 import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
-import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
-import { CARD_OPTIONS, normalizeCardHandSize, normalizeEnabledCards } from "../game/cards";
+import { SPECIAL_MOVE_OPTIONS } from "../game/specials";
+import { CARD_OPTIONS, normalizeCardHandSize, resolveEnabledCards } from "../game/cards";
 import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
 import { CardIcon } from "./CardIcon";
 
-const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(["CARD_DOUBLE_FORWARD","CARD_U_TURN","CARD_SIDESTEP_LEFT","CARD_SIDESTEP_RIGHT","CARD_FORWARD_3","CARD_MAGNET_PULL","CARD_WARP_ALPHA","CARD_WARP_BETA","CARD_WARP_GAMMA"].map((t) => [t, <CardIcon key={t} type={t} size={14} />]));
+const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(CARD_OPTIONS.map((o) => [o.id, <CardIcon key={o.id} type={o.id} size={14} />]));
 
 // Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
@@ -56,16 +56,13 @@ export const HazardIntelContent: React.FC<{
 }> = ({ turnSequencing, specialMoves, cardHandSize, enabledCards }) => (
   <>
   <section className="space-y-2 pb-4">
-    <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Special Moves</h4>
-    {normalizeSpecialMoves(specialMoves).length === 0 ? (
-      <p className="text-xs text-slate-400">No special moves in this game.</p>
-    ) : (
-      <div className="space-y-3">
-        {SPECIAL_MOVE_OPTIONS.filter((o) => normalizeSpecialMoves(specialMoves).includes(o.id)).map((o) => (
-          <HazardInfoItem key={o.id} icon={specialIcons[o.id]} iconTextColor="text-fuchsia-400" title={o.label} description={o.desc} />
-        ))}
-      </div>
-    )}
+    <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Constant Moves</h4>
+    <p className="text-xs text-slate-400">Left, Forward, Right, Stay, and Laser are always available. Backward, Shoot, Shield, Blast, and Mine are cards (see Cards below).</p>
+    <div className="space-y-3">
+      {SPECIAL_MOVE_OPTIONS.filter((o) => o.id === "LASER").map((o) => (
+        <HazardInfoItem key={o.id} icon={specialIcons[o.id]} iconTextColor="text-fuchsia-400" title={o.label} description={o.desc} />
+      ))}
+    </div>
   </section>
   <section className="space-y-2 pb-4">
     <h4 className="text-sm font-black text-amber-400 uppercase tracking-widest border-b border-slate-800 pb-1">Cards</h4>
@@ -74,12 +71,12 @@ export const HazardIntelContent: React.FC<{
     ) : (
       <>
         <p className="text-xs text-slate-400">
-          {normalizeEnabledCards(enabledCards).length === 0
+          {resolveEnabledCards(enabledCards, specialMoves).length === 0
             ? "No card types are enabled in this game."
             : `Everyone has a card hand of ${normalizeCardHandSize(cardHandSize)} cards. Play any number of cards, each taking one of your register slots, and/or trash one. Hands refill after each turn. You see only how many cards others hold, never which ones; a played card is revealed as it executes, a trashed card stays private.`}
         </p>
         <div className="space-y-3">
-          {CARD_OPTIONS.filter((o) => normalizeEnabledCards(enabledCards).includes(o.id as any)).map((o) => (
+          {CARD_OPTIONS.filter((o) => resolveEnabledCards(enabledCards, specialMoves).includes(o.id as any)).map((o) => (
             <HazardInfoItem key={o.id} icon={cardIcons[o.id]} iconTextColor="text-amber-400" title={o.label} description={o.desc} />
           ))}
         </div>

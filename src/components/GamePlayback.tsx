@@ -3,6 +3,7 @@ import { track, trackOncePerPageLoad } from "../analytics";
 import { BoardGrid } from "./game/GameBoard";
 import { BattleState, Direction, RobotState, Team } from "../types";
 import { accumulateActiveTiles } from "../game/activeTiles";
+import { coinLabel } from "../game/utils";
 
 type Turn = { turnNumber: number; executionLog: any[]; movesData?: any[] };
 
@@ -107,7 +108,7 @@ export default function GamePlayback({
   const narration = useMemo(() => {
     if (!snap) return "No playback recorded for this turn.";
     const robots = (snap.robots || []).map((r: any) =>
-      `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${FACING[r.facing]}, ${r.coins} coins${r.shieldActive ? ", shield up" : ""}${r.drainedSlots ? `, blast-drained ${r.drainedSlots}` : ""}`).join("; ");
+      `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${FACING[r.facing]}, ${coinLabel(r.coins)}${r.shieldActive ? ", shield up" : ""}${r.drainedSlots ? `, blast-drained ${r.drainedSlots}` : ""}`).join("; ");
     const extras = [
       (snap.bullets || []).length ? `Bullets: ${snap.bullets.length}.` : "",
       (() => {

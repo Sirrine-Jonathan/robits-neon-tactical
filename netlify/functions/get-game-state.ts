@@ -13,7 +13,7 @@ import { profileImageUrls } from "./utils/s3";
 import { fetchPatternStyles, fetchProfileImageColumns, fetchRobotShapes } from "./utils/profileImagesDb";
 import { normalizeSpecialMoves } from "../../src/game/specials";
 import {
-  cleanHand, normalizeCardHandSize, normalizeEnabledCards, parseProgramSubmission,
+  cleanHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards, parseProgramSubmission,
   publicRobot, redactExecutionLog, redactHistory,
 } from "../../src/game/cards";
 import {
@@ -173,7 +173,7 @@ export const handler: Handler = async (event) => {
           maxPlayers: settings.maxPlayers || 4,
           specialMoves: normalizeSpecialMoves(settings.specialMoves),
           cardHandSize: normalizeCardHandSize(settings.cardHandSize),
-          enabledCards: normalizeEnabledCards(settings.enabledCards),
+          enabledCards: resolveEnabledCards(settings.enabledCards, settings.specialMoves),
           gridSize: settings.gridSize || 12,
           coinsToWin: settings.coinsToWin || 10,
           // Board layout so completed-match playback for share-link
@@ -334,7 +334,7 @@ export const handler: Handler = async (event) => {
                 turnSequencing: "INTERLEAVED",
                 specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
                 cardHandSize: normalizeCardHandSize(gameSettings.cardHandSize),
-                enabledCards: normalizeEnabledCards(gameSettings.enabledCards),
+                enabledCards: resolveEnabledCards(gameSettings.enabledCards, gameSettings.specialMoves),
                 bullets: gameSettings.bullets || [],
                 // Hidden mines: a viewer only ever receives their
                 // own mines in programming state.

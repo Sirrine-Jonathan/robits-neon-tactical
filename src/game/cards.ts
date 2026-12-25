@@ -1,7 +1,7 @@
 import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../types";
 
 /**
- * Cards: a private hand of movement cards dealt to every player.
+ * Cards: a private hand of cards dealt to every player (movement, Backward, Shoot, Shield, Blast, Mine, Magnet Pull, warps).
  * Host configures hand size 0, 3, or 6 (default 3). Only owner sees types;
  * opponents see cardCount. Per turn play any number of cards, each
  * taking one of your register slots, and/or trash one. Used/trashed cards refill after the turn. Bots use own
@@ -44,22 +44,52 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
     id: CommandType.CARD_WARP_ALPHA,
     label: "Warp Alpha",
     short: "Warp Alpha",
-    desc: "place a Warp Alpha endpoint on your tile. It stays inert until the second Warp Alpha endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
+    desc: "place a Warp Alpha endpoint on your tile, only if it is empty (apart from you: no wall, hazard, coin, bullet, other robot, or existing warp; otherwise the card returns to hand). It stays inert until the second Warp Alpha endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
     weight: 4.34,
   },
   {
     id: CommandType.CARD_WARP_BETA,
     label: "Warp Beta",
     short: "Warp Beta",
-    desc: "place a Warp Beta endpoint on your tile. It stays inert until the second Warp Beta endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
+    desc: "place a Warp Beta endpoint on your tile, only if it is empty (apart from you: no wall, hazard, coin, bullet, other robot, or existing warp; otherwise the card returns to hand). It stays inert until the second Warp Beta endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
     weight: 4.33,
   },
   {
     id: CommandType.CARD_WARP_GAMMA,
     label: "Warp Gamma",
     short: "Warp Gamma",
-    desc: "place a Warp Gamma endpoint on your tile. It stays inert until the second Warp Gamma endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
+    desc: "place a Warp Gamma endpoint on your tile, only if it is empty (apart from you: no wall, hazard, coin, bullet, other robot, or existing warp; otherwise the card returns to hand). It stays inert until the second Warp Gamma endpoint is placed; then the pair teleports. Two copies per deck, never reshuffled.",
     weight: 4.33,
+  },
+  {
+    id: CommandType.CARD_BACKWARD,
+    label: "Backward",
+    short: "Backward",
+    desc: "move one tile backward without turning. Your facing does not change.", weight: 14,
+  },
+  {
+    id: CommandType.CARD_SHOOT,
+    label: "Shoot",
+    short: "Shoot",
+    desc: "fire a bullet straight ahead. It enters the next tile now, then advances one tile each following round until it hits a robit or leaves the board.", weight: 12,
+  },
+  {
+    id: CommandType.CARD_SHIELD,
+    label: "Shield",
+    short: "Shield",
+    desc: "shield up for the rest of this turn. Blocks one hit, then drops.", weight: 12,
+  },
+  {
+    id: CommandType.CARD_BLAST,
+    label: "Blast",
+    short: "Blast",
+    desc: "shock all 8 tiles around you. Robits hit lose one programmable slot next turn.", weight: 8,
+  },
+  {
+    id: CommandType.CARD_MINE,
+    label: "Mine",
+    short: "Mine",
+    desc: "place a hidden mine on your tile (not on a coin spawner). Only you see its marker; it arms when you leave and triggers on the next robit to land there, including you, for 1 coin.", weight: 8,
   },
   {
     id: CommandType.CARD_FORWARD_3,
@@ -120,6 +150,52 @@ export function normalizeEnabledCards(input: unknown): CardType[] {
     list.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""))
   );
   return CARD_TYPES.filter((type) => picked.has(type));
+}
+
+const LEGACY_SPECIAL_TO_CARD: Record<string, CardType> = {
+  SHOOT: CommandType.CARD_SHOOT,
+  SHIELD: CommandType.CARD_SHIELD,
+  BLAST: CommandType.CARD_BLAST,
+  MINE: CommandType.CARD_MINE,
+};
+const PRE_CONVERSION_CARD_TYPES: CardType[] = [
+  CommandType.CARD_DOUBLE_FORWARD, CommandType.CARD_U_TURN,
+  CommandType.CARD_SIDESTEP_LEFT, CommandType.CARD_SIDESTEP_RIGHT,
+  CommandType.CARD_MAGNET_PULL, CommandType.CARD_WARP_ALPHA,
+  CommandType.CARD_WARP_BETA, CommandType.CARD_WARP_GAMMA,
+  CommandType.CARD_FORWARD_3,
+];
+
+/**
+ * Enabled cards for a game that may predate the constant-move
+ * conversion (Laser constant; Backward/Shoot/Shield/Blast/Mine
+ * cards). A stored legacy `specialMoves` selection is translated:
+ * each chosen converted special becomes its card, unioned with the
+ * stored enabled cards (or the pre-conversion nine when no card
+ * list was stored). New games store specialMoves ["LASER"], which
+ * adds nothing, so host card toggles are honored exactly. Backward
+ * was a constant before, so legacy games gain the Backward card
+ * whenever a legacy specialMoves field is present.
+ */
+export function resolveEnabledCards(enabledCards: unknown, specialMoves: unknown): CardType[] {
+  if (specialMoves === undefined || specialMoves === null) {
+    return normalizeEnabledCards(enabledCards);
+  }
+  const list = Array.isArray(specialMoves)
+    ? specialMoves
+    : typeof specialMoves === "string"
+      ? (specialMoves.trim() === "" ? [] : specialMoves.split(","))
+      : [];
+  const picked = list.map((v) => String(v).trim().toUpperCase());
+  const isNewFormat = picked.length === 1 && picked[0] === "LASER";
+  if (isNewFormat) return normalizeEnabledCards(enabledCards);
+  const base = enabledCards === undefined || enabledCards === null
+    ? [...PRE_CONVERSION_CARD_TYPES]
+    : normalizeEnabledCards(enabledCards);
+  const converted = picked
+    .map((v) => LEGACY_SPECIAL_TO_CARD[v])
+    .filter((v): v is CardType => !!v);
+  return normalizeEnabledCards([...base, CommandType.CARD_BACKWARD, ...converted]);
 }
 
 /**

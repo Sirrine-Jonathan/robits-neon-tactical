@@ -8,7 +8,7 @@ import { generatePublicId } from "./publicId";
 import { dispatchForNotifications } from "./webhookDispatch";
 import { sendPushToUsers } from "./push";
 import { Team } from "../../../src/types";
-import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand } from "../../../src/game/cards";
+import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand, resolveEnabledCards } from "../../../src/game/cards";
 import {
   ensureGameEnvironmentColumn,
   gameEnvironmentOf,
@@ -158,7 +158,7 @@ export async function addBotToGame(
   const idx = BOT_PROFILES.findIndex(b => !usedNames.has(b.name));
   if (idx === -1) return null;
   const slot = players.length;
-  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers, normalizeCardHandSize(settings.cardHandSize), settings.enabledCards);
+  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers, normalizeCardHandSize(settings.cardHandSize), resolveEnabledCards(settings.enabledCards, settings.specialMoves));
   const robotState = JSON.stringify(state);
   await db.insert(schema.gamePlayers).values({
     gameId: game.gameId, userId: null, team: `PLAYER_${slot + 1}`,
@@ -235,8 +235,8 @@ export async function startWaitingGame(
       if (!p.id) continue;
       try {
         const state = JSON.parse(p.robotState);
-        if (cleanHand(state.cardHand, settings.enabledCards).length < cardHandSize) {
-          state.cardHand = refillHand(state.cardHand, cardHandSize, Math.random, settings.enabledCards);
+        if (cleanHand(state.cardHand, resolveEnabledCards(settings.enabledCards, settings.specialMoves)).length < cardHandSize) {
+          state.cardHand = refillHand(state.cardHand, cardHandSize, Math.random, resolveEnabledCards(settings.enabledCards, settings.specialMoves));
           p.robotState = JSON.stringify(state);
           await db.update(schema.gamePlayers)
             .set({ robotState: p.robotState })

@@ -13,7 +13,7 @@ import { generateBoardElements, getArenaStartPositions, getFacingTowardCenter } 
 import { PLAYER_COLORS } from "../../src/game/constants";
 import { Team } from "../../src/types";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, resolveEnabledCards } from "../../src/game/cards";
 import { sendPushToUsers } from "./utils/push";
 import {
   ensureGameEnvironmentColumn,
@@ -111,7 +111,7 @@ export const handler: Handler = async (event) => {
       turnDeadlineHours: old.turnDeadlineHours,
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       cardHandSize: normalizeCardHandSize(old.cardHandSize),
-      enabledCards: normalizeEnabledCards(old.enabledCards),
+      enabledCards: resolveEnabledCards(old.enabledCards, old.specialMoves),
       rematchOf: gameId,
       rematchOptIns: [userId],
     };

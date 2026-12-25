@@ -61,7 +61,7 @@ export const CardHandPicker: React.FC<{
                 key={option.id}
                 className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded border px-2 py-1.5 transition-colors ${
                   checked
-                    ? "border-amber-400 bg-amber-400/15 text-amber-100"
+                    ? "border-amber-400 bg-amber-400/15 text-amber-300"
                     : "border-slate-800 bg-slate-900/40 text-slate-500"
                 }`}
               >

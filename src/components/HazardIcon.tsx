@@ -20,6 +20,8 @@ interface HazardIconProps {
   pos?: Position;
   size?: string | number;
   warpPair?: WarpPairInfo | null;
+  /** Conveyor phase in progress: belts scroll only then. */
+  conveyorMoving?: boolean;
 }
 
 const HazardIcon: React.FC<HazardIconProps> = ({
@@ -33,6 +35,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
   pos,
   size = "60%",
   warpPair,
+  conveyorMoving = false,
 }) => {
   const effectiveType = hazard?.type ?? type;
   const effectiveDir = hazard?.dir ?? dir;
@@ -53,6 +56,7 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           viewBox="0 0 100 100"
           aria-hidden="true"
           data-testid="conveyor-belt"
+          data-conveyor-moving={conveyorMoving ? "true" : "false"}
           className="h-full w-full"
           style={{ transform: `rotate(${((effectiveDir ?? 1) - 1) * 90}deg)` }}
         >
@@ -64,8 +68,8 @@ const HazardIcon: React.FC<HazardIconProps> = ({
           <rect x="0" y="0" width="100" height="100" fill="#1c2742" />
           <g clipPath={`url(#belt-clip-${clipId})`}>
             <g
-              className="conveyor-panels-scroll"
-              style={{ animationDelay: `-${stableRandom * 0.55}s` }}
+              className={conveyorMoving ? "conveyor-panels-scroll" : undefined}
+              style={conveyorMoving ? { animationDelay: `-${stableRandom * 0.55}s` } : undefined}
             >
               {panelXs.map((x) => (
                 <g key={x} data-testid="conveyor-panel">

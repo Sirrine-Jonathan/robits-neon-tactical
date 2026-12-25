@@ -51,7 +51,7 @@ const AboutPage: React.FC = () => {
             <span className="text-yellow-400 font-bold">coin target</span> for
             that game. The target is{" "}
             <span className="text-yellow-400 font-bold">10 coins by default,
-            but the host can change it at setup</span> (anywhere from 1 to 50
+            but the host can change it at setup</span> (anywhere from 1 to 18
             in Arcade and multiplayer), so always check Game Info for the
             target you are actually racing to. Coins come from spawner tiles
             across the arena. You are competing against AI bots or other
@@ -90,16 +90,12 @@ const AboutPage: React.FC = () => {
               </p>
               <div className="grid grid-cols-5 gap-2 mt-2">
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <ArrowUp size={20} className="text-cyan-400" />
-                  <span className="text-[10px] font-bold">FORWARD</span>
-                </div>
-                <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <ArrowDown size={20} className="text-cyan-400" />
-                  <span className="text-[10px] font-bold">BACKWARD</span>
-                </div>
-                <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCcw size={20} className="text-fuchsia-400" />
                   <span className="text-[10px] font-bold">LEFT</span>
+                </div>
+                <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <ArrowUp size={20} className="text-cyan-400" />
+                  <span className="text-[10px] font-bold">FORWARD</span>
                 </div>
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCw size={20} className="text-fuchsia-400" />
@@ -109,18 +105,27 @@ const AboutPage: React.FC = () => {
                   <Circle size={20} className="text-slate-400" />
                   <span className="text-[10px] font-bold">STAY</span>
                 </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Zap size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">LASER</span>
+                </div>
               </div>
               <p className="text-slate-400 text-sm md:text-base">
-                Plus any special moves the host chose at setup, from none
-                to all five: <span className="font-bold text-white">Shoot</span> fires
+                Those five constant moves are always available, in that
+                order: Left, Forward, Right, Stay, Laser.{" "}
+                <span className="font-bold text-white">Laser</span>{" "}
+                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
+                Backward, Shoot, Shield, Blast, and Mine are cards you
+                play from your hand (the host can toggle each card type
+                at setup): <span className="font-bold text-white">Backward</span> steps
+                one tile back without turning. <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
                 each following round until it hits a robit, a wall, or the
                 edge. A hit robit loses 1 coin only and is never pushed.
                 A bullet that runs into another bullet pushes it, and any
                 contiguous chain of bullets, one tile in its direction;
                 pushed bullets keep their own direction, and a wall or
-                the edge behind the chain stops the chain. <span className="font-bold text-white">Laser</span>{" "}
-                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
+                the edge behind the chain stops the chain.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}
                 <span className="font-bold text-white">Mine</span> is hidden
@@ -150,11 +155,12 @@ const AboutPage: React.FC = () => {
                   <CircleDot size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">MINE</span>
                 </div>
-                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <Zap size={20} className="text-fuchsia-300" />
-                  <span className="text-[10px] font-bold">LASER</span>
+                <div className="bg-amber-950/50 border border-amber-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <ArrowDown size={20} className="text-amber-300" />
+                  <span className="text-[10px] font-bold">BACKWARD CARD</span>
                 </div>
               </div>
+              <p className="text-slate-500 text-xs">Shoot, Shield, Blast, Mine, and Backward above are cards, not constant moves.</p>
             </div>
             <div className="space-y-4">
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
@@ -189,7 +195,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase. Oil slicks, warps, instant rotators, lightning, and magnets resolve as commands run. Conveyors act after each register: every robit on a belt rides one tile, landing on another belt waits for the next register, and turning belts never rotate your facing, so you can ride or program a move off; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
+                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase. Oil slicks, warps, instant rotators, lightning, and magnets resolve as commands run. Conveyors act after each register: every robit on a belt rides one tile, landing on another belt waits for the next register, and turning belts never rotate your facing, so you can ride or program a move off. Belt tiles scroll only while conveyors are carrying robits, and riders glide with the belt instead of snapping; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>
@@ -247,7 +253,7 @@ const AboutPage: React.FC = () => {
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_MAGNET_PULL" size={22} /></span>, name: "MAGNET PULL", desc: "Collect every coin next to you, diagonals included." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_WARP_ALPHA" size={22} /></span>, name: "WARP ALPHA / BETA / GAMMA", desc: "Place a named warp endpoint. Inert until its pair is placed, then the pair teleports. Two copies per deck, never reshuffled." },
+              { icon: <span className="text-amber-300"><CardIcon type="CARD_WARP_ALPHA" size={22} /></span>, name: "WARP ALPHA / BETA / GAMMA", desc: "Place a named warp endpoint on an empty tile. Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps. Inert until its pair is placed, then the pair teleports. Two copies per deck, never reshuffled." },
             ].map((card) => (
               <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
                 {card.icon}
@@ -296,7 +302,7 @@ const AboutPage: React.FC = () => {
               </h3>
               <p className="text-slate-400 text-sm mt-1">
                 Offensive. They go after the coin leader and anyone close to
-                the target, and spend specials and cards eagerly.
+                the target, and spend Laser and cards eagerly.
               </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -322,7 +328,7 @@ const AboutPage: React.FC = () => {
             <li>Multiplayer bots are always labeled <span className="font-bold text-white">BOT</span>.</li>
             <li>They may host starter matches or join a waiting match that has been open a while, and they lock their program from the public board.</li>
             <li>Hosts can add or remove bots, fill empty slots with bots, or set a match to humans only.</li>
-            <li>Bots use whichever special moves the host chose at setup, from none to all five, and the same card hand size as everyone else.</li>
+            <li>Bots use the same constant moves (including Laser), the same card hand size, and only their own cards, playing Backward, Shoot, Shield, Blast, and Mine from hand like everyone else.</li>
           </ul>
         </section>
 

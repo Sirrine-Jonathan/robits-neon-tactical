@@ -15,8 +15,8 @@ export const GAME_DEFAULTS = {
   coinsToWin: 10,
   maxPlayers: 4,
   turnSequencing: "INTERLEAVED",
-  /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
-  specialMoves: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"],
+  /** Laser is a constant move; Backward/Shoot/Shield/Blast/Mine are cards. Legacy field kept for stored-game compatibility. */
+  specialMoves: ["LASER"],
   /** Private card hand size; host may set 0 (off), 3, or 6. */
   cardHandSize: 3,
   /** Card types that may be dealt; host may disable specific cards. */
@@ -30,6 +30,11 @@ export const GAME_DEFAULTS = {
     "CARD_WARP_ALPHA",
     "CARD_WARP_BETA",
     "CARD_WARP_GAMMA",
+    "CARD_BACKWARD",
+    "CARD_SHOOT",
+    "CARD_SHIELD",
+    "CARD_BLAST",
+    "CARD_MINE",
   ],
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,

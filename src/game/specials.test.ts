@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executeTurn } from "./rules";
-import { normalizeSpecialMoves, specialMovesLabel, commandLimitFor } from "./specials";
+import { CONSTANT_MOVES, normalizeSpecialMoves, specialMovesLabel, commandLimitFor } from "./specials";
 import { BattleState, CommandType, Direction, RobotState, Team } from "../types";
 
 const robot = (id: string, x: number, y: number, facing: Direction, coins = 0): RobotState => ({
@@ -17,18 +17,12 @@ const byId = (s: BattleState) =>
   Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("special move selection", () => {
-  it("pool of five, any count 0-5, legacy defaults all five", () => {
-    expect(normalizeSpecialMoves(undefined)).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
-    expect(normalizeSpecialMoves(null)).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
-    expect(normalizeSpecialMoves([])).toEqual([]);
-    expect(normalizeSpecialMoves("")).toEqual([]);
-    expect(normalizeSpecialMoves(["MINE"])).toEqual(["MINE"]);
-    expect(normalizeSpecialMoves(["MINE", "LASER"])).toEqual(["MINE", "LASER"]);
-    expect(normalizeSpecialMoves("blast,laser")).toEqual(["BLAST", "LASER"]);
-    expect(normalizeSpecialMoves(["SHOOT", "SHIELD", "MINE", "LASER", "BLAST"])).toHaveLength(5);
-    expect(normalizeSpecialMoves(["MINE", "MINE", "NOPE"])).toEqual(["MINE"]);
-    expect(specialMovesLabel([])).toBe("None");
-    expect(specialMovesLabel(["MINE"])).toBe("Mine");
+  it("constants are Left, Forward, Right, Stay, Laser; legacy field normalizes to Laser", () => {
+    expect(CONSTANT_MOVES).toEqual(["TURN_LEFT", "MOVE_FORWARD", "TURN_RIGHT", "STAY", "LASER"]);
+    for (const input of [undefined, null, [], "", ["MINE"], ["SHOOT", "SHIELD", "BLAST", "MINE"], "blast"]) {
+      expect(normalizeSpecialMoves(input)).toEqual(["LASER"]);
+    }
+    expect(specialMovesLabel([])).toBe("Left, Forward, Right, Stay, Laser");
   });
   it("command limit applies drain, floor of one slot", () => {
     expect(commandLimitFor({ drainedSlots: 1 }, 7)).toBe(6);
@@ -139,13 +133,20 @@ describe("laser", () => {
     expect([r.a.coins, r.b.coins, r.c.coins, r.d.coins]).toEqual([3, 1, 0, 5]);
     expect(snapshots.find((s) => s.effect?.kind === "LASER")?.effect?.tiles).toHaveLength(11);
   });
-  it("not enabled when not chosen", () => {
+  it("is constant even in a legacy game that never chose it", () => {
     const a = robot("a", 0, 5, Direction.EAST);
     const b = robot("b", 4, 5, Direction.NORTH, 2);
     const { finalState } = executeTurn(battle([a, b], ["SHOOT", "SHIELD"]), {
       a: [cmd(CommandType.LASER)],
     });
-    expect(byId(finalState).b.coins).toBe(2);
+    expect(byId(finalState).b.coins).toBe(1);
+  });
+  it("already-locked legacy constant programs still resolve", () => {
+    const a = robot("a", 5, 5, Direction.EAST, 2);
+    const { finalState } = executeTurn(battle([a], ["LASER"]), {
+      a: [cmd(CommandType.MOVE_BACKWARD), cmd(CommandType.SHIELD)],
+    });
+    expect(byId(finalState).a.position).toEqual({ x: 4, y: 5 });
   });
 });
 

@@ -22,12 +22,11 @@
   deadline passes, default 24h; late players auto-STAY), the turn executes
   interleaved: player 1 command 1, player 2 command 1, ..., player 1
   command 2, and so on. Watch the playback, then program the next turn.
-- Base commands: MOVE_FORWARD (one tile in facing direction),
-  TURN_LEFT, TURN_RIGHT (90 degrees), STAY.
-- Special moves: at game setup the host chooses any count from 0 to 5 specials for
-  that game (default all five; none and all five are allowed).
-  Only the chosen specials are programmable, so a game has 4 to 9 actions.
-  - SHOOT: fires a bullet that enters the next tile immediately, then
+- Constant moves, in palette order: TURN_LEFT, MOVE_FORWARD (one tile in
+  facing direction), TURN_RIGHT, STAY, LASER. Backward, Shoot, Shield,
+  Blast, and Mine are cards (below), not constants; submitting them as
+  bare constants (MOVE_BACKWARD, SHOOT, SHIELD, BLAST, MINE) is rejected.
+  - CARD_SHOOT: fires a bullet that enters the next tile immediately, then
     advances one tile at the start of each following round until it hits a
     bot, wall, or edge. A bot whose tile the bullet enters (or who moves
     onto the bullet) loses 1 coin only (deducted, never transferred,
@@ -37,15 +36,15 @@
     bullets keep their own direction, and a wall or the edge behind
     the chain stops the chain and spends the pushing bullet. Your own
     bullet never hits you. Bullets persist across turns.
-  - LASER: instant beam in your facing direction until a wall stops
+  - LASER (constant): instant beam in your facing direction until a wall stops
     it; every other bot before the wall loses 1 coin. Done after that move.
-  - SHIELD: up from when it resolves until end of that turn; blocks exactly
+  - CARD_SHIELD: up from when it resolves until end of that turn; blocks exactly
     one hit (bullet, laser, blast, mine), then drops. Bullets advance at
     round start before commands, so a shield must already be up.
-  - BLAST: hits all 8 adjacent tiles; affected bots get one fewer
+  - CARD_BLAST: hits all 8 adjacent tiles; affected bots get one fewer
     programmable slot next turn (move drain, not given to the attacker).
     Shield blocks the drain.
-  - MINE: placed hidden on your current tile (fizzles on a coin spawner
+  - CARD_MINE: placed hidden on your current tile (fizzles on a coin spawner
     or an existing mine, without revealing a hidden mine). Only the
     placer sees its marker; placement is shown during live execution,
     hidden in playback/history, and an explosion reveals the tile. The
@@ -55,14 +54,15 @@
     and consumes the mine. Mines persist across turns.
 - Cards (card hand): host sets cardHandSize 0, 3, or 6, default 3. Every
   player has a private hand of cards (Double Forward, U-Turn,
-  Sidestep Left/Right, rare Forward 3, Magnet Pull, and Warp
-  Alpha/Beta/Gamma endpoint pairs). Host may enable/disable each
-  specific card type via enabledCards. Backward (MOVE_BACKWARD) is a
-  constant move, not a card. Magnet Pull collects every adjacent coin
+  Sidestep Left/Right, rare Forward 3, Magnet Pull, Backward, Shoot,
+  Shield, Blast, Mine, and Warp Alpha/Beta/Gamma endpoint pairs).
+  Host may enable/disable each of the 14 card types via enabledCards.
+  Backward (CARD_BACKWARD) steps one tile back without turning.
+  Magnet Pull collects every adjacent coin
   including diagonals. Each warp pair has exactly two copies in a
   player's deck; playing one places an endpoint in that register,
   inert until the second endpoint is placed, then the pair teleports.
-  Used/trashed warp copies never reshuffle.
+  Used/trashed warp copies never reshuffle. Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps.
   Play any number of cards per turn, each taking one of your
   7 register slots, and/or trash one.
   Hands refill after the turn. Game state exposes only your
@@ -76,7 +76,7 @@
   advance at each round start; each command resolves (move-triggered
   oil/warp/instant rotators on the landing tile, then
   lightning shock on the final tile);
-  magnets sweep after every command; after all commands in a register, conveyors carry each rider one tile (turning belts never rotate facing; landing on another belt waits for the next register); mine/bullet landings resolve last.
+  magnets sweep after every command; after all commands in a register, conveyors carry each rider one tile (turning belts never rotate facing; landing on another belt waits for the next register; belt tiles scroll only during that movement phase and riders glide along); mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
   Warps come in even matched pairs with the same color and label/symbol and teleport to the paired tile. Magnets pull adjacent robots (diagonals included) immediately after
@@ -151,9 +151,8 @@ moves are never exposed before execution.
 - robits_list_games {}
 - robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-18,
   default 10), gridSize? (4-24, default 12),
-  turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
-  distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-9 of CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3; default all)}
+  turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-14 card types incl. CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE; default all 14). Legacy specials? accepted, translated to card toggles when enabledCards omitted}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
@@ -197,12 +196,13 @@ Endpoints (method, path, body -> notes):
   400, omitted values keep defaults): maxPlayers (integer 2-10, default
   4), coinsToWin (integer 1-18, default 10), turnDeadlineHours (one of
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
-  default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
-  SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in
-  the query; default all five), cardHandSize (0, 3, or 6,
-  default 3; 0 = cards off). Example:
-  POST /api/create-game {"maxPlayers":6,"coinsToWin":20,
-  "turnDeadlineHours":48,"specials":["LASER","MINE"],"cardHandSize":3}
+  default 12), cardHandSize (0, 3, or 6, default 3; 0 = cards off),
+  enabledCards (0-14 distinct card types; default all 14). Legacy
+  specials/specialMoves (any 0-5 distinct of SHOOT, SHIELD, BLAST,
+  MINE, LASER) is still accepted and translated to card toggles when
+  enabledCards is omitted; Laser is constant. Example:
+  POST /api/create-game {"maxPlayers":6,"coinsToWin":12,
+  "turnDeadlineHours":48,"cardHandSize":3}
 - POST /api/join-game {gameId}
 - POST /api/start-game {gameId}                 (host)
 - GET  /api/get-game-state/<gameId>             (board + your private

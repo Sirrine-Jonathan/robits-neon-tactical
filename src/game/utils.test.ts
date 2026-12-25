@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CommandType } from "../types";
-import { fillCommandQueue } from "./utils";
+import { coinLabel, fillCommandQueue } from "./utils";
 
 describe("fillCommandQueue", () => {
   it("fills unprogrammed slots with stay commands", () => {
@@ -20,5 +20,13 @@ describe("fillCommandQueue", () => {
     }));
 
     expect(fillCommandQueue(commands)).toEqual(commands);
+  });
+});
+
+describe("coinLabel", () => {
+  it("pluralizes", () => {
+    expect(coinLabel(0)).toBe("0 coins");
+    expect(coinLabel(1)).toBe("1 coin");
+    expect(coinLabel(2)).toBe("2 coins");
   });
 });

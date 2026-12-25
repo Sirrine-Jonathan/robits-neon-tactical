@@ -2,7 +2,7 @@ import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed, Zap } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
-import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
+import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex, coinLabel } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
 import { BoardTile } from "./BoardTile";
@@ -29,7 +29,7 @@ interface GameBoardProps {
   gameName?: string | null;
   onReset?: () => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
-  /** Programming panel open: board centers in the space above it. */
+  /** Lower sheet open: board refits in the space above it. */
   programPanelOpen?: boolean;
   /** Center the view on a board position (Players panel tap). */
   centerRequest?: { position: Position; nonce: number } | null;
@@ -191,10 +191,10 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const describeTile = (pos: Position) => {
     const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
     if (isSamePos(battle.playerRobot.position, pos))
-      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`);
+      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${coinLabel(battle.playerRobot.coins)}`);
     const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
     if (enemy)
-      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`);
+      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${coinLabel(enemy.coins)}`);
     const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
     if (robotHere?.shieldActive) parts.push("shield up");
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
@@ -296,7 +296,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 mineArmed={visibleMines.find((m) => isSamePos(m.pos, pos))?.armed}
                 hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                 bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
-                overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
+                overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : battle.activeEffect?.kind === "CONVEYOR" ? (battle.activeEffect.riders ?? []).map((r) => r.robotId) : undefined}
+                conveyorMoving={battle.activeEffect?.kind === "CONVEYOR"}
                 activeTile={activeTile}
                 onTileClick={handleTileClick}
                 tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
@@ -419,7 +420,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
       ? wrapperRect.bottom - circleRect.top : 0;
     let availHeight = Math.max(0, wrapperRect.height - floatingTop - floatingBottom);
     if (panelOpen) {
-      const sheet = document.getElementById("program-commands-sheet");
+      // Any lower sheet (Program/Players/Cards), not just Program:
+      // the board refits into the space above it instead of the
+      // sheet covering the bottom board rows.
+      const sheet =
+        document.getElementById("program-commands-sheet") ??
+        document.querySelector<HTMLElement>('[data-testid^="arena-panel-"]');
       const sheetRect = sheet?.getBoundingClientRect();
       if (
         sheetRect &&
@@ -707,7 +713,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           role="status"
           className="game-starting-banner pointer-events-none absolute left-1/2 top-1/2 z-[55] rounded-2xl border border-cyan-300/40 bg-slate-950/55 px-6 py-3 text-center shadow-2xl backdrop-blur-sm"
         >
-          <span className="font-orbitron text-lg font-black uppercase whitespace-nowrap tracking-[0.22em] text-cyan-100">
+          <span className="font-orbitron text-lg font-black uppercase whitespace-nowrap tracking-[0.22em] text-cyan-300">
             Game Starting
           </span>
         </div>
@@ -888,6 +894,42 @@ export default GameBoard;
  * tile-by-tile jump. Blast pulses its 3x3 ring; shield is drawn as
  * a ring on the robot tile itself (BoardTile).
  */
+function ConveyorGlideRobot({ robot, from, to, tilePct, deg, snapshotIndex }: any) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!ref.current) return;
+    const reduced = typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.dataset.hazardAnimations === "off");
+    if (reduced) return;
+    const anim = ref.current.animate(
+      [
+        { left: `${(from.x + 0.5) * tilePct}%`, top: `${(from.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg)` },
+        { left: `${(to.x + 0.5) * tilePct}%`, top: `${(to.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg)` },
+      ],
+      { duration: 700, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "forwards" }
+    );
+    return () => anim.cancel();
+  }, [snapshotIndex]);
+  return (
+    <div
+      ref={ref}
+      data-testid={`conveyor-glide-${robot.id}`}
+      data-conveyor-from={`${from.x},${from.y}`}
+      data-conveyor-to={`${to.x},${to.y}`}
+      className="absolute z-10"
+      style={{
+        width: `${tilePct * 0.8}%`, height: `${tilePct * 0.8}%`,
+        left: `${(to.x + 0.5) * tilePct}%`, top: `${(to.y + 0.5) * tilePct}%`,
+        transform: `translate(-50%, -50%) rotate(${deg}deg)`,
+        filter: robot.shieldActive ? "drop-shadow(0 0 6px rgba(103,232,249,0.95))" : undefined,
+      }}
+    >
+      <RobotPiece source={robot} color={getColorHex(robot.color)} className="h-full w-full" />
+    </div>
+  );
+}
+
 function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle: BattleState; gridSize: number; robotVisualDegrees: Record<string, number> }) {
   const effect: any = battle.activeEffect;
   const bulletRef = React.useRef<HTMLDivElement>(null);
@@ -931,6 +973,23 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
+  if (effect.kind === "CONVEYOR") {
+    const riders = (effect.riders ?? [])
+      .map((r: any) => ({ ...r, robot: [battle.playerRobot, ...battle.enemies].find((x) => x.id === r.robotId) }))
+      .filter((r: any) => r.robot);
+    if (!riders.length) return null;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {riders.map((r: any) => (
+          <ConveyorGlideRobot
+            key={r.robotId} robot={r.robot} from={r.from} to={r.to} tilePct={tilePct}
+            deg={robotVisualDegrees[r.robotId] || r.robot.facing * 90}
+            snapshotIndex={effect.snapshotIndex}
+          />
+        ))}
+      </div>
+    );
+  }
   if (effect.kind === "LIGHTNING") {
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">

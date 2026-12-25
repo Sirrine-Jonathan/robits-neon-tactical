@@ -37,7 +37,12 @@ export const AnalyticsConsentBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Analytics consent"
-      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 pt-4 safe-area-banner"
+      data-testid="analytics-consent-banner"
+      // Float above the game circle bar (56px circles pinned to the
+      // bottom edge, +16px desktop padding) so direct /arcade and
+      // PWA-shortcut entry never leaves Menu/Players/Program/Cards
+      // unreachable behind the banner.
+      className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[10000] rounded-xl border border-cyan-500/40 bg-slate-900/95 shadow-2xl backdrop-blur text-slate-200 pt-4 safe-area-banner"
     >
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">

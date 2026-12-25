@@ -7,6 +7,10 @@ export * from './constants';
 // API Base URL for Netlify Functions
 export const API_BASE_URL = '/.netlify/functions';
 
+/** "1 coin" / "2 coins" — never "1 coins". */
+export const coinLabel = (coins: number): string =>
+  `${coins} coin${coins === 1 ? "" : "s"}`;
+
 export const isSamePos = (p1: Position, p2: Position) => p1.x === p2.x && p1.y === p2.y;
 
 export const fillCommandQueue = (commands: Command[], maxCommands = PLAYER_MAX_COMMANDS): Command[] => [

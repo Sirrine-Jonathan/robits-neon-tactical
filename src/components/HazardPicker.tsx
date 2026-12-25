@@ -41,7 +41,7 @@ export function HazardPicker({
               required ? "cursor-not-allowed" : "cursor-pointer"
             } ${
               checked
-                ? "border-cyan-400 bg-cyan-900/30 text-cyan-100 shadow-[0_0_0_1px_rgba(34,211,238,0.5)]"
+                ? "border-cyan-400 bg-cyan-900/30 text-cyan-300 shadow-[0_0_0_1px_rgba(34,211,238,0.5)]"
                 : "border-slate-800 bg-slate-900/40 text-slate-400"
             }`}
           >

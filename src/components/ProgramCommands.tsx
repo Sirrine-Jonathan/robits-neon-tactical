@@ -12,7 +12,7 @@ export const PlayingCardsFan = createLucideIcon("playing-cards-fan", [
 import { CardIcon } from "./CardIcon";
 import { CommandType } from "../types";
 import { PLAYER_MAX_COMMANDS } from "../game/utils";
-import { normalizeSpecialMoves, commandLimitFor, SPECIAL_MOVE_OPTIONS } from "../game/specials";
+import { commandLimitFor } from "../game/specials";
 import { CARD_OPTIONS, cardLabel, cleanHand, isCardCommand, normalizeCardHandSize } from "../game/cards";
 
 export function commandLabel(type: string): string {
@@ -55,7 +55,6 @@ export function CommandIcon({ type, size = 20 }: { type: string; size?: number }
  */
 export function deriveProgramState(props: any) {
   const { battle, commandQueue, lockedMoves, lastProgrammedMoves, isPending, cardTrashId, lockedCardTrashId } = props;
-  const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const maxCommands = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
   const drained = PLAYER_MAX_COMMANDS - maxCommands;
   const isLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
@@ -100,7 +99,7 @@ export function deriveProgramState(props: any) {
       ? `${queuedCards.length ? `${queuedCards.map((c: any) => cardLabel(c.type)).join(", ")} queued. ` : ""}${trashMarked ? "One card marked to trade in." : ""}`
       : "";
   return {
-    specialMoves, maxCommands, drained, isLocked, displayQueue,
+    maxCommands, drained, isLocked, displayQueue,
     cardHandSize, hand, queuedCards, trashMarked, previousMoves,
     isPlayback, userPlaybackIndex, userPlayedCount,
     lockLabel, lockDisabled, cardsStatus,
@@ -121,7 +120,7 @@ export function ActiveProgramBar(props: any) {
     <div
       data-testid={stripTestId}
       data-tutorial-target="active-program"
-      className={`flex w-full items-center ${flushTop ? "pointer-events-none absolute inset-x-0 top-0 z-40 bg-transparent px-3 pb-0 pt-[env(safe-area-inset-top)] sm:px-4 [&_button]:pointer-events-auto" : "relative z-40 flex-shrink-0 bg-transparent px-1 py-1"}`}
+      className={`flex w-full items-center ${flushTop ? "pointer-events-none absolute inset-x-0 top-0 z-40 bg-transparent px-3 pb-0 pt-[calc(0.25rem+env(safe-area-inset-top))] sm:px-4 [&_button]:pointer-events-auto" : "relative z-40 flex-shrink-0 bg-transparent px-1 py-1"}`}
     >
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {
@@ -277,16 +276,6 @@ export function ProgramPanelContent(props: any) {
         <button
           type="button"
           disabled={paletteDisabled()}
-          data-tutorial-target="cmd-backward"
-          onClick={(e) => addToQueue(CommandType.MOVE_BACKWARD, e.detail)}
-          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
-        >
-          <ArrowDown size={18} aria-hidden="true" />
-          BACKWARD
-        </button>
-        <button
-          type="button"
-          disabled={paletteDisabled()}
           data-tutorial-target="cmd-right"
           onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
           className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
@@ -304,27 +293,18 @@ export function ProgramPanelContent(props: any) {
           <Circle size={18} aria-hidden="true" />
           STAY
         </button>
-      </div>
-      <div data-testid="special-commands" className="mt-1.5 grid grid-cols-5 gap-1.5">
-        {s.specialMoves.map((special: any) => {
-          const opt = SPECIAL_MOVE_OPTIONS.find((o) => o.id === special)!;
-          const Icon = special === CommandType.SHOOT ? Crosshair : special === CommandType.SHIELD ? Shield : special === CommandType.MINE ? CircleDot : special === CommandType.LASER ? Zap : Bomb;
-          return (
-            <button
-              type="button"
-              key={special}
-              disabled={paletteDisabled()}
-              data-tutorial-target={`special-${String(special).toLowerCase()}`}
-              onClick={(e) => addToQueue(special, e.detail)}
-              aria-label={`${opt.label}: ${opt.desc}`}
-              title={opt.desc}
-              className="flex flex-col items-center gap-1 rounded border border-fuchsia-800/50 bg-fuchsia-950/60 p-2 text-[9px] font-bold text-fuchsia-200 transition-all hover:bg-fuchsia-900/60 active:bg-fuchsia-900/40 disabled:opacity-30"
-            >
-              <Icon size={18} aria-hidden="true" />
-              {opt.label.toUpperCase()}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          disabled={paletteDisabled()}
+          data-tutorial-target="cmd-laser"
+          onClick={(e) => addToQueue(CommandType.LASER, e.detail)}
+          aria-label="Laser: instant beam straight ahead across the whole board. Every robit in the line loses 1 coin."
+          title="Instant beam straight ahead across the whole board. Every robit in the line loses 1 coin."
+          className="flex flex-col items-center gap-1 rounded border border-fuchsia-800/50 bg-fuchsia-950/60 p-2 text-[9px] font-bold text-fuchsia-200 transition-all hover:bg-fuchsia-900/60 active:bg-fuchsia-900/40 disabled:opacity-30"
+        >
+          <Zap size={18} aria-hidden="true" />
+          LASER
+        </button>
       </div>
       <div className="mt-2 flex items-center gap-2">
         {s.isLocked ? (

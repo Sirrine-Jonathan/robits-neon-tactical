@@ -1,6 +1,6 @@
 import React from "react";
-import { normalizeSpecialMoves, specialMoveLabel } from "../game/specials";
 import { cardLabel, cleanHand, normalizeCardHandSize } from "../game/cards";
+import { coinLabel } from "../game/utils";
 
 const DIRS = ["North", "East", "South", "West"];
 const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
@@ -17,10 +17,9 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
       <div className={visuallyHidden ? undefined : "mt-2 space-y-2 text-sm text-slate-300"}>
         <p>
           {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
-          First to {battle.coinsToWin} coins wins. Special moves this game:{" "}
-          {normalizeSpecialMoves(battle.specialMoves).length
-            ? normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel).join(" and ")
-            : "none"}.
+          First to {battle.coinsToWin} coins wins. Constant moves: Left,
+          Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast,
+          and Mine are cards.
           {normalizeCardHandSize(battle.cardHandSize) > 0
             ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}. Your hand: ${cleanHand(battle.playerRobot.cardHand, battle.enabledCards).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}. Play any number, each taking one of your register slots, and/or trash one.`
             : " Cards are off in this game."}
@@ -30,7 +29,7 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
           {robots.map((r: any) => (
             <li key={r.id}>
               {r.id === battle.playerRobot.id ? "Your robit" : r.name}: {at(r.position)},
-              facing {DIRS[r.facing]}, {r.coins} coins
+              facing {DIRS[r.facing]}, {coinLabel(r.coins)}
               {r.shieldActive ? ", shield up" : ""}
               {r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}
               {normalizeCardHandSize(battle.cardHandSize) > 0 && r.id !== battle.playerRobot.id
