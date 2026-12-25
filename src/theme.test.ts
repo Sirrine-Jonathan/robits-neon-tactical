@@ -122,6 +122,25 @@ describe("theme contrast (WCAG AA)", () => {
     expect(ratio(vars["--danger-fg"], vars["--danger-hover"])).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("grid tiles are visibly distinct from the play-area background in every theme", () => {
+    const blocks = [
+      css.match(/:root \{([\s\S]*?)\n\}/)?.[1] ?? "",
+      ...["forge", "void", "daylight", "blueprint", "solar"].map(
+        (theme) => css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? ""
+      ),
+    ];
+    for (const block of blocks) {
+      const vars = Object.fromEntries(
+        [...block.matchAll(/(--theme-[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
+      );
+      expect(vars["--theme-tile-bg"]).toBeTruthy();
+      expect(vars["--theme-tile-border"]).toBeTruthy();
+      expect(vars["--theme-tile-bg"]).not.toBe(vars["--theme-bg"]);
+      expect(ratio(vars["--theme-tile-bg"], vars["--theme-bg"])).toBeGreaterThanOrEqual(1.2);
+      expect(ratio(vars["--theme-tile-border"], vars["--theme-tile-bg"])).toBeGreaterThanOrEqual(1.2);
+    }
+  });
+
   it("no text utility uses an opacity modifier (alpha text evades palette contrast checks)", () => {
     const offenders: string[] = [];
     const walk = (dir: string) => {
