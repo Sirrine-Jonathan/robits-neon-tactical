@@ -37,7 +37,7 @@ interface GameBoardProps {
   offscreenRecenterDelayMs?: number;
 }
 
-export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 3 * 60 * 1000;
+export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 5 * 1000;
 
 type RectLike = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
 
@@ -421,7 +421,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     [desiredWholeBoard]
   );
   // If the board is panned fully off-screen and stays there for
-  // three minutes, offer a centered Recenter button. Panning any
+  // five seconds, offer a centered Recenter button. Panning any
   // part back into view hides it and resets the clock.
   const [showOffscreenRecenter, setShowOffscreenRecenter] = React.useState(false);
   const offscreenSinceRef = React.useRef<number | null>(null);

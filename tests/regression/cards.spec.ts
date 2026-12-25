@@ -12,7 +12,7 @@ test.describe("cards", () => {
     const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("New");
     await cardsLink.click();
     const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
@@ -30,9 +30,13 @@ test.describe("cards", () => {
     // Cards take register slots: 2 queued cards fill 2 of the
     // 7 slots, leaving 5 empty.
     await expect(page.getByTestId("active-program-readout")).toContainText(/Queued program/);
-    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("1");
+    // Badge is unseen-only: still New while the panel is open,
+    // regardless of how many cards were played.
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("New");
     const trash = hand.getByRole("button", { name: /Trade in .* card/ });
     await expect(trash.nth(2)).toBeEnabled();
+    await cardsLink.click();
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveCount(0);
   });
 
   test("arcade trash marks one card; other cards still playable", async ({ page }) => {
@@ -42,18 +46,20 @@ test.describe("cards", () => {
     const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("New");
     await cardsLink.click();
     const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();
     await hand.getByRole("button", { name: /Trade in .* card/ }).first().click();
-    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("2");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("New");
     await expect(
       hand.getByRole("button", { name: /Play .* card in a register slot/ }).first()
     ).toBeDisabled();
     await expect(
       hand.getByRole("button", { name: /Play .* card in a register slot/ }).nth(1)
     ).toBeEnabled();
+    await cardsLink.click();
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveCount(0);
   });
 
   test("multiplayer mock shows own queue, never enemy card types in queue section", async ({ page }) => {
@@ -63,7 +69,7 @@ test.describe("cards", () => {
     const cardsLink = page.getByTestId("circle-cards");
     await expect(cardsLink).toBeVisible({ timeout: 15000 });
     await expect(page.getByLabel("Your private card hand")).toHaveCount(0);
-    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("3");
+    await expect(page.locator('[data-testid="cards-count"]:visible')).toHaveText("New");
     await cardsLink.click();
     const hand = page.getByTestId("arena-panel-cards");
     await expect(hand).toBeVisible();

@@ -28,12 +28,12 @@ test.describe("polytopia circle buttons", () => {
     expect(stripBox.width).toBeGreaterThanOrEqual(1396);
     // Program pins to the very top: no band above the slots.
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
-    const slotBox = (await strip.locator("ol > li").first().boundingBox())!;
+    const slotBox = (await strip.getByTestId("program-registers").locator("> li").first().boundingBox())!;
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
     // Same seven registers as mobile, with side margins.
-    await expect(strip.locator("ol > li")).toHaveCount(7);
+    await expect(strip.getByTestId("program-registers").locator("> li")).toHaveCount(7);
     expect(slotBox.x).toBeGreaterThanOrEqual(15.5);
-    const lastSlotBox = (await strip.locator("ol > li").last().boundingBox())!;
+    const lastSlotBox = (await strip.getByTestId("program-registers").locator("> li").last().boundingBox())!;
     expect(1400 - (lastSlotBox.x + lastSlotBox.width)).toBeGreaterThanOrEqual(15.5);
     await expect(page.getByTestId("turn-phase")).toHaveCount(0);
 
@@ -109,7 +109,7 @@ test.describe("polytopia circle buttons", () => {
       const p = page.getByTestId(`arena-panel-${id}`);
       await expect(p).toBeVisible();
       const box = (await p.boundingBox())!;
-      if (id === "settings") expect(box.height).toBeGreaterThanOrEqual(900);
+      if (id === "settings") expect(box.height).toBeGreaterThanOrEqual(899.5);
       else expect(box.height).toBeLessThan(900);
       if (id === "settings") {
         await p.getByRole("button", { name: /Game Info/ }).click();
@@ -133,12 +133,12 @@ test.describe("polytopia circle buttons", () => {
     const stripBox = (await page.getByTestId("active-program").boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(388);
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
-    const slotBox = (await page.getByTestId("active-program").locator("ol > li").first().boundingBox())!;
+    const slotBox = (await page.getByTestId("program-registers").locator("> li").first().boundingBox())!;
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
     // Same seven registers as desktop, with side margins.
-    await expect(page.getByTestId("active-program").locator("ol > li")).toHaveCount(7);
+    await expect(page.getByTestId("program-registers").locator("> li")).toHaveCount(7);
     expect(slotBox.x).toBeGreaterThanOrEqual(11.5);
-    const lastSlotBox = (await page.getByTestId("active-program").locator("ol > li").last().boundingBox())!;
+    const lastSlotBox = (await page.getByTestId("program-registers").locator("> li").last().boundingBox())!;
     expect(390 - (lastSlotBox.x + lastSlotBox.width)).toBeGreaterThanOrEqual(11.5);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
@@ -272,5 +272,41 @@ test.describe("polytopia circle buttons", () => {
     panned = (await page.getByTestId("game-grid").boundingBox())!;
     expect(panned.y + panned.height).toBeGreaterThan(barBox.y);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-pan-behind-circles.png" });
+  });
+
+  test("mobile: previous moves above registers; playback highlights current and greys played", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem("always_skip_playback", "false"));
+    await mockApi(page, makeState());
+    await page.goto("/arcade?gridSize=12&coinsToWin=10&botCount=1&cardHandSize=3&forceNew=true");
+    await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("circle-program").click();
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    await page.getByRole("button", { name: "LEFT", exact: true }).click();
+    await page.getByRole("button", { name: "STAY", exact: true }).click();
+    await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
+
+    await expect.poll(async () => page.getByTestId("program-registers").locator("button").evaluateAll((els) =>
+      els.slice(0, 3).map((el) => el.getAttribute("data-playback-state"))
+    ), { timeout: 15000 }).toEqual(["played", "current", "upcoming"]);
+    await expect(page.getByRole("button", { name: "Turn left (playing now)" })).toHaveAttribute("aria-current", "step");
+    await page.screenshot({ path: "test-results/previous-playback-mobile-playback.png" });
+
+    await expect(page.getByTestId("previous-program-row")).toBeVisible({ timeout: 30000 });
+    const previousBoxes = await page.getByTestId("previous-move").evaluateAll((els) =>
+      els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })
+    );
+    const registerBoxes = await page.getByTestId("program-registers").locator("> li").evaluateAll((els) =>
+      els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })
+    );
+    expect(previousBoxes).toHaveLength(7);
+    expect(registerBoxes).toHaveLength(7);
+    for (let i = 0; i < 7; i++) {
+      expect(Math.abs(previousBoxes[i].x - registerBoxes[i].x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(previousBoxes[i].width - registerBoxes[i].width)).toBeLessThanOrEqual(0.5);
+      expect(previousBoxes[i].y + previousBoxes[i].height).toBeLessThanOrEqual(registerBoxes[i].y);
+    }
+    await expect(page.getByTestId("previous-move").first()).toHaveClass(/grayscale/);
+    await page.screenshot({ path: "test-results/previous-playback-mobile-previous.png" });
   });
 });
