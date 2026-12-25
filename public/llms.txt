@@ -53,7 +53,7 @@
     when they leave; after that the next bot landing there, including
     the placer, loses 1 coin and the mine is spent; shield blocks it
     and consumes the mine. Mines persist across turns.
-- Cards (card hand): host sets cardHandSize 0-5, default 3. Every
+- Cards (card hand): host sets cardHandSize 0, 3, or 6, default 3. Every
   player has a private hand of movement cards (Double Forward,
   U-Turn, Sidestep Left/Right, Backstep, and rare Forward 3).
   Play any number of cards per turn, each taking one of your
@@ -88,7 +88,7 @@
   the coin leader, defensive shields/mines and avoids attacking, balanced
   mixes). Bots use only public board state plus their own card hand and
   hidden mines, never your programmed moves, cards, or mines. Arcade
-  setup also configures cardHandSize (0-5, default 3) and the coin target.
+  setup also configures cardHandSize (0, 3, or 6, default 3) and the coin target.
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an
@@ -139,7 +139,7 @@ moves are never exposed before execution.
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
   distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0-5, default 3; 0 = cards off)}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
@@ -185,7 +185,7 @@ Endpoints (method, path, body -> notes):
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
   SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in
-  the query; default all five), cardHandSize (integer 0-5,
+  the query; default all five), cardHandSize (0, 3, or 6,
   default 3; 0 = cards off). Example:
   POST /api/create-game {"maxPlayers":6,"coinsToWin":20,
   "turnDeadlineHours":48,"specials":["LASER","MINE"],"cardHandSize":3}

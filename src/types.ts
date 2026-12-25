@@ -215,7 +215,7 @@ export interface BattleState {
   specialMoves?: SpecialMove[];
   /**
    * Private hand size dealt to every player (0 = cards off,
-   * 1-5 = on). Missing on legacy games, which stay cards-off.
+   * 3 or 6 = on). Missing on legacy games, which stay cards-off.
    */
   cardHandSize?: number;
   /** Transient playback effect (bullet/blast/shield) for animation. */

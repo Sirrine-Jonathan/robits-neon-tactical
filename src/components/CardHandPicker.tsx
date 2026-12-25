@@ -2,7 +2,7 @@ import React from "react";
 import { Layers } from "lucide-react";
 
 /**
- * Card hand size setup: 0 = cards off, 1-5 = card hand dealt to
+ * Card hand size setup: 0 = cards off, 3 or 6 = card hand dealt to
  * every player (default 3). Play any number of cards, each in
  * one of your register slots, and/or trash one.
  */
@@ -15,7 +15,7 @@ export const CardHandPicker: React.FC<{
       <Layers size={14} aria-hidden="true" /> Cards: card hand
     </legend>
     <div className="flex items-center gap-1" role="radiogroup" aria-label="Card hand size">
-      {[0, 1, 2, 3, 4, 5].map((n) => (
+      {[0, 3, 6].map((n) => (
         <button
           key={n}
           type="button"

@@ -2,7 +2,7 @@ import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../
 
 /**
  * Cards: a private hand of movement cards dealt to every player.
- * Host configures hand size 0-5 (default 3). Only owner sees types;
+ * Host configures hand size 0, 3, or 6 (default 3). Only owner sees types;
  * opponents see cardCount. Per turn play any number of cards, each
  * taking one of your register slots, and/or trash one. Used/trashed cards refill after the turn. Bots use own
  * hand only. Forward 3 is rare: 5% of deals.
@@ -51,7 +51,8 @@ export const CARD_TYPES = CARD_OPTIONS.map((o) => o.id);
 const VALID = new Set<string>(CARD_TYPES);
 
 export const MIN_CARD_HAND_SIZE = 0;
-export const MAX_CARD_HAND_SIZE = 5;
+export const MAX_CARD_HAND_SIZE = 6;
+export const CARD_HAND_SIZES = [0, 3, 6] as const;
 
 export function isCardCommand(type: string): type is CardType {
   return VALID.has(type);
@@ -73,8 +74,11 @@ export function cardShortLabel(type: string): string {
 export function normalizeCardHandSize(input: unknown): number {
   const n = typeof input === "string" ? Number(input) : input;
   if (typeof n !== "number" || !Number.isInteger(n)) return 0;
-  if (n < MIN_CARD_HAND_SIZE || n > MAX_CARD_HAND_SIZE) return 0;
-  return n;
+  if (n === 0) return 0;
+  // Legacy 1-5 hands snap to the nearest supported 3/6 layout.
+  if (n >= 1 && n <= 3) return 3;
+  if (n >= 4 && n <= MAX_CARD_HAND_SIZE) return 6;
+  return 0;
 }
 
 /** Display form for Game Info / setup lines. */
@@ -86,8 +90,7 @@ export function cardHandLabel(input: unknown): string {
 let dealCounter = 0;
 
 /** Deal `size` fresh cards. `rng` is injectable for tests. */
-export function dealHand(size: number, rng: () => number = Math.random): HandCard[] {
-  const count = normalizeCardHandSize(size);
+function dealCards(count: number, rng: () => number): HandCard[] {
   const hand: HandCard[] = [];
   for (let i = 0; i < count; i++) {
     const totalWeight = CARD_OPTIONS.reduce((sum, o) => sum + o.weight, 0);
@@ -104,6 +107,10 @@ export function dealHand(size: number, rng: () => number = Math.random): HandCar
     });
   }
   return hand;
+}
+
+export function dealHand(size: number, rng: () => number = Math.random): HandCard[] {
+  return dealCards(normalizeCardHandSize(size), rng);
 }
 
 /** Valid cards from an untrusted stored hand (drops malformed entries). */
@@ -136,7 +143,7 @@ export function refillHand(
   if (target === 0) return [];
   const kept = cleanHand(hand).slice(0, target);
   if (kept.length >= target) return kept;
-  return [...kept, ...dealHand(target - kept.length, rng)];
+  return [...kept, ...dealCards(target - kept.length, rng)];
 }
 
 /**

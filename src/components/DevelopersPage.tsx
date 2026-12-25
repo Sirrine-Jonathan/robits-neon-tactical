@@ -47,7 +47,7 @@ robits_list_games {}
 robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50, default 10),
   gridSize? (4-24, default 12), turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
   specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0-5, default 3; 0 = cards off)}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off)}
   -> echoes appliedSettings plus gameUrl/shareLink
 robits_join_game {gameId}
 robits_start_game {gameId}
@@ -60,7 +60,7 @@ robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
         <p>
-          <strong>Cards:</strong> when <code>cardHandSize</code> is 1-5 (default 3), every
+          <strong>Cards:</strong> when <code>cardHandSize</code> is 3 or 6 (default 3), every
           player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
           Sidestep Right, Backstep, and rare Forward 3. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
@@ -117,7 +117,7 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
           <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
           <code> gridSize</code> 4-24, <code>specials</code>/<code>specialMoves</code>{" "}
           any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default all five; empty array = no specials),
-          and <code>cardHandSize</code> 0-5 (default 3; 0 turns card hands off).
+          and <code>cardHandSize</code> 0, 3, or 6 (default 3; 0 turns card hands off).
           Submit-moves accepts card moves as <code>{`{id, type:"CARD_*", cardId}`}</code>{" "}
           plus an optional top-level <code>cardTrashId</code>; any number of cards may be played per
           turn, validated against your server-side hand (400 otherwise).
