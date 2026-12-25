@@ -29,7 +29,7 @@ import {
   Zap,
   Logs,
   LogOut,
-  ArrowLeft,
+  X,
   Volume2,
   VolumeX,
   Settings,
@@ -150,8 +150,10 @@ const BattleArena: React.FC<{
   // width at the top, the board fills the height between, and
   // four circle buttons
   // at the bottom (Settings, Players, Program, Cards) each open
-  // their own fullscreen panel with a Back button at the
-  // bottom. Panels open only from their circle button and
+  // their own panel. All four stay visible over an open panel:
+  // the active circle becomes a red X in the same spot and
+  // closes its panel, the other three switch panels. Panels
+  // open only from their circle button and
   // close on lock-in, so playback gets the full board.
   type ArenaPanel = "settings" | "players" | "program" | "cards";
   const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() => {
@@ -812,13 +814,11 @@ const BattleArena: React.FC<{
     badgeKind?: "coin";
     ariaLabel?: string;
     tutorialTarget?: string;
-    activeClass: string;
   }[] = [
     {
       id: "settings",
       label: "Settings",
       icon: <Settings size={22} aria-hidden="true" />,
-      activeClass: "border-slate-300 bg-slate-700 text-white",
     },
     {
       id: "players",
@@ -828,7 +828,6 @@ const BattleArena: React.FC<{
       badgeKind: "coin",
       ariaLabel: `Players, you have ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
       tutorialTarget: "players-toggle",
-      activeClass: "border-cyan-300 bg-cyan-500/25 text-cyan-100",
     },
     {
       id: "program",
@@ -836,7 +835,6 @@ const BattleArena: React.FC<{
       icon: <ListOrdered size={22} aria-hidden="true" />,
       badge: programState.isLocked ? undefined : commandQueue.length || undefined,
       tutorialTarget: "program-toggle",
-      activeClass: "border-fuchsia-300 bg-fuchsia-500/25 text-fuchsia-100",
     },
     {
       id: "cards",
@@ -845,7 +843,6 @@ const BattleArena: React.FC<{
       badge: programState.cardHandSize > 0
         ? programState.hand.filter((card: any) => !programState.queuedCards.some((queued: any) => queued.cardId === card.id) && card.id !== programState.trashMarked).length || undefined
         : undefined,
-      activeClass: "border-amber-300 bg-amber-500/25 text-amber-100",
     },
   ];
   const panelTitles: Record<ArenaPanel, string> = {
@@ -1044,7 +1041,7 @@ const BattleArena: React.FC<{
             </h2>
           </div>
           )}
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2 ${activePanel === "cards" ? "pt-3" : ""}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(4.75rem+env(safe-area-inset-bottom))] ${activePanel === "cards" ? "pt-3" : ""}`}>
           {activePanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
@@ -1083,23 +1080,12 @@ const BattleArena: React.FC<{
           {activePanel === "program" && <ProgramPanelContent {...programProps} />}
           {activePanel === "cards" && <CardsPanelContent {...programProps} />}
           </div>
-          <div className="flex flex-shrink-0 justify-center bg-slate-950 px-4 pb-[env(safe-area-inset-bottom)] pt-1">
-            <button
-              type="button"
-              onClick={closePanel}
-              data-testid="panel-back"
-              aria-label={`Back from ${panelTitles[activePanel].toLowerCase()}`}
-              className="flex h-14 min-w-14 items-center justify-center gap-2 rounded-full border-2 border-cyan-300 bg-cyan-500 px-5 text-sm font-black uppercase tracking-widest text-slate-950 shadow-lg transition-colors hover:bg-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95"
-            >
-              <ArrowLeft size={18} aria-hidden="true" /> Back
-            </button>
-          </div>
         </section>
       )}
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
-        className="relative z-40 flex w-full flex-shrink-0 items-end justify-center gap-3 bg-[var(--theme-bg)] px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5"
+        className={`relative z-[60] flex w-full flex-shrink-0 items-end justify-center gap-3 px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5 ${activePanel ? "bg-transparent" : "bg-[var(--theme-bg)]"}`}
       >
         {circleButtons.map((button) => {
           const open = activePanel === button.id;
@@ -1109,22 +1095,22 @@ const BattleArena: React.FC<{
               ref={(el) => { circleButtonRefs.current[button.id] = el; }}
               type="button"
               onClick={() => togglePanel(button.id)}
-              aria-label={button.ariaLabel}
+              aria-label={open ? `Close ${button.label.toLowerCase()} panel` : button.ariaLabel}
               aria-expanded={open}
               aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
               data-tutorial-target={button.tutorialTarget}
               data-testid={`circle-${button.id}`}
               className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:h-16 sm:w-16 ${
                 open
-                  ? button.activeClass
+                  ? "border-red-300 bg-red-600 text-white hover:bg-red-500"
                   : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white"
               }`}
             >
-              {button.icon}
+              {open ? <X size={24} aria-hidden="true" data-testid="circle-close-icon" /> : button.icon}
               <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
-                {button.label}
+                {open ? "Close" : button.label}
               </span>
-              {button.badge !== undefined && (
+              {!open && button.badge !== undefined && (
                 button.badgeKind === "coin" ? (
                   <span
                     aria-hidden="true"
