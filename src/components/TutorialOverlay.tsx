@@ -47,6 +47,8 @@ interface TutorialStep {
    * query param restores its program.
    */
   queue: CommandType[];
+  /** Panel that should be open for this step, if any. */
+  panel?: "settings" | "players" | "program" | "cards" | null;
 }
 
 const M = CommandType.MOVE_FORWARD;
@@ -55,10 +57,41 @@ const INSPECT_TARGET = `tile-${TUTORIAL_INSPECT_TILE.x}-${TUTORIAL_INSPECT_TILE.
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
+    title: "Board first, four circles",
+    body: "Your program registers live in a strip at the top; the board fills the screen between them and four circle buttons at the bottom: Menu, Players, Program, and Cards, in that order. Tap a circle to open its panel; the active circle becomes a red X to close it, and the other circles switch panels directly. Players shows your place (1st, 2nd, and so on), Program shows a lock badge for locked or unlocked, and pan or pinch the board behind the floating registers and buttons.",
+    target: "circle-bar",
+    panel: null,
+    queue: [],
+  },
+  {
+    title: "Open your cards",
+    body: "Cards are a private hand: in a normal game the host sets 0, 3, or 6 cards, and this tutorial deals you 3. A New badge means unseen cards are waiting. Open Cards to look at your hand; nobody else sees which cards you hold.",
+    target: "cards-toggle",
+    action: "Open Cards",
+    panel: null,
+    queue: [],
+  },
+  {
+    title: "Cards take register slots",
+    body: "In a real turn you may play any number of cards, and each played card takes one of your 7 register slots instead of adding an extra move. You may also mark one different card to trade in. Double Forward, U-Turn, Sidestep, Backstep, and rare Forward 3 all move relative to your facing. For this lesson, leave the hand unplayed and tap the red X where Cards was to close the panel; opening and closing clears the New badge.",
+    target: "cards-toggle",
+    action: "Close Cards",
+    panel: "cards",
+    queue: [],
+  },
+  {
+    title: "Hazards resolve as you move",
+    body: "Tap any tile to inspect it. Conveyors carry you, oil slides you with your momentum (not your facing), warps teleport to their matched pair, and rotators turn you. Lightning rerolls to a fresh open tile after everyone locks in, appears before the first move, and stays active throughout execution: ending a move on it skips your next command. Magnets sweep after every command and pull robits on any of the 8 neighboring tiles, diagonals included, at most once per robit per turn; selecting a magnet highlights its pull zone. Menu > Intel explains every hazard.",
+    target: "board",
+    panel: null,
+    queue: [],
+  },
+  {
     title: "Inspect the conveyor",
     body: "You start in the top-left corner facing east, first to 3 coins wins. The highlighted tile is a conveyor belt: one FORWARD steps onto it and it carries you east onto the coin. Click the highlighted tile to inspect it.",
     target: INSPECT_TARGET,
     action: "Click the highlighted conveyor tile",
+    panel: null,
     queue: [],
   },
   {
@@ -66,6 +99,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "That callout describes whatever is on a tile: hazards, coins, walls, robits. Click the same tile again to dismiss it.",
     target: INSPECT_TARGET,
     action: "Click the conveyor tile again",
+    panel: null,
     queue: [],
   },
   {
@@ -73,6 +107,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "Each turn you program up to 7 commands, blind. Deliberately program a wrong one first: press RIGHT. Turning south now would drive you away from the coins.",
     target: "cmd-right",
     action: "Press RIGHT",
+    panel: "program",
     queue: [],
   },
   {
@@ -80,6 +115,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "Changed your mind? Click the RIGHT move in your program to remove just that move.",
     target: "queue-slot",
     action: "Click the queued RIGHT move",
+    panel: "program",
     queue: [R],
   },
   {
@@ -87,6 +123,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "Now the real plan. Press FORWARD once: you step onto the conveyor and it carries you onto the first coin.",
     target: "cmd-move",
     action: "Press FORWARD",
+    panel: "program",
     queue: [],
   },
   {
@@ -95,6 +132,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     target: "cmd-move",
     action: "Press FORWARD",
     actionCount: 2,
+    panel: "program",
     queue: [M],
   },
   {
@@ -102,6 +140,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "Press RIGHT once to face south, down the column toward the winning coin.",
     target: "cmd-right",
     action: "Press RIGHT",
+    panel: "program",
     queue: [M, M, M],
   },
   {
@@ -109,6 +148,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "Press FORWARD once to head one tile south. That is five commands of seven.",
     target: "cmd-move",
     action: "Press FORWARD",
+    panel: "program",
     queue: [M, M, M, R],
   },
   {
@@ -116,12 +156,21 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: "You do not have to fill every slot. Leave the last two empty and press LOCK PROGRAM: empty slots simply become Stay moves. Nobody sees your plan until it executes.",
     target: "lock-program",
     action: "Press LOCK PROGRAM",
+    panel: "program",
     queue: [M, M, M, R, M],
   },
   {
     title: "Watch turn 1",
-    body: "Playback runs both programs interleaved. You should end the turn with 2 coins, facing south two tiles above the winning coin. The bot also has 2.",
+    body: "Playback runs both programs interleaved. During replay your current register is highlighted and registers already played grey out. You should end the turn with 2 coins, facing south two tiles above the winning coin. The bot also has 2.",
     waitFor: "turn2",
+    panel: null,
+    queue: [],
+  },
+  {
+    title: "Last turn, above this turn",
+    body: "Your previous program now sits greyed out above the current registers, each move above the slot it occupied. Use it to compare what just happened with what you program next. The Program circle lock is open again because this turn is unlocked.",
+    target: "active-program",
+    panel: null,
     queue: [],
   },
   {
@@ -130,13 +179,15 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     target: "cmd-move",
     action: "Press FORWARD",
     actionCount: 2,
+    panel: "program",
     queue: [],
   },
   {
     title: "Lock turn 2",
-    body: "Press LOCK PROGRAM, empty slots and all, and watch the winning move run.",
+    body: "Press LOCK PROGRAM, empty slots and all. The final moves replay first, even if auto-skip is on, and only then is the winner declared. You can still press Skip during that final replay.",
     target: "lock-program",
     action: "Press LOCK PROGRAM",
+    panel: "program",
     queue: [M, M],
   },
 ];
@@ -378,7 +429,7 @@ export const TutorialOverlay: React.FC<{
           // steps put the card on top). The card never flips sides
           // mid-step as layout shifts under it.
           current.target &&
-          ["cmd-move", "cmd-right", "queue-slot", "lock-program"].includes(current.target)
+          ["cmd-move", "cmd-right", "queue-slot", "lock-program", "circle-bar", "cards-toggle"].includes(current.target)
             ? "top-0"
             : "bottom-0"
         }`}

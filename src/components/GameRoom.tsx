@@ -52,6 +52,11 @@ const GameRoom: React.FC = () => {
   const [numericGameId, setNumericGameId] = useState<number | null>(null);
   const [rematchBusy, setRematchBusy] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
+  // A live active -> completed transition keeps the arena mounted
+  // until the final moves replay; only then are standings/winner
+  // declared. Reloading an already-completed game goes straight
+  // to standings with manual playback.
+  const [finalReplayPending, setFinalReplayPending] = useState(false);
   const fetchSeqRef = useRef(0);
 
   // Previous poll's opponent names / status, to toast arrivals and
@@ -145,6 +150,9 @@ const GameRoom: React.FC = () => {
         if (data.challengeId) track('challenge_match_started', { kind: 'multiplayer', source: 'direct' });
       }
       if (prevStatusRef.current === 'active' && data.gameStatus === 'completed') {
+        if (Array.isArray(data.executionLog) && data.executionLog.length > 0) {
+          setFinalReplayPending(true);
+        }
         const robots = data.gameState ? [data.gameState.playerRobot, ...(data.gameState.enemies || [])] : [];
         const top = Math.max(...robots.map((r: any) => r.coins || 0), 0);
         track('match_completed', { turns: data.currentTurn ?? data.gameState?.turnCount ?? 0, outcome: data.gameState?.playerRobot?.coins >= top ? (robots.filter((r: any) => r.coins === top).length > 1 ? 'tie' : 'win') : 'loss', player_coins: data.gameState?.playerRobot?.coins || 0, winner_coins: top, player_count: robots.length, bot_count: robots.filter((r: any) => r.isBot).length, host_is_bot: botHosted });
@@ -812,7 +820,7 @@ const GameRoom: React.FC = () => {
       );
   }
 
-  if (gameStatus === 'completed' && gameState) {
+  if (gameStatus === 'completed' && gameState && !finalReplayPending) {
     const standings = [gameState.playerRobot, ...(gameState.enemies || [])]
       .slice().sort((a: any, b: any) => (b.coins || 0) - (a.coins || 0));
     const winner = standings[0];
@@ -871,6 +879,7 @@ const GameRoom: React.FC = () => {
         gameId={gameId} 
         executionLog={executionLog || undefined}
         gameStatus={gameStatus}
+        onFinalReplayComplete={() => setFinalReplayPending(false)}
         onStartGame={handleStartGame}
         history={history}
         hasLockedMoves={hasLockedMoves}

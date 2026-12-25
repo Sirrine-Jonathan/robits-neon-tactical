@@ -118,6 +118,7 @@ export function ActiveProgramBar(props: any) {
   return (
     <div
       data-testid={stripTestId}
+      data-tutorial-target="active-program"
       className={`flex w-full items-center ${flushTop ? "pointer-events-none absolute inset-x-0 top-0 z-40 bg-transparent px-3 pb-0 pt-[env(safe-area-inset-top)] sm:px-4 [&_button]:pointer-events-auto" : "relative z-40 flex-shrink-0 bg-transparent px-1 py-1"}`}
     >
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>

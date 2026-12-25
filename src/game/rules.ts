@@ -448,7 +448,8 @@ export function resolveMagnets(
   onSnapshot: SnapshotCallback,
   phase: ExecutionPhase = "AFTER_ROBOT_COMMAND",
   pulledRobotIds?: Set<string>,
-  blockedNotifiedRobotIds?: Set<string>
+  blockedNotifiedRobotIds?: Set<string>,
+  immuneNotifiedRobotIds?: Set<string>
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
   // Deterministic sweep order, documented for players: magnets
@@ -463,45 +464,88 @@ export function resolveMagnets(
 
   magnets.forEach((magnet) => {
     allRobots.forEach((robot) => {
-      if (pulledRobotIds?.has(robot.id)) return;
       const dx = magnet.pos.x - robot.position.x;
       const dy = magnet.pos.y - robot.position.y;
-      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
-        const magnetOccupied = allRobots.some((r) => isSamePos(r.position, magnet.pos));
-        const magnetWalled = walls.some((w) => isSamePos(w, magnet.pos));
-        if (magnetOccupied || magnetWalled) {
-          // Narrate once per robot per turn so a blocked pull is
-          // explainable without spamming every command sweep.
-          if (blockedNotifiedRobotIds && !blockedNotifiedRobotIds.has(robot.id)) {
-            blockedNotifiedRobotIds.add(robot.id);
-            onSnapshot(
-              magnetWalled
-                ? `Magnet pull blocked: tile is a wall`
-                : `Magnet pull blocked: tile occupied`,
-              robot.id,
-              "MAGNET",
-              phase
-            );
-          }
-          return;
+      if (!(Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0))) return;
+      const magnetLabel = `magnet at column ${magnet.pos.x + 1}, row ${magnet.pos.y + 1}`;
+      if (pulledRobotIds?.has(robot.id)) {
+        // Explain the once-per-turn immunity once, instead of a
+        // second adjacent magnet silently doing nothing.
+        if (immuneNotifiedRobotIds && !immuneNotifiedRobotIds.has(robot.id)) {
+          immuneNotifiedRobotIds.add(robot.id);
+          onSnapshot(
+            `Magnet pull blocked: ${robot.name} was already pulled this turn, so the ${magnetLabel} cannot pull again until next turn`,
+            robot.id,
+            "MAGNET",
+            phase
+          );
         }
-        if (!magnetOccupied && !magnetWalled) {
-          const from = { ...robot.position };
-          robot.position = { ...magnet.pos };
-          pulledRobotIds?.add(robot.id);
-          // Carry from/to so playback can slide the robot into the
-          // magnet (with a pulse) instead of teleporting it there.
-          onSnapshot(`Magnet Pull`, robot.id, "MAGNET", phase, {
-            kind: "MAGNET",
-            robotId: robot.id,
-            from,
-            to: { ...magnet.pos },
-            tiles: [from, { ...magnet.pos }],
-            hitIds: [robot.id],
-            blockedIds: [],
-          });
-          collectForRobot(robot);
+        return;
+      }
+      const occupant = allRobots.find((r) => isSamePos(r.position, magnet.pos));
+      const magnetWalled = walls.some((w) => isSamePos(w, magnet.pos));
+      // A diagonal pull cannot squeeze through a sealed corner:
+      // if both orthogonal tiles beside the diagonal are walls,
+      // the magnet is blocked. One wall still lets it slide
+      // around the open side. A blocked pull never consumes the
+      // robot's one pull for the turn.
+      const sealedCorner =
+        dx !== 0 && dy !== 0 &&
+        walls.some((w) => w.x === robot.position.x + dx && w.y === robot.position.y) &&
+        walls.some((w) => w.x === robot.position.x && w.y === robot.position.y + dy);
+      if (occupant || magnetWalled || sealedCorner) {
+        // Narrate once per robot per turn so a blocked pull is
+        // explainable without spamming every command sweep.
+        const blockedKey = `${robot.id}:${magnet.pos.x},${magnet.pos.y}:${magnetWalled ? "wall" : sealedCorner ? "sealed-corner" : "occupied"}`;
+        if (blockedNotifiedRobotIds && !blockedNotifiedRobotIds.has(blockedKey)) {
+          blockedNotifiedRobotIds.add(blockedKey);
+          onSnapshot(
+            magnetWalled
+              ? `Magnet pull blocked: the ${magnetLabel} is on a wall tile; ${robot.name}'s one pull this turn is not used up`
+              : sealedCorner
+                ? `Magnet pull blocked: walls seal the diagonal corner to the ${magnetLabel}; ${robot.name}'s one pull this turn is not used up`
+                : `Magnet pull blocked: ${occupant?.name ?? "another robit"} is already on the ${magnetLabel}; ${robot.name}'s one pull this turn is not used up`,
+            robot.id,
+            "MAGNET",
+            phase
+          );
         }
+        return;
+      }
+      const from = { ...robot.position };
+      robot.position = { ...magnet.pos };
+      pulledRobotIds?.add(robot.id);
+      // Carry from/to so playback can slide the robot into the
+      // magnet (with a pulse) instead of teleporting it there.
+      onSnapshot(
+        `Magnet Pull: ${robot.name} pulled ${dx !== 0 && dy !== 0 ? "diagonally " : ""}onto the ${magnetLabel} (once per turn)`,
+        robot.id,
+        "MAGNET",
+        phase,
+        {
+          kind: "MAGNET",
+          robotId: robot.id,
+          from,
+          to: { ...magnet.pos },
+          tiles: [from, { ...magnet.pos }],
+          hitIds: [robot.id],
+          blockedIds: [],
+        }
+      );
+      collectForRobot(robot);
+      // Lightning is active on any landing, including a magnet
+      // pull onto a co-located shock tile (saved/custom boards
+      // and cramped-board reroll fallbacks). Move-triggered
+      // conveyor/oil/warp/rotator effects still do not fire from
+      // a magnet pull.
+      if (hazards.some((h) => h.type === "SHOCK" && isSamePos(h.pos, robot.position))) {
+        robot.skipCommandFlag = true;
+        onSnapshot(
+          `Lightning shock: ${robot.name} was pulled onto lightning and skips its next command`,
+          robot.id,
+          "LIGHTNING",
+          phase
+        );
       }
     });
   });
@@ -817,6 +861,7 @@ export function executeTurn(
 
   const magnetPulledRobotIds = new Set<string>();
   const magnetBlockedNotifiedRobotIds = new Set<string>();
+  const magnetImmuneNotifiedRobotIds = new Set<string>();
   const resolveRobotMagnets = (commandIndex: number) =>
     resolveMagnets(
       {
@@ -840,7 +885,8 @@ export function executeTurn(
         ),
       "AFTER_ROBOT_COMMAND",
       magnetPulledRobotIds,
-      magnetBlockedNotifiedRobotIds
+      magnetBlockedNotifiedRobotIds,
+      magnetImmuneNotifiedRobotIds
     );
 
   // Occupying a coin collects it, as the help text promises. This

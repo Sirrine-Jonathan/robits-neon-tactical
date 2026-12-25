@@ -162,15 +162,23 @@ const AboutPage: React.FC = () => {
                 an earlier round can block one arriving later. Within a
                 move, conveyor, oil, warp, and instant rotators resolve on
                 the tile you land on, then lightning shock is checked on
-                your final tile. Just before execution, every lightning
-                tile rerolls to a fresh open tile no robit occupies, so
-                you cannot plan around last turn&apos;s lightning. Magnets sweep immediately after each command, topmost
+                your final tile. After everyone locks in, every lightning
+                tile rerolls to a fresh open tile no robit occupies,
+                appears before the first move, and stays active
+                throughout execution, so you cannot plan around last
+                turn&apos;s lightning. Ending a move or magnet pull on
+                lightning skips your next command. Magnets sweep immediately after each command, topmost
                 row first, then leftmost, scanning robits in player order:
                 when two magnets share an adjacent tile the first in that
-                order wins unless its tile is blocked, and each robit can
-                be pulled at most once per turn, so magnets never
-                chain-pull. Mine and bullet landings resolve after the
-                magnet sweep.
+                order wins unless its tile is occupied, walled, or
+                sealed by walls on both sides of a diagonal corner.
+                A blocked pull does not use up a robit&apos;s pull, each
+                robit can be pulled at most once per turn, and magnets
+                never chain-pull. Select a magnet to see its 8-tile
+                pull zone; shields do not block pulls. Mine, bullet,
+                and lightning landings resolve after the magnet sweep.
+                The final moves always replay before a winner is
+                declared, even with auto-skip on.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase

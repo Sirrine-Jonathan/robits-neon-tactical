@@ -9,9 +9,10 @@ document is stale; fix one of them in the same PR.
 
 1. **Execution opening: lightning reroll, then coin spawners.** Every
    lightning (`SHOCK`) tile rerolls to a fresh open tile (no wall,
-   hazard, coin, mine, bullet, or robot) just before execution, so a
+   hazard, coin, mine, bullet, or robot) after everyone locks in, so a
    program cannot rely on last turn's lightning positions; the count
-   never changes and the new tiles are narrated. Deterministic
+   never changes, the new tiles are narrated, and playback reveals
+   them before the first move and keeps them active throughout. Deterministic
    fixtures (test boards, the tutorial) opt out. Then due spawners
    spawn a coin, or a
    robot occupying the spawner collects it automatically. A spawner whose
@@ -156,9 +157,12 @@ that just moved.
   The order magnets happen to sit in the hazards array does not matter.
 - **Shared adjacent tiles:** if two magnets can both reach the same robot,
   the first magnet in sweep order (topmost, then leftmost) wins. If that
-  magnet's tile is occupied or walled, the pull is blocked and does not
-  count; the next magnet that can reach the robot may still pull it in the
-  same sweep.
+  magnet's tile is occupied or walled, or walls seal both sides of a
+  diagonal corner, the pull is blocked and does not count; the next
+  magnet that can reach the robot may still pull it in the same sweep.
+  One wall beside a diagonal still lets the pull slide around the
+  open side. Blocked and already-pulled cases are narrated once with
+  the magnet's coordinates and whether the pull was used up.
 - **One pull per robot per turn:** once pulled, a robot cannot be pulled
   again until next turn, so adjacent magnets never chain-pull a robot
   across the board, and a pulled robot can move away on its next command
@@ -168,9 +172,10 @@ that just moved.
   the tile; the rest are blocked while it is occupied, without consuming
   their pull, so they can be pulled by a later sweep if the tile frees up.
 - **After a pull:** the robot collects any coin on the magnet tile, and
-  mine/bullet landings resolve after the sweep. A magnet pull does not
-  trigger move hazards (conveyor, oil, warp, rotator, shock) co-located
-  on the magnet tile; those only fire when a robot moves onto a tile.
+  mine/bullet landings resolve after the sweep. Lightning co-located
+  on the magnet tile does shock the pulled robot. A magnet pull does
+  not trigger conveyor, oil, warp, or rotator effects co-located on
+  the magnet tile. Shields do not block magnet pulls.
 
 ## Generation guarantees
 
@@ -216,7 +221,9 @@ doing nothing.
 | Shock passed through on a belt | No shock; only the final tile counts | Order rule |
 | Shock, then magnet pulls robot off | Skip flag stays; next command is skipped | Order rule |
 | Magnet shared adjacent tile | Topmost, then leftmost magnet wins; blocked winner lets the next magnet pull | Test |
-| Adjacent magnets | Never chain-pull; one pull per robot per turn | Test |
+| Adjacent magnets | Never chain-pull; one pull per robot per turn; later magnets narrate the immunity once | Test |
+| Magnet diagonal sealed corner | Both orthogonal side tiles walled blocks the pull without consuming it; one wall does not | Test |
+| Magnet pull onto lightning | Shock applies and skips the next command | Test |
 | Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
 | Magnet pulls robot onto mine/bullet | Landing resolves after the sweep and triggers | Order rule |
 | Conveyor/oil/warp lands robot on mine/bullet, magnet then pulls it off | Mine/bullet does not trigger; landings check final positions after magnets | Order rule |
@@ -229,7 +236,7 @@ doing nothing.
 | Bullet push into wall/edge | Chain does not move, pushing bullet is spent, cause narrated | Test |
 | Bullet pushed onto robot | Coin loss only, pushed bullet spent, robot does not move | Test |
 | Shield vs bullet | Blocks the coin loss | Test |
-| Lightning reroll | Open, unoccupied, distinct tiles just before execution; count preserved | Test |
+| Lightning reroll | Open, unoccupied, distinct tiles after lock-in; revealed before first playback move and active throughout; count preserved | Test |
 | Spawner spread/preload/stagger | Maximin spread, fair start distance, ~85-90% preloaded, staggered due turns, count/intervals unchanged | Property tests |
 | Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
 | Laser line | Whole row/column, walls do not block the beam | Docs (About/llms) |
@@ -248,4 +255,5 @@ magnet rescue can pull a robot off a mine/bullet tile before landings
 resolve; a head-on belt pair on a saved board holds a robot until it
 moves off sideways; bullets never push robots;
 lightning positions shown during programming are last turn's and
-reroll before execution.
+reroll after lock-in. The final moves replay before a winner is
+declared, even with auto-skip on; manual Skip can end that replay.

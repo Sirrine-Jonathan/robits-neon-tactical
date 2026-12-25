@@ -88,9 +88,10 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
   return {
     gridSize: TUTORIAL_GRID_SIZE,
     coinsToWin: TUTORIAL_COINS_TO_WIN,
-    // Tutorial stays cards-off so its scripted lesson is deterministic;
-    // Cards are taught on /about and in Game Info / Intel.
-    cardHandSize: 0,
+    // A fixed private hand teaches Cards without changing the
+    // scripted programs: the lesson inspects the hand and leaves
+    // it unplayed, so the deterministic two-turn win is unchanged.
+    cardHandSize: 3,
     turnSequencing: "INTERLEAVED",
     specialMoves: [
       CommandType.SHOOT,
@@ -146,6 +147,12 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
       maxHp: 100,
       color: "cyan",
       skipCommandFlag: false,
+      cardHand: [
+        { id: "tutorial-card-double-forward", type: CommandType.CARD_DOUBLE_FORWARD },
+        { id: "tutorial-card-sidestep-left", type: CommandType.CARD_SIDESTEP_LEFT },
+        { id: "tutorial-card-backstep", type: CommandType.CARD_BACKSTEP },
+      ],
+      cardCount: 3,
     },
     enemies: [
       {
@@ -165,6 +172,12 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
         patternFg: bot.patternFg,
         patternScale: bot.patternScale,
         botPersonality: bot.personality,
+        cardHand: [
+          { id: "tutorial-bot-card-u-turn", type: CommandType.CARD_U_TURN },
+          { id: "tutorial-bot-card-sidestep-right", type: CommandType.CARD_SIDESTEP_RIGHT },
+          { id: "tutorial-bot-card-double-forward", type: CommandType.CARD_DOUBLE_FORWARD },
+        ],
+        cardCount: 3,
       },
     ],
   };
@@ -172,9 +185,9 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
 
 /**
  * Stateless tutorial entry: the battle for a step is derived from
- * the step alone, never from a saved game. Steps 0-9 are turn 1
- * programming; steps 10-11 start from the deterministic result
- * of turn 1, so entering /arcade?tutorial=10 directly (or after
+ * the step alone, never from a saved game. Steps 0-12 are turn 1
+ * programming/playback; steps 13-16 start from the deterministic result
+ * of turn 1, so entering /arcade?tutorial=13 directly (or after
  * finishing, at any step) shows that step's board, not a stale
  * saved win.
  */
@@ -184,7 +197,7 @@ export function createTutorialBattleForStep(
   playerId: string
 ): BattleState {
   const battle = createTutorialBattle(playerName, playerId);
-  if (step < 10) return battle;
+  if (step < 13) return battle;
   const program = (types: CommandType[]) =>
     fillCommandQueue(types.map((type, i) => ({ id: `tutorial-${i}`, type })));
   const { finalState } = executeTurn(

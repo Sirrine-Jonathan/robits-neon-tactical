@@ -118,6 +118,8 @@ const BattleArena: React.FC<{
   challengeTarget?: { score: number; challengerName: string } | null;
   /** This match came from a challenge link (reshare analytics). */
   challengeReshared?: boolean;
+  /** Multiplayer final turn finished replaying; safe to declare winner. */
+  onFinalReplayComplete?: () => void;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -141,6 +143,7 @@ const BattleArena: React.FC<{
   onTutorialClose,
   challengeTarget,
   challengeReshared,
+  onFinalReplayComplete,
 }) => {
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -162,7 +165,9 @@ const BattleArena: React.FC<{
     // Tutorial board-inspection steps need the board; command
     // steps need the fullscreen Program panel.
     if (tutorialStep !== null && tutorialStep !== undefined) {
-      const target = TUTORIAL_STEPS[tutorialStep]?.target ?? "";
+      const step = TUTORIAL_STEPS[tutorialStep];
+      if (step?.panel !== undefined) return step.panel;
+      const target = step?.target ?? "";
       return target.startsWith("cmd-") || target === "lock-program" ? "program" : null;
     }
     // Board first: fullscreen panels open only from their
@@ -414,7 +419,14 @@ const BattleArena: React.FC<{
 
   // Sync live multiplayer turns
   React.useEffect(() => {
-    if (!isMultiplayer || currentViewTurn !== -1) return;
+    if (!isMultiplayer) return;
+    if (gameStatus === "completed" && currentViewTurn !== -1) {
+      // Final moves replay live before standings, even if the
+      // player was browsing an earlier turn when the game ended.
+      setCurrentViewTurn(-1);
+      return;
+    }
+    if (currentViewTurn !== -1) return;
     const syncLive = async () => {
       const turnFromServer = serverBattle.turnCount;
       if (turnFromServer > lastProcessedTurnRef.current) {
@@ -428,8 +440,11 @@ const BattleArena: React.FC<{
           }
           track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated, ...hazardOutcomeProps(executionLog) });
           track("playback_started", { mode: "multiplayer", turn: turnFromServer - 1, auto_skip: isAlwaysSkip });
-          await playTurnExecution(executionLog, serverBattle, setBattle);
+          const finalTurn = gameStatus === "completed" ||
+            [serverBattle.playerRobot, ...serverBattle.enemies].some((r) => r.coins >= (serverBattle.coinsToWin || COINS_TO_WIN));
+          await playTurnExecution(executionLog, serverBattle, setBattle, { forceReplay: finalTurn });
           track("playback_completed", { mode: "multiplayer", turn: turnFromServer - 1, skipped: isSkipping });
+          if (finalTurn) onFinalReplayComplete?.();
         } else {
           setBattle(serverBattle);
           lastProcessedTurnRef.current = turnFromServer;
@@ -448,7 +463,7 @@ const BattleArena: React.FC<{
       }
     };
     syncLive();
-  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history]);
+  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history, gameStatus]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
@@ -607,8 +622,10 @@ const BattleArena: React.FC<{
   // from later steps and a reload restores the step's program.
   const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
     setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
-    const target = TUTORIAL_STEPS[step]?.target ?? "";
-    setClosingPanel(null); setPanelInstant(true); setActivePanel(target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
+    const tutorialStepDef = TUTORIAL_STEPS[step];
+    const target = tutorialStepDef?.target ?? "";
+    setClosingPanel(null); setPanelInstant(true);
+    setActivePanel(tutorialStepDef?.panel !== undefined ? tutorialStepDef.panel : target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tutorial") !== String(step)) {
@@ -869,6 +886,7 @@ const BattleArena: React.FC<{
       id: "settings",
       label: "Menu",
       icon: <Menu size={22} aria-hidden="true" data-testid="menu-hamburger-icon" />,
+      tutorialTarget: "menu-toggle",
     },
     {
       id: "players",
@@ -897,6 +915,7 @@ const BattleArena: React.FC<{
       badge: hasUnseenCards ? "New" : undefined,
       badgeKind: "new",
       ariaLabel: hasUnseenCards ? "Cards, new cards unseen" : "Cards",
+      tutorialTarget: "cards-toggle",
     },
   ];
   const panelTitles: Record<ArenaPanel, string> = {
@@ -1006,7 +1025,7 @@ const BattleArena: React.FC<{
           centerRequest={centerRequest}
         />
       </div>
-      {challengeTarget && !winningRobot && (
+      {challengeTarget && !winningRobot && !isReplaying && (
         <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2" role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
@@ -1016,7 +1035,7 @@ const BattleArena: React.FC<{
           </span>
         </div>
       )}
-      {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
+      {winningRobot && !isReplaying && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
         <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-800 bg-slate-900 p-4" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
@@ -1140,6 +1159,7 @@ const BattleArena: React.FC<{
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
+        data-tutorial-target="circle-bar"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-[60] flex w-full items-end justify-center gap-3 bg-transparent px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5 lg:px-6 lg:pb-[calc(1rem+env(safe-area-inset-bottom))] [&_button]:pointer-events-auto"
       >
         {circleButtons.map((button) => {
