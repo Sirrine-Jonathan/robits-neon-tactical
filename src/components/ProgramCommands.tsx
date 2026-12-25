@@ -106,7 +106,7 @@ export function ActiveProgramBar(props: any) {
   return (
     <div
       data-testid={stripTestId}
-      className={`relative z-40 flex w-full flex-shrink-0 items-center bg-slate-900/90 backdrop-blur-sm ${flushTop ? "px-0 pb-0 pt-[env(safe-area-inset-top)]" : "px-1 py-1"}`}
+      className={`relative z-40 flex w-full flex-shrink-0 items-center bg-[var(--theme-bg)] ${flushTop ? "px-0 pb-0 pt-[env(safe-area-inset-top)]" : "px-1 py-1"}`}
     >
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {

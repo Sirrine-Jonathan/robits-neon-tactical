@@ -238,10 +238,10 @@ test.describe("lock program and grid stability", () => {
     await expect(programPanel).toBeVisible();
     const panelBox = (await programPanel.boundingBox())!;
     expect(panelBox.width).toBeGreaterThanOrEqual(390);
-    expect(panelBox.height).toBeGreaterThanOrEqual(844);
-    const backBox = (await page.getByTestId("panel-back").boundingBox())!;
-    expect(backBox.y + backBox.height).toBeGreaterThan(780);
-    await page.getByTestId("panel-back").tap();
+    expect(panelBox.height).toBeLessThan(844);
+    await expect(page.getByTestId("panel-back")).toHaveCount(0);
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-label", "Close program panel");
+    await page.getByTestId("circle-program").tap();
     await expect(programPanel).toBeHidden();
     await expect(page.getByTestId("circle-program")).toBeFocused();
 
@@ -252,7 +252,7 @@ test.describe("lock program and grid stability", () => {
     await expect(page.getByTestId("score-display")).toBeVisible();
     await expect(page.getByText("Tie for 1st")).toBeVisible();
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-    await page.getByTestId("panel-back").tap();
+    await page.getByTestId("circle-players").tap();
     await expect(page.getByTestId("score-display")).toBeHidden();
     await expect(page.getByTestId("circle-players")).toBeFocused();
 
@@ -327,11 +327,11 @@ test.describe("desktop board centering", () => {
       await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
 
-    // Opening then Back-ing out of the fullscreen panel
+    // Opening then closing via the active red X circle
     // resizes nothing.
     await toggle.click();
     await expect(page.getByTestId("arena-panel-program")).toBeVisible();
-    await page.getByTestId("panel-back").click();
+    await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(400);
     const closedBox = (await grid.boundingBox())!;
@@ -352,7 +352,7 @@ test.describe("desktop board centering", () => {
     const pannedBox = (await grid.boundingBox())!;
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await page.getByTestId("panel-back").click();
+    await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(600);
     const afterToggle = (await grid.boundingBox())!;

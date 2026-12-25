@@ -63,7 +63,7 @@ const mockBattle = {
     name: "Alpha",
     position: { x: 0, y: 0 },
     facing: Direction.NORTH,
-    coins: 0,
+    coins: 3,
     currentHp: 100,
     maxHp: 100,
     color: "cyan",
@@ -129,7 +129,14 @@ describe("Polytopia circle buttons", () => {
     labels.forEach((btn) => expect(btn.className).toContain("rounded-full"));
     // Active program strip is above the board area / circle bar.
     const strip = screen.getByTestId("active-program");
+    expect(strip.className).toContain("bg-[var(--theme-bg)]");
     expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Players carries a coin-styled badge with the user's coin count.
+    const coinBadge = screen.getByTestId("players-count");
+    expect(coinBadge.textContent).toBe("3");
+    expect(coinBadge.getAttribute("data-coin-badge")).toBe("true");
+    expect(coinBadge.querySelector('[data-testid="coin-icon"]')).toBeTruthy();
+    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toBe("Players, you have 3 coins");
     // Board first: no panel until a circle button is tapped.
     expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "false");
     expect(screen.queryByTestId("arena-panel-program")).toBeNull();
@@ -142,16 +149,30 @@ describe("Polytopia circle buttons", () => {
     fireEvent.click(screen.getByTestId("circle-players"));
     const players = screen.getByTestId("arena-panel-players");
     expect(players.className).toContain("bottom-0"); expect(players.className).not.toContain("inset-0");
-    // Round Back button at the bottom closes the lower panel.
-    const back = screen.getByTestId("panel-back");
-    expect(players.contains(back)).toBe(true);
-    expect(back.compareDocumentPosition(players.querySelector("h2")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    fireEvent.click(back);
-    expect(screen.queryByTestId("arena-panel-players")).toBeNull();
+    // All four circles stay visible; the active one is a red X
+    // in the same spot and closes its panel. No Back button.
+    expect(screen.queryByTestId("panel-back")).toBeNull();
+    const activePlayers = screen.getByTestId("circle-players");
+    expect(activePlayers.className).toContain("bg-red-600");
+    expect(activePlayers.getAttribute("aria-label")).toBe("Close players panel");
+    expect(activePlayers.textContent).toContain("Close");
+    expect(activePlayers.querySelector('[data-testid="circle-close-icon"]')).toBeTruthy();
+    for (const id of ["settings", "program", "cards"]) {
+      expect(screen.getByTestId(`circle-${id}`)).toBeTruthy();
+    }
+    // Another circle switches panels directly.
     fireEvent.click(screen.getByTestId("circle-cards"));
-    expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
-    fireEvent.click(screen.getByTestId("panel-back"));
+    const cardsPanel = screen.getByTestId("arena-panel-cards");
+    expect(cardsPanel).toBeTruthy();
+    // No visible title (and no "(private)") on the cards panel.
+    expect(cardsPanel.querySelector("h2")).toBeNull();
+    expect(cardsPanel.textContent).not.toContain("(private)");
+    expect(cardsPanel.getAttribute("aria-label")).toBe("Cards");
+    expect(screen.queryByTestId("arena-panel-players")).toBeNull();
+    // The active Cards circle is now the red X; tapping it closes.
+    expect(screen.getByTestId("circle-cards").className).toContain("bg-red-600");
+    fireEvent.click(screen.getByTestId("circle-cards"));
     expect(screen.queryByTestId("arena-panel-cards")).toBeNull();
     expect(screen.getByTestId("circle-cards")).toHaveProperty("ariaExpanded", "false");
   });
