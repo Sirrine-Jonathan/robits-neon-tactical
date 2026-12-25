@@ -67,7 +67,7 @@ describe("GameBoard", () => {
   it("detects a board panned fully off-screen in every direction", () => {
     const viewport = { left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844 };
     const board = { left: 0, right: 390, top: 100, bottom: 490, width: 390, height: 390 };
-    expect(BOARD_OFFSCREEN_RECENTER_DELAY_MS).toBe(180000);
+    expect(BOARD_OFFSCREEN_RECENTER_DELAY_MS).toBe(5000);
     expect(isBoardFullyOffscreen(board, viewport)).toBe(false);
     expect(isBoardFullyOffscreen({ ...board, left: -389, right: 1 }, viewport)).toBe(false);
     expect(isBoardFullyOffscreen({ ...board, left: -390, right: 0 }, viewport)).toBe(true);
