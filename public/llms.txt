@@ -55,8 +55,8 @@
 - Cards (card hand): host sets cardHandSize 0, 3, or 6, default 3. Every
   player has a private hand of cards (Double Forward, U-Turn,
   Sidestep Left/Right, rare Forward 3, Magnet Pull, Backward, Shoot,
-  Shield, Blast, Mine, and Warp Alpha/Beta/Gamma endpoint pairs).
-  Host may enable/disable each of the 14 card types via enabledCards.
+  Shield, Blast, and Mine).
+  Host may enable/disable each of the 11 card types via enabledCards.
   Backward (CARD_BACKWARD) steps one tile back without turning.
   Magnet Pull collects every adjacent coin
   including diagonals. Each warp pair has exactly two copies in a
@@ -152,7 +152,7 @@ moves are never exposed before execution.
 - robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-18,
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
-  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-14 card types incl. CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE; default all 14). Legacy specials? accepted, translated to card toggles when enabledCards omitted}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-11 card types incl. CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE; default all 11). Legacy specials? accepted, translated to card toggles when enabledCards omitted}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
@@ -197,7 +197,7 @@ Endpoints (method, path, body -> notes):
   4), coinsToWin (integer 1-18, default 10), turnDeadlineHours (one of
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), cardHandSize (0, 3, or 6, default 3; 0 = cards off),
-  enabledCards (0-14 distinct card types; default all 14). Legacy
+  enabledCards (0-11 distinct card types; default all 11). Legacy
   specials/specialMoves (any 0-5 distinct of SHOOT, SHIELD, BLAST,
   MINE, LASER) is still accepted and translated to card toggles when
   enabledCards is omitted; Laser is constant. Example:

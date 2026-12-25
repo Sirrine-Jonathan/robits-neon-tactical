@@ -1,7 +1,11 @@
 import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../types";
 
 /**
- * Cards: a private hand of cards dealt to every player (movement, Backward, Shoot, Shield, Blast, Mine, Magnet Pull, warps).
+ * Cards: a private hand of cards dealt to every player (movement, Backward, Shoot, Shield, Blast, Mine, Magnet Pull).
+ * Warp Alpha/Beta/Gamma cards are disabled for release (not ready):
+ * they stay defined for legacy labels/execution, but normalizeEnabledCards
+ * always strips them, so they are never offered, dealt, or playable.
+ * Legacy hands drop them and refill; already-placed endpoints still work.
  * Host configures hand size 0, 3, or 6 (default 3). Only owner sees types;
  * opponents see cardCount. Per turn play any number of cards, each
  * taking one of your register slots, and/or trash one. Used/trashed cards refill after the turn. Bots use own
@@ -100,6 +104,16 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
 ];
 
 export const CARD_TYPES = CARD_OPTIONS.map((o) => o.id);
+/** Card types disabled for release: defined for legacy safety, never enabled. */
+export const DISABLED_CARD_TYPES: CardType[] = [
+  CommandType.CARD_WARP_ALPHA,
+  CommandType.CARD_WARP_BETA,
+  CommandType.CARD_WARP_GAMMA,
+];
+/** Card types that may be offered/dealt/played right now. */
+export const ENABLED_CARD_TYPES = CARD_TYPES.filter(
+  (type) => !DISABLED_CARD_TYPES.includes(type)
+);
 const VALID = new Set<string>(CARD_TYPES);
 
 /** Named warp-pair cards: exactly two copies of each in a deck. */
@@ -135,12 +149,14 @@ export function cardShortLabel(type: string): string {
 }
 
 /**
- * Enabled card types for a game. Missing/null means all cards
- * (legacy games); an explicit list, including empty, is honored.
+ * Enabled card types for a game. Missing/null means all currently
+ * enabled cards (legacy games); an explicit list, including empty,
+ * is honored. Disabled types (Warp cards) are always stripped, even
+ * when a legacy game or client explicitly lists them.
  * Accepts arrays and comma-separated strings (query params).
  */
 export function normalizeEnabledCards(input: unknown): CardType[] {
-  if (input === undefined || input === null) return [...CARD_TYPES];
+  if (input === undefined || input === null) return [...ENABLED_CARD_TYPES];
   const list = Array.isArray(input)
     ? input
     : typeof input === "string"
@@ -149,7 +165,7 @@ export function normalizeEnabledCards(input: unknown): CardType[] {
   const picked = new Set(
     list.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : ""))
   );
-  return CARD_TYPES.filter((type) => picked.has(type));
+  return ENABLED_CARD_TYPES.filter((type) => picked.has(type));
 }
 
 const LEGACY_SPECIAL_TO_CARD: Record<string, CardType> = {
@@ -161,8 +177,7 @@ const LEGACY_SPECIAL_TO_CARD: Record<string, CardType> = {
 const PRE_CONVERSION_CARD_TYPES: CardType[] = [
   CommandType.CARD_DOUBLE_FORWARD, CommandType.CARD_U_TURN,
   CommandType.CARD_SIDESTEP_LEFT, CommandType.CARD_SIDESTEP_RIGHT,
-  CommandType.CARD_MAGNET_PULL, CommandType.CARD_WARP_ALPHA,
-  CommandType.CARD_WARP_BETA, CommandType.CARD_WARP_GAMMA,
+  CommandType.CARD_MAGNET_PULL,
   CommandType.CARD_FORWARD_3,
 ];
 
@@ -219,7 +234,7 @@ export function cardHandLabel(input: unknown, enabledCards?: unknown): string {
   if (size === 0) return "Off";
   const enabled = normalizeEnabledCards(enabledCards);
   const base = `${size} card${size === 1 ? "" : "s"} (private)`;
-  return enabled.length === CARD_TYPES.length
+  return enabled.length === ENABLED_CARD_TYPES.length
     ? base
     : `${base}; ${enabled.length ? enabled.map(cardLabel).join(", ") : "no card types enabled"}`;
 }
