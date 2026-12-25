@@ -1,7 +1,7 @@
 import { BattleState, BotPersonality, Hazard, Position, RobotState, Team } from "../types";
 import { getArenaStartPositions, getBotStartPositions, getFacingTowardCenter } from "./boardGenerator";
 import { normalizeSpecialMoves, specialMoveLabel } from "./specials";
-import { dealHand, normalizeCardHandSize, publicRobot } from "./cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, publicRobot } from "./cards";
 
 /**
  * Challenge links: a finished game becomes a shareable challenge.
@@ -210,7 +210,7 @@ export function sanitizeFinishedBattle(
     return { error: "That board size is not supported." };
   }
   const coinsToWin = Math.floor(Number(input.coinsToWin));
-  if (!Number.isFinite(coinsToWin) || coinsToWin < 1 || coinsToWin > 50) {
+  if (!Number.isFinite(coinsToWin) || coinsToWin < 1 || coinsToWin > 18) {
     return { error: "That coin target is not supported." };
   }
   const player = cleanRobot(input.playerRobot, gridSize, "Operator");
@@ -267,6 +267,7 @@ export function sanitizeFinishedBattle(
       // Hand size is public setup; the hands themselves are
       // private and are never carried in a challenge snapshot.
       cardHandSize: normalizeCardHandSize(input.cardHandSize),
+      enabledCards: normalizeEnabledCards(input.enabledCards),
       bullets: [],
       mines: [],
     },
@@ -315,6 +316,7 @@ export function snapshotFromBattle(
       mines: [],
       bullets: [],
       cardHandSize: normalizeCardHandSize(battle.cardHandSize),
+      enabledCards: normalizeEnabledCards(battle.enabledCards),
       playerRobot: publicRobot(battle.playerRobot),
       enemies: battle.enemies.map((e) => publicRobot(e)),
     },
@@ -359,7 +361,7 @@ export function cloneArcadeBattle(
       drainedSlots: 0,
       pendingMoveDrain: 0,
       isBot: true,
-      cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
+      cardHand: dealHand(normalizeCardHandSize(source.cardHandSize), Math.random, source.enabledCards),
     } as RobotState;
   });
   const playerRobot: RobotState = {
@@ -377,7 +379,7 @@ export function cloneArcadeBattle(
     drainedSlots: 0,
     pendingMoveDrain: 0,
     isBot: false,
-    cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
+    cardHand: dealHand(normalizeCardHandSize(source.cardHandSize), Math.random, source.enabledCards),
   };
 
   const blocked = new Set<string>();
@@ -429,6 +431,7 @@ export function cloneArcadeBattle(
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(source.specialMoves),
     cardHandSize: normalizeCardHandSize(source.cardHandSize),
+    enabledCards: normalizeEnabledCards(source.enabledCards),
     bullets: [],
     mines: [],
   };

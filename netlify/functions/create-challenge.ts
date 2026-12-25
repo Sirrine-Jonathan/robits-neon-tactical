@@ -22,7 +22,7 @@ import {
   snapshotFromBattle,
 } from "../../src/game/challenge";
 import { BattleState, Team } from "../../src/types";
-import { dealHand, normalizeCardHandSize } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
 import {
   ensureGameEnvironmentColumn,
   isInEnvironment,
@@ -178,6 +178,7 @@ export const handler: Handler = async (event) => {
       turnSequencing: "INTERLEAVED",
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       cardHandSize: normalizeCardHandSize(old.cardHandSize),
+      enabledCards: normalizeEnabledCards(old.enabledCards),
       bullets: old.bullets || [],
       mines: old.mines || [],
     };
@@ -198,6 +199,7 @@ export const handler: Handler = async (event) => {
       turnDeadlineHours: old.turnDeadlineHours,
       specialMoves: normalizeSpecialMoves(old.specialMoves),
       cardHandSize: normalizeCardHandSize(old.cardHandSize),
+      enabledCards: normalizeEnabledCards(old.enabledCards),
       humansOnly: false,
       fillWithBots: mpBotsEnabled(),
       challengeOf: original.gameId,
@@ -230,7 +232,7 @@ export const handler: Handler = async (event) => {
       position: starts[0], facing: getFacingTowardCenter(starts[0], gridSize),
       maxHp: 100, currentHp: 100, coins: 0,
       color: PLAYER_COLORS[0].name, skipCommandFlag: false,
-      cardHand: dealHand(normalizeCardHandSize(old.cardHandSize)),
+      cardHand: dealHand(normalizeCardHandSize(old.cardHandSize), Math.random, old.enabledCards),
     };
     try {
     await db.insert(schema.gamePlayers).values({

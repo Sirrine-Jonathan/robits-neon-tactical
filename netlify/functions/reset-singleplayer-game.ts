@@ -77,7 +77,8 @@ export const handler: Handler = async (event) => {
         hazards,
         isTest,
         specialMoves: normalizeSpecialMoves(event.queryStringParameters?.specialMoves),
-        cardHandSize: GAME_DEFAULTS.cardHandSize
+        cardHandSize: GAME_DEFAULTS.cardHandSize,
+        enabledCards: [...GAME_DEFAULTS.enabledCards]
     };
     
     const name = generateGameName();

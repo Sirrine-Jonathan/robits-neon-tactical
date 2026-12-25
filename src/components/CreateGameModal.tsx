@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import Modal from './common/Modal';
-import { GAME_DEFAULTS } from '../game/defaults';
-import { SpecialMove } from '../types';
+import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from '../game/defaults';
+import { normalizeEnabledCards } from '../game/cards';
+import { CardType, SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
 import { SpecialMovePicker } from './SpecialMovePicker';
 import { CardHandPicker } from './CardHandPicker';
@@ -10,7 +11,7 @@ import { Settings, Users, Target, Grid, ShieldAlert, ChevronDown, ChevronUp } fr
 interface CreateGameModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[]; cardHandSize: number; humansOnly: boolean; fillWithBots: boolean }) => Promise<void>;
+    onCreate: (settings: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours: number; specialMoves: SpecialMove[]; cardHandSize: number; enabledCards: CardType[]; humansOnly: boolean; fillWithBots: boolean }) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -26,12 +27,13 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
     const [showHazards, setShowHazards] = useState(true);
     const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves([...GAME_DEFAULTS.specialMoves]));
     const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
+    const [enabledCards, setEnabledCards] = useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
     const [humansOnly, setHumansOnly] = useState(false);
     const [fillWithBots, setFillWithBots] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves, cardHandSize, humansOnly, fillWithBots });
+        await onCreate({ gridSize, coinsToWin, maxPlayers, enabledHazards, turnSequencing: "INTERLEAVED", turnDeadlineHours, specialMoves, cardHandSize, enabledCards, humansOnly, fillWithBots });
         onClose();
     };
 
@@ -83,14 +85,14 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     <input
                         type="range"
                         min="1"
-                        max="50"
+                        max={MAX_COINS_TO_WIN}
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
                         className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
                     />
                     <div className="flex justify-between text-[8px] text-slate-600 font-bold uppercase">
                         <span>Blitz (1)</span>
-                        <span>Long (50)</span>
+                        <span>Long (18)</span>
                     </div>
                 </div>
 
@@ -155,7 +157,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
 
                 <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
 
-                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
+                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />
 
                 {/* Hazard Toggles */}
                 <div className="space-y-4">
@@ -168,7 +170,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                             <ShieldAlert size={14} /> Hazard Protocols
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className="text-cyan-500">{enabledHazards.length} ACTIVE</span>
+                            <span className="text-cyan-500">{enabledHazards.filter((h) => h !== "COIN_SPAWNER").length} ACTIVE</span>
                             {showHazards ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </div>
                     </button>

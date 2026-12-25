@@ -189,6 +189,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             key={robot.id}
             type="button"
             data-testid={`player-row-${robot.id}`}
+            data-tutorial-target={`player-${robot.id}`}
             aria-label={`Center view on ${robot.name}, ${robot.coins} of ${coinsToWin} coins`}
             onClick={() => onSelectPlayer?.(robot)}
             className={`flex h-12 w-full items-center justify-between gap-2 rounded-md border-b-4 bg-slate-900 px-2 text-left transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${robot.id === activePlayerId ? "animate-pulse" : ""}`}

@@ -76,7 +76,7 @@ const Lobby: React.FC = () => {
   // manual refresh; pauses in background tabs, refetches on focus.
   usePolling(() => fetchGames(true), POLL_INTERVALS.lobby);
 
-  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; cardHandSize?: number; humansOnly?: boolean; fillWithBots?: boolean }) => {
+  const handleCreateGame = async (settings?: { gridSize: number; coinsToWin: number; maxPlayers: number; enabledHazards: string[]; turnSequencing: "SEQUENTIAL" | "INTERLEAVED"; turnDeadlineHours?: number; specialMoves?: string[]; cardHandSize?: number; enabledCards?: string[]; humansOnly?: boolean; fillWithBots?: boolean }) => {
     setIsLoading(true);
     track("match_create_started", { surface: "lobby" });
     try {
@@ -89,6 +89,7 @@ const Lobby: React.FC = () => {
       const turnDeadlineHours = settings?.turnDeadlineHours || GAME_DEFAULTS.turnDeadlineHours;
       const specialMoves = settings?.specialMoves || [...GAME_DEFAULTS.specialMoves];
       const cardHandSize = settings?.cardHandSize ?? GAME_DEFAULTS.cardHandSize;
+      const enabledCards = settings?.enabledCards ?? [...GAME_DEFAULTS.enabledCards];
       
       let url = `${API_BASE_URL}/create-game`;
       const params = new URLSearchParams();
@@ -102,6 +103,7 @@ const Lobby: React.FC = () => {
       // specials, while omitting it would default to Shoot + Shield.
       params.append("specialMoves", specialMoves.join(","));
       params.append("cardHandSize", String(cardHandSize));
+      params.append("enabledCards", enabledCards.join(","));
       if (settings?.humansOnly) params.append("humansOnly", "true");
       if (settings?.fillWithBots) params.append("fillWithBots", "true");
       

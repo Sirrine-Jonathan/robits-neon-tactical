@@ -3,7 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { getEnemyMove } from "../../../services/geminiService";
 import { Team } from "../../../src/types";
 import { normalizeSpecialMoves } from "../../../src/game/specials";
-import { normalizeCardHandSize, publicRobot } from "../../../src/game/cards";
+import { normalizeCardHandSize, normalizeEnabledCards, publicRobot } from "../../../src/game/cards";
 import { botLockDelayMs, parseSettings } from "./multiplayerBots";
 
 /**
@@ -65,6 +65,7 @@ export async function lockBotMoves(
       isTest: settings.isTest,
       specialMoves: normalizeSpecialMoves(settings.specialMoves),
       cardHandSize: normalizeCardHandSize(settings.cardHandSize),
+      enabledCards: normalizeEnabledCards(settings.enabledCards),
     } as any, bot.id.toString());
     await db.insert(schema.gameMoves).values({
       gameId: game.gameId, playerId: bot.id, turnNumber,

@@ -746,61 +746,86 @@ test.describe("email settings", () => {
 test.describe("tutorial", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
 
-  test("deterministic board: following the steps wins in two turns", async ({ page }) => {
+  test("short beats: location, players, hazard, program, remove, cards, win", async ({ page }) => {
     await page.goto("/arcade?tutorial=0&forceNew=true");
-    await expect(page.getByText("Board first, four circles")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("Welcome to Robits")).toBeHidden();
-    await expect(page.getByTestId("circle-bar")).toBeVisible();
+    await expect(page.getByText("This is you. First to 3 coins wins.", { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("game-starting-banner")).toHaveCSS("pointer-events", "none");
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /user-scalable=no/);
+    await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+    for (const panel of ["settings", "players", "program", "cards"]) {
+      await expect(page.getByTestId(`arena-panel-${panel}`)).toBeHidden();
+    }
+    const grid = await page.getByTestId("game-grid").boundingBox();
+    expect(grid).not.toBeNull();
+    expect(grid!.x).toBeGreaterThanOrEqual(0);
+    expect(grid!.x + grid!.width).toBeLessThanOrEqual(390);
+    expect(grid!.y).toBeGreaterThanOrEqual(0);
+    expect(grid!.y + grid!.height).toBeLessThanOrEqual(844);
+
     await page.getByRole("button", { name: "Next", exact: true }).tap();
-    await expect(page.getByText("Open your cards")).toBeVisible();
-    await page.getByTestId("circle-cards").tap();
-    await expect(page.getByText("Cards take register slots")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Play Double Forward card/ })).toBeVisible();
-    await page.getByTestId("circle-cards").tap();
-    await expect(page.getByText("Hazards resolve as you move")).toBeVisible();
-    await expect(page.getByText(/Lightning rerolls.*after everyone locks in/)).toBeVisible();
-    await page.getByRole("button", { name: "Next", exact: true }).tap();
-    await expect(page.getByText("Inspect the conveyor")).toBeVisible();
-    const move = page.getByRole("button", { name: "FORWARD", exact: true });
-    await expect(move).toBeHidden();
+    await expect(page.getByText("Tap Players.", { exact: true })).toBeVisible();
+    await page.getByTestId("circle-players").tap();
+    await expect(page.getByText("Tap a player to find them on the board.", { exact: true })).toBeVisible();
+    // Closing and reopening a panel never traps the tutorial.
+    await page.getByTestId("circle-players").tap();
+    await page.getByTestId("circle-players").tap();
+    await page.locator('[data-tutorial-target="player-bot-0"]').tap();
+    await expect(page.getByText("Tap a hazard to see what it does.", { exact: true })).toBeVisible();
     await page.getByTestId("tile-1-0").tap();
-    await expect(page.getByText("Dismiss the inspection")).toBeVisible();
+    await expect(page.getByText("Tap it again to close that.", { exact: true })).toBeVisible();
     await expect(page.getByText(/CONVEYOR/)).toBeVisible();
     await page.getByTestId("tile-1-0").tap();
-    // Deliberate wrong move, removed by clicking it in the program.
-    await expect(page.getByText("Program a wrong move")).toBeVisible();
-    await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
-    await expect(page.getByText("Remove that move")).toBeVisible();
+
+    await expect(page.getByText("Tap Program.", { exact: true })).toBeVisible();
+    await page.getByTestId("circle-program").tap();
+    await expect(page.getByText("Tap RIGHT to program a move.", { exact: true })).toBeVisible();
+    await page.locator('[data-tutorial-target="cmd-right"]').tap();
+    await expect(page.getByText("Tap that move up top to remove it.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /Turn right, click to remove/ }).tap();
-    await expect(page.getByText("Ride the conveyor")).toBeVisible();
+
+    await expect(page.getByText("Tap Cards.", { exact: true })).toBeVisible();
+    await page.getByTestId("circle-cards").tap();
+    await expect(page.getByText("Tap Double Forward to use it.", { exact: true })).toBeVisible();
+    await page.locator('[data-tutorial-target="card-card_double_forward"]').tap();
+    await expect(page.getByText("Trade in U-Turn for a new card.", { exact: true })).toBeVisible();
+    await page.locator('[data-tutorial-target="card-trade-card_u_turn"]').tap();
+
+    await expect(page.getByText("Tap Program.", { exact: true })).toBeVisible();
+    await page.getByTestId("circle-program").tap();
+    const move = page.getByRole("button", { name: "FORWARD", exact: true });
+    await expect(page.getByText("Tap FORWARD for the next coin.", { exact: true })).toBeVisible();
     await move.tap();
-    await expect(page.getByText("Drive east")).toBeVisible();
+    await expect(page.getByText("Tap FORWARD again.", { exact: true })).toBeVisible();
     await move.tap();
-    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
-    await move.tap();
-    await expect(page.getByText("Turn south")).toBeVisible();
+    await expect(page.getByText("Tap RIGHT to turn south.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "RIGHT", exact: true }).tap();
-    await expect(page.getByText("Drive south")).toBeVisible();
+    await expect(page.getByText("Tap FORWARD once more.", { exact: true })).toBeVisible();
     await move.tap();
-    await expect(page.getByText("Lock with empty slots")).toBeVisible();
-    expect(page.url()).toContain("tutorial=12");
+    await expect(page.getByText("Tap LOCK PROGRAM. Empty slots just stay.", { exact: true })).toBeVisible();
+    expect(page.url()).toContain("tutorial=16");
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
-    // Locking collapses the program panel; the tutorial display
-    // hides while the turn plays, then turn 2 begins.
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-    await expect(page.getByTestId("circle-program")).toBeVisible();
-    await expect(page.getByText("Last turn, above this turn")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Last turn sits above this turn.", { exact: true })).toBeVisible({ timeout: 30000 });
     await page.getByRole("button", { name: "Next", exact: true }).tap();
-    await expect(page.getByText("Turn 2: take the win")).toBeVisible();
+    await expect(page.getByText(/Tap FORWARD twice to take the win/)).toBeVisible();
     await move.tap();
-    await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
+    await expect(page.getByText(/1 of 2/)).toBeVisible();
     await move.tap();
-    await expect(page.getByText("Lock turn 2")).toBeVisible();
-    await expect(page.getByText(/final moves replay first, even if auto-skip is on/)).toBeVisible();
+    await expect(page.getByText("Tap LOCK PROGRAM.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
-    await expect(page.getByText(/WINS!/)).toBeHidden();
     await expect(page.getByText(/WINS!/)).toBeVisible({ timeout: 30000 });
-    await expect(page.getByText("Lock turn 2")).toBeHidden();
+  });
+
+  test("setup caps coins at 18, toggles specific cards, hides spawners", async ({ page }) => {
+    await page.goto("/");
+    const coins = page.getByRole("slider", { name: "Coins required to win" });
+    await expect(coins).toBeVisible({ timeout: 15000 });
+    await expect(coins).toHaveAttribute("max", "18");
+    await expect(page.getByRole("checkbox", { name: /Spawners/ })).toHaveCount(0);
+    const uturn = page.getByRole("checkbox", { name: "U-Turn card" });
+    await expect(uturn).toBeChecked();
+    await uturn.tap();
+    await expect(uturn).not.toBeChecked();
   });
 });
 

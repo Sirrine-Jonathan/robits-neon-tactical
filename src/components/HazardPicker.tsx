@@ -8,7 +8,6 @@ export const HAZARD_OPTIONS = [
   { id: "SHOCK", label: "Lightning", desc: "Rerolls before execution; skips next command" },
   { id: "MAGNET", label: "Magnets", desc: "Pulls adjacent robots once per turn" },
   { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
-  { id: "COIN_SPAWNER", label: "Spawners (Required)", desc: "Generates new coins" },
 ];
 
 /**
@@ -25,14 +24,16 @@ export function HazardPicker({
   onChange: (next: string[]) => void;
 }) {
   const toggle = (id: string) => {
-    if (id === "COIN_SPAWNER") return;
-    onChange(value.includes(id) ? value.filter((h) => h !== id) : [...value, id]);
+    // Coin spawners are required and deliberately not shown in
+    // setup; keep them enabled whatever else toggles.
+    const next = value.includes(id) ? value.filter((h) => h !== id) : [...value, id];
+    onChange(next.includes("COIN_SPAWNER") ? next : [...next, "COIN_SPAWNER"]);
   };
   return (
     <div className="grid grid-cols-1 gap-2" role="group" aria-label="Hazard protocols">
       {HAZARD_OPTIONS.map((h) => {
         const checked = value.includes(h.id);
-        const required = h.id === "COIN_SPAWNER";
+        const required = false;
         return (
           <label
             key={h.id}

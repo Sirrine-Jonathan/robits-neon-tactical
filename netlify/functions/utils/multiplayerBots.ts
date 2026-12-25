@@ -8,7 +8,7 @@ import { generatePublicId } from "./publicId";
 import { dispatchForNotifications } from "./webhookDispatch";
 import { sendPushToUsers } from "./push";
 import { Team } from "../../../src/types";
-import { cleanHand, dealHand, normalizeCardHandSize, refillHand } from "../../../src/game/cards";
+import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand } from "../../../src/game/cards";
 import {
   ensureGameEnvironmentColumn,
   gameEnvironmentOf,
@@ -112,7 +112,7 @@ export function parseSettings(settings: string | null | undefined): any {
   try { return JSON.parse(settings || "{}"); } catch { return {}; }
 }
 
-function botRobotState(profileIndex: number, slot: number, gridSize: number, maxPlayers: number, cardHandSize = 0) {
+function botRobotState(profileIndex: number, slot: number, gridSize: number, maxPlayers: number, cardHandSize = 0, enabledCards?: unknown) {
   const profile = BOT_PROFILES[profileIndex % BOT_PROFILES.length];
   const pos = getArenaStartPositions(gridSize, maxPlayers)[slot];
   return {
@@ -134,7 +134,7 @@ function botRobotState(profileIndex: number, slot: number, gridSize: number, max
       patternBg: profile.patternBg,
       patternFg: profile.patternFg,
       patternScale: profile.patternScale,
-      cardHand: dealHand(cardHandSize),
+      cardHand: dealHand(cardHandSize, Math.random, enabledCards),
     },
   };
 }
@@ -158,7 +158,7 @@ export async function addBotToGame(
   const idx = BOT_PROFILES.findIndex(b => !usedNames.has(b.name));
   if (idx === -1) return null;
   const slot = players.length;
-  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers, normalizeCardHandSize(settings.cardHandSize));
+  const { state } = botRobotState(idx, slot, settings.gridSize || GAME_DEFAULTS.gridSize, maxPlayers, normalizeCardHandSize(settings.cardHandSize), settings.enabledCards);
   const robotState = JSON.stringify(state);
   await db.insert(schema.gamePlayers).values({
     gameId: game.gameId, userId: null, team: `PLAYER_${slot + 1}`,
@@ -235,8 +235,8 @@ export async function startWaitingGame(
       if (!p.id) continue;
       try {
         const state = JSON.parse(p.robotState);
-        if (cleanHand(state.cardHand).length < cardHandSize) {
-          state.cardHand = refillHand(state.cardHand, cardHandSize);
+        if (cleanHand(state.cardHand, settings.enabledCards).length < cardHandSize) {
+          state.cardHand = refillHand(state.cardHand, cardHandSize, Math.random, settings.enabledCards);
           p.robotState = JSON.stringify(state);
           await db.update(schema.gamePlayers)
             .set({ robotState: p.robotState })
@@ -332,6 +332,7 @@ async function createBotHostedGame(db: any, maxPlayers: number, seed: number, en
     turnDeadlineHours: GAME_DEFAULTS.turnDeadlineHours,
     specialMoves: [...GAME_DEFAULTS.specialMoves],
     cardHandSize: GAME_DEFAULTS.cardHandSize,
+    enabledCards: [...GAME_DEFAULTS.enabledCards],
     botHosted: true, fillWithBots: true,
   };
   let game: any;

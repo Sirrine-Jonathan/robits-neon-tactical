@@ -33,6 +33,8 @@ interface GameBoardProps {
   programPanelOpen?: boolean;
   /** Center the view on a board position (Players panel tap). */
   centerRequest?: { position: Position; nonce: number } | null;
+  /** Start fitted to the whole board instead of fill-height. */
+  initialWholeBoard?: boolean;
   /** Test seam for the off-screen recenter delay. */
   offscreenRecenterDelayMs?: number;
 }
@@ -330,6 +332,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   botSpeech,
   programPanelOpen = true,
   centerRequest = null,
+  initialWholeBoard = false,
   offscreenRecenterDelayMs = BOARD_OFFSCREEN_RECENTER_DELAY_MS,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
@@ -353,9 +356,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // state; any pan or zoom away from it is preserved exactly.
   const boardContainerRef = React.useRef<HTMLDivElement>(null);
   const showWholeBoardRef = React.useRef(true);
-  const boardViewRef = React.useRef<"fill" | "fit">("fill");
+  const boardViewRef = React.useRef<"fill" | "fit">("fit");
   const programmaticTransformUntilRef = React.useRef(0);
   const settleTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Opening cinematic: start centered on the player's robit,
+  // slowly zoom out to the whole board, translucent banner.
+  const introEligibleRef = React.useRef(
+    battle.turnCount === 1 && battle.phase === "PROGRAMMING" && !isReplaying
+  );
+  const introStateRef = React.useRef<"pending" | "running" | "done">(
+    introEligibleRef.current ? "pending" : "done"
+  );
+  const [showGameStarting, setShowGameStarting] = React.useState(false);
+  const introTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only a real user pan/zoom leaves whole-board state. Layout
   // shifts (panel open/close, resize) emit transform events too
   // and must not clear it, or the board stops recentering.
@@ -363,6 +376,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
     showWholeBoardRef.current = false;
     settleTimersRef.current.forEach(clearTimeout);
     settleTimersRef.current = [];
+    if (introStateRef.current === "running") {
+      introStateRef.current = "done";
+      setShowGameStarting(false);
+      if (introTimerRef.current) clearTimeout(introTimerRef.current);
+      const utils = zoomUtilsRef.current;
+      const state = utils?.instance?.transformState ?? utils?.state;
+      if (utils && state) utils.setTransform(state.positionX, state.positionY, state.scale, 0);
+    }
   }, []);
   // The whole-board transform for the current layout: scale that
   // fits the board in the available space at maximum size,
@@ -451,6 +472,57 @@ const GameBoard: React.FC<GameBoardProps> = ({
     },
     [desiredWholeBoard]
   );
+  const startIntro = React.useCallback(() => {
+    if (introStateRef.current !== "pending") return introStateRef.current === "running";
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const fit = desiredWholeBoard(false, "fit");
+    const grid = wrapper?.querySelector<HTMLElement>('[data-testid="game-grid"]');
+    if (!utils || !wrapper || !fit || !grid) return false;
+    introStateRef.current = "running";
+    boardViewRef.current = "fit";
+    showWholeBoardRef.current = true;
+    setShowGameStarting(true);
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      utils.setTransform(fit.x, fit.y, fit.scale, 0);
+      introTimerRef.current = setTimeout(() => {
+        introStateRef.current = "done";
+        setShowGameStarting(false);
+      }, 1200);
+      return true;
+    }
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
+    const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
+    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
+    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const startScale = Math.min(4, Math.max(fit.scale * 2.4, wrapperRect.width / (grid.offsetWidth * 0.5)));
+    const centerX = (grid.offsetLeft ?? 0) + ((battle.playerRobot.position.x + 0.5) / gridSize) * grid.offsetWidth;
+    const centerY = (grid.offsetTop ?? 0) + ((battle.playerRobot.position.y + 0.5) / gridSize) * grid.offsetHeight;
+    utils.setTransform(
+      wrapperRect.width / 2 - centerX * startScale,
+      topInset + (wrapperRect.height - topInset - bottomInset) / 2 - centerY * startScale,
+      startScale,
+      0
+    );
+    programmaticTransformUntilRef.current = Date.now() + 2650;
+    requestAnimationFrame(() => {
+      if (introStateRef.current !== "running") return;
+      const settledFit = desiredWholeBoard(false, "fit") ?? fit;
+      utils.setTransform(settledFit.x, settledFit.y, settledFit.scale, 2400);
+    });
+    introTimerRef.current = setTimeout(() => {
+      introStateRef.current = "done";
+      setShowGameStarting(false);
+      applyWholeBoard(false, 0, "fit");
+    }, 2800);
+    return true;
+  }, [applyWholeBoard, battle.playerRobot.position.x, battle.playerRobot.position.y, desiredWholeBoard, gridSize]);
+  React.useEffect(() => () => {
+    if (introTimerRef.current) clearTimeout(introTimerRef.current);
+  }, []);
+
   // If the board is panned fully off-screen and stays there for
   // five seconds, offer a centered Recenter button. Panning any
   // part back into view hides it and resets the clock.
@@ -478,6 +550,11 @@ const GameBoard: React.FC<GameBoardProps> = ({
   }, [offscreenRecenterDelayMs]);
   const didInitialCenterRef = React.useRef(false);
   const recenterIfWholeBoard = React.useCallback(() => {
+    if (introStateRef.current === "running") return;
+    if (introStateRef.current === "pending") {
+      if (startIntro()) didInitialCenterRef.current = true;
+      return;
+    }
     if (!didInitialCenterRef.current) {
       // Only mark initial centering done once it actually
       // applied; zoom utils/layout may not be ready on first try.
@@ -488,7 +565,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     }
     if (!showWholeBoardRef.current) return;
     applyWholeBoard(programPanelOpen);
-  }, [applyWholeBoard, programPanelOpen]);
+  }, [applyWholeBoard, programPanelOpen, startIntro]);
   React.useEffect(() => {
     const raf = requestAnimationFrame(recenterIfWholeBoard);
     // The programming sheet and sidebar can settle a beat after
@@ -503,7 +580,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const wasWholeBoard = showWholeBoardRef.current || !didInitialCenterRef.current;
     const settleTimers = [100, 300, 600].map((ms) =>
       setTimeout(() => {
-        if (wasWholeBoard) applyWholeBoard(programPanelOpen);
+        if (wasWholeBoard && introStateRef.current !== "running") applyWholeBoard(programPanelOpen);
       }, ms)
     );
     settleTimersRef.current = settleTimers;
@@ -554,12 +631,22 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const centerX = (grid.offsetLeft ?? 0) + (centerRequest.position.x + 0.5) * tileW;
     const centerY = (grid.offsetTop ?? 0) + (centerRequest.position.y + 0.5) * tileH;
     programmaticTransformUntilRef.current = Date.now() + 550;
-    utils.setTransform(
+    // Center the player, but never pan a board that fits out of
+    // the viewport (corner players would push the far side off).
+    const clampAxis = (value: number, min: number, max: number) =>
+      min > max ? value : Math.min(max, Math.max(min, value));
+    const x = clampAxis(
       wrapperRect.width / 2 - centerX * scale,
-      topInset + (wrapperRect.height - topInset - bottomInset) / 2 - centerY * scale,
-      scale,
-      300
+      wrapperRect.width - ((grid.offsetLeft ?? 0) + grid.offsetWidth) * scale,
+      -(grid.offsetLeft ?? 0) * scale
     );
+    const availHeight = wrapperRect.height - topInset - bottomInset;
+    const y = clampAxis(
+      topInset + availHeight / 2 - centerY * scale,
+      topInset + availHeight - ((grid.offsetTop ?? 0) + grid.offsetHeight) * scale,
+      topInset - (grid.offsetTop ?? 0) * scale
+    );
+    utils.setTransform(x, y, scale, 300);
   }, [centerRequest, gridSize, leaveWholeBoard]);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
@@ -580,7 +667,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot && !isReplaying;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex h-full min-h-0 w-full flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-[var(--theme-bg)] p-0">
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex h-full min-h-0 w-full touch-none select-none flex-col items-center justify-start overflow-hidden overscroll-none rounded-none border-0 bg-[var(--theme-bg)] p-0">
       <BattleStatus battle={battle} />
 
       <TransformWrapper
@@ -614,6 +701,17 @@ const GameBoard: React.FC<GameBoardProps> = ({
           );
         }}
       </TransformWrapper>
+      {showGameStarting && (
+        <div
+          data-testid="game-starting-banner"
+          role="status"
+          className="game-starting-banner pointer-events-none absolute left-1/2 top-1/2 z-[55] rounded-2xl border border-cyan-300/40 bg-slate-950/55 px-6 py-3 text-center shadow-2xl backdrop-blur-sm"
+        >
+          <span className="font-orbitron text-lg font-black uppercase whitespace-nowrap tracking-[0.22em] text-cyan-100">
+            Game Starting
+          </span>
+        </div>
+      )}
       {showOffscreenRecenter && (
         <button
           type="button"
@@ -632,7 +730,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           Recenter board
         </button>
       )}
-      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden lg:block" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className={`absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden ${initialWholeBoard ? "" : "lg:block"}`} style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>

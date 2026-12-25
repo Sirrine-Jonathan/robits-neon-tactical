@@ -15,7 +15,7 @@
   start preloaded with a coin, the rest count down turns until their
   coin appears, and schedules are staggered.
   Coin target: 10 coins by default, but the host can change it at setup
-  (1-50 in arcade and multiplayer); read coinsToWin from game state.
+  (1-18 in arcade and multiplayer); read coinsToWin from game state.
   Default program length: 7 commands per turn.
 - Each turn: program your commands in secret, then lock in. Nobody can see
   anyone else's program. When all players have locked in (or the turn
@@ -54,8 +54,15 @@
     the placer, loses 1 coin and the mine is spent; shield blocks it
     and consumes the mine. Mines persist across turns.
 - Cards (card hand): host sets cardHandSize 0, 3, or 6, default 3. Every
-  player has a private hand of movement cards (Double Forward,
-  U-Turn, Sidestep Left/Right, Backstep, and rare Forward 3).
+  player has a private hand of cards (Double Forward, U-Turn,
+  Sidestep Left/Right, rare Forward 3, Magnet Pull, and Warp
+  Alpha/Beta/Gamma endpoint pairs). Host may enable/disable each
+  specific card type via enabledCards. Backward (MOVE_BACKWARD) is a
+  constant move, not a card. Magnet Pull collects every adjacent coin
+  including diagonals. Each warp pair has exactly two copies in a
+  player's deck; playing one places an endpoint in that register,
+  inert until the second endpoint is placed, then the pair teleports.
+  Used/trashed warp copies never reshuffle.
   Play any number of cards per turn, each taking one of your
   7 register slots, and/or trash one.
   Hands refill after the turn. Game state exposes only your
@@ -67,9 +74,9 @@
   active throughout execution; then spawners tick at execution
   opening; bullets
   advance at each round start; each command resolves (move-triggered
-  conveyor/oil/warp/instant rotators on the landing tile, then
+  oil/warp/instant rotators on the landing tile, then
   lightning shock on the final tile);
-  magnets sweep after every command; mine/bullet landings resolve last.
+  magnets sweep after every command; after all commands in a register, conveyors carry each rider one tile (turning belts never rotate facing; landing on another belt waits for the next register); mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
   Warps come in even matched pairs with the same color and label/symbol and teleport to the paired tile. Magnets pull adjacent robots (diagonals included) immediately after
@@ -85,11 +92,10 @@
   co-located conveyor, oil, warp, or rotator effects. The final
   moves replay before a winner is declared, even with auto-skip on;
   the player may still press Skip during that replay. Oil slicks slide a robot in the direction of its
-  momentum (including a conveyor push), not its facing. Conveyor belts
+  momentum (including a conveyor ride), not its facing. Conveyor belts
   come in larger chains of 5-8 that often turn, never pointing head-on
-  at one another and never forming a cycle; a same-direction belt ahead
-  carries the robot two tiles, a turning belt ahead then applies, and a
-  blocked belt leaves the robot on it. Coin spawners are dense, spread
+  at one another and never forming a cycle; after each register a rider
+  moves exactly one tile, and a blocked belt leaves the robot on it. Coin spawners are dense, spread
   fairly across the board, mostly preloaded with a coin at game start,
   staggered in schedule, and reload in 3-7 turns.
 - Arcade mode: solo vs AI bots with personalities (offensive hunter targets
@@ -143,18 +149,18 @@ moves are never exposed before execution.
 - robits_sign_in {email, password}
 - robits_sign_out {}
 - robits_list_games {}
-- robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50,
+- robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-18,
   default 10), gridSize? (4-24, default 12),
   turnDeadlineHours? (1|6|12|24|48|72|168, default 24), specials? (any 0-5
   distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0, 3, or 6, default 3; 0 = cards off)}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-9 of CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3; default all)}
   -> echoes appliedSettings plus gameUrl/shareLink
 - robits_join_game {gameId}            (numeric id or public invite id)
 - robits_start_game {gameId}           (host only, 2+ players)
 - robits_get_game_state {gameId}       (board + YOUR card hand at
   gameState.playerRobot.cardHand; opponents show cardCount only)
 - robits_submit_moves {gameId, turnNumber, moves: ["MOVE_FORWARD", ...],
-  cardTrashId?}  Card play: moves entry {type:"CARD_BACKSTEP",
+  cardTrashId?}  Card play: moves entry {type:"CARD_U_TURN",
   cardId:"<id from your hand>"}; any number may be played, and/or trash one other card via cardTrashId.
 - robits_add_friend {username}
 - robits_list_friends {}
@@ -189,7 +195,7 @@ Endpoints (method, path, body -> notes):
 - POST /api/create-game -> settings in the JSON body and/or query string
   (query wins when both are supplied; any supplied invalid value is a
   400, omitted values keep defaults): maxPlayers (integer 2-10, default
-  4), coinsToWin (integer 1-50, default 10), turnDeadlineHours (one of
+  4), coinsToWin (integer 1-18, default 10), turnDeadlineHours (one of
   1, 6, 12, 24, 48, 72, 168; default 24), gridSize (integer 4-24,
   default 12), specials or specialMoves (any 0-5 distinct of SHOOT,
   SHIELD, BLAST, MINE, LASER; array in the body or comma-separated in

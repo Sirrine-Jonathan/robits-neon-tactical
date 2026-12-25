@@ -65,7 +65,7 @@ import Modal from "./common/Modal";
 import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
-import { TutorialOverlay, TUTORIAL_STEPS, parseTutorialStep } from "./TutorialOverlay";
+import { TutorialOverlay, TUTORIAL_STEPS, parseTutorialStep, type TutorialQueueItem } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
 import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
@@ -192,6 +192,35 @@ const BattleArena: React.FC<{
       }
       return null;
     });
+  }, []);
+  // Game page only: no page scroll or page pinch zoom. The
+  // board owns pinch/pan; panels keep their own vertical scroll.
+  React.useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const previousViewport = meta?.getAttribute("content");
+    meta?.setAttribute(
+      "content",
+      "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    );
+    document.documentElement.classList.add("game-page-locked");
+    document.body.classList.add("game-page-locked");
+    const preventGesture = (event: Event) => event.preventDefault();
+    const preventCtrlWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) event.preventDefault();
+    };
+    document.addEventListener("gesturestart", preventGesture);
+    document.addEventListener("gesturechange", preventGesture);
+    document.addEventListener("gestureend", preventGesture);
+    document.addEventListener("wheel", preventCtrlWheel, { passive: false });
+    return () => {
+      if (meta && previousViewport) meta.setAttribute("content", previousViewport);
+      document.documentElement.classList.remove("game-page-locked");
+      document.body.classList.remove("game-page-locked");
+      document.removeEventListener("gesturestart", preventGesture);
+      document.removeEventListener("gesturechange", preventGesture);
+      document.removeEventListener("gestureend", preventGesture);
+      document.removeEventListener("wheel", preventCtrlWheel);
+    };
   }, []);
   React.useEffect(() => {
     if (!activePanel) return;
@@ -555,13 +584,13 @@ const BattleArena: React.FC<{
         const parsed = JSON.parse(raw);
         const specials = normalizeSpecialMoves(battle.specialMoves);
         const validTypes = new Set<string>([
-          CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+          CommandType.MOVE_FORWARD, CommandType.MOVE_BACKWARD, CommandType.TURN_LEFT,
           CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
         ]);
         // Drafts are a bare queue (legacy) or {queue, cardTrashId}.
         const draftQueue = Array.isArray(parsed) ? parsed : parsed?.queue;
         const draftTrash = Array.isArray(parsed) ? null : parsed?.cardTrashId;
-        const hand = cleanHand(battle.playerRobot.cardHand);
+        const hand = cleanHand(battle.playerRobot.cardHand, battle.enabledCards);
         const validCommand = (c: any) =>
           c && typeof c.id === "string" &&
           (validTypes.has(c.type) ||
@@ -620,8 +649,9 @@ const BattleArena: React.FC<{
   // Tutorial step state lives in the tutorial query param; the
   // programmed queue follows the step, so Back unprograms moves
   // from later steps and a reload restores the step's program.
-  const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
-    setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
+  const handleTutorialStepChange = React.useCallback((step: number, queue: TutorialQueueItem[], cardTrashId: string | null) => {
+    setCommandQueue(queue.map((item, i) => ({ id: `tutorial-${step}-${i}`, type: item.type, cardId: item.cardId })));
+    setCardTrashId(cardTrashId);
     const tutorialStepDef = TUTORIAL_STEPS[step];
     const target = tutorialStepDef?.target ?? "";
     setClosingPanel(null); setPanelInstant(true);
@@ -943,7 +973,7 @@ const BattleArena: React.FC<{
     <dt className="font-bold text-slate-400">Special moves</dt>
     <dd>{specialMovesLabel(battle.specialMoves)}</dd>
     <dt className="font-bold text-slate-400">Cards</dt>
-    <dd>{cardHandLabel(battle.cardHandSize)}</dd>
+    <dd>{cardHandLabel(battle.cardHandSize, battle.enabledCards)}</dd>
     <dt className="font-bold text-slate-400">Turn order</dt>
     <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
     <dt className="font-bold text-slate-400">Hazards</dt>
@@ -983,7 +1013,7 @@ const BattleArena: React.FC<{
   );
 
   return (
-    <div className="relative h-full min-h-0 w-full max-w-full overflow-hidden bg-[#020617] p-0 font-rajdhani">
+    <div data-testid="battle-arena" className="relative h-full min-h-0 w-full max-w-full touch-none select-none overflow-hidden overscroll-none bg-[#020617] p-0 font-rajdhani">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -1023,6 +1053,7 @@ const BattleArena: React.FC<{
           onReset={handleReset}
           programPanelOpen={false}
           centerRequest={centerRequest}
+          initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
         />
       </div>
       {challengeTarget && !winningRobot && !isReplaying && (
@@ -1115,7 +1146,7 @@ const BattleArena: React.FC<{
             </h2>
           </div>
           )}
-          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
+          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [touch-action:pan-y] px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
           {renderedPanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
@@ -1125,7 +1156,7 @@ const BattleArena: React.FC<{
               </div>
               <Accordion title="Game Info" icon={<Info size={14} />} defaultOpen={false}>{gameInfoContent}</Accordion>
               <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
-                <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
+                <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
               </Accordion>
               <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
               <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
@@ -1237,7 +1268,7 @@ const BattleArena: React.FC<{
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
         </div>
       </Modal>
     </div>

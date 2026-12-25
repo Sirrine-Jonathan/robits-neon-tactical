@@ -288,6 +288,7 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
     // their blocks) as "MOVE"; turns/stay carry their command type.
     case "MOVE":
     case "MOVE_FORWARD":
+    case "MOVE_BACKWARD":
       return /blocked by (wall|board edge)/i.test(reason) ? "wallHit" : /blocked/i.test(reason) ? "moveBlocked" : "moveForward";
     case "TURN_LEFT":
       return "turnLeft";
@@ -297,6 +298,10 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
       return /U-Turn/i.test(reason) ? "turnRight" : null;
     case "CARD_DOUBLE_FORWARD":
     case "CARD_FORWARD_3":
+    case "CARD_MAGNET_PULL":
+    case "CARD_WARP_ALPHA":
+    case "CARD_WARP_BETA":
+    case "CARD_WARP_GAMMA":
     case "CARD_SIDESTEP_LEFT":
     case "CARD_SIDESTEP_RIGHT":
     case "CARD_BACKSTEP":

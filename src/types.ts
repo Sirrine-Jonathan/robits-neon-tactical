@@ -18,6 +18,7 @@ export enum Direction {
 
 export enum CommandType {
   MOVE_FORWARD = "MOVE_FORWARD",
+  MOVE_BACKWARD = "MOVE_BACKWARD",
   TURN_LEFT = "TURN_LEFT",
   TURN_RIGHT = "TURN_RIGHT",
   STAY = "STAY",
@@ -35,16 +36,23 @@ export enum CommandType {
   CARD_SIDESTEP_RIGHT = "CARD_SIDESTEP_RIGHT",
   CARD_BACKSTEP = "CARD_BACKSTEP",
   CARD_FORWARD_3 = "CARD_FORWARD_3",
+  CARD_MAGNET_PULL = "CARD_MAGNET_PULL",
+  CARD_WARP_ALPHA = "CARD_WARP_ALPHA",
+  CARD_WARP_BETA = "CARD_WARP_BETA",
+  CARD_WARP_GAMMA = "CARD_WARP_GAMMA",
 }
 
-/** The five movement cards that can be dealt into a card hand. */
+/** The movement cards that can be dealt into a card hand. */
 export type CardType =
   | CommandType.CARD_DOUBLE_FORWARD
   | CommandType.CARD_U_TURN
   | CommandType.CARD_SIDESTEP_LEFT
   | CommandType.CARD_SIDESTEP_RIGHT
-  | CommandType.CARD_BACKSTEP
-  | CommandType.CARD_FORWARD_3;
+  | CommandType.CARD_FORWARD_3
+  | CommandType.CARD_MAGNET_PULL
+  | CommandType.CARD_WARP_ALPHA
+  | CommandType.CARD_WARP_BETA
+  | CommandType.CARD_WARP_GAMMA;
 
 /** One dealt card instance. `id` is unique within the hand/game. */
 export interface HandCard {
@@ -146,6 +154,8 @@ export interface RobotState extends RobotIdentity {
   cardHand?: HandCard[];
   /** Public count of cards held (never their types). */
   cardCount?: number;
+  /** Warp pair ids whose two endpoint cards are used up (never reshuffled). */
+  spentWarpPairs?: string[];
 }
 
 export type HazardType =
@@ -176,6 +186,10 @@ export interface Hazard {
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic
+  /** Card-placed warp endpoint: named pair, owner, active once both placed. */
+  warpPairId?: string;
+  warpOwnerId?: string;
+  warpActive?: boolean;
 }
 
 export interface Bullet {
@@ -218,6 +232,8 @@ export interface BattleState {
    * 3 or 6 = on). Missing on legacy games, which stay cards-off.
    */
   cardHandSize?: number;
+  /** Card types allowed in this game; missing means all (legacy). */
+  enabledCards?: CardType[];
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
   /** Tiles involved in the move currently executing (playback). */

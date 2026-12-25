@@ -10,7 +10,7 @@ import { apiRateLimit } from "./utils/rateLimit";
 import { getArenaStartPositions, getFacingTowardCenter } from "../../src/game/boardGenerator";
 import { fetchHiddenUserIds } from "./utils/blocks";
 import { RobotState, Team } from "../../src/types";
-import { dealHand, normalizeCardHandSize } from "../../src/game/cards";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
 import { GRID_SIZE, MAX_PLAYERS, PLAYER_COLORS } from "../../constants"; // Import constants
 import {
   ensureGameEnvironmentColumn,
@@ -99,11 +99,13 @@ export const handler: Handler = async (event) => {
     let currentGridSize = GRID_SIZE;
     let maxPlayers = MAX_PLAYERS;
     let cardHandSize = 0;
+    let enabledCards = normalizeEnabledCards(undefined);
     try {
         const settings = JSON.parse(game.settings || "{}");
         if (settings.gridSize) currentGridSize = settings.gridSize;
         if (settings.maxPlayers) maxPlayers = settings.maxPlayers;
         cardHandSize = normalizeCardHandSize(settings.cardHandSize);
+        enabledCards = normalizeEnabledCards(settings.enabledCards);
         // Challenge matches reserve the open seat for the link
         // recipient, who joins through accept-challenge.
         if (settings.challengeId) {
@@ -173,7 +175,7 @@ export const handler: Handler = async (event) => {
       coins: 0,
       color: playerColors[playerIndex],
       skipCommandFlag: false,
-      cardHand: dealHand(cardHandSize),
+      cardHand: dealHand(cardHandSize, Math.random, enabledCards),
     };
 
     await db.insert(schema.gamePlayers).values({

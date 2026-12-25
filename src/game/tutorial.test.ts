@@ -13,7 +13,11 @@ import {
 } from "./tutorial";
 
 const program = (types: string[]) =>
-  fillCommandQueue(types.map((type, i) => ({ id: `cmd-${i}`, type: type as never })));
+  fillCommandQueue(types.map((type, i) => ({
+    id: `cmd-${i}`,
+    type: type as never,
+    cardId: type === "CARD_DOUBLE_FORWARD" ? "tutorial-card-double-forward" : undefined,
+  })));
 
 describe("tutorial game", () => {
   it("is a small deterministic board: 6x6, one bot, 3 coins to win, player top-left", () => {
@@ -28,7 +32,7 @@ describe("tutorial game", () => {
     expect(a.playerRobot.position).toEqual({ x: 0, y: 0 });
     expect(a.cardHandSize).toBe(3);
     expect(a.playerRobot.cardHand?.map((c) => c.type)).toEqual([
-      "CARD_DOUBLE_FORWARD", "CARD_SIDESTEP_LEFT", "CARD_BACKSTEP",
+      "CARD_DOUBLE_FORWARD", "CARD_SIDESTEP_LEFT", "CARD_U_TURN",
     ]);
     expect(a.enemies[0].cardHand).toHaveLength(3);
     // The inspect tile is the conveyor one MOVE east of the start,
@@ -82,10 +86,10 @@ describe("stateless tutorial entry", () => {
     expect(step2.turnCount).toBe(1);
     expect(step2.playerRobot.coins).toBe(0);
     expect(step2.playerRobot.position).toEqual({ x: 0, y: 0 });
-    const step10 = createTutorialBattleForStep(13, "YOU", "player-1");
-    expect(step10.turnCount).toBe(2);
-    expect(step10.playerRobot.coins).toBe(2);
-    expect(step10.playerRobot.position).toEqual({ x: 4, y: 1 });
+    const step18 = createTutorialBattleForStep(18, "YOU", "player-1");
+    expect(step18.turnCount).toBe(2);
+    expect(step18.playerRobot.coins).toBe(2);
+    expect(step18.playerRobot.position).toEqual({ x: 4, y: 1 });
     // Every tutorial coin sits on a spawner.
     const battle = createTutorialBattle("YOU", "player-1");
     const spawners = battle.hazards.filter((h) => h.type === "COIN_SPAWNER");

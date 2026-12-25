@@ -216,7 +216,7 @@ describe("Polytopia circle buttons", () => {
       playerRobot: {
         ...mockBattle.playerRobot,
         cardHand: [
-          { id: "new-1", type: CommandType.CARD_BACKSTEP },
+          { id: "new-1", type: CommandType.CARD_SIDESTEP_RIGHT },
           { id: "new-2", type: CommandType.CARD_U_TURN },
           { id: "new-3", type: CommandType.CARD_DOUBLE_FORWARD },
         ],

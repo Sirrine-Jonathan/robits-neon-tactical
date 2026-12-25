@@ -7,11 +7,12 @@ import PWAInstallCard from "./PWAInstallCard";
 import { useAuth } from "../contexts/AuthContext";
 import { HAZARD_OPTIONS } from "./CreateGameModal";
 import { HazardPicker } from "./HazardPicker";
-import { SpecialMove } from "../types";
+import { CardType, SpecialMove } from "../types";
 import { normalizeSpecialMoves } from "../game/specials";
 import { SpecialMovePicker } from "./SpecialMovePicker";
 import { CardHandPicker } from "./CardHandPicker";
-import { GAME_DEFAULTS } from "../game/defaults";
+import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from "../game/defaults";
+import { normalizeEnabledCards } from "../game/cards";
 import GameCard, { GameCardData } from "./GameCard";
 import { tutorialDone, tutorialUrl } from "./TutorialOverlay";
 import { accountUnlockGateEnabled, isAccountLocked } from "../services/accountUnlock";
@@ -42,6 +43,7 @@ export const MainMenuUI: React.FC<{
   const [showHazards, setShowHazards] = React.useState(true);
   const [specialMoves, setSpecialMoves] = React.useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [cardHandSize, setCardHandSize] = React.useState<number>(GAME_DEFAULTS.cardHandSize);
+  const [enabledCards, setEnabledCards] = React.useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
   const [arcadeStatus, setArcadeStatus] = React.useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = React.useState(false);
   const [myGames, setMyGames] = React.useState<GameCardData[]>([]);
@@ -265,7 +267,7 @@ export const MainMenuUI: React.FC<{
                         aria-label="Coins required to win"
                         type="range"
                         min="1"
-                        max="50"
+                        max={MAX_COINS_TO_WIN}
                         value={coinsToWin}
                         onChange={(e) => setCoinsToWin(parseInt(e.target.value))}
                         className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 touch-pan-y"
@@ -279,7 +281,7 @@ export const MainMenuUI: React.FC<{
             </div>
 
             <div className="w-full text-left">
-                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
+                <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />
             </div>
 
             <div className="w-full">
@@ -290,7 +292,7 @@ export const MainMenuUI: React.FC<{
                     className="w-full flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-cyan-400 transition-colors"
                 >
                     <span className="flex items-center gap-2"><ShieldAlert size={14} /> Hazard Protocols</span>
-                    <span className="text-cyan-500">{enabledHazards.length} Active</span>
+                    <span className="text-cyan-500">{enabledHazards.filter((h) => h !== "COIN_SPAWNER").length} Active</span>
                 </button>
                 {showHazards && (
                     <div className="mt-3">
@@ -309,6 +311,7 @@ export const MainMenuUI: React.FC<{
                   enabledHazards: enabledHazards.join(","),
                   specialMoves: specialMoves.join(","),
                   cardHandSize: String(cardHandSize),
+                  enabledCards: enabledCards.join(","),
                 });
                 params.set("forceNew", "true"); // explicit start: chosen settings win over any saved arcade state
                 track("cta_clicked", { cta: "arcade_start", surface: "landing", authenticated: isAuthenticated, bot_count: botCount, grid_size: gridSize, coins_to_win: coinsToWin, hazards_count: enabledHazards.length, specials_count: specialMoves.length, card_hand_size: cardHandSize });

@@ -13,7 +13,7 @@ import * as schema from "../../db/schema";
 import { eq, and, exists, sql } from "drizzle-orm";
 import { executeTurn } from "../../src/game/rules";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { normalizeCardHandSize, parseProgramSubmission, publicRobot } from "../../src/game/cards";
+import { normalizeCardHandSize, normalizeEnabledCards, parseProgramSubmission, publicRobot } from "../../src/game/cards";
 import { sendPushToUsers } from "./utils/push";
 import { withoutPresentViewers } from "./utils/presence";
 import { gameEnvironmentOf } from "./utils/gameEnvironment";
@@ -86,6 +86,7 @@ export async function executeMultiplayerTurn(
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(gameSettings.specialMoves),
     cardHandSize: normalizeCardHandSize(gameSettings.cardHandSize),
+    enabledCards: normalizeEnabledCards(gameSettings.enabledCards),
     bullets: gameSettings.bullets || [],
     mines: gameSettings.mines || [],
     turn: Team.PLAYER,

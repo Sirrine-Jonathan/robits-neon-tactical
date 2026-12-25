@@ -84,6 +84,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     let pos = { ...robot.position };
     let facing = robot.facing;
     let coinsCollected = 0;
+    let bonus = 0;
     const coinsLeft = [...boardCoins];
     const before: { pos: { x: number; y: number }; facing: number }[] = [];
     for (const cmd of seq) {
@@ -101,12 +102,24 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       if (cmd === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
       else if (cmd === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
       else if (cmd === CommandType.MOVE_FORWARD) stepIn(facing);
+      else if (cmd === CommandType.MOVE_BACKWARD) stepIn((facing + 2) % 4);
       else if (cmd === CommandType.CARD_DOUBLE_FORWARD) { stepIn(facing); stepIn(facing); }
       else if (cmd === CommandType.CARD_FORWARD_3) { stepIn(facing); stepIn(facing); stepIn(facing); }
       else if (cmd === CommandType.CARD_U_TURN) facing = (facing + 2) % 4;
       else if (cmd === CommandType.CARD_SIDESTEP_LEFT) stepIn((facing + 3) % 4);
       else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) stepIn((facing + 1) % 4);
       else if (cmd === CommandType.CARD_BACKSTEP) stepIn((facing + 2) % 4);
+      else if (cmd === CommandType.CARD_MAGNET_PULL) {
+        for (let i = coinsLeft.length - 1; i >= 0; i--) {
+          const c = coinsLeft[i];
+          if (Math.abs(c.x - pos.x) <= 1 && Math.abs(c.y - pos.y) <= 1) {
+            coinsCollected++;
+            coinsLeft.splice(i, 1);
+          }
+        }
+      } else if (cmd.startsWith("CARD_WARP_")) {
+        bonus += 8;
+      }
     }
     let minDist = 0;
     if (coinsLeft.length) {
@@ -116,7 +129,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     }
     const stayPenalty = seq.filter((c) => c === CommandType.STAY).length * 5;
     return {
-      score: coinsCollected * 1000 - minDist - stayPenalty,
+      score: coinsCollected * 1000 - minDist - stayPenalty + bonus,
       before,
     };
   };
@@ -208,7 +221,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
 
   // Score every base sequence once, keep the best few hundred, then
   // try swapping one slot for a special or for a card from the
-  // bot's own queue. (Swapping against all 4^7 sequences for every
+  // bot's own queue. (Swapping against all base sequences for every
   // special and card type would stall the turn.)
   const scored = sequences
     .map((seq) => ({ seq, ...simulate(seq) }))
@@ -219,13 +232,22 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   let bestCardId: string | null = null;
 
   const hand = normalizeCardHandSize(state.cardHandSize) > 0
-    ? cleanHand(robot.cardHand)
+    ? cleanHand(robot.cardHand, state.enabledCards)
     : [];
   const cardCandidates = [...new Map(hand.map((c) => [c.type, c])).values()];
   // Best swap gain per card type, for the trash decision below.
   const cardGain = new Map<string, number>();
 
   for (const { seq, before } of scored.slice(0, 256)) {
+    for (let slot = 0; slot < limit; slot++) {
+      const swapped = [...seq];
+      swapped[slot] = CommandType.MOVE_BACKWARD;
+      const total = simulate(swapped).score;
+      if (!best || total > best.score) {
+        best = { commands: swapped, score: total };
+        bestCardId = null;
+      }
+    }
     for (const special of specials) {
       for (let slot = 0; slot < limit; slot++) {
         const value = specialValue(special, before[slot].pos, before[slot].facing, slot);

@@ -12,18 +12,15 @@ const stateFor = (robot: RobotState, hazards: Hazard[], gridSize = 6) => ({
 });
 
 describe('instant hazard extraction behavior', () => {
-  it('preserves two slides along a same-direction conveyor chain', () => {
+  it('conveyors are not instant hazards', () => {
     const robot = robotAt();
     const snapshot = vi.fn();
     resolveInstantHazards(robot, stateFor(robot, [
       { type: 'CONVEYOR', pos: { x: 1, y: 1 }, dir: Direction.EAST },
       { type: 'CONVEYOR', pos: { x: 2, y: 1 }, dir: Direction.EAST },
     ]), snapshot);
-    expect(robot.position).toEqual({ x: 3, y: 1 });
-    expect(snapshot.mock.calls).toEqual([
-      ['Conveyor Slide', 'r1', 'CONVEYOR', 'ON_MOVE'],
-      ['Conveyor Slide', 'r1', 'CONVEYOR', 'ON_MOVE'],
-    ]);
+    expect(robot.position).toEqual({ x: 1, y: 1 });
+    expect(snapshot.mock.calls).toEqual([]);
   });
 
   it('stops after a warp and preserves caller snapshot phase', () => {
@@ -67,13 +64,21 @@ describe('co-located movement and instant rotation', () => {
           { type: rotation, pos: { x: 1, y: 1 } },
           { type: 'SLICK', pos: { x: 2, y: 1 } },
         ]), snapshot, Direction.EAST, 'GLOBAL_TURN_END');
-        expect(robot.position).toEqual({ x: 3, y: 1 });
+        if (movement === 'CONVEYOR') {
+          // Belt waits for the register phase; rotator still applies.
+          expect(robot.position).toEqual({ x: 1, y: 1 });
+          expect(snapshot.mock.calls).toEqual([
+            [rotation === 'INSTANT_ROTATOR_CW' ? 'Instant Rotate CW' : 'Instant Rotate CCW', 'r1', 'ROTATOR', 'GLOBAL_TURN_END'],
+          ]);
+        } else {
+          expect(robot.position).toEqual({ x: 3, y: 1 });
+          expect(snapshot.mock.calls).toEqual([
+            ['Oil Slide', 'r1', 'SLICK', 'GLOBAL_TURN_END'],
+            [rotation === 'INSTANT_ROTATOR_CW' ? 'Instant Rotate CW' : 'Instant Rotate CCW', 'r1', 'ROTATOR', 'GLOBAL_TURN_END'],
+            ['Oil Slide', 'r1', 'SLICK', 'GLOBAL_TURN_END'],
+          ]);
+        }
         expect(robot.facing).toBe(rotation === 'INSTANT_ROTATOR_CW' ? Direction.SOUTH : Direction.NORTH);
-        expect(snapshot.mock.calls).toEqual([
-          [movement === 'CONVEYOR' ? 'Conveyor Slide' : 'Oil Slide', 'r1', movement, 'GLOBAL_TURN_END'],
-          [rotation === 'INSTANT_ROTATOR_CW' ? 'Instant Rotate CW' : 'Instant Rotate CCW', 'r1', 'ROTATOR', 'GLOBAL_TURN_END'],
-          ['Oil Slide', 'r1', 'SLICK', 'GLOBAL_TURN_END'],
-        ]);
       });
     }
   }

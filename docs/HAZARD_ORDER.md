@@ -95,52 +95,41 @@ revealing it. Server state, execution logs, and history are filtered
 per viewer (`src/game/mineVisibility.ts`); bots only ever see their
 own mines.
 
-## Instant hazards (conveyor, oil, warp, instant rotators)
+## Conveyors (after each register)
+
+Conveyors do not act during a move. After every robot has run that
+register's command, each robot standing on a belt rides exactly one
+tile in the belt direction. Landing on another belt waits until the
+next register, so a rider can keep riding or program a move off.
+Turning belts never rotate facing. Riders move simultaneously: a
+rider behind a blocked rider is blocked, swaps/cycles move together,
+and a wall, edge, or non-riding robot blocks. Destination oil, warp,
+and rotator hazards then resolve; belts do not chain in the phase.
+Generation rejects conveyor cycles and head-on belts.
+
+## Instant hazards (oil, warp, instant rotators)
 
 These resolve only as part of a move, in a loop over the robot's current
-tile. Each iteration evaluates the hazards on the tile the robot is
-currently on, then loops to evaluate the destination tile. Generated
-boards place at most one hazard per tile. On saved/custom boards with
-several hazards sharing a tile, they all apply in hazards-array order
-within that iteration, even if an earlier one moved the robot off the
-tile (for example conveyor then co-located oil slides again on the
-conveyor's momentum, and conveyor then co-located rotator still turns
-the robot); the destination tile is evaluated on the next iteration. Coins are collected on every
-tile entered, including tiles a conveyor passes through.
+tile. Coins are collected on every tile entered.
 
-- **Conveyor:** moves the robot in the arrow direction if the target is
-  in bounds, not a wall, and unoccupied; otherwise the robot stays on the
-  belt. If the next tile is a belt pointing the same way, the robot moves
-  two tiles (through that belt, collecting any coin there, without
-  triggering hazards co-located on the passed-through tile). If the next
-  belt points perpendicular, the robot moves one tile onto it and that
-  belt then applies. If the next belt points back (head-on), friction
-  holds the robot in place; generation never places head-on belts, and a
-  robot held this way can still turn and move off sideways. A conveyor
-  sets the robot's momentum to the belt direction.
-  - **Cycles:** generation rejects any chain whose last belt points back
-    into its own path or into an earlier chain that leads back, so
-    generated boards have no conveyor cycles and no belt exits into a wall
-    or off the edge. As a guard for saved/custom boards, a robot never
-    re-enters a belt it already used during the same move resolution: it
-    makes one trip around a cycle and stops on the last belt before the
-    repeat, free to move off with its next command.
 - **Oil slick:** slides the robot one tile in its momentum direction (the
-  direction it was travelling, including a conveyor push), never its
+  direction it was travelling, including a conveyor ride), never its
   facing. No momentum means no slide. Blocked targets (wall, edge,
   occupied) stop the slide. Momentum carries through the slide, so
   consecutive slicks keep sliding the robot the same way.
-- **Warp:** warps are generated in even matched pairs (same color and label/symbol); teleports the robot to the other warp in its pair when unoccupied, and
-  **ends instant-hazard resolution for that move**: hazards on the
-  destination tile do not fire until the robot later moves onto them.
-  Momentum clears. Shock on the destination tile still applies, because
-  shock is checked after instant hazards on the final tile.
+- **Warp:** board warps are generated in even matched pairs (same color
+  and label/symbol); teleports the robot to the other warp in its pair
+  when unoccupied, and **ends instant-hazard resolution for that move**:
+  hazards on the destination tile do not fire until the robot later
+  moves onto them. Momentum clears. Card-placed Warp Alpha/Beta/Gamma
+  endpoints are inert until both endpoints of the named pair are
+  placed; endpoints may sit on conveyors, and the register conveyor
+  phase then carries a rider off normally.
 - **Instant rotators:** turn the robot 90 degrees. They do not change
   momentum, so a rotator followed by oil still slides the robot the way it
   was travelling, not the way it now faces.
 
-The loop is capped at twice the grid size as a backstop; the conveyor
-cycle guard above is what normally terminates cyclic boards.
+The loop is capped at twice the grid size as a backstop.
 
 ## Magnets
 
@@ -206,7 +195,7 @@ doing nothing.
 
 | Case | Behavior | Guard |
 | --- | --- | --- |
-| Conveyor cycle (chain exit points back into its path) | Generation rejects it; saved boards stop after one trip with a "Conveyor loop stopped" snapshot | Generation check + visited-belt guard + tests |
+| Conveyor cycle | Generation rejects it; riders move one tile per register, so no orbit within a phase | Generation check + register-phase tests |
 | Head-on belts | Generation never places them; saved boards hold the robot with friction, narrated, and it can turn/move off sideways | Generation check + test |
 | Conveyor into wall / edge / robot | Robot stays on the belt, cause narrated | Test |
 | Same-direction belt ahead | Robot moves two tiles, collecting coins passed through; co-located hazards on the passed-through tile do not fire | Test |
@@ -214,7 +203,7 @@ doing nothing.
 | Oil with no momentum | No slide, narrated | Code + docs |
 | Oil into wall / edge / robot | Slide stops, cause narrated | Test |
 | Conveyor into oil | Belt sets momentum; oil slides the same way | Test |
-| Oil into conveyor | Slide lands on belt; belt applies and resets momentum | Chain loop |
+| Oil into conveyor | Slide lands on belt; belt rides after that register | Register phase |
 | Rotator then oil | Facing turns; oil still uses travel momentum, not facing | Test |
 | Warp destination hazards | Do not fire until the robot moves onto them; shock on the destination still applies | Test |
 | Warp with every destination occupied | No teleport, narrated | Test |

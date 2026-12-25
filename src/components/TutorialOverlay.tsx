@@ -23,8 +23,13 @@ export const parseTutorialStep = (search: string): number | null => {
   return Number.isFinite(step) && step >= 0 ? step : null;
 };
 
+export interface TutorialQueueItem {
+  type: CommandType;
+  cardId?: string;
+}
+
 interface TutorialStep {
-  title: string;
+  /** One short sentence. No headings, no paragraphs. */
   body: string;
   /** data-tutorial-target value to spotlight. */
   target?: string;
@@ -46,150 +51,48 @@ interface TutorialStep {
    * unprograms moves from later steps and loading a step from the
    * query param restores its program.
    */
-  queue: CommandType[];
+  queue: TutorialQueueItem[];
+  cardTrashId?: string | null;
   /** Panel that should be open for this step, if any. */
   panel?: "settings" | "players" | "program" | "cards" | null;
 }
 
-const M = CommandType.MOVE_FORWARD;
-const R = CommandType.TURN_RIGHT;
+const M = { type: CommandType.MOVE_FORWARD };
+const R = { type: CommandType.TURN_RIGHT };
+const DOUBLE = {
+  type: CommandType.CARD_DOUBLE_FORWARD,
+  cardId: "tutorial-card-double-forward",
+};
+const TRADE_UTURN = "tutorial-card-u-turn";
 const INSPECT_TARGET = `tile-${TUTORIAL_INSPECT_TILE.x}-${TUTORIAL_INSPECT_TILE.y}`;
 
+// Show, don't tell: one short sentence per beat, in the order a
+// new player needs each thing, walking one whole two-turn game.
+// Every action target is either on the board, a circle button, or
+// inside the panel this step opens; circle buttons always stay
+// tappable, so closing a panel can never trap the player.
 export const TUTORIAL_STEPS: TutorialStep[] = [
-  {
-    title: "Board first, four circles",
-    body: "Your program registers live in a strip at the top; the board fills the screen between them and four circle buttons at the bottom: Menu, Players, Program, and Cards, in that order. Tap a circle to open its panel; the active circle becomes a red X to close it, and the other circles switch panels directly. Players shows your place (1st, 2nd, and so on), Program shows a lock badge for locked or unlocked, and pan or pinch the board behind the floating registers and buttons.",
-    target: "circle-bar",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Open your cards",
-    body: "Cards are a private hand: in a normal game the host sets 0, 3, or 6 cards, and this tutorial deals you 3. A New badge means unseen cards are waiting. Open Cards to look at your hand; nobody else sees which cards you hold.",
-    target: "cards-toggle",
-    action: "Open Cards",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Cards take register slots",
-    body: "In a real turn you may play any number of cards, and each played card takes one of your 7 register slots instead of adding an extra move. You may also mark one different card to trade in. Double Forward, U-Turn, Sidestep, Backstep, and rare Forward 3 all move relative to your facing. For this lesson, leave the hand unplayed and tap the red X where Cards was to close the panel; opening and closing clears the New badge.",
-    target: "cards-toggle",
-    action: "Close Cards",
-    panel: "cards",
-    queue: [],
-  },
-  {
-    title: "Hazards resolve as you move",
-    body: "Tap any tile to inspect it. Conveyors carry you, oil slides you with your momentum (not your facing), warps teleport to their matched pair, and rotators turn you. Lightning rerolls to a fresh open tile after everyone locks in, appears before the first move, and stays active throughout execution: ending a move on it skips your next command. Magnets sweep after every command and pull robits on any of the 8 neighboring tiles, diagonals included, at most once per robit per turn; selecting a magnet highlights its pull zone. Menu > Intel explains every hazard.",
-    target: "board",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Inspect the conveyor",
-    body: "You start in the top-left corner facing east, first to 3 coins wins. The highlighted tile is a conveyor belt: one FORWARD steps onto it and it carries you east onto the coin. Click the highlighted tile to inspect it.",
-    target: INSPECT_TARGET,
-    action: "Click the highlighted conveyor tile",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Dismiss the inspection",
-    body: "That callout describes whatever is on a tile: hazards, coins, walls, robits. Click the same tile again to dismiss it.",
-    target: INSPECT_TARGET,
-    action: "Click the conveyor tile again",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Program a wrong move",
-    body: "Each turn you program up to 7 commands, blind. Deliberately program a wrong one first: press RIGHT. Turning south now would drive you away from the coins.",
-    target: "cmd-right",
-    action: "Press RIGHT",
-    panel: "program",
-    queue: [],
-  },
-  {
-    title: "Remove that move",
-    body: "Changed your mind? Click the RIGHT move in your program to remove just that move.",
-    target: "queue-slot",
-    action: "Click the queued RIGHT move",
-    panel: "program",
-    queue: [R],
-  },
-  {
-    title: "Ride the conveyor",
-    body: "Now the real plan. Press FORWARD once: you step onto the conveyor and it carries you onto the first coin.",
-    target: "cmd-move",
-    action: "Press FORWARD",
-    panel: "program",
-    queue: [],
-  },
-  {
-    title: "Drive east",
-    body: "Press FORWARD twice more to collect the second coin along the top row. Execution is interleaved: your first move, the bot's first move, your second, and so on.",
-    target: "cmd-move",
-    action: "Press FORWARD",
-    actionCount: 2,
-    panel: "program",
-    queue: [M],
-  },
-  {
-    title: "Turn south",
-    body: "Press RIGHT once to face south, down the column toward the winning coin.",
-    target: "cmd-right",
-    action: "Press RIGHT",
-    panel: "program",
-    queue: [M, M, M],
-  },
-  {
-    title: "Drive south",
-    body: "Press FORWARD once to head one tile south. That is five commands of seven.",
-    target: "cmd-move",
-    action: "Press FORWARD",
-    panel: "program",
-    queue: [M, M, M, R],
-  },
-  {
-    title: "Lock with empty slots",
-    body: "You do not have to fill every slot. Leave the last two empty and press LOCK PROGRAM: empty slots simply become Stay moves. Nobody sees your plan until it executes.",
-    target: "lock-program",
-    action: "Press LOCK PROGRAM",
-    panel: "program",
-    queue: [M, M, M, R, M],
-  },
-  {
-    title: "Watch turn 1",
-    body: "Playback runs both programs interleaved. During replay your current register is highlighted and registers already played grey out. You should end the turn with 2 coins, facing south two tiles above the winning coin. The bot also has 2.",
-    waitFor: "turn2",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Last turn, above this turn",
-    body: "Your previous program now sits greyed out above the current registers, each move above the slot it occupied. Use it to compare what just happened with what you program next. The Program circle lock is open again because this turn is unlocked.",
-    target: "active-program",
-    panel: null,
-    queue: [],
-  },
-  {
-    title: "Turn 2: take the win",
-    body: "Press FORWARD twice. The second move collects your third coin and wins the game, one coin ahead of the bot.",
-    target: "cmd-move",
-    action: "Press FORWARD",
-    actionCount: 2,
-    panel: "program",
-    queue: [],
-  },
-  {
-    title: "Lock turn 2",
-    body: "Press LOCK PROGRAM, empty slots and all. The final moves replay first, even if auto-skip is on, and only then is the winner declared. You can still press Skip during that final replay.",
-    target: "lock-program",
-    action: "Press LOCK PROGRAM",
-    panel: "program",
-    queue: [M, M],
-  },
+  { body: "This is you. First to 3 coins wins.", target: "tile-0-0", panel: null, queue: [] },
+  { body: "Tap Players.", target: "players-toggle", action: "Tap Players", panel: null, queue: [] },
+  { body: "Tap a player to find them on the board.", target: "player-bot-0", action: "Tap the other player", panel: "players", queue: [] },
+  { body: "Tap a hazard to see what it does.", target: INSPECT_TARGET, action: "Tap the conveyor", panel: null, queue: [] },
+  { body: "Tap it again to close that.", target: INSPECT_TARGET, action: "Tap the conveyor again", panel: null, queue: [] },
+  { body: "Tap Program.", target: "program-toggle", action: "Tap Program", panel: null, queue: [] },
+  { body: "Tap RIGHT to program a move.", target: "cmd-right", action: "Tap RIGHT", panel: "program", queue: [] },
+  { body: "Tap that move up top to remove it.", target: "queue-slot", action: "Tap the queued move", panel: null, queue: [R] },
+  { body: "Tap Cards.", target: "cards-toggle", action: "Tap Cards", panel: null, queue: [] },
+  { body: "Tap Double Forward to use it.", target: "card-card_double_forward", action: "Tap Double Forward", panel: "cards", queue: [] },
+  { body: "Trade in U-Turn for a new card.", target: "card-trade-card_u_turn", action: "Trade in U-Turn", panel: "cards", queue: [DOUBLE] },
+  { body: "Tap Program.", target: "program-toggle", action: "Tap Program", panel: null, queue: [DOUBLE], cardTrashId: TRADE_UTURN },
+  { body: "Tap FORWARD for the next coin.", target: "cmd-move", action: "Tap FORWARD", panel: "program", queue: [DOUBLE], cardTrashId: TRADE_UTURN },
+  { body: "Tap FORWARD again.", target: "cmd-move", action: "Tap FORWARD", panel: "program", queue: [DOUBLE, M], cardTrashId: TRADE_UTURN },
+  { body: "Tap RIGHT to turn south.", target: "cmd-right", action: "Tap RIGHT", panel: "program", queue: [DOUBLE, M, M], cardTrashId: TRADE_UTURN },
+  { body: "Tap FORWARD once more.", target: "cmd-move", action: "Tap FORWARD", panel: "program", queue: [DOUBLE, M, M, R], cardTrashId: TRADE_UTURN },
+  { body: "Tap LOCK PROGRAM. Empty slots just stay.", target: "lock-program", action: "Tap LOCK PROGRAM", panel: "program", queue: [DOUBLE, M, M, R, M], cardTrashId: TRADE_UTURN },
+  { body: "Watch both programs play out.", waitFor: "turn2", panel: null, queue: [] },
+  { body: "Last turn sits above this turn.", target: "active-program", panel: null, queue: [] },
+  { body: "Tap FORWARD twice to take the win.", target: "cmd-move", action: "Tap FORWARD", actionCount: 2, panel: "program", queue: [] },
+  { body: "Tap LOCK PROGRAM.", target: "lock-program", action: "Tap LOCK PROGRAM", panel: "program", queue: [M, M] },
 ];
 
 function visibleTarget(name: string): HTMLElement | null {
@@ -220,7 +123,7 @@ export const TutorialOverlay: React.FC<{
    * with the programmed queue for that step, so the app can set
    * the queue accordingly. Going Back unprograms later moves.
    */
-  onStepChange?: (step: number, queue: CommandType[]) => void;
+  onStepChange?: (step: number, queue: TutorialQueueItem[], cardTrashId: string | null) => void;
   /** Hide the tutorial display while a move is playing. */
   hidden?: boolean;
 }> = ({ onClose, battleState, initialStep = 0, onStepChange, hidden = false }) => {
@@ -266,7 +169,7 @@ export const TutorialOverlay: React.FC<{
       setActionProgress(0);
       if (clamped > step) track("tutorial_step_completed", { step, total_steps: TUTORIAL_STEPS.length });
       setStep(clamped);
-      onStepChange?.(clamped, TUTORIAL_STEPS[clamped].queue);
+      onStepChange?.(clamped, TUTORIAL_STEPS[clamped].queue, TUTORIAL_STEPS[clamped].cardTrashId ?? null);
     },
     [onStepChange]
   );
@@ -277,7 +180,7 @@ export const TutorialOverlay: React.FC<{
   React.useEffect(() => {
     if (reportedInitialRef.current) return;
     reportedInitialRef.current = true;
-    onStepChange?.(step, TUTORIAL_STEPS[step].queue);
+    onStepChange?.(step, TUTORIAL_STEPS[step].queue, TUTORIAL_STEPS[step].cardTrashId ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -370,9 +273,14 @@ export const TutorialOverlay: React.FC<{
     const onClick = (e: MouseEvent) => {
       const targetEl = (e.target as HTMLElement).closest?.("[data-tutorial-target]");
       if (!targetEl) return;
-      if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
+      const targetName = targetEl.getAttribute("data-tutorial-target");
+      if (current.action && targetName === current.target) {
         // Let the element's own handler run, then advance.
         window.setTimeout(() => advanceFromAction(e.detail), 0);
+      } else if (targetName?.endsWith("-toggle")) {
+        // Circle buttons always work: closing a panel must never
+        // trap the player away from the button that reopens it.
+        return;
       } else {
         e.preventDefault();
         e.stopPropagation();
@@ -383,9 +291,12 @@ export const TutorialOverlay: React.FC<{
       if (e.key !== "Enter" && e.key !== " ") return;
       const targetEl = (e.target as HTMLElement).closest?.("[data-tutorial-target]");
       if (!targetEl) return;
-      if (current.action && targetEl.getAttribute("data-tutorial-target") === current.target) {
+      const targetName = targetEl.getAttribute("data-tutorial-target");
+      if (current.action && targetName === current.target) {
         // Board tiles select on Enter/Space without a DOM click.
         if (current.target?.startsWith("tile-")) window.setTimeout(() => advanceFromAction(e.detail), 0);
+      } else if (targetName?.endsWith("-toggle")) {
+        return;
       } else {
         // Buttons would otherwise fire a click on Enter/Space;
         // block the key so the wrong move is never programmed.
@@ -406,6 +317,10 @@ export const TutorialOverlay: React.FC<{
   // the player can watch the board.
   if (hidden) return null;
 
+  const cardAtTop = rect
+    ? rect.top + rect.height / 2 > window.innerHeight / 2
+    : Boolean(current.panel);
+
   return (
     <>
       {rect && (
@@ -418,86 +333,63 @@ export const TutorialOverlay: React.FC<{
             top: rect.top - 4,
             width: rect.width + 8,
             height: rect.height + 8,
-            boxShadow: "0 0 0 9999px rgba(2, 6, 23, 0.55), 0 0 18px rgba(34, 211, 238, 0.8)",
+            boxShadow: "0 0 18px rgba(34, 211, 238, 0.8)",
           }}
         />
       )}
       <div
-        className={`fixed inset-x-0 z-[80] flex justify-center safe-area-overlay-sm pointer-events-none ${
-          // Fixed placement per step, decided by where the target
-          // lives (program controls are at the bottom, so their
-          // steps put the card on top). The card never flips sides
-          // mid-step as layout shifts under it.
-          current.target &&
-          ["cmd-move", "cmd-right", "queue-slot", "lock-program", "circle-bar", "cards-toggle"].includes(current.target)
-            ? "top-0"
-            : "bottom-0"
+        data-testid="tutorial-card-wrap"
+        data-placement={cardAtTop ? "top" : "bottom"}
+        className={`pointer-events-none fixed inset-x-0 z-[80] flex justify-center px-3 lg:justify-start lg:px-6 ${
+          // Opposite the target: panel and circle steps put the
+          // card up top (below the registers), board and register
+          // steps put it low (above the circles). It never sits on
+          // the thing the player needs to see or tap.
+          cardAtTop
+            ? "top-[calc(4.75rem+env(safe-area-inset-top))]"
+            : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
         }`}
       >
         <section
           role="dialog"
           aria-modal="false"
-          aria-labelledby="tutorial-title"
+          aria-label="Tutorial"
           aria-describedby="tutorial-body"
-          // Clicks pass through the card body (only its buttons take
-          // clicks), so the card can never cover or block the
-          // highlighted element the player has to act on.
-          className="pointer-events-none w-full max-w-lg rounded-2xl border border-cyan-500/50 bg-slate-950/95 p-4 shadow-2xl backdrop-blur [&_button]:pointer-events-auto"
+          className="pointer-events-none flex w-full max-w-md items-center gap-2 rounded-2xl border border-cyan-500/50 bg-slate-950/95 px-3 py-2 shadow-2xl backdrop-blur [&_button]:pointer-events-auto"
         >
-          <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
-            Tutorial {step + 1} of {TUTORIAL_STEPS.length}
-          </p>
-          <h2
-            id="tutorial-title"
-            className="mt-1 text-lg font-black text-slate-100"
-          >
-            {current.title}
-          </h2>
-          <p id="tutorial-body" className="mt-1 text-sm text-slate-300" aria-live="polite">
-            {current.body}
-          </p>
-          {current.action && (
-            <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
-              {gated
-                ? `Your move: ${current.action}${(current.actionCount ?? 1) > 1 ? ` (${actionProgress} of ${current.actionCount})` : ""}`
-                : "Press Next to continue."}
+          <div className="min-w-0 flex-1">
+            <p id="tutorial-body" className="text-sm font-bold text-slate-100" aria-live="polite">
+              {current.body}
+              {(current.actionCount ?? 1) > 1 && gated ? ` (${actionProgress} of ${current.actionCount})` : ""}
             </p>
-          )}
-          {current.waitFor && (
-            <p className="mt-2 text-xs font-black uppercase tracking-widest text-cyan-300" role="status">
-              {waiting ? "Waiting for turn 2 to start..." : "Done."}
+            {hint && (
+              <p className="text-xs font-bold text-amber-300" role="alert">{hint}</p>
+            )}
+            <p className="text-[10px] font-black uppercase tracking-widest text-cyan-500">
+              {step + 1} of {TUTORIAL_STEPS.length}
             </p>
-          )}
-          {hint && (
-            <p className="mt-1 text-xs font-bold text-amber-300" role="alert">
-              {hint}
-            </p>
-          )}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <button type="button" ref={skipRef} onClick={() => finish("skipped", step)} className="min-h-[44px] rounded px-3 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
-              Skip
-            </button>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => goToStep(step - 1)}
-                disabled={step === 0 || Boolean(current.waitFor)}
-                className="min-h-[44px] rounded border border-slate-600 px-4 text-xs font-black uppercase tracking-widest text-slate-200 disabled:opacity-40"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                ref={nextRef}
-                onClick={() => (isLast ? finish("completed", step) : goToStep(step + 1))}
-                disabled={gated || waiting}
-                aria-describedby={gated ? "tutorial-gate-hint" : undefined}
-                className="min-h-[44px] rounded bg-cyan-500 px-4 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"
-              >
-                {isLast ? "Finish" : "Next"}
-              </button>
-            </div>
           </div>
+          <button type="button" ref={skipRef} onClick={() => finish("skipped", step)} className="min-h-[44px] shrink-0 rounded px-2 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-200">
+            Skip
+          </button>
+          <button
+            type="button"
+            onClick={() => goToStep(step - 1)}
+            disabled={step === 0 || Boolean(current.waitFor)}
+            className="min-h-[44px] shrink-0 rounded border border-slate-600 px-3 text-xs font-black uppercase tracking-widest text-slate-200 disabled:opacity-40"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            ref={nextRef}
+            onClick={() => (isLast ? finish("completed", step) : goToStep(step + 1))}
+            disabled={gated || waiting}
+            aria-describedby={gated ? "tutorial-gate-hint" : undefined}
+            className="min-h-[44px] shrink-0 rounded bg-cyan-500 px-3 text-xs font-black uppercase tracking-widest text-slate-950 disabled:opacity-40"
+          >
+            {isLast ? "Finish" : "Next"}
+          </button>
           {gated && (
             <p id="tutorial-gate-hint" className="sr-only">
               Next is disabled until you {current.action?.toLowerCase()}.

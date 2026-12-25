@@ -5,11 +5,12 @@ import { Cpu, Play, Zap, Info, X, RefreshCw } from 'lucide-react';
 import { API_BASE_URL } from '../../constants';
 import { useAuth } from '../contexts/AuthContext';
 import Modal from './common/Modal';
-import { SpecialMove } from '../types';
+import { CardType, SpecialMove } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
 import { SpecialMovePicker } from './SpecialMovePicker';
 import { CardHandPicker } from './CardHandPicker';
 import { GAME_DEFAULTS } from '../game/defaults';
+import { normalizeEnabledCards } from '../game/cards';
 
 interface ArcadeStatus {
     exists: boolean;
@@ -30,6 +31,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   const [botCount, setBotCount] = useState(ARCADE_DEFAULTS.botCount);
   const [specialMoves, setSpecialMoves] = useState<SpecialMove[]>(normalizeSpecialMoves(undefined));
   const [cardHandSize, setCardHandSize] = useState<number>(GAME_DEFAULTS.cardHandSize);
+  const [enabledCards, setEnabledCards] = useState<CardType[]>(normalizeEnabledCards(GAME_DEFAULTS.enabledCards));
   const [status, setStatus] = useState<ArcadeStatus | null>(null);
   const [isStartingNew, setIsStartingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -80,7 +82,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
   }, [isOpen, isAuthenticated, user?.userId, token]);
 
   const handleStart = () => {
-    navigate(`/arcade?botCount=${botCount}&specialMoves=${specialMoves.join(',')}&cardHandSize=${cardHandSize}${status?.exists ? '&forceNew=true' : ''}`);
+    navigate(`/arcade?botCount=${botCount}&specialMoves=${specialMoves.join(',')}&cardHandSize=${cardHandSize}&enabledCards=${enabledCards.join(',')}${status?.exists ? '&forceNew=true' : ''}`);
     onClose();
   };
 
@@ -174,7 +176,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                     <SpecialMovePicker value={specialMoves} onChange={setSpecialMoves} />
                 </div>
                 <div className="w-full text-left">
-                    <CardHandPicker value={cardHandSize} onChange={setCardHandSize} />
+                    <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />
                 </div>
                 <button
                     onClick={handleStart}

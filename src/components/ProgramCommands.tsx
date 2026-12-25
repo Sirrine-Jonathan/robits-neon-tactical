@@ -1,4 +1,4 @@
-import { Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot, ArrowLeftRight, ArrowUp, createLucideIcon } from "lucide-react";
+import { Circle, RotateCcw, RotateCw, Crosshair, Shield, Bomb, Zap, CircleDot, ArrowLeftRight, ArrowUp, ArrowDown, createLucideIcon } from "lucide-react";
 
 // Lucide "playing-cards-fan" (lucide.dev/icons/playing-cards-fan),
 // added in a newer lucide-react than this repo pins; built with
@@ -18,6 +18,7 @@ import { CARD_OPTIONS, cardLabel, cleanHand, isCardCommand, normalizeCardHandSiz
 export function commandLabel(type: string): string {
   if (isCardCommand(type)) return cardLabel(type);
   return type === CommandType.MOVE_FORWARD ? "Forward"
+    : type === CommandType.MOVE_BACKWARD ? "Backward"
     : type === CommandType.TURN_LEFT ? "Turn left"
     : type === CommandType.TURN_RIGHT ? "Turn right"
     : type === CommandType.SHOOT ? "Shoot"
@@ -34,6 +35,7 @@ export function CommandIcon({ type, size = 20 }: { type: string; size?: number }
   const props = { size, "aria-hidden": true } as const;
   switch (type) {
     case CommandType.MOVE_FORWARD: return <ArrowUp {...props} data-testid="forward-arrow" />;
+    case CommandType.MOVE_BACKWARD: return <ArrowDown {...props} data-testid="backward-arrow" />;
     case CommandType.TURN_LEFT: return <RotateCcw {...props} />;
     case CommandType.TURN_RIGHT: return <RotateCw {...props} />;
     case CommandType.SHOOT: return <Crosshair {...props} />;
@@ -69,7 +71,7 @@ export function deriveProgramState(props: any) {
       ? lastMoves
       : commandQueue;
   const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
-  const hand = cardHandSize > 0 ? cleanHand(battle.playerRobot.cardHand) : [];
+  const hand = cardHandSize > 0 ? cleanHand(battle.playerRobot.cardHand, battle.enabledCards) : [];
   const queuedCards = displayQueue.filter((c: any) => isCardCommand(c.type));
   const trashMarked = cardTrashId || lockedCardTrashId || null;
   const previousMoves = !isLocked ? lastMoves : [];
@@ -251,15 +253,7 @@ export function ProgramPanelContent(props: any) {
           })}
         </div>
       )}
-      <div
-        className={`grid gap-1.5 ${
-          4 + s.specialMoves.length <= 4
-            ? "grid-cols-4"
-            : 4 + s.specialMoves.length <= 6
-              ? "grid-cols-3 sm:grid-cols-6"
-              : "grid-cols-5 sm:grid-cols-9"
-        }`}
-      >
+      <div data-testid="move-commands" className="grid grid-cols-5 gap-1.5">
         <button
           type="button"
           disabled={paletteDisabled()}
@@ -283,6 +277,16 @@ export function ProgramPanelContent(props: any) {
         <button
           type="button"
           disabled={paletteDisabled()}
+          data-tutorial-target="cmd-backward"
+          onClick={(e) => addToQueue(CommandType.MOVE_BACKWARD, e.detail)}
+          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
+        >
+          <ArrowDown size={18} aria-hidden="true" />
+          BACKWARD
+        </button>
+        <button
+          type="button"
+          disabled={paletteDisabled()}
           data-tutorial-target="cmd-right"
           onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
           className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
@@ -300,6 +304,8 @@ export function ProgramPanelContent(props: any) {
           <Circle size={18} aria-hidden="true" />
           STAY
         </button>
+      </div>
+      <div data-testid="special-commands" className="mt-1.5 grid grid-cols-5 gap-1.5">
         {s.specialMoves.map((special: any) => {
           const opt = SPECIAL_MOVE_OPTIONS.find((o) => o.id === special)!;
           const Icon = special === CommandType.SHOOT ? Crosshair : special === CommandType.SHIELD ? Shield : special === CommandType.MINE ? CircleDot : special === CommandType.LASER ? Zap : Bomb;
@@ -399,6 +405,7 @@ export function CardsPanelContent(props: any) {
                   </button>
                   <button
                     type="button"
+                    data-tutorial-target={`card-trade-${card.type.toLowerCase()}`}
                     aria-label={isTrash ? `Unmark ${opt.label} card from trade in` : `Trade in ${opt.label} card this turn`}
                     aria-pressed={isTrash}
                     title={isTrash ? `Unmark ${opt.label} from trade in` : `Trade in ${opt.label} card`}
