@@ -63,7 +63,7 @@ const mockBattle = {
     name: "Alpha",
     position: { x: 0, y: 0 },
     facing: Direction.NORTH,
-    coins: 0,
+    coins: 3,
     currentHp: 100,
     maxHp: 100,
     color: "cyan",
@@ -129,7 +129,14 @@ describe("Polytopia circle buttons", () => {
     labels.forEach((btn) => expect(btn.className).toContain("rounded-full"));
     // Active program strip is above the board area / circle bar.
     const strip = screen.getByTestId("active-program");
+    expect(strip.className).toContain("bg-[var(--theme-bg)]");
     expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Players carries a coin-styled badge with the user's coin count.
+    const coinBadge = screen.getByTestId("players-count");
+    expect(coinBadge.textContent).toBe("3");
+    expect(coinBadge.getAttribute("data-coin-badge")).toBe("true");
+    expect(coinBadge.querySelector('[data-testid="coin-icon"]')).toBeTruthy();
+    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toBe("Players, you have 3 coins");
     // Board first: no panel until a circle button is tapped.
     expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "false");
     expect(screen.queryByTestId("arena-panel-program")).toBeNull();
@@ -149,7 +156,14 @@ describe("Polytopia circle buttons", () => {
     fireEvent.click(back);
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
     fireEvent.click(screen.getByTestId("circle-cards"));
-    expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
+    const cardsPanel = screen.getByTestId("arena-panel-cards");
+    expect(cardsPanel).toBeTruthy();
+    // No visible title (and no "(private)") on the cards panel.
+    expect(cardsPanel.querySelector("h2")).toBeNull();
+    expect(cardsPanel.textContent).not.toContain("(private)");
+    expect(cardsPanel.getAttribute("aria-label")).toBe("Cards");
+    // Back sits flush at the bottom: only the safe-area inset below it.
+    expect(screen.getByTestId("panel-back").parentElement?.className).toContain("pb-[env(safe-area-inset-bottom)]");
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
     fireEvent.click(screen.getByTestId("panel-back"));
     expect(screen.queryByTestId("arena-panel-cards")).toBeNull();

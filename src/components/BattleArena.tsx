@@ -40,6 +40,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
+import CoinIcon from "./CoinIcon";
 import ChallengeButton from "./ChallengeButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
@@ -808,6 +809,8 @@ const BattleArena: React.FC<{
     label: string;
     icon: React.ReactNode;
     badge?: number;
+    badgeKind?: "coin";
+    ariaLabel?: string;
     tutorialTarget?: string;
     activeClass: string;
   }[] = [
@@ -821,6 +824,9 @@ const BattleArena: React.FC<{
       id: "players",
       label: "Players",
       icon: <Users size={22} aria-hidden="true" />,
+      badge: battle.playerRobot.coins,
+      badgeKind: "coin",
+      ariaLabel: `Players, you have ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
       tutorialTarget: "players-toggle",
       activeClass: "border-cyan-300 bg-cyan-500/25 text-cyan-100",
     },
@@ -846,7 +852,7 @@ const BattleArena: React.FC<{
     settings: "Settings",
     players: "Players",
     program: "Program",
-    cards: "Your cards (private)",
+    cards: "Cards",
   };
 
   const gameInfoContent = (
@@ -1029,7 +1035,7 @@ const BattleArena: React.FC<{
             ? "absolute inset-0 z-50 flex flex-col bg-slate-950"
             : "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col rounded-t-3xl border-t border-slate-700 bg-slate-950 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]"}
         >
-          {activePanel !== "program" && (
+          {activePanel !== "program" && activePanel !== "cards" && (
           <div className={`flex flex-shrink-0 items-center px-4 pb-2 ${activePanel === "settings" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-3"}`}>
             <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
               {activePanel === "settings"
@@ -1038,7 +1044,7 @@ const BattleArena: React.FC<{
             </h2>
           </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2 ${activePanel === "cards" ? "pt-3" : ""}`}>
           {activePanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
@@ -1077,7 +1083,7 @@ const BattleArena: React.FC<{
           {activePanel === "program" && <ProgramPanelContent {...programProps} />}
           {activePanel === "cards" && <CardsPanelContent {...programProps} />}
           </div>
-          <div className="flex flex-shrink-0 justify-center bg-slate-950 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
+          <div className="flex flex-shrink-0 justify-center bg-slate-950 px-4 pb-[env(safe-area-inset-bottom)] pt-1">
             <button
               type="button"
               onClick={closePanel}
@@ -1103,6 +1109,7 @@ const BattleArena: React.FC<{
               ref={(el) => { circleButtonRefs.current[button.id] = el; }}
               type="button"
               onClick={() => togglePanel(button.id)}
+              aria-label={button.ariaLabel}
               aria-expanded={open}
               aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
               data-tutorial-target={button.tutorialTarget}
@@ -1118,15 +1125,31 @@ const BattleArena: React.FC<{
                 {button.label}
               </span>
               {button.badge !== undefined && (
-                <span
-                  aria-hidden="true"
-                  data-testid={`${button.id}-count`}
-                  className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
-                    button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
-                  }`}
-                >
-                  {button.badge}
-                </span>
+                button.badgeKind === "coin" ? (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`${button.id}-count`}
+                    data-coin-badge="true"
+                    className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center"
+                  >
+                    <span className="absolute inset-0">
+                      <CoinIcon still />
+                    </span>
+                    <span className="relative text-[11px] font-black leading-none text-[#5c3a00] [text-shadow:0_1px_0_rgba(255,240,179,0.9)]">
+                      {button.badge}
+                    </span>
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`${button.id}-count`}
+                    className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
+                      button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
+                    }`}
+                  >
+                    {button.badge}
+                  </span>
+                )
               )}
             </button>
           );

@@ -57,6 +57,8 @@ test.describe("polytopia circle buttons", () => {
     expect(backBox.width).toBeLessThan(200);
     expect(Math.abs(backBox.x + backBox.width / 2 - 700)).toBeLessThan(2);
     expect(backBox.y + backBox.height).toBeLessThanOrEqual(900);
+    // Back is flush with the bottom: no extra band below it.
+    expect(900 - (backBox.y + backBox.height)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
     await page.getByTestId("panel-back").click();
     await expect(panel).toBeHidden();
@@ -104,22 +106,33 @@ test.describe("polytopia circle buttons", () => {
     await expect(page.getByTestId("board-toolbar")).toBeHidden();
     const playBg = await page.getByTestId("play-area").evaluate((el) => getComputedStyle(el).backgroundColor);
     const barBg = await page.getByTestId("circle-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const stripBg = await page.getByTestId("active-program").evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(playBg).toBe(barBg);
+    // Top program strip shares the play-area background: no seam.
+    expect(stripBg).toBe(playBg);
     for (const theme of ["neon", "forge", "void", "daylight", "blueprint", "solar"]) {
       const colors = await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
         return [
           getComputedStyle(document.querySelector('[data-testid="play-area"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="circle-bar"]')!).backgroundColor,
+          getComputedStyle(document.querySelector('[data-testid="active-program"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).borderTopColor,
         ];
       }, theme);
       expect(colors[0], theme).toBe(colors[1]);
-      expect(colors[2], `${theme} tile`).not.toBe(colors[0]);
-      expect(colors[3], `${theme} tile border`).not.toBe(colors[2]);
+      expect(colors[2], theme).toBe(colors[0]);
+      expect(colors[3], `${theme} tile`).not.toBe(colors[0]);
+      expect(colors[4], `${theme} tile border`).not.toBe(colors[3]);
       await page.screenshot({ path: `test-results/grid-tiles-${theme}.png` });
     }
+    // Players circle carries a coin badge with the user's coin count.
+    const coinBadge = page.getByTestId("players-count");
+    await expect(coinBadge).toBeVisible();
+    await expect(coinBadge).toHaveAttribute("data-coin-badge", "true");
+    await expect(coinBadge.getByTestId("coin-icon")).toBeVisible();
+    await expect(page.getByTestId("circle-players")).toHaveAttribute("aria-label", /Players, you have \d+ coins?/);
     await page.evaluate(() => { document.documentElement.dataset.theme = "neon"; });
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
 
@@ -135,6 +148,11 @@ test.describe("polytopia circle buttons", () => {
     await expect(cards).toBeVisible();
     const cardsBox = (await cards.boundingBox())!;
     expect(cardsBox.height).toBeLessThan(844); expect(cardsBox.y).toBeGreaterThan(0);
+    // No title on the cards panel, and no "(private)" distinction.
+    await expect(cards.locator("h2")).toHaveCount(0);
+    await expect(cards).not.toContainText("(private)");
+    const cardsBackBox = (await page.getByTestId("panel-back").boundingBox())!;
+    expect(844 - (cardsBackBox.y + cardsBackBox.height)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-cards.png" });
     await page.getByTestId("panel-back").click();
     await expect(cards).toBeHidden();
