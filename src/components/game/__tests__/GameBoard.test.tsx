@@ -131,6 +131,36 @@ describe("GameBoard", () => {
     expect(getByText(/ALPHA WINS!/i)).toBeTruthy();
   });
 
+  it("does not declare a winner while final moves are replaying", () => {
+    const gameOverBattle = {
+      ...mockBattle,
+      coinsToWin: 10,
+      playerRobot: { ...mockBattle.playerRobot, coins: 10 },
+    };
+    const { rerender } = render(
+      <GameBoard {...defaultProps} battle={gameOverBattle as any} isReplaying={true} />
+    );
+    expect(screen.queryByText(/ALPHA WINS!/i)).toBeNull();
+    rerender(
+      <GameBoard {...defaultProps} battle={gameOverBattle as any} isReplaying={false} />
+    );
+    expect(screen.getByText(/ALPHA WINS!/i)).toBeTruthy();
+  });
+
+  it("highlights a selected magnet pull zone and describes it accessibly", () => {
+    const magnetBattle = {
+      ...mockBattle,
+      gridSize: 6,
+      hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
+    };
+    render(
+      <GameBoard {...defaultProps} battle={magnetBattle as any} activeTile={{ x: 2, y: 2 }} />
+    );
+    expect(screen.getByTestId("magnet-pull-center")).toBeTruthy();
+    expect(screen.getAllByTestId("magnet-pull-zone")).toHaveLength(8);
+    expect(screen.getAllByLabelText(/in the pull zone of the magnet at column 3, row 3/i)).toHaveLength(8);
+  });
+
   it("offers replay and exit options after an arcade win", () => {
     const onReset = vi.fn();
     const onQuit = vi.fn();

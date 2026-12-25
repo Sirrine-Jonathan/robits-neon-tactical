@@ -31,19 +31,38 @@ export const useGamePlayback = (options: PlaybackOptions) => {
   const playTurnExecution = async (
     log: any[],
     finalState: BattleState,
-    setBattle: (battle: any) => void
+    setBattle: (battle: any) => void,
+    playbackOptions: { forceReplay?: boolean } = {}
   ) => {
     isReplayingRef.current = true;
     setIsReplaying(true);
 
     const alwaysSkipSetting =
       localStorage.getItem("always_skip_playback") === "true";
-    const alwaysSkip = alwaysSkipSetting && options.currentViewTurn === -1;
+    // The final turn always replays before a winner is declared,
+    // even when auto-skip is on. The player can still press Skip
+    // during that replay; auto-skip resumes on later turns/games.
+    const finalTurn =
+      playbackOptions.forceReplay ||
+      [finalState.playerRobot, ...(finalState.enemies ?? [])].some(
+        (robot: any) => robot.coins >= (finalState.coinsToWin || 10)
+      );
+    const alwaysSkip = alwaysSkipSetting && options.currentViewTurn === -1 && !finalTurn;
 
     setIsSkipping(alwaysSkip);
     isSkippingRef.current = alwaysSkip;
 
-    setBattle((prev: any) => ({ ...prev!, phase: "EXECUTION" }));
+    // Reveal execution-opening board changes (rerolled lightning
+    // above all) before the first move snapshot is shown, so the
+    // new shock tiles are visible and active throughout playback
+    // instead of popping in only with the final state.
+    const opening = log[0];
+    setBattle((prev: any) => ({
+      ...prev!,
+      phase: "EXECUTION",
+      ...(opening?.hazards ? { hazards: opening.hazards } : {}),
+      ...(opening?.walls ? { walls: opening.walls } : {}),
+    }));
     setCompletedPlayerIds([]);
     setExecutedMoveCounts({});
 
@@ -114,6 +133,11 @@ export const useGamePlayback = (options: PlaybackOptions) => {
             : prev.playerRobot,
           enemies: updatedEnemies,
           coins: snapshot.coins,
+          // Snapshot hazards/walls are the board as executed:
+          // rerolled lightning, spawner timing, and every other
+          // hazard state must match the move being shown.
+          hazards: snapshot.hazards ?? prev.hazards ?? [],
+          walls: snapshot.walls ?? prev.walls ?? [],
           bullets: snapshot.bullets ?? prev.bullets ?? [],
           mines: snapshot.mines ?? prev.mines ?? [],
           activeEffect: snapshot.effect

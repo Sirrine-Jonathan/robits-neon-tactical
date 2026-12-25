@@ -748,15 +748,21 @@ test.describe("tutorial", () => {
 
   test("deterministic board: following the steps wins in two turns", async ({ page }) => {
     await page.goto("/arcade?tutorial=0&forceNew=true");
-    // No welcome slide: straight to inspecting the conveyor tile
-    // one step east of the top-left start. Only that tile is
-    // highlighted, and incorrect moves cannot be programmed.
-    await expect(page.getByText("Inspect the conveyor")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Board first, four circles")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Welcome to Robits")).toBeHidden();
-    const move = page.getByRole("button", { name: "FORWARD", exact: true });
-    // Palette is behind the Program circle during inspection.
-    await expect(move).toBeHidden();
+    await expect(page.getByTestId("circle-bar")).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).tap();
+    await expect(page.getByText("Open your cards")).toBeVisible();
+    await page.getByTestId("circle-cards").tap();
+    await expect(page.getByText("Cards take register slots")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Play Double Forward card/ })).toBeVisible();
+    await page.getByTestId("circle-cards").tap();
+    await expect(page.getByText("Hazards resolve as you move")).toBeVisible();
+    await expect(page.getByText(/Lightning rerolls.*after everyone locks in/)).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).tap();
     await expect(page.getByText("Inspect the conveyor")).toBeVisible();
+    const move = page.getByRole("button", { name: "FORWARD", exact: true });
+    await expect(move).toBeHidden();
     await page.getByTestId("tile-1-0").tap();
     await expect(page.getByText("Dismiss the inspection")).toBeVisible();
     await expect(page.getByText(/CONVEYOR/)).toBeVisible();
@@ -777,19 +783,22 @@ test.describe("tutorial", () => {
     await expect(page.getByText("Drive south")).toBeVisible();
     await move.tap();
     await expect(page.getByText("Lock with empty slots")).toBeVisible();
-    expect(page.url()).toContain("tutorial=8");
+    expect(page.url()).toContain("tutorial=12");
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
     // Locking collapses the program panel; the tutorial display
     // hides while the turn plays, then turn 2 begins.
     await expect(page.getByTestId("arena-panel-program")).toBeHidden();
     await expect(page.getByTestId("circle-program")).toBeVisible();
-    await expect(page.getByText("Turn 2: take the win")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Last turn, above this turn")).toBeVisible({ timeout: 30000 });
+    await page.getByRole("button", { name: "Next", exact: true }).tap();
+    await expect(page.getByText("Turn 2: take the win")).toBeVisible();
     await move.tap();
     await expect(page.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeVisible();
     await move.tap();
     await expect(page.getByText("Lock turn 2")).toBeVisible();
+    await expect(page.getByText(/final moves replay first, even if auto-skip is on/)).toBeVisible();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).first().tap();
-    // No closing slide: playback and the win screen finish it.
+    await expect(page.getByText(/WINS!/)).toBeHidden();
     await expect(page.getByText(/WINS!/)).toBeVisible({ timeout: 30000 });
     await expect(page.getByText("Lock turn 2")).toBeHidden();
   });

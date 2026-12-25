@@ -62,8 +62,10 @@
   hand in gameState.playerRobot.cardHand; opponents only cardCount.
   Bots use only their own hand.
 - Collisions and hazards disrupt movement; plan around walls and other bots.
-  Exact order: lightning tiles reroll to open, unoccupied tiles just
-  before execution, then spawners tick at execution opening; bullets
+  Exact order: after everyone locks in, lightning tiles reroll to
+  open, unoccupied tiles, appear before the first move, and stay
+  active throughout execution; then spawners tick at execution
+  opening; bullets
   advance at each round start; each command resolves (move-triggered
   conveyor/oil/warp/instant rotators on the landing tile, then
   lightning shock on the final tile);
@@ -74,9 +76,15 @@
   each command, acting topmost row first, then leftmost, scanning robots
   in player order: if two magnets share an adjacent tile, the first in
   that order wins unless its tile is occupied/walled, in which case the
-  next magnet may pull; each robot can be pulled at most once per turn,
-  so adjacent magnets never chain-pull, and a blocked pull does not use
-  up the one pull. Oil slicks slide a robot in the direction of its
+  next magnet may pull; a diagonal pull is also blocked when walls
+  seal both sides of the corner. Each robot can be pulled at most
+  once per turn, so adjacent magnets never chain-pull, and a blocked
+  pull does not use up the one pull. Shields do not block magnet
+  pulls. A pull collects a coin and can land on a mine, bullet, or
+  lightning (shock skips the next command), but does not trigger
+  co-located conveyor, oil, warp, or rotator effects. The final
+  moves replay before a winner is declared, even with auto-skip on;
+  the player may still press Skip during that replay. Oil slicks slide a robot in the direction of its
   momentum (including a conveyor push), not its facing. Conveyor belts
   come in larger chains of 5-8 that often turn, never pointing head-on
   at one another and never forming a cycle; a same-direction belt ahead

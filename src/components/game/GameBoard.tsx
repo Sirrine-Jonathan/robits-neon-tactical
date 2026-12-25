@@ -203,6 +203,17 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
     for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
       parts.push(h.type === "SHOCK" ? "hazard lightning" : `hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+    const pullMagnets = battle.hazards.filter((h) =>
+      h.type === "MAGNET" &&
+      Math.abs(h.pos.x - pos.x) <= 1 &&
+      Math.abs(h.pos.y - pos.y) <= 1 &&
+      !isSamePos(h.pos, pos)
+    );
+    if (pullMagnets.length) {
+      parts.push(
+        `in the pull zone of ${pullMagnets.map((h) => `the magnet at column ${h.pos.x + 1}, row ${h.pos.y + 1}`).join(" and ")}; after each command it can pull a robit here onto the magnet tile, at most once per robit per turn`
+      );
+    }
     if (parts.length === 1) parts.push("empty");
     return parts.join(", ");
   };
@@ -222,6 +233,26 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
     >
       <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
+      {activeTile && battle.hazards.some((h) => h.type === "MAGNET" && isSamePos(h.pos, activeTile)) &&
+        Array.from({ length: 9 }).map((_, i) => {
+          const tile = { x: activeTile.x + (i % 3) - 1, y: activeTile.y + Math.floor(i / 3) - 1 };
+          if (tile.x < 0 || tile.y < 0 || tile.x >= gridSize || tile.y >= gridSize) return null;
+          const center = isSamePos(tile, activeTile);
+          return (
+            <div
+              key={`magnet-zone-${tile.x}-${tile.y}`}
+              data-testid={center ? "magnet-pull-center" : "magnet-pull-zone"}
+              aria-hidden="true"
+              className={`pointer-events-none absolute z-[15] rounded-sm ${center ? "border-[3px] border-purple-300 shadow-[inset_0_0_0_2px_rgba(168,85,247,0.75)]" : "border-2 border-dashed border-purple-400/90 bg-purple-500/15"}`}
+              style={{
+                width: `${100 / gridSize}%`,
+                height: `${100 / gridSize}%`,
+                left: `${(tile.x * 100) / gridSize}%`,
+                top: `${(tile.y * 100) / gridSize}%`,
+              }}
+            />
+          );
+        })}
       {(battle.activeTiles ?? []).map((tile) => (
         <div
           key={`active-${tile.x}-${tile.y}`}
@@ -544,7 +575,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= currentCoinsToWin
   );
-  const isGameOver = !!winningRobot;
+  // Never declare a winner over the final moves: the overlay
+  // waits until replay finishes (manual Skip still ends replay).
+  const isGameOver = !!winningRobot && !isReplaying;
 
   return (
     <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex h-full min-h-0 w-full flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-[var(--theme-bg)] p-0">

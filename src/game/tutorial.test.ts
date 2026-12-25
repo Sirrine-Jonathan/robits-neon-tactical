@@ -26,6 +26,11 @@ describe("tutorial game", () => {
     expect(a.coins).toHaveLength(5);
     expect(a.hazards.length).toBeGreaterThan(0);
     expect(a.playerRobot.position).toEqual({ x: 0, y: 0 });
+    expect(a.cardHandSize).toBe(3);
+    expect(a.playerRobot.cardHand?.map((c) => c.type)).toEqual([
+      "CARD_DOUBLE_FORWARD", "CARD_SIDESTEP_LEFT", "CARD_BACKSTEP",
+    ]);
+    expect(a.enemies[0].cardHand).toHaveLength(3);
     // The inspect tile is the conveyor one MOVE east of the start,
     // carrying the player onto the coin beyond it.
     const conveyor = a.hazards.find((h) => h.type === "CONVEYOR");
@@ -77,7 +82,7 @@ describe("stateless tutorial entry", () => {
     expect(step2.turnCount).toBe(1);
     expect(step2.playerRobot.coins).toBe(0);
     expect(step2.playerRobot.position).toEqual({ x: 0, y: 0 });
-    const step10 = createTutorialBattleForStep(10, "YOU", "player-1");
+    const step10 = createTutorialBattleForStep(13, "YOU", "player-1");
     expect(step10.turnCount).toBe(2);
     expect(step10.playerRobot.coins).toBe(2);
     expect(step10.playerRobot.position).toEqual({ x: 4, y: 1 });

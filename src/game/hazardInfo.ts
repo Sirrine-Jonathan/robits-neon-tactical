@@ -47,7 +47,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Lightning",
     timing: "Execution opening, then on move",
     description:
-      "Just before execution, every lightning tile rerolls to a fresh open tile that no robot occupies, so last turn's positions cannot be planned around. After move-triggered effects resolve, a robot ending its move here skips its next command in this turn's sequence. Any remaining shock flag clears at the end of the turn.",
+      "After everyone locks in, every lightning tile rerolls to a fresh open tile that no robot occupies, appears before the first move, and stays active throughout execution, so last turn's positions cannot be planned around. A robot ending a move or magnet pull here skips its next command in this turn's sequence. Passing through on a conveyor does not shock. Any remaining shock flag clears at the end of the turn.",
     group: "onMove",
   },
   INSTANT_ROTATOR_CW: {
@@ -66,7 +66,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Magnet",
     timing: "After each command",
     description:
-      "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is blocked, in which case the next magnet may pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn.",
+      "Immediately after each command, pulls any robot on one of the 8 neighboring tiles (including diagonals) onto this tile if it is unoccupied. Select the magnet to highlight that pull zone. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is occupied, walled, or sealed off by walls on both sides of a diagonal corner, in which case the next magnet may pull and the blocked pull does not use up the robot's pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn. A shield does not block a magnet pull. The pull collects a coin here and can land on a mine, bullet, or lightning, but does not trigger conveyor, oil, warp, or rotator effects co-located here.",
     group: "onMove",
   },
 };
