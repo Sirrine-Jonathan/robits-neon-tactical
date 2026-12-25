@@ -111,9 +111,14 @@ test.describe("polytopia circle buttons", () => {
         return [
           getComputedStyle(document.querySelector('[data-testid="play-area"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="circle-bar"]')!).backgroundColor,
+          getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).backgroundColor,
+          getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).borderTopColor,
         ];
       }, theme);
       expect(colors[0], theme).toBe(colors[1]);
+      expect(colors[2], `${theme} tile`).not.toBe(colors[0]);
+      expect(colors[3], `${theme} tile border`).not.toBe(colors[2]);
+      await page.screenshot({ path: `test-results/grid-tiles-${theme}.png` });
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = "neon"; });
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });

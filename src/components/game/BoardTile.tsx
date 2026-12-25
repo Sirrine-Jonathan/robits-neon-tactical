@@ -140,7 +140,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       aria-selected={!!activeTile && isSamePos(activeTile, pos)}
       onFocus={onFocus}
       onClick={() => onTileClick(pos)}
-      className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
+      className={`aspect-square rounded-sm border border-[color:var(--theme-tile-border)] bg-[var(--theme-tile-bg)] flex items-center justify-center relative transition-all duration-300`}
     >
       {isWall && (
         <BrickWall

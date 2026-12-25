@@ -241,6 +241,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
    the current palette and keeps Tailwind defaults untouched. */
 :root {
     --theme-bg: #020617;
+    --theme-tile-bg: #12233f;
+    --theme-tile-border: #2b456b;
     --theme-ink: #f8fafc;
     --theme-muted-text: #ffffff;
     --theme-focus: #22d3ee;
@@ -260,6 +262,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
 
 :root[data-theme="forge"] {
     --theme-bg: #16120d;
+    --theme-tile-bg: #332817;
+    --theme-tile-border: #5c4a2c;
     --theme-ink: #f5ecdc;
     --theme-muted-text: #c4b294;
     --theme-focus: #ffb020;
@@ -290,6 +294,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
 
 :root[data-theme="void"] {
     --theme-bg: #020605;
+    --theme-tile-bg: #0d2b20;
+    --theme-tile-border: #1f5a43;
     --theme-ink: #e6fff5;
     --theme-muted-text: #93c9b4;
     --theme-focus: #2ee6a8;
@@ -320,6 +326,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
 
 :root[data-theme="daylight"] {
     --theme-bg: #eef2f7;
+    --theme-tile-bg: #cbd9ea;
+    --theme-tile-border: #8fa9c7;
     --theme-ink: #16233a;
     --theme-muted-text: #52637c;
     --theme-focus: #1d4ed8;
@@ -350,6 +358,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
 
 :root[data-theme="blueprint"] {
     --theme-bg: #f4efe2;
+    --theme-tile-bg: #e2d3ae;
+    --theme-tile-border: #b3a075;
     --theme-ink: #1c2b4a;
     --theme-muted-text: #5b6a86;
     --theme-focus: #1d4ed8;
@@ -380,6 +390,8 @@ html[data-hazard-animations="off"] .conveyor-panels-scroll {
 
 :root[data-theme="solar"] {
     --theme-bg: #ffffff;
+    --theme-tile-bg: #f3dfba;
+    --theme-tile-border: #c9a96f;
     --theme-ink: #1e2a3d;
     --theme-muted-text: #556274;
     --theme-focus: #a03e20;
