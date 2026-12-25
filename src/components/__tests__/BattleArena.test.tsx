@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import BattleArena from "../BattleArena";
-import { Team, Direction } from "../../types";
+import { Team, Direction, CommandType } from "../../types";
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
@@ -114,7 +114,7 @@ describe("BattleArena exit match options", () => {
 });
 
 describe("Polytopia circle buttons", () => {
-  it("shows Settings, Players, Program, Cards in order at the bottom, program on top", () => {
+  it("shows Menu, Players, Program, Cards in order at the bottom, program on top", () => {
     render(
       <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
     );
@@ -132,6 +132,8 @@ describe("Polytopia circle buttons", () => {
     expect(strip.className).toContain("bg-transparent");
     expect(strip.className).toContain("absolute");
     expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("circle-settings").textContent).toContain("Menu");
+    expect(screen.getByTestId("menu-hamburger-icon")).toBeTruthy();
     // Players carries a position badge (1st/2nd/...) instead of coins.
     const positionBadge = screen.getByTestId("players-count");
     expect(positionBadge.textContent).toMatch(/^\d+(st|nd|rd|th)$/);
@@ -183,5 +185,53 @@ describe("Polytopia circle buttons", () => {
     expect(screen.queryByTestId("arena-panel-cards")).toBeNull();
     vi.useRealTimers();
     expect(screen.getByTestId("circle-cards")).toHaveProperty("ariaExpanded", "false");
+  });
+
+  it("program toggle shows unlocked then locked state", () => {
+    const { rerender } = render(
+      <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
+    );
+    expect(screen.getByTestId("program-lock-state").getAttribute("data-lock-state")).toBe("unlocked");
+    expect(screen.getByTestId("program-unlock-icon")).toBeTruthy();
+    expect(screen.getByTestId("circle-program").getAttribute("aria-label")).toBe("Program, unlocked");
+    rerender(
+      <BattleArena
+        onQuit={vi.fn()}
+        battle={{ ...mockBattle, phase: "EXECUTION" } as any}
+        setBattle={vi.fn()}
+        isMultiplayer={false}
+        lockedMoves={[{ id: "m1", type: CommandType.STAY } as any]}
+      />
+    );
+    expect(screen.getByTestId("program-lock-state").getAttribute("data-lock-state")).toBe("locked");
+    expect(screen.getByTestId("program-lock-icon")).toBeTruthy();
+    expect(screen.getByTestId("circle-program").getAttribute("aria-label")).toBe("Program, locked");
+  });
+
+  it("cards badge says New for unseen cards and clears after open and close", () => {
+    localStorage.clear();
+    const battle = {
+      ...mockBattle,
+      cardHandSize: 3,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        cardHand: [
+          { id: "new-1", type: CommandType.CARD_BACKSTEP },
+          { id: "new-2", type: CommandType.CARD_U_TURN },
+          { id: "new-3", type: CommandType.CARD_DOUBLE_FORWARD },
+        ],
+      },
+    };
+    render(<BattleArena onQuit={vi.fn()} battle={battle as any} setBattle={vi.fn()} isMultiplayer={false} />);
+    const badge = screen.getByTestId("cards-count");
+    expect(badge.textContent).toBe("New");
+    expect(badge.getAttribute("data-new-badge")).toBe("true");
+    expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards, new cards unseen");
+    fireEvent.click(screen.getByTestId("circle-cards"));
+    // Still New while open; clearing happens on close.
+    expect(screen.getByTestId("cards-count").textContent).toBe("New");
+    fireEvent.click(screen.getByTestId("circle-cards"));
+    expect(screen.queryByTestId("cards-count")).toBeNull();
+    expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards");
   });
 });

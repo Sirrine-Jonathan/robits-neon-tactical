@@ -32,10 +32,12 @@ import {
   X,
   Volume2,
   VolumeX,
-  Settings,
+  Menu,
   Users,
   ListOrdered,
   Info,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -194,6 +196,30 @@ const BattleArena: React.FC<{
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [activePanel, closePanel]);
+  // Cards badge is an unseen indicator, not a count: it shows
+  // "New" while any card in hand has not been seen, and clears
+  // only after the Cards panel has been opened and closed.
+  const seenCardsStorageKey = `robits_seen_cards:${gameId || "arcade"}:${serverBattle?.playerRobot?.id || "player"}`;
+  const [seenCardIds, setSeenCardIds] = useState<string[]>(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(seenCardsStorageKey) || "[]");
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+    } catch { return []; }
+  });
+  const currentHandIdsRef = React.useRef<string[]>([]);
+  const previousPanelRef = React.useRef<ArenaPanel | null>(activePanel);
+  React.useEffect(() => {
+    const previous = previousPanelRef.current;
+    previousPanelRef.current = activePanel;
+    if (previous !== "cards" || activePanel === "cards") return;
+    const handIds = currentHandIdsRef.current;
+    if (!handIds.length) return;
+    setSeenCardIds((seen) => {
+      const next = [...new Set([...seen, ...handIds])].slice(-100);
+      try { localStorage.setItem(seenCardsStorageKey, JSON.stringify(next)); } catch { /* best-effort */ }
+      return next;
+    });
+  }, [activePanel, seenCardsStorageKey]);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [centerRequest, setCenterRequest] = useState<{ position: Position; nonce: number } | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
@@ -813,6 +839,8 @@ const BattleArena: React.FC<{
     },
   };
   const programState = deriveProgramState(programProps);
+  currentHandIdsRef.current = programState.hand.map((card: any) => card.id);
+  const hasUnseenCards = programState.cardHandSize > 0 && programState.hand.some((card: any) => !seenCardIds.includes(card.id));
   const togglePanel = (panel: ArenaPanel) => {
     track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
     if (activePanel === panel) { closePanel(); return; }
@@ -832,15 +860,15 @@ const BattleArena: React.FC<{
     id: ArenaPanel;
     label: string;
     icon: React.ReactNode;
-    badge?: number | string;
-    badgeKind?: "position";
+    badge?: React.ReactNode;
+    badgeKind?: "position" | "new" | "lock";
     ariaLabel?: string;
     tutorialTarget?: string;
   }[] = [
     {
       id: "settings",
-      label: "Settings",
-      icon: <Settings size={22} aria-hidden="true" />,
+      label: "Menu",
+      icon: <Menu size={22} aria-hidden="true" data-testid="menu-hamburger-icon" />,
     },
     {
       id: "players",
@@ -855,20 +883,24 @@ const BattleArena: React.FC<{
       id: "program",
       label: "Program",
       icon: <ListOrdered size={22} aria-hidden="true" />,
-      badge: programState.isLocked ? undefined : commandQueue.length || undefined,
+      badge: programState.isLocked
+        ? <Lock size={12} aria-hidden="true" data-testid="program-lock-icon" />
+        : <LockOpen size={12} aria-hidden="true" data-testid="program-unlock-icon" />,
+      badgeKind: "lock",
+      ariaLabel: `Program, ${programState.isLocked ? "locked" : "unlocked"}${commandQueue.length ? `, ${commandQueue.length} command${commandQueue.length === 1 ? "" : "s"} queued` : ""}`,
       tutorialTarget: "program-toggle",
     },
     {
       id: "cards",
       label: "Cards",
       icon: <PlayingCardsFan size={22} aria-hidden="true" />,
-      badge: programState.cardHandSize > 0
-        ? programState.hand.filter((card: any) => !programState.queuedCards.some((queued: any) => queued.cardId === card.id) && card.id !== programState.trashMarked).length || undefined
-        : undefined,
+      badge: hasUnseenCards ? "New" : undefined,
+      badgeKind: "new",
+      ariaLabel: hasUnseenCards ? "Cards, new cards unseen" : "Cards",
     },
   ];
   const panelTitles: Record<ArenaPanel, string> = {
-    settings: "Settings",
+    settings: "Menu",
     players: "Players",
     program: "Program",
     cards: "Cards",
@@ -1136,12 +1168,16 @@ const BattleArena: React.FC<{
               {button.badge !== undefined && (
                 <span
                   aria-hidden="true"
-                  data-testid={`${button.id}-count`}
+                  data-testid={button.id === "program" ? "program-lock-state" : `${button.id}-count`}
                   {...(button.badgeKind === "position" ? { "data-position-badge": "true" } : {})}
+                  {...(button.badgeKind === "new" ? { "data-new-badge": "true" } : {})}
+                  {...(button.id === "program" ? { "data-lock-state": programState.isLocked ? "locked" : "unlocked" } : {})}
                   className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
                     button.badgeKind === "position"
                       ? "bg-amber-400 text-slate-950 ring-2 ring-amber-200"
-                      : button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
+                      : button.id === "cards" ? "bg-amber-400 px-1.5 text-slate-950"
+                      : button.id === "program" ? (programState.isLocked ? "bg-fuchsia-500 text-white ring-2 ring-fuchsia-300" : "bg-emerald-400 text-slate-950 ring-2 ring-emerald-200")
+                      : "bg-fuchsia-500 text-white"
                   }`}
                 >
                   {button.badge}
