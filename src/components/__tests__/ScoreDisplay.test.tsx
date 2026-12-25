@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 import { describe, expect, it } from "vitest";
 import ScoreDisplay from "../ScoreDisplay";
 import { Team, Direction } from "../../types";
@@ -54,11 +55,12 @@ describe("ScoreDisplay", () => {
 
     expect(container?.className).toContain("w-full");
     expect(container?.className).toContain("items-stretch");
-    expect(container?.className).toContain("justify-center");
+    expect(container?.className).toContain("justify-stretch");
     for (const card of [playerCard, enemyCard]) {
       expect(card?.className).toContain("items-center");
       expect(card?.className).toContain("justify-center");
-      expect(card?.className).toContain("basis-[calc((100%-0.25rem)/3)]");
+      expect(card?.className).toContain("flex-1");
+      expect(card?.className).toContain("basis-0");
       expect(card?.className).not.toContain("lg:max-w-44");
     }
   });
@@ -92,7 +94,7 @@ describe("ScoreDisplay", () => {
     for (const row of Array.from(topRow?.parentElement?.children || [])) {
       expect(row?.className).toContain("w-full");
       expect(row?.className).toContain("items-stretch");
-      expect(row?.className).toContain("justify-center");
+      expect(row?.className).toContain("justify-stretch");
     }
   });
 
@@ -117,5 +119,29 @@ describe("ScoreDisplay", () => {
     expect(screen.getByText("3/7")).toBeTruthy();
     expect(screen.getByText("6/7")).toBeTruthy();
     expect(screen.getByText("Locked")).toBeTruthy();
+  });
+  it("list variant: compact single-column rows, tap selects player", () => {
+    const onSelectPlayer = vi.fn();
+    render(
+      <ScoreDisplay
+        variant="list"
+        onSelectPlayer={onSelectPlayer}
+        battle={{
+          playerRobot,
+          enemies: [{ ...playerRobot, id: "enemy", name: "Enemy", coins: 6 }],
+          coinsToWin: 7,
+          phase: "PROGRAMMING",
+        } as any}
+      />
+    );
+    const rows = screen.getAllByRole("button", { name: /Center view on/ });
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.className).toContain("h-12");
+      expect(row.className).toContain("w-full");
+      expect(row.className).toContain("justify-between");
+    }
+    fireEvent.click(rows[1]);
+    expect(onSelectPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: "enemy" }));
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import BattleArena from "../BattleArena";
 import { Team, Direction } from "../../types";
@@ -129,14 +129,14 @@ describe("Polytopia circle buttons", () => {
     labels.forEach((btn) => expect(btn.className).toContain("rounded-full"));
     // Active program strip is above the board area / circle bar.
     const strip = screen.getByTestId("active-program");
-    expect(strip.className).toContain("bg-[var(--theme-bg)]");
+    expect(strip.className).toContain("bg-transparent");
+    expect(strip.className).toContain("absolute");
     expect(strip.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Players carries a coin-styled badge with the user's coin count.
-    const coinBadge = screen.getByTestId("players-count");
-    expect(coinBadge.textContent).toBe("3");
-    expect(coinBadge.getAttribute("data-coin-badge")).toBe("true");
-    expect(coinBadge.querySelector('[data-testid="coin-icon"]')).toBeTruthy();
-    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toBe("Players, you have 3 coins");
+    // Players carries a position badge (1st/2nd/...) instead of coins.
+    const positionBadge = screen.getByTestId("players-count");
+    expect(positionBadge.textContent).toMatch(/^\d+(st|nd|rd|th)$/);
+    expect(positionBadge.getAttribute("data-position-badge")).toBe("true");
+    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toMatch(/Players, you are in \d+(st|nd|rd|th) place with 3 coins/);
     // Board first: no panel until a circle button is tapped.
     expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "false");
     expect(screen.queryByTestId("arena-panel-program")).toBeNull();
@@ -165,6 +165,9 @@ describe("Polytopia circle buttons", () => {
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
     const cardsPanel = screen.getByTestId("arena-panel-cards");
     expect(cardsPanel).toBeTruthy();
+    // Panel-to-panel toggle is instant, no open animation.
+    expect(cardsPanel.getAttribute("data-panel-state")).toBe("instant");
+    expect(cardsPanel.className).not.toContain("arena-panel-open");
     // No visible title (and no "(private)") on the cards panel.
     expect(cardsPanel.querySelector("h2")).toBeNull();
     expect(cardsPanel.textContent).not.toContain("(private)");
@@ -172,8 +175,13 @@ describe("Polytopia circle buttons", () => {
     expect(screen.queryByTestId("arena-panel-players")).toBeNull();
     // The active Cards circle is now the red X; tapping it closes.
     expect(screen.getByTestId("circle-cards").className).toContain("bg-red-600");
+    vi.useFakeTimers();
     fireEvent.click(screen.getByTestId("circle-cards"));
+    // Close animates: panel stays mounted briefly, then unmounts.
+    expect(screen.getByTestId("arena-panel-cards").getAttribute("data-panel-state")).toBe("closing");
+    act(() => { vi.advanceTimersByTime(300); });
     expect(screen.queryByTestId("arena-panel-cards")).toBeNull();
+    vi.useRealTimers();
     expect(screen.getByTestId("circle-cards")).toHaveProperty("ariaExpanded", "false");
   });
 });

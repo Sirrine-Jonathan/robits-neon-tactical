@@ -31,6 +31,8 @@ interface GameBoardProps {
   botSpeech?: { robotId: string; name: string; text: string } | null;
   /** Programming panel open: board centers in the space above it. */
   programPanelOpen?: boolean;
+  /** Center the view on a board position (Players panel tap). */
+  centerRequest?: { position: Position; nonce: number } | null;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -283,6 +285,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   onReset,
   botSpeech,
   programPanelOpen = true,
+  centerRequest = null,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
@@ -336,7 +339,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const gridWidth = grid?.offsetWidth ?? content.offsetWidth;
     const gridHeight = grid?.offsetHeight ?? content.offsetHeight;
     if (gridWidth === 0 || gridHeight === 0) return null;
-    let availHeight = wrapperRect.height;
+    // The grid layer is fullscreen; the program registers and
+    // circle buttons float above it. The default/whole-board
+    // position fits between those floating items, but panning
+    // (limitToBounds off) can slide the grid behind either.
+    const registers = document.querySelector<HTMLElement>('[data-testid="active-program"]');
+    const registersRect = registers?.getBoundingClientRect();
+    const circleBar = document.querySelector<HTMLElement>('[data-testid="circle-bar"]');
+    const circleRect = circleBar?.getBoundingClientRect();
+    const floatingTop = registersRect && registersRect.bottom > wrapperRect.top
+      ? registersRect.bottom - wrapperRect.top : 0;
+    const floatingBottom = circleRect && circleRect.top < wrapperRect.bottom
+      ? wrapperRect.bottom - circleRect.top : 0;
+    let availHeight = Math.max(0, wrapperRect.height - floatingTop - floatingBottom);
     if (panelOpen) {
       const sheet = document.getElementById("program-commands-sheet");
       const sheetRect = sheet?.getBoundingClientRect();
@@ -346,7 +361,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         sheetRect.top < wrapperRect.bottom &&
         sheetRect.bottom > wrapperRect.top
       ) {
-        availHeight = Math.max(0, sheetRect.top - wrapperRect.top);
+        availHeight = Math.max(0, sheetRect.top - wrapperRect.top - floatingTop);
       }
     }
     const margin = 8;
@@ -355,12 +370,17 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const toolbar = document.querySelector<HTMLElement>('[data-testid="board-toolbar"]');
     const toolbarRect = toolbar?.getBoundingClientRect();
     const topInset =
-      toolbarRect && toolbarRect.bottom > wrapperRect.top
-        ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
-        : margin;
+      toolbarRect && toolbarRect.height > 0 && toolbarRect.bottom > wrapperRect.top
+        ? Math.max(floatingTop, toolbarRect.bottom - wrapperRect.top + margin)
+        : floatingTop;
+    const fitHeight = Math.max(0, availHeight - (topInset - floatingTop));
+    // "Show whole board" is the maximum size that fits the full
+    // view between the floating registers and circle buttons
+    // (the desktop toolbar floats over the board, so it does not
+    // shrink the fit); fill additionally reserves toolbar space.
     const scale = view === "fill"
-      ? fillHeightScale(availHeight, gridHeight)
-      : wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
+      ? fillHeightScale(fitHeight, gridHeight)
+      : Math.min(wrapperRect.width / gridWidth, availHeight / gridHeight);
     if (!(scale > 0)) return null;
     // Actual offsets, not assumed centering: when the grid is
     // taller than the content box, flex alignment leaves it at
@@ -370,10 +390,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const gridTopInContent = grid?.offsetTop ?? (content.offsetHeight - gridHeight) / 2;
     const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
     const y = view === "fill"
-      ? -gridTopInContent * scale
-      : panelOpen
-        ? topInset - gridTopInContent * scale
-        : topInset + (availHeight - topInset) / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
+      ? topInset - gridTopInContent * scale
+      : floatingTop + availHeight / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
     return { x, y, scale };
   }, []);
   const applyWholeBoard = React.useCallback(
@@ -444,6 +462,35 @@ const GameBoard: React.FC<GameBoardProps> = ({
     if (sheet) observer.observe(sheet);
     return () => observer.disconnect();
   }, [recenterIfWholeBoard, programPanelOpen]);
+  const lastCenterNonceRef = React.useRef(0);
+  React.useEffect(() => {
+    if (!centerRequest || centerRequest.nonce === lastCenterNonceRef.current) return;
+    lastCenterNonceRef.current = centerRequest.nonce;
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const content = utils?.instance?.contentComponent as HTMLElement | undefined;
+    if (!utils || !wrapper || !content) return;
+    const grid = wrapper.querySelector<HTMLElement>('[data-testid="game-grid"]');
+    if (!grid) return;
+    leaveWholeBoard();
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
+    const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
+    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
+    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const scale = utils.instance?.transformState?.scale ?? utils.state?.scale ?? 1;
+    const tileW = grid.offsetWidth / gridSize;
+    const tileH = grid.offsetHeight / gridSize;
+    const centerX = (grid.offsetLeft ?? 0) + (centerRequest.position.x + 0.5) * tileW;
+    const centerY = (grid.offsetTop ?? 0) + (centerRequest.position.y + 0.5) * tileH;
+    programmaticTransformUntilRef.current = Date.now() + 550;
+    utils.setTransform(
+      wrapperRect.width / 2 - centerX * scale,
+      topInset + (wrapperRect.height - topInset - bottomInset) / 2 - centerY * scale,
+      scale,
+      300
+    );
+  }, [centerRequest, gridSize, leaveWholeBoard]);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -461,8 +508,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const isGameOver = !!winningRobot;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex min-h-0 w-full flex-grow flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-[var(--theme-bg)] p-0">
-      <BattleStatus battle={battle} gameName={gameName} />
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex h-full min-h-0 w-full flex-col items-center justify-start overflow-hidden rounded-none border-0 bg-[var(--theme-bg)] p-0">
+      <BattleStatus battle={battle} />
 
       <TransformWrapper
         initialScale={typeof window !== "undefined" && window.innerWidth < 1024 ? 1 : DEFAULT_BOARD_SCALE}
@@ -495,7 +542,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           );
         }}
       </TransformWrapper>
-      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45] hidden lg:block" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden lg:block" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>

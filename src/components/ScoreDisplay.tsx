@@ -15,6 +15,8 @@ import {
 import { BattleState, Command, CommandType } from "../types";
 import { COINS_TO_WIN, getColorHex } from "../game/utils";
 import PlayerCard from "./PlayerCard";
+import UserAvatar from "./UserAvatar";
+import PlayerTags from "./PlayerTags";
 
 interface ScoreDisplayProps {
   battle: BattleState;
@@ -25,8 +27,11 @@ interface ScoreDisplayProps {
   completedPlayerIds?: string[];
   executedMoveCounts?: Record<string, number>;
   linkProfiles?: boolean;
-  /** "stacked" puts one full-width card per row (desktop sidebar). */
-  variant?: "rows" | "stacked";
+  /** "stacked" puts one full-width card per row (desktop sidebar).
+   * "list" is the Players panel: one compact full-width row per
+   * player, tapping a row centers the board on that player. */
+  variant?: "rows" | "stacked" | "list";
+  onSelectPlayer?: (robot: BattleState["playerRobot"]) => void;
 }
 
 const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
@@ -39,6 +44,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   executedMoveCounts = {},
   linkProfiles = false,
   variant = "rows",
+  onSelectPlayer,
 }) => {
   const coinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const getLockInfo = (robotId: string) => {
@@ -174,6 +180,37 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   };
 
   const robots = [battle.playerRobot, ...battle.enemies];
+
+  if (variant === "list") {
+    return (
+      <div data-tutorial-target="players" data-testid="score-display-list" className="flex w-full flex-col gap-1">
+        {robots.map((robot) => (
+          <button
+            key={robot.id}
+            type="button"
+            data-testid={`player-row-${robot.id}`}
+            aria-label={`Center view on ${robot.name}, ${robot.coins} of ${coinsToWin} coins`}
+            onClick={() => onSelectPlayer?.(robot)}
+            className={`flex h-12 w-full items-center justify-between gap-2 rounded-md border-b-4 bg-slate-900 px-2 text-left transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${robot.id === activePlayerId ? "animate-pulse" : ""}`}
+            style={{ borderBottomColor: getColorHex(robot.color), ...getActiveStyles(robot.id, robot.color) }}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <UserAvatar username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} sizeClass="h-8 w-8" />
+              <span className="flex min-w-0 items-center gap-1 text-sm font-bold uppercase tracking-wide text-slate-100">
+                <span className="truncate">{robot.name}</span>
+                <PlayerTags isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} name={robot.name} />
+                {getLockInfo(robot.id) ? <Lock size={12} className="shrink-0 text-emerald-400" aria-label="Locked in" /> : null}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-slate-100">
+              <span>{robot.coins}/{coinsToWin}</span>
+              <Coins size={14} aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
 
   // Mobile rows variant: 3 per row. Desktop uses stacked.
   const rowCount = variant === "stacked" ? robots.length : Math.max(1, Math.ceil(robots.length / 3));

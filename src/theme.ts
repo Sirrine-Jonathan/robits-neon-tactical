@@ -1,8 +1,8 @@
-// Palette-only themes. A theme recolors the existing layout by remapping
-// Tailwind color tokens in index.css under [data-theme="..."] on <html>;
-// no component, spacing, font, or layout changes per theme.
+// Themes recolor the existing layout by remapping Tailwind color tokens
+// in index.css under [data-theme="..."] on <html>; the Verdant pair also
+// tunes panel radius/shadow. No spacing, font, or layout changes.
 
-export type ThemeId = "neon" | "forge" | "void" | "daylight" | "blueprint" | "solar";
+export type ThemeId = "neon" | "forge" | "void" | "verdant" | "daylight" | "blueprint" | "solar" | "verdant-light";
 
 export interface ThemeOption {
   id: ThemeId;
@@ -41,6 +41,14 @@ export const THEMES: ThemeOption[] = [
     themeColor: "#020605",
   },
   {
+    id: "verdant",
+    name: "Verdant Neon",
+    mode: "dark",
+    description: "Neon green primary with cyan, pink, and purple accents.",
+    swatches: ["#031007", "#071a0e", "#39ff6a", "#ff4db8"],
+    themeColor: "#031007",
+  },
+  {
     id: "daylight",
     name: "Daylight Circuit",
     mode: "light",
@@ -63,6 +71,14 @@ export const THEMES: ThemeOption[] = [
     description: "White and cream paper, terracotta, gold, sage.",
     swatches: ["#ffffff", "#fff6e8", "#c7512c", "#e9b44c"],
     themeColor: "#ffffff",
+  },
+  {
+    id: "verdant-light",
+    name: "Verdant Light",
+    mode: "light",
+    description: "Darker green primary on pale green paper, cyan, pink, and purple accents.",
+    swatches: ["#f2fbf0", "#ffffff", "#15803d", "#db2777"],
+    themeColor: "#f2fbf0",
   },
 ];
 

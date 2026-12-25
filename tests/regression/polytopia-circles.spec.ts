@@ -2,8 +2,10 @@ import { test, expect } from "@playwright/test";
 import { mockApi, makeState } from "./mock-api";
 
 /**
- * Polytopia-style layout v3: program slots full width at the top
- * (no other text), board fills the height between, four circle
+ * Polytopia-style layout: grid layer fullscreen with program
+ * registers and four circle buttons floating above it (pan can
+ * slide the grid behind either), slots full width at the top
+ * (no other text), four circle
  * buttons at the bottom (Settings, Players, Program, Cards) each
  * Settings fullscreen; Players/Program/Cards lower sheets. All four circles stay visible over a panel: the active one is a red X in the same spot and closes it, the others switch.
  */
@@ -30,16 +32,30 @@ test.describe("polytopia circle buttons", () => {
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
     await expect(page.getByTestId("turn-phase")).toHaveCount(0);
 
-    // Board fills the height between strip and circle bar.
+    // Grid layer is fullscreen; the board itself initially fits
+    // between the floating registers and circle buttons.
+    const playBox = (await page.getByTestId("play-area").boundingBox())!;
+    expect(playBox.y).toBeLessThanOrEqual(0.5);
+    expect(playBox.height).toBeGreaterThanOrEqual(899.5);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
-    expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
-    expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
-    // Circles pin to the very bottom: no band below them.
+    expect(gridBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
+    expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(barBox.y + 2);
+    // Desktop circles get edge padding off the bottom.
     expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(899.5);
     const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
-    expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(899.5);
+    expect(900 - (circleBox.y + circleBox.height)).toBeGreaterThanOrEqual(14);
+    expect(900 - (circleBox.y + circleBox.height)).toBeLessThanOrEqual(18);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
+    // Show whole board: maximum size fully visible between the
+    // floating registers and the padded circle buttons.
+    await page.getByRole("button", { name: "Show whole board" }).click();
+    await page.waitForTimeout(600);
+    const wholeBox = (await page.getByTestId("game-grid").boundingBox())!;
+    expect(wholeBox.height).toBeGreaterThan(gridBox.height);
+    expect(wholeBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
+    expect(wholeBox.y + wholeBox.height).toBeLessThanOrEqual(circleBox.y + 2);
+    await page.screenshot({ path: "test-results/polytopia-v3-desktop-whole-board.png" });
 
     // Program opens as a lower sheet; queue two moves. The four
     // circles stay put: active Program becomes a red X in the
@@ -113,7 +129,10 @@ test.describe("polytopia circle buttons", () => {
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
-    // No empty bands: board spans strip to circle bar.
+    // Grid layer fullscreen; board initially spans strip to bar.
+    const playBox = (await page.getByTestId("play-area").boundingBox())!;
+    expect(playBox.y).toBeLessThanOrEqual(0.5);
+    expect(playBox.height).toBeGreaterThanOrEqual(843.5);
     expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
     expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
     expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(843.5);
@@ -123,10 +142,10 @@ test.describe("polytopia circle buttons", () => {
     const playBg = await page.getByTestId("play-area").evaluate((el) => getComputedStyle(el).backgroundColor);
     const barBg = await page.getByTestId("circle-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
     const stripBg = await page.getByTestId("active-program").evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(playBg).toBe(barBg);
-    // Top program strip shares the play-area background: no seam.
-    expect(stripBg).toBe(playBg);
-    for (const theme of ["neon", "forge", "void", "daylight", "blueprint", "solar"]) {
+    // Floating bars are transparent so the grid shows behind them.
+    expect(barBg).toBe("rgba(0, 0, 0, 0)");
+    expect(stripBg).toBe("rgba(0, 0, 0, 0)");
+    for (const theme of ["neon", "forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"]) {
       const colors = await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
         return [
@@ -135,20 +154,22 @@ test.describe("polytopia circle buttons", () => {
           getComputedStyle(document.querySelector('[data-testid="active-program"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).backgroundColor,
           getComputedStyle(document.querySelector('[data-testid="tile-0-0"]')!).borderTopColor,
+          getComputedStyle(document.querySelector('[data-testid="empty-register"]')!).backgroundColor,
         ];
       }, theme);
-      expect(colors[0], theme).toBe(colors[1]);
-      expect(colors[2], theme).toBe(colors[0]);
+      expect(colors[1], theme).toBe("rgba(0, 0, 0, 0)");
+      expect(colors[2], theme).toBe("rgba(0, 0, 0, 0)");
       expect(colors[3], `${theme} tile`).not.toBe(colors[0]);
       expect(colors[4], `${theme} tile border`).not.toBe(colors[3]);
+      expect(colors[5], `${theme} register`).not.toBe(colors[0]);
       await page.screenshot({ path: `test-results/grid-tiles-${theme}.png` });
     }
-    // Players circle carries a coin badge with the user's coin count.
-    const coinBadge = page.getByTestId("players-count");
-    await expect(coinBadge).toBeVisible();
-    await expect(coinBadge).toHaveAttribute("data-coin-badge", "true");
-    await expect(coinBadge.getByTestId("coin-icon")).toBeVisible();
-    await expect(page.getByTestId("circle-players")).toHaveAttribute("aria-label", /Players, you have \d+ coins?/);
+    // Players circle carries a position badge, not a coin count.
+    const positionBadge = page.getByTestId("players-count");
+    await expect(positionBadge).toBeVisible();
+    await expect(positionBadge).toHaveAttribute("data-position-badge", "true");
+    await expect(positionBadge).toHaveText(/^\d+(st|nd|rd|th)$/);
+    await expect(page.getByTestId("circle-players")).toHaveAttribute("aria-label", /Players, you are in \d+(st|nd|rd|th) place/);
     await page.evaluate(() => { document.documentElement.dataset.theme = "neon"; });
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
 
@@ -170,8 +191,73 @@ test.describe("polytopia circle buttons", () => {
     await expect(cards.locator("h2")).toHaveCount(0);
     await expect(cards).not.toContainText("(private)");
     await expect(page.getByTestId("circle-cards")).toHaveAttribute("aria-label", "Close cards panel");
+    const handCard = (await cards.getByTestId("hand-card").first().boundingBox())!;
+    expect(Math.abs(handCard.height / handCard.width - 1.4)).toBeLessThanOrEqual(0.03);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-cards.png" });
+    const cardsPad = await page.getByTestId("panel-content").evaluate((el) => {
+      const cs = getComputedStyle(el); return [cs.paddingTop, cs.paddingLeft, cs.paddingRight];
+    });
     await page.getByTestId("circle-cards").click();
     await expect(cards).toBeHidden();
+
+    // Program and Players panels share the Cards panel padding.
+    for (const id of ["program", "players"]) {
+      await page.getByTestId(`circle-${id}`).click();
+      await expect(page.getByTestId(`arena-panel-${id}`)).toBeVisible();
+      const pad = await page.getByTestId("panel-content").evaluate((el) => {
+        const cs = getComputedStyle(el); return [cs.paddingTop, cs.paddingLeft, cs.paddingRight];
+      });
+      expect(pad, id).toEqual(cardsPad);
+      if (id === "program") {
+        await page.getByTestId("circle-program").click();
+        await expect(page.getByTestId("arena-panel-program")).toBeHidden();
+      }
+    }
+    // Players: no title, single column of compact full-width rows.
+    const playersPanel = page.getByTestId("arena-panel-players");
+    await expect(playersPanel.locator("h2")).toHaveCount(0);
+    const rows = playersPanel.locator('[data-testid^="player-row-"]');
+    await expect(rows).toHaveCount(4);
+    const rowBoxes = await rows.evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }));
+    for (let i = 0; i < rowBoxes.length; i++) {
+      expect(rowBoxes[i].height).toBeLessThanOrEqual(50);
+      expect(Math.abs(rowBoxes[i].x - rowBoxes[0].x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(rowBoxes[i].width - rowBoxes[0].width)).toBeLessThanOrEqual(0.5);
+      if (i > 0) expect(rowBoxes[i].y).toBeGreaterThan(rowBoxes[i - 1].y);
+    }
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-players.png" });
+    // Tapping a row closes the panel and centers that player.
+    const lastRow = rows.nth(3);
+    const rowLabel = (await lastRow.getAttribute("aria-label"))!;
+    const playerName = rowLabel.replace(/^Center view on /, "").replace(/, .*$/, "");
+    await lastRow.click();
+    await expect(playersPanel).toBeHidden();
+    await page.waitForTimeout(600);
+    const tile = page.locator(`[role="gridcell"][aria-label*="${playerName}"]`).first();
+    const tileBox = (await tile.boundingBox())!;
+    expect(Math.abs(tileBox.x + tileBox.width / 2 - 195)).toBeLessThanOrEqual(70);
+    expect(Math.abs(tileBox.y + tileBox.height / 2 - (stripBox.height + barBox.y) / 2)).toBeLessThanOrEqual(80);
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-player-centered.png" });
+
+    // Panning slides the grid behind the floating registers and
+    // behind the circle buttons.
+    await page.mouse.move(195, 420);
+    await page.mouse.down();
+    await page.mouse.move(195, 260, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    let panned = (await page.getByTestId("game-grid").boundingBox())!;
+    expect(panned.y).toBeLessThan(stripBox.y + stripBox.height);
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-pan-behind-registers.png" });
+    await page.mouse.move(195, 420);
+    await page.mouse.down();
+    await page.mouse.move(195, 700, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    panned = (await page.getByTestId("game-grid").boundingBox())!;
+    expect(panned.y + panned.height).toBeGreaterThan(barBox.y);
+    await page.screenshot({ path: "test-results/polytopia-v3-mobile-pan-behind-circles.png" });
   });
 });

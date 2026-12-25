@@ -18,10 +18,10 @@ describe("themes", () => {
     document.head.innerHTML = '<meta name="theme-color" content="#020617">';
   });
 
-  it("offers three dark and three light themes, Neon Tactical first", () => {
-    expect(THEMES.map((t) => t.id)).toEqual(["neon", "forge", "void", "daylight", "blueprint", "solar"]);
-    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(3);
-    expect(THEMES.filter((t) => t.mode === "light")).toHaveLength(3);
+  it("offers four dark and four light themes, Neon Tactical first", () => {
+    expect(THEMES.map((t) => t.id)).toEqual(["neon", "forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"]);
+    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(4);
+    expect(THEMES.filter((t) => t.mode === "light")).toHaveLength(4);
     expect(DEFAULT_THEME).toBe("neon");
   });
 
@@ -72,7 +72,7 @@ describe("theme contrast (WCAG AA)", () => {
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
 
-  it.each(["forge", "void", "daylight", "blueprint", "solar"])(
+  it.each(["forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"])(
     "%s text shades meet AA on panel backgrounds",
     (theme) => {
       const block = css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
@@ -88,7 +88,7 @@ describe("theme contrast (WCAG AA)", () => {
     }
   );
 
-  it.each(["forge", "void", "daylight", "blueprint", "solar"])(
+  it.each(["forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"])(
     "%s ink, muted text, focus, and danger meet AA/non-text contrast",
     (theme) => {
       const block = css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
@@ -125,7 +125,7 @@ describe("theme contrast (WCAG AA)", () => {
   it("grid tiles are visibly distinct from the play-area background in every theme", () => {
     const blocks = [
       css.match(/:root \{([\s\S]*?)\n\}/)?.[1] ?? "",
-      ...["forge", "void", "daylight", "blueprint", "solar"].map(
+      ...["forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"].map(
         (theme) => css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? ""
       ),
     ];
