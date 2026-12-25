@@ -805,6 +805,7 @@ const BattleArena: React.FC<{
     battle, isGameOver: !!winningRobot, lockedMoves, lockedCardTrashId,
     cardTrashId, setCardTrashId, addCardToQueue,
     lastProgrammedMoves: lastProgrammedMoves[battle.playerRobot.id],
+    playback: { isReplaying, activeReplayId, currentCommandIndex, executedMoveCounts },
     isMultiplayer, isPending,
     onProgramEdit: (action: string, count: number) => {
       if (action === "clear") programEditsRef.current.clears += 1;

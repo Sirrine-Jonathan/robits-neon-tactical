@@ -60,20 +60,31 @@ export function deriveProgramState(props: any) {
   // A locked program stays on display while waiting and during
   // playback: server locked moves first, then the program this
   // device locked (the queue itself is cleared on lock-in).
+  const lastMoves = Array.isArray(lastProgrammedMoves)
+    ? lastProgrammedMoves
+    : lastProgrammedMoves?.commands ?? [];
   const displayQueue = lockedMoves?.length
     ? lockedMoves
-    : isLocked && lastProgrammedMoves?.length
-      ? lastProgrammedMoves
+    : isLocked && lastMoves.length
+      ? lastMoves
       : commandQueue;
   const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
   const hand = cardHandSize > 0 ? cleanHand(battle.playerRobot.cardHand) : [];
   const queuedCards = displayQueue.filter((c: any) => isCardCommand(c.type));
   const trashMarked = cardTrashId || lockedCardTrashId || null;
-  const previousMoves = !isLocked && Array.isArray(lastProgrammedMoves)
-    ? lastProgrammedMoves
-    : !isLocked && lastProgrammedMoves?.commands
-      ? lastProgrammedMoves.commands
-      : [];
+  const previousMoves = !isLocked ? lastMoves : [];
+  const playback = props.playback ?? {};
+  const isPlayback = !!playback.isReplaying;
+  const userPlaybackIndex =
+    isPlayback && String(playback.activeReplayId ?? "") === String(battle.playerRobot.id)
+      ? playback.currentCommandIndex ?? -1
+      : -1;
+  const userPlayedCount = isPlayback
+    ? Math.max(
+        playback.executedMoveCounts?.[battle.playerRobot.id] ?? 0,
+        userPlaybackIndex > 0 ? userPlaybackIndex : 0
+      )
+    : 0;
   const lockLabel = isPending ? "LOCKING..." : isLocked ? "LOCKED" : "LOCK PROGRAM";
   const lockDisabled =
     isLocked || commandQueue.length === 0 || battle.phase !== "PROGRAMMING" || props.isGameOver;
@@ -89,6 +100,7 @@ export function deriveProgramState(props: any) {
   return {
     specialMoves, maxCommands, drained, isLocked, displayQueue,
     cardHandSize, hand, queuedCards, trashMarked, previousMoves,
+    isPlayback, userPlaybackIndex, userPlayedCount,
     lockLabel, lockDisabled, cardsStatus,
   };
 }
@@ -96,8 +108,8 @@ export function deriveProgramState(props: any) {
 /**
  * The active program, always visible at the top of the game
  * view: just the register slots, full width, no other text
- * (click a queued command to remove it; empty slots ghost last
- * turn's move in their top right). Turn/phase lives in the
+ * (click a queued command to remove it; last turn's moves sit
+ * greyed above the register each was for). Turn/phase lives in the
  * Settings panel and the screen-reader readouts.
  */
 export function ActiveProgramBar(props: any) {
@@ -120,63 +132,77 @@ export function ActiveProgramBar(props: any) {
           return `Your robit faces ${DIRECTION_NAMES[battle.playerRobot.facing] ?? battle.playerRobot.facing}. ${s.drained ? `Blast drain: ${s.drained} fewer slot${s.drained > 1 ? "s" : ""} this turn, ${s.maxCommands} of ${PLAYER_MAX_COMMANDS}. ` : ""}Queued program: ${steps.join(". ")}.${handText} Hazards and other robits may change this during execution.`;
         })()}
       </div>
+      <div className="flex min-w-0 w-full flex-1 flex-col gap-0.5">
+        {s.previousMoves.length > 0 && (
+          <ol
+            aria-hidden="true"
+            data-testid="previous-program-row"
+            className="pointer-events-none flex min-w-0 w-full items-center gap-1"
+          >
+            {Array.from({ length: s.maxCommands }).map((_, slotIndex) => {
+              const prev = s.previousMoves[slotIndex];
+              return (
+                <li
+                  key={`previous-${slotIndex}`}
+                  data-testid="previous-move"
+                  data-slot-index={slotIndex}
+                  className="flex h-6 min-w-0 flex-1 items-center justify-center text-slate-400 opacity-70 grayscale sm:h-7"
+                >
+                  {prev && <CommandIcon type={prev.type} size={16} />}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       <ol
         aria-label="Active program registers"
+        data-testid="program-registers"
         className="flex min-w-0 w-full flex-1 items-stretch gap-1"
       >
-        {s.displayQueue.map((cmd: any) => {
+        {s.displayQueue.map((cmd: any, slotIndex: number) => {
           const cmdLabel = commandLabel(cmd.type);
+          const playbackState = !s.isPlayback
+            ? undefined
+            : slotIndex === s.userPlaybackIndex
+              ? "current"
+              : slotIndex < s.userPlayedCount
+                ? "played"
+                : "upcoming";
           return (
             <li key={cmd.id} className="flex min-w-0 flex-1">
               <button
                 type="button"
                 data-tutorial-target="queue-slot"
-                aria-label={`${cmdLabel}${s.isLocked ? " (locked)" : ", click to remove"}`}
+                data-playback-state={playbackState}
+                aria-current={playbackState === "current" ? "step" : undefined}
+                aria-label={`${cmdLabel}${playbackState === "current" ? " (playing now)" : playbackState === "played" ? " (already played)" : s.isLocked ? " (locked)" : ", click to remove"}`}
                 title={cmdLabel}
                 disabled={s.isLocked}
                 onClick={() =>
                   !s.isLocked && (onProgramEdit?.("remove", 1, cmd.type), setCommandQueue(commandQueue.filter((c: any) => c.id !== cmd.id)))
                 }
                 style={{ borderRadius: "var(--theme-control-radius, 0.375rem)" }}
-                className={`flex h-11 w-full items-center justify-center border-2 border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-[var(--theme-ink)] shadow-md transition-all sm:h-12 ${s.isLocked ? "cursor-default" : "hover:border-rose-500 active:scale-90"}`}
+                className={`flex h-11 w-full items-center justify-center border-2 shadow-md transition-all sm:h-12 ${playbackState === "current" ? "scale-[1.04] border-amber-300 bg-amber-400/90 text-slate-950 ring-2 ring-amber-200 ring-offset-1 ring-offset-transparent" : playbackState === "played" ? "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-slate-400 opacity-45 grayscale" : "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-[var(--theme-ink)]"} ${s.isLocked ? "cursor-default" : "hover:border-rose-500 active:scale-90"}`}
               >
                 <CommandIcon type={cmd.type} size={20} />
               </button>
             </li>
           );
         })}
-        {Array.from({ length: Math.max(0, s.maxCommands - s.displayQueue.length) }).map((_, i) => {
-          const slotIndex = s.displayQueue.length + i;
-          const prev = s.previousMoves[slotIndex];
-          return (
-            <li key={`empty-${i}`} className="flex min-w-0 flex-1">
-              <div
-                data-testid="empty-register"
-                {...(prev ? {
-                  role: "img",
-                  "aria-label": `Empty register ${slotIndex + 1}. Previous turn: ${commandLabel(prev.type)}`,
-                  title: `Previous turn: ${commandLabel(prev.type)}`,
-                } : {})}
-                style={{ borderRadius: "var(--theme-control-radius, 0.375rem)" }}
-                className="relative h-11 w-full border-2 border-dashed border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] shadow-md sm:h-12"
-              >
-                {prev && (
-                  <span
-                    data-testid="previous-ghost"
-                    aria-hidden="true"
-                    className="absolute right-1 top-1 flex text-slate-400 opacity-70 grayscale"
-                  >
-                    <CommandIcon type={prev.type} size={16} />
-                  </span>
-                )}
-              </div>
-            </li>
-          );
-        })}
+        {Array.from({ length: Math.max(0, s.maxCommands - s.displayQueue.length) }).map((_, i) => (
+          <li key={`empty-${i}`} className="flex min-w-0 flex-1">
+            <div
+              data-testid="empty-register"
+              style={{ borderRadius: "var(--theme-control-radius, 0.375rem)" }}
+              className="h-11 w-full border-2 border-dashed border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] shadow-md sm:h-12"
+            />
+          </li>
+        ))}
       </ol>
+      </div>
       {s.previousMoves.length > 0 && (
         <span className="sr-only" data-testid="previous-program" role="status">
-          Previous turn program: {s.previousMoves.map((c: any, i: number) => `${i + 1}: ${commandLabel(c.type)}`).join(". ")}. Greyed previous moves show in the top right of empty registers.
+          Previous turn program: {s.previousMoves.map((c: any, i: number) => `${i + 1}: ${commandLabel(c.type)}`).join(". ")}. Greyed previous moves show above the register each was for.
         </span>
       )}
     </div>

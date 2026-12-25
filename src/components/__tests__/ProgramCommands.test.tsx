@@ -38,7 +38,7 @@ describe("ActiveProgramBar (top strip)", () => {
     expect(screen.queryByText(/projected/i)).toBeNull();
   });
 
-  it("greys previous moves in top right of empty registers, no previous row", () => {
+  it("shows previous moves greyed above the register each was for", () => {
     render(
       <ActiveProgramBar
         {...base}
@@ -56,19 +56,62 @@ describe("ActiveProgramBar (top strip)", () => {
         ]}
       />
     );
-    const ghosts = screen.getAllByTestId("previous-ghost");
-    expect(ghosts).toHaveLength(2);
-    ghosts.forEach((g) => {
-      expect(g.className).toContain("absolute");
-      expect(g.className).toContain("right-1");
-      expect(g.className).toContain("top-1");
-      expect(g.className).toContain("grayscale");
+    const previous = screen.getAllByTestId("previous-move");
+    expect(previous).toHaveLength(7);
+    expect(previous.slice(0, 3).map((el) => el.getAttribute("data-slot-index"))).toEqual(["0", "1", "2"]);
+    previous.forEach((el) => {
+      expect(el.className).toContain("grayscale");
+      expect(el.className).toContain("flex-1");
     });
-    expect(screen.getByRole("img", { name: "Empty register 2. Previous turn: Turn left" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Empty register 3. Previous turn: Backstep" })).toBeTruthy();
+    expect(screen.getByTestId("previous-program-row").compareDocumentPosition(screen.getByTestId("program-registers")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("previous-ghost")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Previous turn" })).toBeNull();
     expect(screen.getByTestId("previous-program").className).toContain("sr-only");
     expect(screen.getByTestId("previous-program").textContent).toContain("1: Forward");
+    expect(screen.getByTestId("previous-program").textContent).toContain("above the register");
+  });
+
+  it("highlights the user's current playback move and greys played moves", () => {
+    render(
+      <ActiveProgramBar
+        {...base}
+        battle={{ ...baseBattle, phase: "EXECUTION", turnCount: 2 }}
+        lastProgrammedMoves={{ commands: [
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "m2", type: CommandType.TURN_LEFT },
+          { id: "m3", type: CommandType.STAY },
+        ] }}
+        playback={{ isReplaying: true, activeReplayId: "p1", currentCommandIndex: 1, executedMoveCounts: { p1: 1 } }}
+      />
+    );
+    const played = screen.getByRole("button", { name: "Forward (already played)" });
+    const current = screen.getByRole("button", { name: "Turn left (playing now)" });
+    const upcoming = screen.getByRole("button", { name: "Stay (locked)" });
+    expect(played.getAttribute("data-playback-state")).toBe("played");
+    expect(played.className).toContain("grayscale");
+    expect(played.className).toContain("opacity-45");
+    expect(current.getAttribute("data-playback-state")).toBe("current");
+    expect(current.getAttribute("aria-current")).toBe("step");
+    expect(current.className).toContain("border-amber-300");
+    expect(current.className).toContain("ring-2");
+    expect(upcoming.getAttribute("data-playback-state")).toBe("upcoming");
+    expect(upcoming.className).not.toContain("grayscale");
+  });
+
+  it("does not highlight the user's slot while another player is playing", () => {
+    render(
+      <ActiveProgramBar
+        {...base}
+        battle={{ ...baseBattle, phase: "EXECUTION", turnCount: 2 }}
+        lastProgrammedMoves={[
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "m2", type: CommandType.STAY },
+        ]}
+        playback={{ isReplaying: true, activeReplayId: "enemy-1", currentCommandIndex: 1, executedMoveCounts: { p1: 1 } }}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Forward (already played)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stay (locked)" }).getAttribute("data-playback-state")).toBe("upcoming");
   });
 
   it("keeps the locked program fully visible during playback, no overlay or dimming", () => {
