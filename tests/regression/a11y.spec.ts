@@ -141,7 +141,7 @@ test.describe("keyboard and screen-reader basics", () => {
 });
 
 test.describe("axe scans across all themes and key routes", () => {
-  const themes = ["neon", "forge", "void", "daylight", "blueprint", "solar"] as const;
+  const themes = ["neon", "forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"] as const;
   const routes = [
     { path: "/", label: "home", ready: "Tactical Programming Combat" },
     { path: "/login", label: "login", ready: "LOG IN" },

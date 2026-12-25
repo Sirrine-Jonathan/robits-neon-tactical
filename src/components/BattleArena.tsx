@@ -40,7 +40,6 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import ScoreDisplay from "./ScoreDisplay";
-import CoinIcon from "./CoinIcon";
 import ChallengeButton from "./ChallengeButton";
 import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
@@ -169,9 +168,21 @@ const BattleArena: React.FC<{
     return null;
   });
   const circleButtonRefs = React.useRef<Partial<Record<ArenaPanel, HTMLButtonElement | null>>>({});
+  // Panel open/close animates; switching directly between panels
+  // (toggle) is instant. closingPanel stays mounted for the
+  // close animation only.
+  const [closingPanel, setClosingPanel] = useState<ArenaPanel | null>(null);
+  const [panelInstant, setPanelInstant] = useState(false);
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const closePanel = React.useCallback(() => {
     setActivePanel((current) => {
-      if (current) circleButtonRefs.current[current]?.focus();
+      if (current) {
+        circleButtonRefs.current[current]?.focus();
+        setClosingPanel(current);
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        closeTimerRef.current = setTimeout(() => setClosingPanel(null), reduced ? 0 : 230);
+      }
       return null;
     });
   }, []);
@@ -184,6 +195,7 @@ const BattleArena: React.FC<{
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [activePanel, closePanel]);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
+  const [centerRequest, setCenterRequest] = useState<{ position: Position; nonce: number } | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
     if (stored !== null) return stored === "true";
@@ -457,7 +469,7 @@ const BattleArena: React.FC<{
   const wasProgramLockedRef = React.useRef(programLocked);
   React.useEffect(() => {
     if (programLocked && !wasProgramLockedRef.current) {
-      setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
+      setClosingPanel(null); setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
     }
     // No auto-reopen on the next programming phase: the board
     // stays front and center until a circle button is tapped.
@@ -484,7 +496,7 @@ const BattleArena: React.FC<{
   // A failed lock reopens the fullscreen Program panel (locking
   // closed it) so the kept queue can be fixed and re-locked.
   React.useEffect(() => {
-    if (lockError) setActivePanel("program");
+    if (lockError) { setClosingPanel(null); setPanelInstant(false); setActivePanel("program"); }
   }, [lockError]);
   const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
@@ -570,7 +582,7 @@ const BattleArena: React.FC<{
   const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
     setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
     const target = TUTORIAL_STEPS[step]?.target ?? "";
-    setActivePanel(target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
+    setClosingPanel(null); setPanelInstant(true); setActivePanel(target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tutorial") !== String(step)) {
@@ -802,16 +814,25 @@ const BattleArena: React.FC<{
   const programState = deriveProgramState(programProps);
   const togglePanel = (panel: ArenaPanel) => {
     track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
-    setActivePanel((current) => (current === panel ? null : panel));
+    if (activePanel === panel) { closePanel(); return; }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    setClosingPanel(null);
+    // Switching panel-to-panel is instant; opening from the
+    // board animates in.
+    setPanelInstant(!!activePanel);
+    setActivePanel(panel);
   };
+  const renderedPanel = activePanel ?? closingPanel;
   // Polytopia's four circle buttons, in order. Each opens its
   // own panel sheet; tapping the active one closes it.
+  const playerRank = 1 + [battle.playerRobot, ...battle.enemies].filter((r) => r.coins > battle.playerRobot.coins).length;
+  const playerRankLabel = `${playerRank}${playerRank % 100 >= 11 && playerRank % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][Math.min(playerRank % 10, 4)] ?? "th"}`;
   const circleButtons: {
     id: ArenaPanel;
     label: string;
     icon: React.ReactNode;
-    badge?: number;
-    badgeKind?: "coin";
+    badge?: number | string;
+    badgeKind?: "position";
     ariaLabel?: string;
     tutorialTarget?: string;
   }[] = [
@@ -824,9 +845,9 @@ const BattleArena: React.FC<{
       id: "players",
       label: "Players",
       icon: <Users size={22} aria-hidden="true" />,
-      badge: battle.playerRobot.coins,
-      badgeKind: "coin",
-      ariaLabel: `Players, you have ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
+      badge: playerRankLabel,
+      badgeKind: "position",
+      ariaLabel: `Players, you are in ${playerRankLabel} place with ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
       tutorialTarget: "players-toggle",
     },
     {
@@ -910,7 +931,7 @@ const BattleArena: React.FC<{
   );
 
   return (
-    <div className="relative flex h-full min-h-0 w-full max-w-full flex-col items-center overflow-hidden bg-[#020617] p-0 font-rajdhani">
+    <div className="relative h-full min-h-0 w-full max-w-full overflow-hidden bg-[#020617] p-0 font-rajdhani">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -927,7 +948,7 @@ const BattleArena: React.FC<{
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
       </div>
       <ActiveProgramBar {...programProps} flushTop />
-      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <div className="absolute inset-0 flex min-h-0 w-full flex-col overflow-hidden">
         <BoardSummary battle={battle} visuallyHidden />
         <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
         <GameBoard
@@ -949,10 +970,11 @@ const BattleArena: React.FC<{
           gameName={gameName}
           onReset={handleReset}
           programPanelOpen={false}
+          centerRequest={centerRequest}
         />
       </div>
       {challengeTarget && !winningRobot && (
-        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2" role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
           </span>
@@ -962,7 +984,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
-        <div className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-800 bg-slate-900 p-4" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
@@ -1013,7 +1035,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {lockError && (
-        <div role="alert" aria-live="assertive" className="w-full max-w-none flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
+        <div role="alert" aria-live="assertive" className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-lg border border-red-500/60 bg-red-950/60 px-4 py-2 text-sm font-bold text-red-200">
           {lockError} Your queued program was kept.
         </div>
       )}
@@ -1022,27 +1044,27 @@ const BattleArena: React.FC<{
           {skipOrAuto}
         </div>
       )}
-      {activePanel && (
+      {renderedPanel && (
         <section
-          id={activePanel === "program" ? "program-commands-sheet" : `arena-panel-${activePanel}`}
-          data-testid={`arena-panel-${activePanel}`}
+          id={renderedPanel === "program" ? "program-commands-sheet" : `arena-panel-${renderedPanel}`}
+          data-testid={`arena-panel-${renderedPanel}`}
           role="region"
-          aria-label={panelTitles[activePanel]}
-          className={activePanel === "settings"
+          aria-label={panelTitles[renderedPanel]}
+          data-panel-state={closingPanel ? "closing" : panelInstant ? "instant" : "open"}
+          style={renderedPanel === "settings" ? undefined : { borderTopLeftRadius: "var(--theme-panel-radius, 1.5rem)", borderTopRightRadius: "var(--theme-panel-radius, 1.5rem)", boxShadow: "var(--theme-panel-shadow, 0 -18px 50px rgba(0,0,0,0.55))" }}
+          className={`${renderedPanel === "settings"
             ? "absolute inset-0 z-50 flex flex-col bg-slate-950"
-            : "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col rounded-t-3xl border-t border-slate-700 bg-slate-950 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]"}
+            : "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col border-t border-slate-700 bg-slate-950"} ${closingPanel ? "arena-panel-close" : panelInstant ? "" : "arena-panel-open"}`}
         >
-          {activePanel !== "program" && activePanel !== "cards" && (
-          <div className={`flex flex-shrink-0 items-center px-4 pb-2 ${activePanel === "settings" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-3"}`}>
+          {renderedPanel === "settings" && (
+          <div className={`flex flex-shrink-0 items-center px-4 pb-2 ${renderedPanel === "settings" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-3"}`}>
             <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
-              {activePanel === "settings"
-                ? gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")
-                : panelTitles[activePanel]}
+              {gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}
             </h2>
           </div>
           )}
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(4.75rem+env(safe-area-inset-bottom))] ${activePanel === "cards" ? "pt-3" : ""}`}>
-          {activePanel === "settings" && (
+          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(4.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
+          {renderedPanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{turnPhaseText}</span>
@@ -1059,9 +1081,9 @@ const BattleArena: React.FC<{
               <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
             </div>
           )}
-          {activePanel === "players" && (
+          {renderedPanel === "players" && (
             <div>
-              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+              <ScoreDisplay variant="list" onSelectPlayer={(robot) => { closePanel(); setCenterRequest({ position: robot.position, nonce: Date.now() }); }} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
               <div className="flex items-center justify-between gap-2 px-2 py-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
                   {(() => {
@@ -1077,15 +1099,15 @@ const BattleArena: React.FC<{
               </div>
             </div>
           )}
-          {activePanel === "program" && <ProgramPanelContent {...programProps} />}
-          {activePanel === "cards" && <CardsPanelContent {...programProps} />}
+          {renderedPanel === "program" && <ProgramPanelContent {...programProps} />}
+          {renderedPanel === "cards" && <CardsPanelContent {...programProps} />}
           </div>
         </section>
       )}
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
-        className={`relative z-[60] flex w-full flex-shrink-0 items-end justify-center gap-3 px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5 ${activePanel ? "bg-transparent" : "bg-[var(--theme-bg)]"}`}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[60] flex w-full items-end justify-center gap-3 bg-transparent px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5 lg:px-6 lg:pb-[calc(1rem+env(safe-area-inset-bottom))] [&_button]:pointer-events-auto"
       >
         {circleButtons.map((button) => {
           const open = activePanel === button.id;
@@ -1110,32 +1132,19 @@ const BattleArena: React.FC<{
               <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
                 {open ? "Close" : button.label}
               </span>
-              {!open && button.badge !== undefined && (
-                button.badgeKind === "coin" ? (
-                  <span
-                    aria-hidden="true"
-                    data-testid={`${button.id}-count`}
-                    data-coin-badge="true"
-                    className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center"
-                  >
-                    <span className="absolute inset-0">
-                      <CoinIcon still />
-                    </span>
-                    <span className="relative text-[11px] font-black leading-none text-[#5c3a00] [text-shadow:0_1px_0_rgba(255,240,179,0.9)]">
-                      {button.badge}
-                    </span>
-                  </span>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    data-testid={`${button.id}-count`}
-                    className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
-                      button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
-                    }`}
-                  >
-                    {button.badge}
-                  </span>
-                )
+              {button.badge !== undefined && (
+                <span
+                  aria-hidden="true"
+                  data-testid={`${button.id}-count`}
+                  {...(button.badgeKind === "position" ? { "data-position-badge": "true" } : {})}
+                  className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
+                    button.badgeKind === "position"
+                      ? "bg-amber-400 text-slate-950 ring-2 ring-amber-200"
+                      : button.id === "cards" ? "bg-amber-400 text-slate-950" : "bg-fuchsia-500 text-white"
+                  }`}
+                >
+                  {button.badge}
+                </span>
               )}
             </button>
           );
