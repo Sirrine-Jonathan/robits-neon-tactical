@@ -125,10 +125,7 @@ tile. Coins are collected on every tile entered.
   and label/symbol); teleports the robot to the other warp in its pair
   when unoccupied, and **ends instant-hazard resolution for that move**:
   hazards on the destination tile do not fire until the robot later
-  moves onto them. Momentum clears. Card-placed Warp Alpha/Beta/Gamma
-  endpoints are inert until both endpoints of the named pair are
-  placed; endpoints may sit on conveyors, and the register conveyor
-  phase then carries a rider off normally.
+  moves onto them. Momentum clears.
 - **Instant rotators:** turn the robot 90 degrees. They do not change
   momentum, so a rotator followed by oil still slides the robot the way it
   was travelling, not the way it now faces.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  CARD_TYPES, normalizeCardHandSize, normalizeEnabledCards, dealHand, cleanHand, refillHand, publicRobot,
+  CARD_TYPES, DISABLED_CARD_TYPES, ENABLED_CARD_TYPES, normalizeCardHandSize, normalizeEnabledCards, dealHand, cleanHand, refillHand, publicRobot,
   redactExecutionLog, redactHistory, parseProgramSubmission, validateCardAction, resolveEnabledCards,
 } from "./cards";
 import { executeTurn } from "./rules";
@@ -43,7 +43,7 @@ describe("card hand helpers", () => {
     expect(refillHand(hand, 6)).toHaveLength(6);
   });
   it("enabled card subset controls dealing, refill, and validation", () => {
-    expect(normalizeEnabledCards(undefined)).toHaveLength(14);
+    expect(normalizeEnabledCards(undefined)).toHaveLength(11);
     expect(normalizeEnabledCards("")).toEqual([]);
     expect(normalizeEnabledCards(["CARD_SIDESTEP_RIGHT", "CARD_SIDESTEP_RIGHT", "NOPE"])).toEqual(["CARD_SIDESTEP_RIGHT"]);
     expect(dealHand(6, () => 0.99, ["CARD_SIDESTEP_RIGHT"]).every((c) => c.type === "CARD_SIDESTEP_RIGHT")).toBe(true);
@@ -161,44 +161,6 @@ describe("executeTurn cards", () => {
     expect(finalState.playerRobot.coins).toBe(2);
     expect(finalState.coins).toEqual([{ x: 8, y: 5 }]);
   });
-  it("warp endpoints are inert until the pair is placed, then teleport and never reshuffle", () => {
-    const hand: RobotState["cardHand"] = [
-      { id: "w1", type: CommandType.CARD_WARP_ALPHA },
-      { id: "w2", type: CommandType.CARD_WARP_ALPHA },
-    ];
-    const first = executeTurn(
-      battle(robot("p1", 2, 2, [...hand]), robot("e1", 9, 9), { cardHandSize: 3 }),
-      { p1: [cmd(CommandType.CARD_WARP_ALPHA, "w1")], e1: [cmd(CommandType.STAY)] }, true);
-    const inert = first.finalState.hazards.find((h) => h.warpPairId === "alpha");
-    expect(inert?.warpActive).toBe(false);
-    expect(first.finalState.playerRobot.cardHand?.filter((c) => c.type === "CARD_WARP_ALPHA")).toHaveLength(1);
-    const p2 = { ...first.finalState.playerRobot, position: { x: 7, y: 7 } };
-    const second = executeTurn(
-      { ...first.finalState, playerRobot: p2, enemies: [robot("e1", 9, 9)] },
-      { p1: [cmd(CommandType.CARD_WARP_ALPHA, "w2")], e1: [cmd(CommandType.STAY)] }, true);
-    const endpoints = second.finalState.hazards.filter((h) => h.warpPairId === "alpha");
-    expect(endpoints).toHaveLength(2);
-    expect(endpoints.every((h) => h.warpActive)).toBe(true);
-    expect(second.finalState.playerRobot.spentWarpPairs).toContain("alpha");
-    expect(second.finalState.playerRobot.cardHand?.some((c) => c.type === "CARD_WARP_ALPHA")).toBe(false);
-    const p3 = { ...second.finalState.playerRobot, position: { x: 2, y: 3 }, facing: Direction.NORTH };
-    const third = executeTurn(
-      { ...second.finalState, playerRobot: p3, enemies: [robot("e1", 9, 9)] },
-      { p1: [cmd(CommandType.MOVE_FORWARD)], e1: [cmd(CommandType.STAY)] }, true);
-    expect(third.finalState.playerRobot.position).toEqual({ x: 7, y: 7 });
-  });
-  it("warp endpoint cannot be placed on a conveyor (not empty); card returns, conveyor still carries placer", () => {
-    const p = robot("p1", 2, 2, [{ id: "w1", type: CommandType.CARD_WARP_BETA }]);
-    const { finalState } = executeTurn(
-      battle(p, robot("e1", 9, 9), {
-        cardHandSize: 3,
-        hazards: [{ type: "CONVEYOR", pos: { x: 2, y: 2 }, dir: Direction.EAST }],
-      }),
-      { p1: [cmd(CommandType.CARD_WARP_BETA, "w1")], e1: [cmd(CommandType.STAY)] }, true);
-    expect(finalState.hazards.some((h) => h.warpPairId === "beta")).toBe(false);
-    expect(finalState.playerRobot.cardHand?.some((c) => c.id === "w1")).toBe(true);
-    expect(finalState.playerRobot.position).toEqual({ x: 3, y: 2 });
-  });
   it("double forward collects coin on first tile", () => {
     const p = robot("p1", 5, 5, [{ id: "a", type: CommandType.CARD_DOUBLE_FORWARD }]);
     const { finalState } = executeTurn(
@@ -221,9 +183,9 @@ describe("cards take a register slot", () => {
   });
 });
 
-describe("per-card toggles (all 14 types)", () => {
-  it.each(CARD_TYPES.map((t) => [t]))("disabling %s alone removes it from deal/refill/validation", (disabled) => {
-    const enabled = CARD_TYPES.filter((t) => t !== disabled);
+describe("per-card toggles (all 11 enabled types)", () => {
+  it.each(ENABLED_CARD_TYPES.map((t) => [t]))("disabling %s alone removes it from deal/refill/validation", (disabled) => {
+    const enabled = ENABLED_CARD_TYPES.filter((t) => t !== disabled);
     expect(normalizeEnabledCards(enabled)).toEqual(enabled);
     for (const rng of [() => 0, () => 0.5, () => 0.99]) {
       expect(dealHand(6, rng, enabled).some((c) => c.type === disabled)).toBe(false);
@@ -240,34 +202,44 @@ describe("per-card toggles (all 14 types)", () => {
   });
 });
 
-describe("warp Gamma spent pair", () => {
-  it("gamma endpoints place, spend the pair, and never reshuffle on refill", () => {
-    const hand: RobotState["cardHand"] = [
-      { id: "g1", type: CommandType.CARD_WARP_GAMMA },
-      { id: "g2", type: CommandType.CARD_WARP_GAMMA },
-    ];
-    const first = executeTurn(
-      battle(robot("p1", 2, 2, [...hand]), robot("e1", 9, 9), { cardHandSize: 3 }),
-      { p1: [cmd(CommandType.CARD_WARP_GAMMA, "g1")], e1: [cmd(CommandType.STAY)] }, true);
-    expect(first.finalState.hazards.find((h) => h.warpPairId === "gamma")?.warpActive).toBe(false);
-    const p2 = { ...first.finalState.playerRobot, position: { x: 7, y: 7 } };
-    const second = executeTurn(
-      { ...first.finalState, playerRobot: p2, enemies: [robot("e1", 9, 9)] },
-      { p1: [cmd(CommandType.CARD_WARP_GAMMA, "g2")], e1: [cmd(CommandType.STAY)] }, true);
-    expect(second.finalState.hazards.filter((h) => h.warpPairId === "gamma")).toHaveLength(2);
-    expect(second.finalState.playerRobot.spentWarpPairs).toContain("gamma");
-    expect(second.finalState.playerRobot.cardHand?.some((c) => c.type === "CARD_WARP_GAMMA")).toBe(false);
-    // Refills across the whole rng range never deal gamma again.
-    for (let i = 0; i <= 20; i++) {
-      const refilled = refillHand([], 6, () => i / 21, undefined, { spentWarpPairs: ["gamma"] });
-      expect(refilled.some((c) => c.type === "CARD_WARP_GAMMA")).toBe(false);
+describe("warp cards disabled for release", () => {
+  it("never enabled, dealt, kept, or playable, even when explicitly listed", () => {
+    for (const warp of DISABLED_CARD_TYPES) {
+      expect(normalizeEnabledCards(undefined)).not.toContain(warp);
+      expect(normalizeEnabledCards([warp])).toEqual([]);
+      expect(normalizeEnabledCards(CARD_TYPES)).not.toContain(warp);
+      expect(resolveEnabledCards([warp], ["LASER"])).toEqual([]);
+      expect(cleanHand([{ id: "w", type: warp }], CARD_TYPES)).toEqual([]);
+      expect(validateCardAction({
+        cardHandSize: 3, enabledCards: CARD_TYPES,
+        hand: [{ id: "w", type: warp }],
+        commands: [cmd(warp, "w")],
+      })).toMatch(/disabled/);
     }
-    // Teleport through the placed pair.
-    const p3 = { ...second.finalState.playerRobot, position: { x: 2, y: 3 }, facing: Direction.NORTH };
-    const third = executeTurn(
-      { ...second.finalState, playerRobot: p3, enemies: [robot("e1", 9, 9)] },
-      { p1: [cmd(CommandType.MOVE_FORWARD)], e1: [cmd(CommandType.STAY)] }, true);
-    expect(third.finalState.playerRobot.position).toEqual({ x: 7, y: 7 });
+    for (let i = 0; i <= 20; i++) {
+      const dealt = dealHand(6, () => i / 21, CARD_TYPES);
+      const refilled = refillHand(
+        [{ id: "w", type: CommandType.CARD_WARP_ALPHA }], 6, () => i / 21, CARD_TYPES);
+      expect(dealt.some((c) => DISABLED_CARD_TYPES.includes(c.type))).toBe(false);
+      expect(refilled).toHaveLength(6);
+      expect(refilled.some((c) => DISABLED_CARD_TYPES.includes(c.type))).toBe(false);
+    }
+  });
+  it("legacy locked warp program fizzles safely; placed endpoints still teleport", () => {
+    const p = robot("p1", 2, 3, [{ id: "w1", type: CommandType.CARD_WARP_ALPHA }]);
+    p.facing = Direction.NORTH;
+    const r = executeTurn(
+      battle(p, robot("e1", 9, 9), {
+        cardHandSize: 3, enabledCards: CARD_TYPES, specialMoves: [CommandType.LASER],
+        hazards: [
+          { type: "WARP", pos: { x: 2, y: 2 }, warpPairId: "alpha", warpOwnerId: "p1", warpActive: true, targetPos: { x: 7, y: 7 } },
+          { type: "WARP", pos: { x: 7, y: 7 }, warpPairId: "alpha", warpOwnerId: "p1", warpActive: true, targetPos: { x: 2, y: 2 } },
+        ],
+      }),
+      { p1: [cmd(CommandType.CARD_WARP_ALPHA, "w1"), cmd(CommandType.MOVE_FORWARD)], e1: [cmd(CommandType.STAY)] }, true);
+    expect(r.finalState.hazards.filter((h) => h.warpPairId === "alpha")).toHaveLength(2);
+    expect(r.finalState.playerRobot.cardHand?.some((c) => DISABLED_CARD_TYPES.includes(c.type))).toBe(false);
+    expect(r.finalState.playerRobot.position).toEqual({ x: 7, y: 7 });
   });
 });
 
@@ -279,16 +251,16 @@ describe("converted cards and legacy translation", () => {
     expect(legacy).toEqual(expect.arrayContaining(
       ["CARD_DOUBLE_FORWARD", "CARD_BACKWARD", "CARD_SHOOT", "CARD_MINE"]));
     expect(legacy).not.toContain("CARD_SHIELD");
-    // Legacy with no card list: pre-conversion nine + backward + chosen.
+    // Legacy with no card list: pre-conversion cards (warp stripped) + backward + chosen.
     const legacyNoCards = resolveEnabledCards(undefined, ["BLAST"]);
-    expect(legacyNoCards).toHaveLength(11);
+    expect(legacyNoCards).toHaveLength(8);
     expect(legacyNoCards).toContain("CARD_BLAST");
-    // Explicit empty legacy specials: nine + backward only.
-    expect(resolveEnabledCards(undefined, [])).toHaveLength(10);
+    // Explicit empty legacy specials: pre-conversion cards (warp stripped) + backward only.
+    expect(resolveEnabledCards(undefined, [])).toHaveLength(7);
     // New format: host toggles honored exactly, nothing added back.
     expect(resolveEnabledCards(["CARD_U_TURN"], ["LASER"])).toEqual(["CARD_U_TURN"]);
-    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(14);
-    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(14);
+    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(11);
+    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(11);
   });
   it("Backward/Shoot/Shield/Blast/Mine execute from hand as cards", () => {
     const play = (type: CommandType, extra: Partial<BattleState> = {}, enemy?: RobotState) => {
@@ -319,44 +291,3 @@ describe("converted cards and legacy translation", () => {
   });
 });
 
-describe("warp endpoint empty-tile rule", () => {
-  const attempt = (extra: Partial<BattleState>, enemyPos = { x: 9, y: 9 }) => {
-    const p = robot("p1", 5, 5, [{ id: "w1", type: CommandType.CARD_WARP_ALPHA }]);
-    return executeTurn(
-      battle(p, robot("e1", enemyPos.x, enemyPos.y), {
-        cardHandSize: 3, enabledCards: CARD_TYPES, specialMoves: [CommandType.LASER], ...extra,
-      }),
-      { p1: [cmd(CommandType.CARD_WARP_ALPHA, "w1")], e1: [cmd(CommandType.STAY)] }, true);
-  };
-  it("places on a truly empty tile (placer standing there is fine)", () => {
-    const r = attempt({});
-    expect(r.finalState.hazards.some((h) => h.warpPairId === "alpha")).toBe(true);
-  });
-  it.each([
-    ["wall", { walls: [{ x: 5, y: 5 }] }],
-    ["conveyor hazard", { hazards: [{ type: "CONVEYOR", pos: { x: 5, y: 5 }, dir: Direction.EAST }] }],
-    ["slick hazard", { hazards: [{ type: "SLICK", pos: { x: 5, y: 5 } }] }],
-    ["coin spawner", { hazards: [{ type: "COIN_SPAWNER", pos: { x: 5, y: 5 }, interval: 3 }] }],
-    ["existing board warp", { hazards: [{ type: "WARP", pos: { x: 5, y: 5 }, targetPos: { x: 1, y: 1 } }] }],
-  ] as [string, Partial<BattleState>][])("refuses %s and returns the card", (_name, extra) => {
-    const r = attempt(extra);
-    expect(r.finalState.hazards.some((h) => h.warpPairId === "alpha")).toBe(false);
-    expect(r.finalState.playerRobot.cardHand?.some((c) => c.id === "w1")).toBe(true);
-    expect(r.snapshots.some((s) => /not empty/.test(s.reason))).toBe(true);
-  });
-  it("refuses when another robot shares the tile", () => {
-    const r = attempt({}, { x: 5, y: 5 });
-    expect(r.finalState.hazards.some((h) => h.warpPairId === "alpha")).toBe(false);
-    expect(r.finalState.playerRobot.cardHand?.some((c) => c.id === "w1")).toBe(true);
-  });
-  it("coin under placer is collected at execution opening, so tile is empty at placement", () => {
-    const r = attempt({ coins: [{ x: 5, y: 5 }] });
-    expect(r.finalState.playerRobot.coins).toBe(1);
-    expect(r.finalState.hazards.some((h) => h.warpPairId === "alpha")).toBe(true);
-  });
-  it("hidden mines do not block (blocking would leak their location)", () => {
-    const r = attempt({ mines: [{ id: "m1", ownerId: "e1", pos: { x: 5, y: 5 }, armed: true }] } as Partial<BattleState>);
-    expect(r.finalState.hazards.some((h) => h.warpPairId === "alpha")).toBe(true);
-    expect(r.snapshots.some((s) => /mine/i.test(s.reason) && /not empty/.test(s.reason))).toBe(false);
-  });
-});

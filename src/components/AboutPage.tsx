@@ -253,7 +253,6 @@ const AboutPage: React.FC = () => {
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_MAGNET_PULL" size={22} /></span>, name: "MAGNET PULL", desc: "Collect every coin next to you, diagonals included." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_WARP_ALPHA" size={22} /></span>, name: "WARP ALPHA / BETA / GAMMA", desc: "Place a named warp endpoint on an empty tile. Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps. Inert until its pair is placed, then the pair teleports. Two copies per deck, never reshuffled." },
             ].map((card) => (
               <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
                 {card.icon}

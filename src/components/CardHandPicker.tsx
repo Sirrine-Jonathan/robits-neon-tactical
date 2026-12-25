@@ -1,6 +1,6 @@
 import React from "react";
 import { Layers } from "lucide-react";
-import { CARD_OPTIONS, normalizeEnabledCards } from "../game/cards";
+import { CARD_OPTIONS, DISABLED_CARD_TYPES, normalizeEnabledCards } from "../game/cards";
 import type { CardType } from "../types";
 import { CardIcon } from "./CardIcon";
 
@@ -54,7 +54,7 @@ export const CardHandPicker: React.FC<{
       </span>
       {value > 0 && onEnabledCardsChange && (
         <div className="grid grid-cols-2 gap-1" role="group" aria-label="Enabled cards">
-          {CARD_OPTIONS.map((option) => {
+          {CARD_OPTIONS.filter((option) => !DISABLED_CARD_TYPES.includes(option.id)).map((option) => {
             const checked = enabled.includes(option.id);
             return (
               <label

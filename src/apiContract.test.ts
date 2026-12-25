@@ -13,7 +13,7 @@ describe("create-game settings validation", () => {
       expect(r.settings.turnDeadlineHours).toBe(24);
       expect(r.settings.specialMoves).toEqual(["LASER"]);
       expect(r.settings.cardHandSize).toBe(3);
-      expect(r.settings.enabledCards).toHaveLength(14);
+      expect(r.settings.enabledCards).toHaveLength(11);
       expect(r.settings.humansOnly).toBe(false);
       expect(r.settings.fillWithBots).toBe(false);
     }

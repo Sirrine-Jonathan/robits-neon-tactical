@@ -68,7 +68,7 @@ describe("webmcp tool set", () => {
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
     expect(schema.properties.specials.default).toBeUndefined(); // legacy translation input only
     expect(schema.properties.cardHandSize.enum).toEqual([0, 3, 6]);
-    expect(schema.properties.enabledCards.items.enum).toHaveLength(14);
+    expect(schema.properties.enabledCards.items.enum).toHaveLength(11);
     expect(schema.properties.enabledCards.items.enum).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE"]));
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
@@ -115,7 +115,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"],
+      specials: ["LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_FORWARD_3"],
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",

@@ -41,7 +41,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Warp Node",
     timing: "On move",
     description:
-      "Board warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row. Player-placed Warp Alpha/Beta/Gamma endpoints are different: Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps.",
+      "Board warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
     group: "onMove",
   },
   SHOCK: {
