@@ -23,7 +23,26 @@ const sortPos = (a: Position, b: Position) => a.y - b.y || a.x - b.x;
  */
 export function getWarpPairInfo(hazards: Hazard[], hazard: Hazard): WarpPairInfo | null {
   if (hazard.type !== "WARP") return null;
-  const warps = hazards.filter((h) => h.type === "WARP");
+  if (hazard.warpPairId) {
+    // Card-placed endpoint: inert until its named mate is placed.
+    if (!hazard.warpActive) return null;
+    const mate = hazards.find(
+      (h) => h.type === "WARP" && h.warpPairId === hazard.warpPairId &&
+        h.warpOwnerId === hazard.warpOwnerId && h.warpActive &&
+        key(h.pos) !== key(hazard.pos)
+    );
+    if (!mate) return null;
+    const pairIndex = ["alpha", "beta", "gamma"].indexOf(hazard.warpPairId);
+    const idx = pairIndex >= 0 ? pairIndex + 3 : 0;
+    return {
+      pairIndex: idx,
+      color: COLORS[idx % COLORS.length],
+      colorName: COLOR_NAMES[idx % COLOR_NAMES.length],
+      borderStyle: BORDER_STYLES[idx % BORDER_STYLES.length],
+      destination: { ...mate.pos },
+    };
+  }
+  const warps = hazards.filter((h) => h.type === "WARP" && !h.warpPairId);
   const pairs = new Map<string, [Hazard, Hazard]>();
   for (const warp of warps) {
     if (!warp.targetPos) continue;

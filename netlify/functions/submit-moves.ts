@@ -12,7 +12,7 @@ import { rolloutResponseIfDisabled } from "./utils/rollout";
 import { apiRateLimit } from "./utils/rateLimit";
 import { isPastTurnDeadline } from "./utils/turnDeadline";
 import { normalizeSpecialMoves, commandLimitFor } from "../../src/game/specials";
-import { CARD_TYPES, normalizeCardHandSize, validateCardAction } from "../../src/game/cards";
+import { CARD_TYPES, normalizeCardHandSize, normalizeEnabledCards, validateCardAction } from "../../src/game/cards";
 import { mpBotsEnabled } from "./utils/multiplayerBots";
 import { lockBotMoves } from "./utils/botMoves";
 import {
@@ -144,7 +144,7 @@ export const handler: Handler = async (event) => {
         const settings = JSON.parse(game.settings || "{}");
         const specialMoves = normalizeSpecialMoves(settings.specialMoves);
         const allowedTypes = new Set<string>([
-            CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+            CommandType.MOVE_FORWARD, CommandType.MOVE_BACKWARD, CommandType.TURN_LEFT,
             CommandType.TURN_RIGHT, CommandType.STAY, ...specialMoves,
             ...CARD_TYPES,
         ]);
@@ -156,13 +156,14 @@ export const handler: Handler = async (event) => {
             return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn (cards take a slot).` : `Max ${PLAYER_MAX_COMMANDS} commands (cards take a slot).` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_BACKSTEP, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use this game's actions. Specials in this game: ${specialMoves.join(", ")}. Card commands (CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_FORWARD_3) need the cardId of a card in your card hand.` }) };
         }
         // Cards: any number may be played, each taking a
         // register slot, validated against the real hand
         // stored server-side. The trash type is never revealed.
         const cardError = validateCardAction({
             cardHandSize: normalizeCardHandSize(settings.cardHandSize),
+            enabledCards: settings.enabledCards,
             hand: myRobot.cardHand,
             commands: moves,
             cardTrashId: typeof cardTrashId === "string" ? cardTrashId : null,

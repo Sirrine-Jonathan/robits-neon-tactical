@@ -55,18 +55,20 @@ describe("webmcp tool set", () => {
     expect(Object.keys(schema.properties).sort()).toEqual([
       "cardHandSize",
       "coinsToWin",
+      "enabledCards",
       "gridSize",
       "maxPlayers",
       "specials",
       "turnDeadlineHours",
     ]);
     expect(schema.properties.maxPlayers).toMatchObject({ minimum: 2, maximum: 10, default: 2 });
-    expect(schema.properties.coinsToWin).toMatchObject({ minimum: 1, maximum: 50, default: 10 });
+    expect(schema.properties.coinsToWin).toMatchObject({ minimum: 1, maximum: 18, default: 10 });
     expect(schema.properties.gridSize).toMatchObject({ minimum: 4, maximum: 24, default: 12 });
     expect(schema.properties.turnDeadlineHours.enum).toEqual([1, 6, 12, 24, 48, 72, 168]);
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
     expect(schema.properties.specials.default).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
-    expect(schema.properties.cardHandSize).toMatchObject({ minimum: 0, maximum: 5, default: 3 });
+    expect(schema.properties.cardHandSize.enum).toEqual([0, 3, 6]);
+    expect(schema.properties.enabledCards.items.enum).toHaveLength(9);
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
@@ -81,26 +83,28 @@ describe("webmcp tool set", () => {
   it("create_game sends chosen specials and settings in the body", async () => {
     const result = await tool("robits_create_game").execute({
       maxPlayers: 6,
-      coinsToWin: 20,
+      coinsToWin: 18,
       gridSize: 16,
       turnDeadlineHours: 48,
       specials: ["laser", "mine"],
+      enabledCards: ["CARD_SIDESTEP_RIGHT"],
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/.netlify/functions/create-game");
     expect(JSON.parse(init.body)).toEqual({
       maxPlayers: 6,
-      coinsToWin: 20,
+      coinsToWin: 18,
       gridSize: 16,
       turnDeadlineHours: 48,
       specials: ["LASER", "MINE"],
       cardHandSize: 3,
+      enabledCards: ["CARD_SIDESTEP_RIGHT"],
       specialMoves: ["LASER", "MINE"],
     });
     expect(result.appliedSettings).toEqual({
-      maxPlayers: 6, coinsToWin: 20, gridSize: 16, turnDeadlineHours: 48,
-      specials: ["LASER", "MINE"], cardHandSize: 3,
+      maxPlayers: 6, coinsToWin: 18, gridSize: 16, turnDeadlineHours: 48,
+      specials: ["LASER", "MINE"], cardHandSize: 3, enabledCards: ["CARD_SIDESTEP_RIGHT"],
     });
     expect(result.gameUrl).toContain("/game/42");
     expect(result.shareLink).toBe(result.gameUrl);
@@ -110,7 +114,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: 3,
+      specials: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_FORWARD_3", "CARD_MAGNET_PULL", "CARD_WARP_ALPHA", "CARD_WARP_BETA", "CARD_WARP_GAMMA"],
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",
@@ -123,13 +127,14 @@ describe("webmcp tool set", () => {
 
   it("create_game rejects out-of-range settings before calling the API", async () => {
     await expect(tool("robits_create_game").execute({ maxPlayers: 11 })).rejects.toThrow(/maxPlayers/);
-    await expect(tool("robits_create_game").execute({ coinsToWin: 51 })).rejects.toThrow(/coinsToWin/);
+    await expect(tool("robits_create_game").execute({ coinsToWin: 19 })).rejects.toThrow(/coinsToWin/);
     await expect(tool("robits_create_game").execute({ turnDeadlineHours: 3 })).rejects.toThrow(/turnDeadlineHours/);
     await expect(tool("robits_create_game").execute({ gridSize: 3 })).rejects.toThrow(/gridSize/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "SHOOT"] })).rejects.toThrow(/0-5/);
     await expect(tool("robits_create_game").execute({ specials: ["SHOOT", "NOPE"] })).rejects.toThrow(/0-5/);
-    await expect(tool("robits_create_game").execute({ cardHandSize: 6 })).rejects.toThrow(/cardHandSize/);
+    await expect(tool("robits_create_game").execute({ cardHandSize: 5 })).rejects.toThrow(/cardHandSize/);
     await expect(tool("robits_create_game").execute({ cardHandSize: -1 })).rejects.toThrow(/cardHandSize/);
+    await expect(tool("robits_create_game").execute({ enabledCards: ["CARD_SIDESTEP_RIGHT", "CARD_SIDESTEP_RIGHT"] })).rejects.toThrow(/enabledCards/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -170,13 +175,13 @@ describe("webmcp tool set", () => {
   it("submit_moves plays any number of cards and/or trashes one other", async () => {
     await tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 4,
-      moves: ["STAY", { type: "CARD_BACKSTEP", cardId: "card-1" }],
+      moves: ["STAY", { type: "CARD_SIDESTEP_RIGHT", cardId: "card-1" }],
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       gameId: 7, turnNumber: 4,
       moves: [
         { id: "mcp-0", type: "STAY" },
-        { id: "mcp-1", type: "CARD_BACKSTEP", cardId: "card-1" },
+        { id: "mcp-1", type: "CARD_SIDESTEP_RIGHT", cardId: "card-1" },
       ],
       cardTrashId: null,
     });
@@ -187,20 +192,20 @@ describe("webmcp tool set", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).cardTrashId).toBe("card-2");
     await tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6,
-      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }, { type: "CARD_FORWARD_3", cardId: "b" }],
+      moves: [{ type: "CARD_SIDESTEP_RIGHT", cardId: "a" }, { type: "CARD_FORWARD_3", cardId: "b" }],
       cardTrashId: "c",
     });
     await expect(tool("robits_submit_moves").execute({
-      gameId: 7, turnNumber: 6, moves: ["CARD_BACKSTEP"],
+      gameId: 7, turnNumber: 6, moves: ["CARD_SIDESTEP_RIGHT"],
     })).rejects.toThrow(/cardId/);
     await expect(tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6,
-      moves: [{ type: "CARD_BACKSTEP", cardId: "a" }], cardTrashId: "a",
+      moves: [{ type: "CARD_SIDESTEP_RIGHT", cardId: "a" }], cardTrashId: "a",
     })).rejects.toThrow(/both played and trashed/);
     // Cards take a slot: 7 commands + a card is over the limit.
     await expect(tool("robits_submit_moves").execute({
       gameId: 7, turnNumber: 6,
-      moves: [...Array(7).fill("STAY"), { type: "CARD_BACKSTEP", cardId: "a" }],
+      moves: [...Array(7).fill("STAY"), { type: "CARD_SIDESTEP_RIGHT", cardId: "a" }],
     })).rejects.toThrow(/register slot/);
   });
 

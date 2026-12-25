@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { GAME_DEFAULTS, ARCADE_DEFAULTS } from "./defaults";
+import { GAME_DEFAULTS, ARCADE_DEFAULTS, MAX_COINS_TO_WIN } from "./defaults";
 import { HAZARD_OPTIONS } from "../components/CreateGameModal";
 
 describe("game creation defaults (pinned)", () => {
@@ -11,9 +11,13 @@ describe("game creation defaults (pinned)", () => {
     expect(GAME_DEFAULTS.turnDeadlineHours).toBe(24);
     expect([...GAME_DEFAULTS.specialMoves]).toEqual(["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"]);
     expect(GAME_DEFAULTS.cardHandSize).toBe(3);
+    expect(MAX_COINS_TO_WIN).toBe(18);
+    expect(GAME_DEFAULTS.enabledCards).toHaveLength(9);
   });
-  it("default hazards match the dialog options exactly", () => {
-    expect([...GAME_DEFAULTS.enabledHazards].sort()).toEqual(
+  it("spawners stay enabled internally but hidden from setup options", () => {
+    expect(GAME_DEFAULTS.enabledHazards).toContain("COIN_SPAWNER");
+    expect(HAZARD_OPTIONS.map((h) => h.id)).not.toContain("COIN_SPAWNER");
+    expect([...GAME_DEFAULTS.enabledHazards].filter((h) => h !== "COIN_SPAWNER").sort()).toEqual(
       HAZARD_OPTIONS.map((h) => h.id).sort()
     );
   });

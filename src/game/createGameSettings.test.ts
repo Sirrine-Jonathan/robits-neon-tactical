@@ -14,6 +14,16 @@ describe("parseCreateGameSettings", () => {
     }
   });
 
+  it("coins cap is 18 and specific cards can be disabled", () => {
+    expect(parseCreateGameSettings({}, { coinsToWin: 18 }).ok).toBe(true);
+    expect(parseCreateGameSettings({}, { coinsToWin: 19 }).ok).toBe(false);
+    const subset = parseCreateGameSettings({ enabledCards: "CARD_SIDESTEP_RIGHT,CARD_U_TURN" }, {});
+    expect(subset.ok && subset.settings.enabledCards).toEqual(["CARD_U_TURN", "CARD_SIDESTEP_RIGHT"]);
+    const none = parseCreateGameSettings({ enabledCards: "" }, {});
+    expect(none.ok && none.settings.enabledCards).toEqual([]);
+    expect(parseCreateGameSettings({}, { enabledCards: ["CARD_SIDESTEP_RIGHT", "CARD_SIDESTEP_RIGHT"] }).ok).toBe(false);
+    expect(parseCreateGameSettings({}, { enabledCards: ["NOPE"] }).ok).toBe(false);
+  });
   it("cardHandSize defaults 3, accepts 0, 3, 6, rejects out of range, query wins", () => {
     const d = parseCreateGameSettings({}, {});
     expect(d.ok && d.settings.cardHandSize).toBe(3);

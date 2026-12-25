@@ -20,6 +20,9 @@ const Targets = () => (
     <div data-tutorial-target="board">board</div>
     <div data-tutorial-target="active-program">registers</div>
     <button type="button" data-tutorial-target="cards-toggle">Cards</button>
+    <button type="button" data-tutorial-target="player-bot-0">Bot player</button>
+    <button type="button" data-tutorial-target="card-card_double_forward">Double Forward</button>
+    <button type="button" data-tutorial-target="card-trade-card_u_turn">Trade U-Turn</button>
     <button type="button" data-tutorial-target="players-toggle">Players</button>
     <button type="button" data-tutorial-target="program-toggle">Program</button>
     <button type="button" data-tutorial-target="cmd-move">FORWARD</button>
@@ -45,7 +48,7 @@ describe("TutorialOverlay gated steps", () => {
     expect(parseTutorialStep("?forceNew=true")).toBeNull();
   });
 
-  it("teaches circles, cards, and hazards, then gates the scripted win", async () => {
+  it("walks the beats in short sentences and gates the scripted win", async () => {
     const onClose = vi.fn();
     const onStepChange = vi.fn();
     const { rerender } = render(
@@ -54,63 +57,52 @@ describe("TutorialOverlay gated steps", () => {
         <TutorialOverlay onClose={onClose} onStepChange={onStepChange} battleState={{ turnCount: 1, playerCoins: 0, coinsToWin: 3 }} />
       </>
     );
-    expect(screen.queryByText("Welcome to Robits")).toBeNull();
-    expect(screen.getByText("Board first, four circles")).toBeTruthy();
-    expect(screen.getByText(/Menu, Players, Program, and Cards/)).toBeTruthy();
-    expect(onStepChange).toHaveBeenCalledWith(0, []);
+    expect(screen.getByText("This is you. First to 3 coins wins.")).toBeTruthy();
+    expect(onStepChange).toHaveBeenCalledWith(0, [], null);
     await clickAndFlush(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Open your cards")).toBeTruthy();
+    expect(screen.getByText("Tap Players.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
-    await clickAndFlush(screen.getByRole("button", { name: "Cards" }));
-    expect(screen.getByText("Cards take register slots")).toBeTruthy();
-    expect(screen.getByText(/each played card takes one of your 7 register slots/)).toBeTruthy();
-    await clickAndFlush(screen.getByRole("button", { name: "Cards" }));
-    expect(screen.getByText("Hazards resolve as you move")).toBeTruthy();
-    expect(screen.getByText(/Lightning rerolls.*after everyone locks in/)).toBeTruthy();
-    expect(screen.getByText(/Magnets sweep after every command/)).toBeTruthy();
-    await clickAndFlush(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Inspect the conveyor")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
-    // Incorrect moves cannot be programmed, and other tiles and
-    // the players/program toggles are blocked too.
+    await clickAndFlush(screen.getByRole("button", { name: "Players" }));
+    expect(screen.getByText("Tap a player to find them on the board.")).toBeTruthy();
+    // Closing/reopening a panel can never trap: circle toggles
+    // stay tappable even while another target is gated.
+    fireEvent.click(screen.getByRole("button", { name: "Players" }));
+    expect(screen.getByText("Tap a player to find them on the board.")).toBeTruthy();
+    await clickAndFlush(screen.getByRole("button", { name: "Bot player" }));
+    expect(screen.getByText("Tap a hazard to see what it does.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "FORWARD" }));
     fireEvent.click(screen.getByTestId("other-tile"));
-    fireEvent.click(screen.getByRole("button", { name: "Players" }));
-    fireEvent.click(screen.getByRole("button", { name: "Program" }));
-    expect(screen.getByText("Inspect the conveyor")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("Not yet");
     await clickAndFlush(screen.getByTestId("conveyor-tile"));
-    expect(screen.getByText("Dismiss the inspection")).toBeTruthy();
+    expect(screen.getByText("Tap it again to close that.")).toBeTruthy();
     await clickAndFlush(screen.getByTestId("conveyor-tile"));
-    // Deliberate wrong move, then remove it by clicking it.
-    expect(screen.getByText("Program a wrong move")).toBeTruthy();
+    expect(screen.getByText("Tap Program.")).toBeTruthy();
+    await clickAndFlush(screen.getByRole("button", { name: "Program" }));
+    expect(screen.getByText("Tap RIGHT to program a move.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText("Program a wrong move")).toBeTruthy();
+    expect(screen.getByText("Tap RIGHT to program a move.")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "RIGHT" }));
-    expect(screen.getByText("Remove that move")).toBeTruthy();
-    expect(onStepChange).toHaveBeenLastCalledWith(7, [CommandType.TURN_RIGHT]);
+    expect(screen.getByText("Tap that move up top to remove it.")).toBeTruthy();
+    expect(onStepChange).toHaveBeenLastCalledWith(7, [{ type: CommandType.TURN_RIGHT }], null);
     await clickAndFlush(screen.getByRole("button", { name: "queued" }));
-    expect(screen.getByText("Ride the conveyor")).toBeTruthy();
-    expect(onStepChange).toHaveBeenLastCalledWith(8, []);
+    expect(screen.getByText("Tap Cards.")).toBeTruthy();
+    await clickAndFlush(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.getByText("Tap Double Forward to use it.")).toBeTruthy();
+    await clickAndFlush(screen.getByRole("button", { name: "Double Forward" }));
+    expect(screen.getByText("Trade in U-Turn for a new card.")).toBeTruthy();
+    await clickAndFlush(screen.getByRole("button", { name: "Trade U-Turn" }));
+    expect(screen.getByText("Tap Program.")).toBeTruthy();
+    expect(onStepChange).toHaveBeenLastCalledWith(11, [
+      { type: CommandType.CARD_DOUBLE_FORWARD, cardId: "tutorial-card-double-forward" },
+    ], "tutorial-card-u-turn");
+    await clickAndFlush(screen.getByRole("button", { name: "Program" }));
     await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText("Drive east")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText(/Your move: Press FORWARD \(1 of 2\)/)).toBeTruthy();
-    await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText("Turn south")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "RIGHT" }));
-    expect(screen.getByText("Drive south")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText("Lock with empty slots")).toBeTruthy();
-    expect(onStepChange).toHaveBeenLastCalledWith(12, [
-      CommandType.MOVE_FORWARD, CommandType.MOVE_FORWARD, CommandType.MOVE_FORWARD,
-      CommandType.TURN_RIGHT, CommandType.MOVE_FORWARD,
-    ]);
+    expect(screen.getByText("Tap LOCK PROGRAM. Empty slots just stay.")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "LOCK PROGRAM" }));
-    expect(screen.getByText("Watch turn 1")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
-    // Focus goes to an enabled control, never the heading text
-    // (Next is disabled while waiting, so Skip takes focus).
+    expect(screen.getByText("Watch both programs play out.")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Skip" }));
     rerender(
       <>
@@ -118,19 +110,16 @@ describe("TutorialOverlay gated steps", () => {
         <TutorialOverlay onClose={onClose} onStepChange={onStepChange} battleState={{ turnCount: 2, playerCoins: 2, coinsToWin: 3 }} />
       </>
     );
-    expect(await screen.findByText("Last turn, above this turn")).toBeTruthy();
-    expect(screen.getByText(/previous program now sits greyed out above/)).toBeTruthy();
+    expect(await screen.findByText("Last turn sits above this turn.")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Turn 2: take the win")).toBeTruthy();
+    expect(screen.getByText(/Tap FORWARD twice to take the win\. \(0 of 2\)/)).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
+    expect(screen.getByText(/Tap FORWARD twice to take the win\. \(1 of 2\)/)).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "FORWARD" }));
-    expect(screen.getByText("Lock turn 2")).toBeTruthy();
-    expect(screen.getByText(/final moves replay first, even if auto-skip is on/)).toBeTruthy();
-    // Locking the winning program ends the tutorial: no last slide.
+    expect(screen.getByText("Tap LOCK PROGRAM.")).toBeTruthy();
     await clickAndFlush(screen.getByRole("button", { name: "LOCK PROGRAM" }));
     expect(onClose).toHaveBeenCalled();
     expect(localStorage.getItem("robits_tutorial_done")).toBe("1");
-    expect(screen.queryByText("You win")).toBeNull();
   });
 
   it("Back unprograms moves from later steps and they must be redone", async () => {
@@ -138,17 +127,21 @@ describe("TutorialOverlay gated steps", () => {
     render(
       <>
         <Targets />
-        <TutorialOverlay onClose={vi.fn()} onStepChange={onStepChange} initialStep={10} battleState={{ turnCount: 1, playerCoins: 0, coinsToWin: 3 }} />
+        <TutorialOverlay onClose={vi.fn()} onStepChange={onStepChange} initialStep={14} battleState={{ turnCount: 1, playerCoins: 0, coinsToWin: 3 }} />
       </>
     );
-    // Restored from the query param: queue for step 10 is 3 FORWARDs.
-    expect(screen.getByText("Turn south")).toBeTruthy();
-    expect(onStepChange).toHaveBeenCalledWith(10, [
-      CommandType.MOVE_FORWARD, CommandType.MOVE_FORWARD, CommandType.MOVE_FORWARD,
-    ]);
+    expect(screen.getByText("Tap RIGHT to turn south.")).toBeTruthy();
+    expect(onStepChange).toHaveBeenCalledWith(14, [
+      { type: CommandType.CARD_DOUBLE_FORWARD, cardId: "tutorial-card-double-forward" },
+      { type: CommandType.MOVE_FORWARD },
+      { type: CommandType.MOVE_FORWARD },
+    ], "tutorial-card-u-turn");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByText("Drive east")).toBeTruthy();
-    expect(onStepChange).toHaveBeenLastCalledWith(9, [CommandType.MOVE_FORWARD]);
+    expect(screen.getByText("Tap FORWARD again.")).toBeTruthy();
+    expect(onStepChange).toHaveBeenLastCalledWith(13, [
+      { type: CommandType.CARD_DOUBLE_FORWARD, cardId: "tutorial-card-double-forward" },
+      { type: CommandType.MOVE_FORWARD },
+    ], "tutorial-card-u-turn");
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
   });
@@ -160,7 +153,7 @@ describe("TutorialOverlay gated steps", () => {
         <TutorialOverlay onClose={vi.fn()} battleState={{ turnCount: 1, playerCoins: 0, coinsToWin: 3 }} />
       </>
     );
-    expect(screen.getByText("Board first, four circles")).toBeTruthy();
+    expect(screen.getByText("This is you. First to 3 coins wins.")).toBeTruthy();
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
     const card = screen.getByRole("dialog");

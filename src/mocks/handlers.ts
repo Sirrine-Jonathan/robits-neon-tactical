@@ -232,7 +232,7 @@ const battleState = (state: MockApiState) => ({
     patternPreset: state.playerPatternPreset,
     cardHand: [
       { id: "mock-card-1", type: "CARD_DOUBLE_FORWARD" },
-      { id: "mock-card-2", type: "CARD_BACKSTEP" },
+      { id: "mock-card-2", type: "CARD_U_TURN" },
       { id: "mock-card-3", type: "CARD_U_TURN" },
     ],
     cardCount: 3,

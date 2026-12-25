@@ -180,9 +180,9 @@ describe("bot card play", () => {
     const hand = [
       { id: "df", type: CommandType.CARD_DOUBLE_FORWARD },
       { id: "ut", type: CommandType.CARD_U_TURN },
-      { id: "bs", type: CommandType.CARD_BACKSTEP },
+      { id: "bs", type: CommandType.CARD_SIDESTEP_RIGHT },
     ];
-    const a: any = await getEnemyMove(state(hand, [{ id: "x", type: CommandType.CARD_BACKSTEP }]), "b1");
+    const a: any = await getEnemyMove(state(hand, [{ id: "x", type: CommandType.CARD_SIDESTEP_RIGHT }]), "b1");
     const b: any = await getEnemyMove(state(hand, [{ id: "y", type: CommandType.CARD_DOUBLE_FORWARD }]), "b1");
     expect(a.commands).toEqual(b.commands);
     expect(a.cardTrashId ?? null).toBe(b.cardTrashId ?? null);

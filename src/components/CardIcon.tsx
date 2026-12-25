@@ -1,4 +1,4 @@
-import { ArrowDown, ChevronsUp, ChevronsUp as TripleUp } from "lucide-react";
+import { ArrowDown, ChevronsUp, ChevronsUp as TripleUp, Magnet, Sparkles } from "lucide-react";
 
 /** Card icons. Sidestep: perpendicular arrow with a line behind it
  * (the facing axis it leaves). U-Turn: arrow up, turning left 180
@@ -11,6 +11,8 @@ export function CardIcon({ type, size = 20 }: { type: string; size?: number }) {
       <span className="absolute -right-1 -top-1 text-[8px] font-black leading-none">3</span>
     </span>
   );
+  if (type === "CARD_MAGNET_PULL") return <Magnet size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type.startsWith("CARD_WARP_")) return <Sparkles size={size} aria-hidden="true" data-card-icon={type} />;
   if (type === "CARD_BACKSTEP") return <ArrowDown size={size} aria-hidden="true" />;
   const common = {
     width: size, height: size, viewBox: "0 0 24 24", fill: "none",

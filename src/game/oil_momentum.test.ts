@@ -19,7 +19,7 @@ const createBaseRobot = (pos = { x: 0, y: 0 }, facing = Direction.SOUTH): RobotS
 
 describe('Oil Momentum Logic', () => {
     describe('Conveyor -> Oil Slick', () => {
-        it('should slide in direction of conveyor, NOT facing', () => {
+        it('moving onto a conveyor does not ride it during the move', () => {
             // Setup: Robot at (0,1) facing NORTH
             const robot = createBaseRobot({ x: 0, y: 1 }, Direction.NORTH);
             
@@ -45,7 +45,7 @@ describe('Oil Momentum Logic', () => {
             // If it used MoveDir (NORTH), it would slide NORTH.
             // It MUST use Conveyor Momentum (SOUTH).
 
-            expect(robot.position).toEqual({ x: 0, y: 2 });
+            expect(robot.position).toEqual({ x: 0, y: 0 });
         });
     });
 
@@ -95,7 +95,7 @@ describe('Oil Momentum Logic', () => {
     });
 
     describe('Conveyor chain -> Oil Slick', () => {
-        it('slides with conveyor momentum after a same-direction chain', () => {
+        it('belt chain does not act during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 0 }, Direction.SOUTH);
             const hazards: Hazard[] = [
                 { type: 'CONVEYOR', pos: { x: 1, y: 0 }, dir: Direction.EAST },
@@ -107,10 +107,10 @@ describe('Oil Momentum Logic', () => {
             }, mockSnapshot);
             // Chain carries east onto the slick; momentum is east
             // even though the robot faces south.
-            expect(robot.position).toEqual({ x: 4, y: 0 });
+            expect(robot.position).toEqual({ x: 1, y: 0 });
         });
 
-        it('slides with the turning conveyor momentum, not facing', () => {
+        it('turning belt does not act or rotate during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 1 }, Direction.NORTH);
             const hazards: Hazard[] = [
                 { type: 'CONVEYOR', pos: { x: 1, y: 1 }, dir: Direction.EAST },
@@ -120,7 +120,8 @@ describe('Oil Momentum Logic', () => {
             processRobotMove(robot, { x: 1, y: 1 }, {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
-            expect(robot.position).toEqual({ x: 2, y: 3 });
+            expect(robot.position).toEqual({ x: 1, y: 1 });
+            expect(robot.facing).toBe(Direction.NORTH);
         });
     });
 

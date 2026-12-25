@@ -5,7 +5,7 @@ import { verifyNeonToken } from "./utils/auth";
 import { getDbClient } from "./utils/db";
 import { resolveGame, ensurePublicId } from "./utils/publicId";
 import { normalizeSpecialMoves } from "../../src/game/specials";
-import { cleanHand, normalizeCardHandSize } from "../../src/game/cards";
+import { cleanHand, normalizeCardHandSize, normalizeEnabledCards } from "../../src/game/cards";
 import {
   gameNotInEnvironmentResponse,
   isInEnvironment,
@@ -96,6 +96,7 @@ export const handler: Handler = async (event) => {
         isSingleplayer: game.isSingleplayer,
         specialMoves: normalizeSpecialMoves(settings.specialMoves),
         cardHandSize: normalizeCardHandSize(settings.cardHandSize),
+        enabledCards: normalizeEnabledCards(settings.enabledCards),
         enabledHazards: settings.enabledHazards ?? null,
         gridSize: settings.gridSize ?? null,
         coinsToWin: settings.coinsToWin ?? null,

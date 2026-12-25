@@ -16,8 +16,8 @@ import {
 } from "../types";
 import { normalizeSpecialMoves, isSpecialMove } from "./specials";
 import {
-  cleanHand, isCardCommand, cardLabel, normalizeCardHandSize,
-  parseProgramSubmission, publicRobot, refillHand,
+  cleanHand, isCardCommand, cardLabel, normalizeCardHandSize, warpPairIdForCard,
+  normalizeEnabledCards, parseProgramSubmission, publicRobot, refillHand,
 } from "./cards";
 import type { ProgramSubmission } from "../types";
 import { getWarpPairInfo } from "./warps";
@@ -170,95 +170,13 @@ interface InstantHazardContext {
   changed: boolean;
   momentum?: Direction;
   stop: boolean;
-  visitedConveyors: Set<string>;
-}
-
-function handleConveyor(hazard: Hazard, context: InstantHazardContext) {
-  const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
-  const currentDir = hazard.dir!;
-  let distanceToMove = 1;
-
-  // LOOK AHEAD FIX: Check the IMMEDIATELY adjacent tile (T1) for interactions.
-  const t1Pos = {
-    x: robot.position.x + DIRECTIONS[currentDir].dx,
-    y: robot.position.y + DIRECTIONS[currentDir].dy,
-  };
-  const t1Hazard = hazards.find((h) => isSamePos(h.pos, t1Pos));
-
-  if (
-    t1Hazard &&
-    t1Hazard.type === "CONVEYOR"
-  ) {
-    if (t1Hazard.dir === currentDir) {
-      distanceToMove = 2;
-    } else if ((t1Hazard.dir! + 2) % 4 === currentDir) {
-      distanceToMove = 0;
-      onSnapshot(`Conveyor held by head-on belt`, robot.id, "CONVEYOR", phase);
-    } else {
-      distanceToMove = 1;
-      // This logic allows other hazards on the tile to potentially affect the robot.
-    }
-  }
-
-  for (let i = 0; i < distanceToMove; i++) {
-    const originalPos = { ...robot.position };
-    const delta = DIRECTIONS[currentDir];
-    const cTarget = {
-      x: robot.position.x + delta.dx,
-      y: robot.position.y + delta.dy,
-    };
-    const targetConveyor = hazards.find(
-      (h) => h.type === "CONVEYOR" && isSamePos(h.pos, cTarget)
-    );
-    if (
-      targetConveyor &&
-      context.visitedConveyors.has(`${cTarget.x},${cTarget.y}`)
-    ) {
-      // Saved/custom boards can contain a conveyor cycle even
-      // though generation now rejects them. Stop before
-      // re-entering a belt already used in this resolution so
-      // the robot makes one trip around instead of orbiting
-      // until the loop cap.
-      onSnapshot(`Conveyor loop stopped`, robot.id, "CONVEYOR", phase);
-      break;
-    }
-    if (
-      cTarget.x >= 0 &&
-      cTarget.x < currentGridSize &&
-      cTarget.y >= 0 &&
-      cTarget.y < currentGridSize &&
-      !walls.some((w) => isSamePos(w, cTarget)) &&
-      !isOccupiedByAnother(cTarget, robot.id, allRobots)
-    ) {
-      robot.position = cTarget;
-      if (targetConveyor) {
-        context.visitedConveyors.add(`${cTarget.x},${cTarget.y}`);
-      }
-      context.changed = true;
-      onSnapshot(`Conveyor Slide`, robot.id, "CONVEYOR", phase);
-      checkSpawnerVacated(originalPos, hazards, allRobots, turnCount);
-      collectCoin();
-      context.momentum = currentDir;
-    } else {
-      // If collision or wall, stop conveyor movement and say why.
-      const reason =
-        cTarget.x < 0 || cTarget.x >= currentGridSize || cTarget.y < 0 || cTarget.y >= currentGridSize
-          ? `Conveyor blocked by board edge`
-          : walls.some((w) => isSamePos(w, cTarget))
-            ? `Conveyor blocked by wall`
-            : `Conveyor blocked by another robot`;
-      onSnapshot(reason, robot.id, "CONVEYOR", phase);
-      break; // Break out of this conveyor's for loop
-    }
-  }
-
 }
 
 function handleSlick(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
   const originalPos = { ...robot.position };
   // Oil always follows momentum: the direction the robot was
-  // travelling (its move, a conveyor push, or a previous slide),
+  // travelling (its move, a conveyor ride, or a previous slide),
   // never its facing. No momentum means no slide.
   if (context.momentum === undefined) {
     onSnapshot(`Oil slick: no momentum, no slide`, robot.id, "SLICK", phase);
@@ -306,7 +224,7 @@ function handleWarp(hazard: Hazard, context: InstantHazardContext) {
     ? (pairedDestination && !allRobots.some((r) => isSamePos(r.position, pairedDestination.pos)) ? [pairedDestination] : [])
     : hazards.filter(
         (h) =>
-          h.type === "WARP" &&
+          h.type === "WARP" && !h.warpPairId &&
           !isSamePos(h.pos, robot.position) &&
           !allRobots.some((r) => isSamePos(r.position, h.pos))
       );
@@ -386,7 +304,6 @@ export function resolveInstantHazards(
   const collectAtPosition = () => collectCoin(robot, coins, hazards, onSnapshot, phase);
 
   let currentMomentum = incomingDirection;
-  const visitedConveyors = new Set<string>();
   let loopCount = 0;
   while (loopCount < currentGridSize * 2) {
     let changedStateThisIteration = false; // Tracks state changes within this iteration of the while loop
@@ -394,9 +311,8 @@ export function resolveInstantHazards(
     const instantHazardsOnTile = hazards.filter(
       (h) =>
         isSamePos(h.pos, robot.position) &&
-        (h.type === "CONVEYOR" ||
-          h.type === "SLICK" ||
-          h.type === "WARP" ||
+        (h.type === "SLICK" ||
+          (h.type === "WARP" && (!h.warpPairId || h.warpActive)) ||
           h.type === "INSTANT_ROTATOR_CW" ||
           h.type === "INSTANT_ROTATOR_CCW")
     );
@@ -406,13 +322,9 @@ export function resolveInstantHazards(
     const context: InstantHazardContext = {
       robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest,
       onSnapshot, phase, collectCoin: collectAtPosition, changed: false, momentum: currentMomentum, stop: false,
-      visitedConveyors,
     };
     for (const hazard of instantHazardsOnTile) {
-      if (hazard.type === "CONVEYOR") {
-        visitedConveyors.add(`${hazard.pos.x},${hazard.pos.y}`);
-        handleConveyor(hazard, context);
-      } else if (hazard.type === "SLICK") handleSlick(hazard, context);
+      if (hazard.type === "SLICK") handleSlick(hazard, context);
       else if (hazard.type === "WARP") handleWarp(hazard, context);
       else if (hazard.type === "INSTANT_ROTATOR_CW") handleInstantRotatorCW(hazard, context);
       else if (hazard.type === "INSTANT_ROTATOR_CCW") handleInstantRotatorCCW(hazard, context);
@@ -709,6 +621,7 @@ export function executeTurn(
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const specialMoves = normalizeSpecialMoves(battle.specialMoves);
   const cardHandSize = normalizeCardHandSize(battle.cardHandSize);
+  const enabledCards = normalizeEnabledCards(battle.enabledCards);
   // Locked programs, normalized from bare arrays (legacy) or
   // {commands, cardTrashId} envelopes. Card actions are re-validated
   // here against each robot's real hand, so no caller (client,
@@ -720,7 +633,7 @@ export function executeTurn(
     programs[robotId] = parseProgramSubmission(submission);
   }
   for (const robot of allRobots) {
-    robot.cardHand = cardHandSize > 0 ? cleanHand(robot.cardHand) : [];
+    robot.cardHand = cardHandSize > 0 ? cleanHand(robot.cardHand, enabledCards) : [];
     robot.cardCount = robot.cardHand.length;
   }
   // This turn's programming restriction (blast drain) is consumed by
@@ -913,7 +826,13 @@ export function executeTurn(
       const idx = (robot.cardHand ?? []).findIndex((c) => c.id === trashId);
       if (idx === -1) continue;
       if (idx === -1) continue;
+      const trashed = robot.cardHand![idx];
       robot.cardHand!.splice(idx, 1);
+      const trashedPair = warpPairIdForCard(trashed.type);
+      if (trashedPair) {
+        // Finite deck: a trashed endpoint copy never reshuffles.
+        robot.spentWarpPairs = [...new Set([...(robot.spentWarpPairs ?? []), trashedPair])];
+      }
       robot.cardCount = robot.cardHand!.length;
       pushSnapshot(`${robot.name} trashed a card`, robot.id, "CARD_TRASH", undefined, "EXECUTION_OPENING");
     }
@@ -977,6 +896,65 @@ export function executeTurn(
       step(((robot.facing + 3) % 4) as Direction);
     } else if (cmd.type === CommandType.CARD_SIDESTEP_RIGHT) {
       step(((robot.facing + 1) % 4) as Direction);
+    } else if (cmd.type === CommandType.CARD_MAGNET_PULL) {
+      const pulled = currentCoins.filter(
+        (c) => Math.abs(c.x - robot.position.x) <= 1 &&
+          Math.abs(c.y - robot.position.y) <= 1 &&
+          !isSamePos(c, robot.position)
+      );
+      for (const coin of pulled) {
+        currentCoins.splice(currentCoins.indexOf(coin), 1);
+        robot.coins += 1;
+        checkSpawnerVacated(coin, currentHazards, allRobots, battle.turnCount);
+      }
+      pushSnapshot(
+        pulled.length
+          ? `${robot.name} Magnet Pull collected ${pulled.length} adjacent coin${pulled.length === 1 ? "" : "s"}`
+          : `${robot.name} Magnet Pull found no adjacent coins`,
+        robot.id, cmd.type, commandIndex
+      );
+      collectOccupiedCoin(robot, commandIndex);
+    } else if (warpPairIdForCard(cmd.type)) {
+      const pairId = warpPairIdForCard(cmd.type)!;
+      const occupiedEndpoint = currentHazards.some(
+        (h) => h.type === "WARP" && isSamePos(h.pos, robot.position)
+      );
+      if (occupiedEndpoint) {
+        // No stacking endpoints. The card returns to hand.
+        hand.push({ id: cmd.cardId!, type: cmd.type as any });
+        robot.cardCount = hand.length;
+        pushSnapshot(
+          `${label} could not place an endpoint on another warp; card returned to hand`,
+          robot.id, cmd.type, commandIndex
+        );
+        return;
+      }
+      const mate = currentHazards.find(
+        (h) => h.type === "WARP" && h.warpPairId === pairId && h.warpOwnerId === robot.id
+      );
+      const endpoint: Hazard = {
+        type: "WARP",
+        pos: { ...robot.position },
+        warpPairId: pairId,
+        warpOwnerId: robot.id,
+        warpActive: !!mate,
+        ...(mate ? { targetPos: { ...mate.pos } } : {}),
+      };
+      currentHazards.push(endpoint);
+      if (mate) {
+        mate.warpActive = true;
+        mate.targetPos = { ...endpoint.pos };
+        robot.spentWarpPairs = [...new Set([...(robot.spentWarpPairs ?? []), pairId])];
+        pushSnapshot(
+          `${robot.name} placed the second ${label} endpoint; the pair is active`,
+          robot.id, cmd.type, commandIndex
+        );
+      } else {
+        pushSnapshot(
+          `${robot.name} placed a ${label} endpoint; it is inert until its pair is placed`,
+          robot.id, cmd.type, commandIndex
+        );
+      }
     } else if (cmd.type === CommandType.CARD_BACKSTEP) {
       step(((robot.facing + 2) % 4) as Direction);
     }
@@ -997,8 +975,11 @@ export function executeTurn(
       robot.facing = (robot.facing + 1) % 4;
       pushSnapshot("Turned Right", robot.id, cmd.type, commandIndex);
       collectOccupiedCoin(robot, commandIndex);
-    } else if (cmd.type === CommandType.MOVE_FORWARD) {
-      const delta = DIRECTIONS[robot.facing];
+    } else if (cmd.type === CommandType.MOVE_FORWARD || cmd.type === CommandType.MOVE_BACKWARD) {
+      const facingDelta = DIRECTIONS[robot.facing];
+      const delta = cmd.type === CommandType.MOVE_BACKWARD
+        ? { dx: -facingDelta.dx, dy: -facingDelta.dy }
+        : facingDelta;
       processRobotMove(
         robot,
         { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
@@ -1018,7 +999,7 @@ export function executeTurn(
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
       collectOccupiedCoin(robot, commandIndex);
-    } else if (isCardCommand(cmd.type)) {
+    } else if (isCardCommand(cmd.type) || cmd.type === CommandType.CARD_BACKSTEP) {
       executeCard(robot, cmd, commandIndex);
     } else if (isSpecialMove(cmd.type)) {
       executeSpecial(robot, cmd.type, commandIndex);
@@ -1455,6 +1436,108 @@ export function executeTurn(
     );
   };
 
+  // Conveyor phase: after every robot's command in a register,
+  // each robit standing on a belt rides exactly one tile in the
+  // belt direction. Facing never changes, including on turning
+  // belts. Landing on another belt waits for the next register,
+  // so you can ride or program a move off. Other instant hazards
+  // at the destination (oil/warp/rotator) resolve now; belts do
+  // not chain within the phase.
+  const conveyorPhase = (commandIndex: number) => {
+    const riders = allRobots
+      .map((robot) => ({
+        robot,
+        belt: currentHazards.find(
+          (h) => h.type === "CONVEYOR" && isSamePos(h.pos, robot.position)
+        ),
+      }))
+      .filter((r) => r.belt?.dir !== undefined)
+      .map(({ robot, belt }) => {
+        const delta = DIRECTIONS[belt!.dir!];
+        return {
+          robot,
+          dir: belt!.dir!,
+          from: { ...robot.position },
+          to: { x: robot.position.x + delta.dx, y: robot.position.y + delta.dy },
+        };
+      });
+    if (!riders.length) return;
+    const riderIds = new Set(riders.map((r) => r.robot.id));
+    const movable = new Set<string>();
+    for (const rider of riders) {
+      const occupant = allRobots.find(
+        (r) => r.id !== rider.robot.id && isSamePos(r.position, rider.to)
+      );
+      const blocked =
+        rider.to.x < 0 || rider.to.x >= currentGridSize ||
+        rider.to.y < 0 || rider.to.y >= currentGridSize ||
+        battle.walls.some((w) => isSamePos(w, rider.to)) ||
+        (occupant && !riderIds.has(occupant.id));
+      if (!blocked) movable.add(rider.robot.id);
+    }
+    // A rider behind a blocked rider is blocked too; swaps and
+    // cycles of riders all move together.
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const rider of riders) {
+        if (!movable.has(rider.robot.id)) continue;
+        const occupant = allRobots.find(
+          (r) => r.id !== rider.robot.id && isSamePos(r.position, rider.to)
+        );
+        if (occupant && riderIds.has(occupant.id) && !movable.has(occupant.id)) {
+          movable.delete(rider.robot.id);
+          changed = true;
+        }
+      }
+    }
+    for (const rider of riders) {
+      if (!movable.has(rider.robot.id)) {
+        const reason =
+          rider.to.x < 0 || rider.to.x >= currentGridSize ||
+          rider.to.y < 0 || rider.to.y >= currentGridSize
+            ? "board edge"
+            : battle.walls.some((w) => isSamePos(w, rider.to))
+              ? "wall"
+              : "another robot";
+        pushSnapshot(
+          `Conveyor blocked by ${reason}`,
+          rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND"
+        );
+      }
+    }
+    const moved = riders.filter((r) => movable.has(r.robot.id));
+    for (const rider of moved) rider.robot.position = { ...rider.to };
+    for (const rider of moved) {
+      pushSnapshot(
+        `Conveyor carried ${rider.robot.name} ${DIRECTIONS[rider.dir].name.toLowerCase()}`,
+        rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND"
+      );
+      checkSpawnerVacated(rider.from, currentHazards, allRobots, battle.turnCount);
+      collectOccupiedCoin(rider.robot, commandIndex);
+      resolveInstantHazards(
+        rider.robot,
+        {
+          walls: battle.walls,
+          hazards: currentHazards,
+          allRobots,
+          coins: currentCoins,
+          isTest,
+          turnCount: battle.turnCount,
+          gridSize: currentGridSize,
+          coinsToWin: currentCoinsToWin,
+        },
+        (reason, activeId, type, phase) =>
+          pushSnapshot(reason, activeId, type, commandIndex, phase || "AFTER_ROBOT_COMMAND"),
+        rider.dir,
+        "AFTER_ROBOT_COMMAND"
+      );
+      if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
+    }
+    armMinesWhosePlacerLeft();
+    resolveLandings(commandIndex);
+  };
+
   // 2. Interleaved execution: round = command slot. Bullets advance
   // at the start of each round (a bullet fired this round already
   // entered its first tile, so it first advances next round).
@@ -1475,6 +1558,9 @@ export function executeTurn(
       }
       armMinesWhosePlacerLeft();
       resolveLandings(commandIndex);
+    }
+    if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
+      conveyorPhase(commandIndex);
     }
   }
 
@@ -1508,7 +1594,16 @@ export function executeTurn(
     // Used/trashed cards are replaced for the next turn. A robot
     // whose hand was missing/short (seat dealt before cards, or a
     // hand-size increase) is dealt up to size here too.
-    robot.cardHand = refillHand(robot.cardHand, cardHandSize);
+    const placedWarpEndpoints: Record<string, number> = {};
+    for (const h of currentHazards) {
+      if (h.type === "WARP" && h.warpPairId && h.warpOwnerId === robot.id) {
+        placedWarpEndpoints[h.warpPairId] = (placedWarpEndpoints[h.warpPairId] ?? 0) + 1;
+      }
+    }
+    robot.cardHand = refillHand(robot.cardHand, cardHandSize, Math.random, enabledCards, {
+      spentWarpPairs: robot.spentWarpPairs ?? [],
+      placedWarpEndpoints,
+    });
     robot.cardCount = robot.cardHand.length;
   }
 
@@ -1516,6 +1611,7 @@ export function executeTurn(
     ...battle,
     specialMoves,
     cardHandSize,
+    enabledCards,
     turnSequencing: "INTERLEAVED",
     bullets: currentBullets,
     mines: currentMines,

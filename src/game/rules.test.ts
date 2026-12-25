@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { processRobotMove, applyEndOfTurnRules, resolveMagnets } from './rules';
-import { RobotState, Team, Direction, Hazard, Position } from '../types';
+import { processRobotMove, applyEndOfTurnRules, resolveMagnets, executeTurn } from './rules';
+import { RobotState, Team, Direction, Hazard, Position, CommandType, BattleState } from '../types';
 
 const mockSnapshot = vi.fn();
 import { beforeEach } from 'vitest';
@@ -21,7 +21,7 @@ const createBaseRobot = (pos = { x: 0, y: 0 }): RobotState => ({
 
 describe('Hazard Logic Unit Tests', () => {
     describe('processRobotMove', () => {
-        it('should execute standard conveyor (1 tile)', () => {
+        it('moving onto a conveyor does not ride it until the register phase', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [{ type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH }];
             
@@ -29,10 +29,10 @@ describe('Hazard Logic Unit Tests', () => {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            expect(robot.position).toEqual({ x: 0, y: 2 });
+            expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
-        it('should combine movement for same-direction standard conveyors', () => {
+        it('same-direction belts do not chain during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [
                 { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
@@ -43,10 +43,10 @@ describe('Hazard Logic Unit Tests', () => {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            expect(robot.position).toEqual({ x: 0, y: 3 });
+            expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
-        it('should apply friction for opposite-direction conveyors', () => {
+        it('opposite-direction belts do not act during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [
                 { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
@@ -60,7 +60,7 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
-        it('should stop after 1 tile on perpendicular conveyor interaction', () => {
+        it('perpendicular belts do not act during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             const hazards: Hazard[] = [
                 { type: 'CONVEYOR', pos: { x: 0, y: 1 }, dir: Direction.SOUTH },
@@ -71,7 +71,7 @@ describe('Hazard Logic Unit Tests', () => {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
 
-            expect(robot.position).toEqual({ x: 1, y: 2 });
+            expect(robot.position).toEqual({ x: 0, y: 1 });
         });
 
         it('should execute oil slick (momentum slide)', () => {
@@ -112,7 +112,7 @@ describe('Hazard Logic Unit Tests', () => {
             expect(robot.skipCommandFlag).toBe(true);
         });
 
-        it('should recursively apply instant hazards (conveyor -> rotator -> slick)', () => {
+        it('conveyor does not trigger destination hazards during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 0 }); // Start at (0,0)
             robot.facing = Direction.EAST; // Robot faces East initially
 
@@ -137,8 +137,8 @@ describe('Hazard Logic Unit Tests', () => {
             // 4. Robot is still at (2,0). Slick at (2,0) slides robot using MOMENTUM (EAST) to (3,0).
             //    (Momentum overrides facing for Slicks)
             
-            expect(robot.position).toEqual({ x: 3, y: 0 });
-            expect(robot.facing).toEqual(Direction.SOUTH);
+            expect(robot.position).toEqual({ x: 1, y: 0 });
+            expect(robot.facing).toEqual(Direction.EAST);
         });
 
         it('should stop conveyor movement when hitting a wall', () => {
@@ -265,8 +265,37 @@ describe('Hazard Logic Unit Tests', () => {
         });
     });
 
+    describe('conveyor register phase', () => {
+        it('rides one tile per register, turning belt does not rotate, can get off', () => {
+            const robot = createBaseRobot({ x: 1, y: 1 });
+            robot.facing = Direction.NORTH;
+            const enemy = createBaseRobot({ x: 5, y: 5 });
+            enemy.id = 'enemy'; enemy.team = Team.ENEMY;
+            const battle: BattleState = {
+                gridSize: 6, coinsToWin: 10, turn: Team.PLAYER, phase: 'PROGRAMMING',
+                isThinking: false, playerRobot: robot, enemies: [enemy], walls: [],
+                coins: [], turnCount: 1, specialMoves: [], cardHandSize: 0,
+                hazards: [
+                    { type: 'CONVEYOR', pos: { x: 1, y: 1 }, dir: Direction.EAST },
+                    { type: 'CONVEYOR', pos: { x: 2, y: 1 }, dir: Direction.SOUTH },
+                ],
+            };
+            const cmd = (type: CommandType) => ({ id: type, type });
+            const { finalState } = executeTurn(battle, {
+                'test-robit': [cmd(CommandType.STAY), cmd(CommandType.STAY), cmd(CommandType.TURN_RIGHT), cmd(CommandType.MOVE_FORWARD)],
+                enemy: [cmd(CommandType.STAY)],
+            }, true);
+            // Register 1: ride east to (2,1). Register 2: turning
+            // belt rides south to (2,2), facing still north.
+            // Register 3 turns east (the belt never rotated facing),
+            // register 4 Forward gets off the belt to (3,2).
+            expect(finalState.playerRobot.position).toEqual({ x: 3, y: 2 });
+            expect(finalState.playerRobot.facing).toBe(Direction.EAST);
+        });
+    });
+
     describe('hazard edge cases', () => {
-        it('stops a conveyor cycle instead of orbiting it (saved/custom boards)', () => {
+        it('conveyor cycle does not orbit during a move', () => {
             const robot = createBaseRobot({ x: 0, y: 1 });
             robot.facing = Direction.EAST;
             const hazards: Hazard[] = [
@@ -280,12 +309,12 @@ describe('Hazard Logic Unit Tests', () => {
             }, mockSnapshot);
             // One trip around the loop, stopping before re-entering
             // the first belt instead of cycling until the loop cap.
-            expect(robot.position).toEqual({ x: 1, y: 2 });
+            expect(robot.position).toEqual({ x: 1, y: 1 });
             const slides = mockSnapshot.mock.calls.filter((c) => c[0] === 'Conveyor Slide');
-            expect(slides).toHaveLength(3);
+            expect(slides).toHaveLength(0);
         });
 
-        it('applies co-located hazards in array order, then evaluates the destination tile', () => {
+        it('co-located slick applies on move; conveyor waits for register phase', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             robot.facing = Direction.EAST;
             const hazards: Hazard[] = [
@@ -295,9 +324,9 @@ describe('Hazard Logic Unit Tests', () => {
             processRobotMove(robot, { x: 1, y: 0 }, {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
-            // Conveyor (1,0)->(2,0) sets east momentum, then the
-            // co-located slick still applies and slides to (3,0).
-            expect(robot.position).toEqual({ x: 3, y: 0 });
+            // Slick uses east move momentum and slides to (2,0);
+            // the belt itself acts only after the register.
+            expect(robot.position).toEqual({ x: 2, y: 0 });
         });
 
         it('shared adjacent tile: topmost magnet wins, occupied winner lets the next magnet pull', () => {
@@ -334,7 +363,7 @@ describe('Hazard Logic Unit Tests', () => {
         });
 
 
-        it('narrates why a move, conveyor, oil, and warp did nothing', () => {
+        it('narrates why a move, oil, and warp did nothing; conveyor waits', () => {
             const robot = createBaseRobot({ x: 0, y: 0 });
             robot.facing = Direction.EAST;
             processRobotMove(robot, { x: 1, y: 0 }, {
@@ -350,7 +379,7 @@ describe('Hazard Logic Unit Tests', () => {
                 allRobots: [belt], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
             expect(belt.position).toEqual({ x: 1, y: 0 });
-            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Conveyor blocked by wall');
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).not.toContain('Conveyor blocked by wall');
 
             const headOn = createBaseRobot({ x: 0, y: 0 });
             headOn.facing = Direction.EAST;
@@ -362,7 +391,7 @@ describe('Hazard Logic Unit Tests', () => {
                 ],
                 allRobots: [headOn], coins: [], isTest: true, turnCount: 1
             }, mockSnapshot);
-            expect(mockSnapshot.mock.calls.map((c) => c[0])).toContain('Conveyor held by head-on belt');
+            expect(mockSnapshot.mock.calls.map((c) => c[0])).not.toContain('Conveyor held by head-on belt');
 
             const warp = createBaseRobot({ x: 0, y: 0 });
             warp.facing = Direction.EAST;

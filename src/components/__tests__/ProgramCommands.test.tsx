@@ -52,7 +52,7 @@ describe("ActiveProgramBar (top strip)", () => {
         lastProgrammedMoves={[
           { id: "p1m", type: CommandType.MOVE_FORWARD },
           { id: "p2m", type: CommandType.TURN_LEFT },
-          { id: "p3m", type: CommandType.CARD_BACKSTEP },
+          { id: "p3m", type: CommandType.CARD_SIDESTEP_RIGHT },
         ]}
       />
     );
@@ -208,7 +208,7 @@ describe("CardsPanelContent", () => {
         ...baseBattle.playerRobot,
         cardHand: [
           { id: "c1", type: CommandType.CARD_DOUBLE_FORWARD },
-          { id: "c2", type: CommandType.CARD_BACKSTEP },
+          { id: "c2", type: CommandType.CARD_SIDESTEP_RIGHT },
           { id: "c3", type: CommandType.CARD_U_TURN },
         ],
       },
@@ -221,7 +221,7 @@ describe("CardsPanelContent", () => {
     expect(cardBase.addCardToQueue).toHaveBeenCalledWith(
       expect.objectContaining({ id: "c1", type: CommandType.CARD_DOUBLE_FORWARD })
     );
-    fireEvent.click(screen.getByRole("button", { name: "Trade in Backstep card this turn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trade in Sidestep Right card this turn" }));
     expect(cardBase.setCardTrashId).toHaveBeenCalledWith("c2");
   });
 

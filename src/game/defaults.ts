@@ -8,6 +8,8 @@
  * 4 operators while the server defaulted to 10). The pinning test in
  * defaults.test.ts fails if these values change without intent.
  */
+export const MAX_COINS_TO_WIN = 18;
+
 export const GAME_DEFAULTS = {
   gridSize: 12,
   coinsToWin: 10,
@@ -17,6 +19,18 @@ export const GAME_DEFAULTS = {
   specialMoves: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"],
   /** Private card hand size; host may set 0 (off), 3, or 6. */
   cardHandSize: 3,
+  /** Card types that may be dealt; host may disable specific cards. */
+  enabledCards: [
+    "CARD_DOUBLE_FORWARD",
+    "CARD_U_TURN",
+    "CARD_SIDESTEP_LEFT",
+    "CARD_SIDESTEP_RIGHT",
+    "CARD_FORWARD_3",
+    "CARD_MAGNET_PULL",
+    "CARD_WARP_ALPHA",
+    "CARD_WARP_BETA",
+    "CARD_WARP_GAMMA",
+  ],
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [
@@ -36,6 +50,7 @@ export const ARCADE_DEFAULTS = {
   gridSize: GAME_DEFAULTS.gridSize,
   coinsToWin: GAME_DEFAULTS.coinsToWin,
   cardHandSize: GAME_DEFAULTS.cardHandSize,
+  enabledCards: GAME_DEFAULTS.enabledCards,
 } as const;
 
 export type TurnSequencing = typeof GAME_DEFAULTS.turnSequencing | "INTERLEAVED";

@@ -4,6 +4,7 @@ export type HazardTiming =
   | "Execution opening"
   | "Execution opening, then on move"
   | "On move"
+  | "After each register"
   | "After each command"
   | "Removed";
 
@@ -24,16 +25,16 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
   CONVEYOR: {
     title: "Standard Conveyor",
-    timing: "On move",
+    timing: "After each register",
     description:
-      "After a robot moves onto this tile, it moves in the arrow direction when the path is clear; a same-direction belt ahead carries it two tiles, and a turning belt ahead then applies. Chains never form a cycle or point head-on, so a belt always lets go. Blocked by a wall, edge, or robot, it stays on the belt.",
+      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Blocked by a wall, edge, or robot, it stays on the belt.",
     group: "onMove",
   },
   SLICK: {
     title: "Oil Slick",
     timing: "On move",
     description:
-      "After a robot moves onto this tile, it slides one tile in the direction of its momentum, if the path is clear. That is the direction it was travelling, including a conveyor push, not necessarily the way it is facing. With no momentum, it does not slide.",
+      "After a robot moves onto this tile, it slides one tile in the direction of its momentum, if the path is clear. That is the direction it was travelling, including a conveyor ride, not necessarily the way it is facing. With no momentum, it does not slide.",
     group: "onMove",
   },
   WARP: {

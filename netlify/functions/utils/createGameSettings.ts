@@ -1,4 +1,6 @@
-import { GAME_DEFAULTS } from "../../../src/game/defaults";
+import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from "../../../src/game/defaults";
+import { CARD_TYPES, normalizeEnabledCards } from "../../../src/game/cards";
+import type { CardType } from "../../../src/types";
 import { SPECIAL_MOVE_OPTIONS } from "../../../src/game/specials";
 import type { SpecialMove } from "../../../src/types";
 import { ALLOWED_TURN_DEADLINE_HOURS } from "./turnDeadline";
@@ -17,6 +19,7 @@ export interface CreateGameSettings {
   specialMoves: SpecialMove[];
   /** Private card hand size: 0 = cards off, 3 or 6 = on. */
   cardHandSize: number;
+  enabledCards: CardType[];
   humansOnly: boolean;
   fillWithBots: boolean;
 }
@@ -97,7 +100,7 @@ export function parseCreateGameSettings(
   if ("message" in gridSize) return { ok: false, message: gridSize.message };
 
   const coinsToWin = intField("coinsToWin", q, b, GAME_DEFAULTS.coinsToWin,
-    (n) => n >= 1 && n <= 50, "an integer between 1 and 50");
+    (n) => n >= 1 && n <= MAX_COINS_TO_WIN, `an integer between 1 and ${MAX_COINS_TO_WIN}`);
   if ("message" in coinsToWin) return { ok: false, message: coinsToWin.message };
 
   const cardHandSize = intField("cardHandSize", q, b, GAME_DEFAULTS.cardHandSize,
@@ -131,6 +134,23 @@ export function parseCreateGameSettings(
     specialMoves = parsed;
   }
 
+  let enabledCards: CardType[] = normalizeEnabledCards(GAME_DEFAULTS.enabledCards);
+  for (const supplied of [b.enabledCards, q.enabledCards]) {
+    if (supplied === undefined) continue;
+    const list = Array.isArray(supplied)
+      ? supplied
+      : typeof supplied === "string"
+        ? (supplied.trim() === "" ? [] : supplied.split(","))
+        : null;
+    const picked = list?.map((v) => typeof v === "string" ? v.trim().toUpperCase() : "");
+    if (!picked || picked.length > CARD_TYPES.length ||
+        new Set(picked).size !== picked.length ||
+        picked.some((v) => !(CARD_TYPES as string[]).includes(v))) {
+      return { ok: false, message: `enabledCards must be 0-${CARD_TYPES.length} distinct values from ${CARD_TYPES.join(", ")}.` };
+    }
+    enabledCards = normalizeEnabledCards(picked);
+  }
+
   const boolField = (name: string): boolean | null => {
     let value = false;
     for (const supplied of [b[name], q[name]]) {
@@ -161,6 +181,7 @@ export function parseCreateGameSettings(
       turnDeadlineHours: turnDeadlineHours.value,
       specialMoves,
       cardHandSize: cardHandSize.value,
+      enabledCards,
     },
   };
 }
