@@ -1040,7 +1040,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {skipOrAuto && !activePanel && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
           {skipOrAuto}
         </div>
       )}
@@ -1063,7 +1063,7 @@ const BattleArena: React.FC<{
             </h2>
           </div>
           )}
-          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(4.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
+          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
           {renderedPanel === "settings" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
@@ -1122,7 +1122,7 @@ const BattleArena: React.FC<{
               aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
               data-tutorial-target={button.tutorialTarget}
               data-testid={`circle-${button.id}`}
-              className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:h-16 sm:w-16 ${
+              className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:h-14 sm:w-14 ${
                 open
                   ? "border-red-300 bg-red-600 text-white hover:bg-red-500"
                   : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white"

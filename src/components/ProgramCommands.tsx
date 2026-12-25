@@ -106,7 +106,7 @@ export function ActiveProgramBar(props: any) {
   return (
     <div
       data-testid={stripTestId}
-      className={`flex w-full items-center ${flushTop ? "pointer-events-none absolute inset-x-0 top-0 z-40 bg-transparent px-0 pb-0 pt-[env(safe-area-inset-top)] [&_button]:pointer-events-auto" : "relative z-40 flex-shrink-0 bg-transparent px-1 py-1"}`}
+      className={`flex w-full items-center ${flushTop ? "pointer-events-none absolute inset-x-0 top-0 z-40 bg-transparent px-3 pb-0 pt-[env(safe-area-inset-top)] sm:px-4 [&_button]:pointer-events-auto" : "relative z-40 flex-shrink-0 bg-transparent px-1 py-1"}`}
     >
       <div className="sr-only" role="status" aria-live="polite" data-testid={`${stripTestId}-readout`}>
         {(() => {
@@ -346,19 +346,13 @@ export function CardsPanelContent(props: any) {
       {s.hand.length === 0 ? (
         <p className="px-1 pb-1 text-xs text-slate-400">No cards in hand. A fresh hand is dealt after this turn.</p>
       ) : (
-        <ul className="mx-auto grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
+        <ul className={`mx-auto grid grid-cols-3 gap-2 sm:gap-3 ${s.hand.length > 3 ? "max-w-md" : "max-w-xl"}`}>
           {s.hand.map((card: any) => {
             const opt = CARD_OPTIONS.find((o) => o.id === card.type)!;
             const isQueued = s.queuedCards.some((c: any) => c.cardId === card.id);
             const isTrash = s.trashMarked === card.id;
             return (
               <li key={card.id} data-testid="hand-card" style={{ borderRadius: "calc(var(--theme-control-radius, 0.375rem) * 2)", boxShadow: "var(--theme-panel-shadow, 0 10px 25px rgba(0,0,0,0.35))" }} className={`relative aspect-[5/7] w-full overflow-hidden border-2 ${isQueued ? "border-amber-300 bg-amber-100 text-slate-950" : isTrash ? "border-rose-400 bg-rose-100 text-slate-950" : "border-amber-500/70 bg-slate-50 text-slate-950"}`}>
-                <span aria-hidden="true" className="pointer-events-none absolute left-1.5 top-1 flex flex-col items-center text-amber-700">
-                  <CardIcon type={card.type} size={14} />
-                </span>
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-9 right-1.5 flex rotate-180 flex-col items-center text-amber-700">
-                  <CardIcon type={card.type} size={14} />
-                </span>
                 <div className="flex h-full flex-col items-center justify-between gap-1 p-2 pt-4">
                   <button
                     type="button"

@@ -15,7 +15,7 @@ export const GAME_DEFAULTS = {
   turnSequencing: "INTERLEAVED",
   /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
   specialMoves: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"],
-  /** Private card hand size; host may set 0 (off) to 5. */
+  /** Private card hand size; host may set 0 (off), 3, or 6. */
   cardHandSize: 3,
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,

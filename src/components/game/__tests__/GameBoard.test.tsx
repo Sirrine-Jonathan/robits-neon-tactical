@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import GameBoard, { DEFAULT_BOARD_SCALE, wholeBoardScale } from "../GameBoard";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import GameBoard, { BOARD_OFFSCREEN_RECENTER_DELAY_MS, DEFAULT_BOARD_SCALE, isBoardFullyOffscreen, wholeBoardScale } from "../GameBoard";
 import React from "react";
 import { Team, Direction } from "../../../types";
 
@@ -63,6 +63,47 @@ describe("GameBoard", () => {
     onQuit: vi.fn(),
     setShowMobileIntel: vi.fn(),
   };
+
+  it("detects a board panned fully off-screen in every direction", () => {
+    const viewport = { left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844 };
+    const board = { left: 0, right: 390, top: 100, bottom: 490, width: 390, height: 390 };
+    expect(BOARD_OFFSCREEN_RECENTER_DELAY_MS).toBe(180000);
+    expect(isBoardFullyOffscreen(board, viewport)).toBe(false);
+    expect(isBoardFullyOffscreen({ ...board, left: -389, right: 1 }, viewport)).toBe(false);
+    expect(isBoardFullyOffscreen({ ...board, left: -390, right: 0 }, viewport)).toBe(true);
+    expect(isBoardFullyOffscreen({ ...board, left: 390, right: 780 }, viewport)).toBe(true);
+    expect(isBoardFullyOffscreen({ ...board, top: -390, bottom: 0 }, viewport)).toBe(true);
+    expect(isBoardFullyOffscreen({ ...board, top: 844, bottom: 1234 }, viewport)).toBe(true);
+  });
+
+  it("shows centered recenter after the delay and hides it when panned back", () => {
+    vi.useFakeTimers();
+    let boardRect = { left: 400, right: 790, top: 100, bottom: 490, width: 390, height: 390, x: 400, y: 100, toJSON: () => ({}) };
+    const viewportRect = { left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844, x: 0, y: 0, toJSON: () => ({}) };
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.dataset?.testid === "game-grid") return boardRect as DOMRect;
+      if (this.dataset?.testid === "play-area") return viewportRect as DOMRect;
+      return original.call(this);
+    };
+    try {
+      render(<GameBoard {...defaultProps} offscreenRecenterDelayMs={1000} />);
+      expect(screen.queryByTestId("board-recenter")).toBeNull();
+      act(() => { vi.advanceTimersByTime(999); });
+      expect(screen.queryByTestId("board-recenter")).toBeNull();
+      act(() => { vi.advanceTimersByTime(501); });
+      const button = screen.getByTestId("board-recenter");
+      expect(button.textContent).toContain("Recenter board");
+      expect(button.className).toContain("left-1/2");
+      expect(button.className).toContain("top-1/2");
+      boardRect = { ...boardRect, left: 0, right: 390, x: 0 };
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(screen.queryByTestId("board-recenter")).toBeNull();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+      vi.useRealTimers();
+    }
+  });
 
   it("renders the game board grid", () => {
     const { container } = render(<GameBoard {...defaultProps} />);

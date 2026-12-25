@@ -15,7 +15,7 @@ export interface CreateGameSettings {
   maxPlayers: number;
   turnDeadlineHours: number;
   specialMoves: SpecialMove[];
-  /** Private card hand size: 0 = cards off, 1-5 = on. */
+  /** Private card hand size: 0 = cards off, 3 or 6 = on. */
   cardHandSize: number;
   humansOnly: boolean;
   fillWithBots: boolean;
@@ -101,7 +101,7 @@ export function parseCreateGameSettings(
   if ("message" in coinsToWin) return { ok: false, message: coinsToWin.message };
 
   const cardHandSize = intField("cardHandSize", q, b, GAME_DEFAULTS.cardHandSize,
-    (n) => n >= 0 && n <= 5, "an integer between 0 and 5");
+    (n) => [0, 3, 6].includes(n), "0, 3, or 6");
   if ("message" in cardHandSize) return { ok: false, message: cardHandSize.message };
 
   const maxPlayers = intField("maxPlayers", q, b, GAME_DEFAULTS.maxPlayers,

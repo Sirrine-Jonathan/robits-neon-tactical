@@ -30,6 +30,11 @@ test.describe("polytopia circle buttons", () => {
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
     const slotBox = (await strip.locator("ol > li").first().boundingBox())!;
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
+    // Same seven registers as mobile, with side margins.
+    await expect(strip.locator("ol > li")).toHaveCount(7);
+    expect(slotBox.x).toBeGreaterThanOrEqual(15.5);
+    const lastSlotBox = (await strip.locator("ol > li").last().boundingBox())!;
+    expect(1400 - (lastSlotBox.x + lastSlotBox.width)).toBeGreaterThanOrEqual(15.5);
     await expect(page.getByTestId("turn-phase")).toHaveCount(0);
 
     // Grid layer is fullscreen; the board itself initially fits
@@ -46,6 +51,7 @@ test.describe("polytopia circle buttons", () => {
     const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
     expect(900 - (circleBox.y + circleBox.height)).toBeGreaterThanOrEqual(14);
     expect(900 - (circleBox.y + circleBox.height)).toBeLessThanOrEqual(18);
+    expect(circleBox.width).toBeLessThanOrEqual(56.5);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
     // Show whole board: maximum size fully visible between the
     // floating registers and the padded circle buttons.
@@ -83,6 +89,8 @@ test.describe("polytopia circle buttons", () => {
     for (const id of ["settings", "players", "cards"]) {
       await expect(page.getByTestId(`circle-${id}`)).toBeVisible();
     }
+    const lockBox = (await page.getByRole("button", { name: /LOCK PROGRAM|LOCKED/ }).boundingBox())!;
+    expect(lockBox.y + lockBox.height).toBeLessThanOrEqual(programCircleBox.y - 8);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
     // Another circle switches directly, then its X closes.
     await page.getByTestId("circle-cards").click();
@@ -127,6 +135,11 @@ test.describe("polytopia circle buttons", () => {
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
     const slotBox = (await page.getByTestId("active-program").locator("ol > li").first().boundingBox())!;
     expect(slotBox.y).toBeLessThanOrEqual(0.5);
+    // Same seven registers as desktop, with side margins.
+    await expect(page.getByTestId("active-program").locator("ol > li")).toHaveCount(7);
+    expect(slotBox.x).toBeGreaterThanOrEqual(11.5);
+    const lastSlotBox = (await page.getByTestId("active-program").locator("ol > li").last().boundingBox())!;
+    expect(390 - (lastSlotBox.x + lastSlotBox.width)).toBeGreaterThanOrEqual(11.5);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
     // Grid layer fullscreen; board initially spans strip to bar.
@@ -245,7 +258,7 @@ test.describe("polytopia circle buttons", () => {
     // behind the circle buttons.
     await page.mouse.move(195, 420);
     await page.mouse.down();
-    await page.mouse.move(195, 260, { steps: 12 });
+    await page.mouse.move(195, 140, { steps: 16 });
     await page.mouse.up();
     await page.waitForTimeout(300);
     let panned = (await page.getByTestId("game-grid").boundingBox())!;

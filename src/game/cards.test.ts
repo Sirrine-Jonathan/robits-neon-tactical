@@ -21,24 +21,26 @@ const cmd = (type: CommandType, cardId?: string) => ({ id: `c-${type}`, type, ..
 describe("card hand helpers", () => {
   it("normalizes hand size; missing/invalid means off (legacy)", () => {
     expect(normalizeCardHandSize(3)).toBe(3);
-    expect(normalizeCardHandSize("5")).toBe(5);
+    expect(normalizeCardHandSize("6")).toBe(6);
+    expect(normalizeCardHandSize(1)).toBe(3);
+    expect(normalizeCardHandSize(5)).toBe(6);
     expect(normalizeCardHandSize(0)).toBe(0);
     expect(normalizeCardHandSize(undefined)).toBe(0);
-    expect(normalizeCardHandSize(6)).toBe(0);
+    expect(normalizeCardHandSize(7)).toBe(0);
     expect(normalizeCardHandSize(2.5)).toBe(0);
     expect(normalizeCardHandSize("x")).toBe(0);
   });
   it("deals, cleans, refills", () => {
     const hand = dealHand(3, () => 0);
-    expect(dealHand(1, () => 0.99)[0].type).toBe(CommandType.CARD_FORWARD_3);
-    expect(dealHand(1, () => 0.9)[0].type).not.toBe(CommandType.CARD_FORWARD_3);
+    expect(dealHand(3, () => 0.99)[0].type).toBe(CommandType.CARD_FORWARD_3);
+    expect(dealHand(3, () => 0.9)[0].type).not.toBe(CommandType.CARD_FORWARD_3);
     expect(hand).toHaveLength(3);
     expect(new Set(hand.map((c) => c.id)).size).toBe(3);
     expect(cleanHand([{ id: "a", type: "CARD_BACKSTEP" }, { id: "a", type: "CARD_U_TURN" }, { id: "b", type: "NOPE" }, null]))
       .toEqual([{ id: "a", type: "CARD_BACKSTEP" }]);
     expect(refillHand(hand.slice(0, 1), 3)).toHaveLength(3);
     expect(refillHand(hand, 0)).toEqual([]);
-    expect(refillHand(hand, 2)).toHaveLength(2);
+    expect(refillHand(hand, 6)).toHaveLength(6);
   });
   it("publicRobot/redaction strip types, keep count", () => {
     const r = robot("p1", 1, 1, [{ id: "a", type: CommandType.CARD_BACKSTEP }]);

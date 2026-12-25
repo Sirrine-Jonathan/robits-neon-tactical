@@ -193,7 +193,7 @@ const AboutPage: React.FC = () => {
             Most games deal every player a{" "}
             <span className="font-bold text-amber-300">private card hand</span>.
             The host sets the hand size at setup:{" "}
-            <span className="font-bold text-white">3 cards by default, anywhere from 0 (cards off) to 5</span>.
+            <span className="font-bold text-white">3 cards by default, 0 (cards off), 3, or 6</span>.
             Your hand is yours alone: other players see only how many cards
             you hold, never which ones, and bots play from their own hands.
           </p>

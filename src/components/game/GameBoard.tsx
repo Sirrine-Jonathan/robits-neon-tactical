@@ -33,6 +33,19 @@ interface GameBoardProps {
   programPanelOpen?: boolean;
   /** Center the view on a board position (Players panel tap). */
   centerRequest?: { position: Position; nonce: number } | null;
+  /** Test seam for the off-screen recenter delay. */
+  offscreenRecenterDelayMs?: number;
+}
+
+export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 3 * 60 * 1000;
+
+type RectLike = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
+
+/** True only when no part of the board intersects the play area. */
+export function isBoardFullyOffscreen(board: RectLike, viewport: RectLike) {
+  if (board.width <= 0 || board.height <= 0 || viewport.width <= 0 || viewport.height <= 0) return false;
+  return board.right <= viewport.left || board.left >= viewport.right ||
+    board.bottom <= viewport.top || board.top >= viewport.bottom;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -286,6 +299,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   botSpeech,
   programPanelOpen = true,
   centerRequest = null,
+  offscreenRecenterDelayMs = BOARD_OFFSCREEN_RECENTER_DELAY_MS,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
@@ -406,6 +420,31 @@ const GameBoard: React.FC<GameBoardProps> = ({
     },
     [desiredWholeBoard]
   );
+  // If the board is panned fully off-screen and stays there for
+  // three minutes, offer a centered Recenter button. Panning any
+  // part back into view hides it and resets the clock.
+  const [showOffscreenRecenter, setShowOffscreenRecenter] = React.useState(false);
+  const offscreenSinceRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const check = () => {
+      const container = boardContainerRef.current;
+      const grid = container?.querySelector<HTMLElement>('[data-testid="game-grid"]');
+      if (!container || !grid) return;
+      const offscreen = isBoardFullyOffscreen(grid.getBoundingClientRect(), container.getBoundingClientRect());
+      if (!offscreen) {
+        offscreenSinceRef.current = null;
+        setShowOffscreenRecenter(false);
+        return;
+      }
+      if (offscreenSinceRef.current === null) offscreenSinceRef.current = Date.now();
+      if (Date.now() - offscreenSinceRef.current >= offscreenRecenterDelayMs) {
+        setShowOffscreenRecenter(true);
+      }
+    };
+    check();
+    const timer = setInterval(check, 500);
+    return () => clearInterval(timer);
+  }, [offscreenRecenterDelayMs]);
   const didInitialCenterRef = React.useRef(false);
   const recenterIfWholeBoard = React.useCallback(() => {
     if (!didInitialCenterRef.current) {
@@ -542,6 +581,24 @@ const GameBoard: React.FC<GameBoardProps> = ({
           );
         }}
       </TransformWrapper>
+      {showOffscreenRecenter && (
+        <button
+          type="button"
+          data-testid="board-recenter"
+          onClick={() => {
+            trackOncePerPageLoad("board-recenter-offscreen", "board_centered", { action: "recenter_offscreen", surface: "offscreen_button" });
+            offscreenSinceRef.current = null;
+            setShowOffscreenRecenter(false);
+            showWholeBoardRef.current = true;
+            boardViewRef.current = "fit";
+            applyWholeBoard(programPanelOpen, 300, "fit");
+          }}
+          className="absolute left-1/2 top-1/2 z-[60] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border-2 border-cyan-300 bg-slate-950/90 px-5 py-3 text-xs font-black uppercase tracking-widest text-cyan-200 shadow-2xl backdrop-blur-sm transition hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-95"
+        >
+          <LocateFixed size={18} aria-hidden="true" />
+          Recenter board
+        </button>
+      )}
       <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden lg:block" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
