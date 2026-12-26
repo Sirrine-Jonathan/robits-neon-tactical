@@ -150,11 +150,16 @@ describe("changelogGate", () => {
     expect(decision.markSeenOnDismiss).toBe(true);
   });
 
-  it("never shows signed out", () => {
+  it("never shows signed out without preview; preview shows and marks nothing", () => {
     expect(changelogGate({ ...base, isAuthenticated: false }).action).toBe("hide");
-    expect(
-      changelogGate({ ...base, isAuthenticated: false, preview: true }).action
-    ).toBe("hide");
+    const decision = changelogGate({
+      ...base, isAuthenticated: false, preview: true, pathname: "/",
+    });
+    expect(decision.action).toBe("show");
+    expect(decision.entries).toEqual([CHANGELOG_ENTRIES[0]]);
+    expect(decision.markSeenOnDismiss).toBe(false);
+    // Preview on production never marks seen either.
+    expect(changelogGate({ ...base, preview: true }).markSeenOnDismiss).toBe(false);
   });
 
   it("never shows on dev/preview/local without the preview flag", () => {
