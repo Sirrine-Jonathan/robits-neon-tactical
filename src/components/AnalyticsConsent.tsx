@@ -24,6 +24,12 @@ export const AnalyticsConsentBanner: React.FC = () => {
   // stays unknown, so the banner shows on the next non-tutorial
   // page instead.
   const inTutorial = parseTutorialStep(location.search) !== null;
+  // Suppress inside a game entirely: the banner floated above the
+  // circle bar but covered the Program palette and Cards sheet
+  // (including TRADE IN) for fresh guests. Consent stays unknown,
+  // so it shows on the next non-game page instead.
+  const inGame =
+    location.pathname === "/arcade" || location.pathname.startsWith("/game/");
   const [visible, setVisible] = useState(
     () => analyticsConfigured() && getAnalyticsConsent() === "unknown"
   );
@@ -35,7 +41,18 @@ export const AnalyticsConsentBanner: React.FC = () => {
     return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
   }, []);
 
-  if (!visible || inTutorial) return null;
+  const show = visible && !inTutorial && !inGame;
+  // Reserve scroll room so the fixed banner never permanently
+  // covers page content (e.g. the install card on home): with
+  // bottom padding, everything can scroll clear of it.
+  useEffect(() => {
+    if (!show) return;
+    const previous = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "calc(11rem + env(safe-area-inset-bottom))";
+    return () => { document.body.style.paddingBottom = previous; };
+  }, [show]);
+
+  if (!show) return null;
 
   const choose = (granted: boolean) => {
     setAnalyticsConsent(granted, "banner");
@@ -47,11 +64,9 @@ export const AnalyticsConsentBanner: React.FC = () => {
       role="region"
       aria-label="Analytics consent"
       data-testid="analytics-consent-banner"
-      // Float above the game circle bar (56px circles pinned to the
-      // bottom edge, +16px desktop padding) so direct /arcade and
-      // PWA-shortcut entry never leaves Menu/Players/Program/Cards
-      // unreachable behind the banner.
-      className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[10000] rounded-xl border border-cyan-500/40 bg-slate-900/95 shadow-2xl backdrop-blur text-slate-200 pt-4 safe-area-banner"
+      // Non-game pages only (suppressed in game above); body
+      // padding reserves scroll room beneath it.
+      className="fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[10000] rounded-xl border border-cyan-500/40 bg-slate-900/95 shadow-2xl backdrop-blur text-slate-200 pt-4 safe-area-banner"
     >
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">

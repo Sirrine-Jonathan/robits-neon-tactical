@@ -172,7 +172,7 @@ const ArcadeMenuModal: React.FC<ArcadeMenuModalProps> = ({ isOpen, onClose }) =>
                 </div>
 
                 <div className="w-full text-left">
-                    <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast, and Mine are cards; toggle them in the card setup below.</p>
+                    <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay. Backward, Shoot, Shield, Blast, Mine, and Laser are cards; toggle them in the card setup below.</p>
                 </div>
                 <div className="w-full text-left">
                     <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />

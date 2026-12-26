@@ -39,8 +39,9 @@ describe("analytics consent UI", () => {
     );
     const banner = screen.getByRole("region", { name: "Analytics consent" });
     expect(banner).toBeTruthy();
-    // Floats above the 56px circle bar so game circles stay reachable.
-    expect(banner.className).toContain("bottom-[calc(4.25rem+env(safe-area-inset-bottom))]");
+    // Non-game pages only (suppressed in game): sits at the bottom,
+    // body padding reserved so page content can scroll clear.
+    expect(banner.className).toContain("bottom-[calc(0.5rem+env(safe-area-inset-bottom))]");
     expect(banner.className).not.toContain("bottom-0");
     const toggle = screen.getByLabelText(
       "Share anonymous usage stats"
@@ -105,6 +106,19 @@ describe("analytics consent UI", () => {
     render(<AnalyticsSettings />);
     fireEvent.click(screen.getByLabelText("Share anonymous usage stats"));
     expect(state.setAnalyticsConsent).toHaveBeenCalledWith(true, "settings");
+  });
+  it("in game: banner suppressed so it cannot cover Program/Cards sheets", () => {
+    state.consent = "unknown";
+    for (const path of ["/arcade", "/game/42"]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[path]}>
+          <AnalyticsConsentBanner />
+        </MemoryRouter>
+      );
+      expect(screen.queryByRole("region", { name: "Analytics consent" })).toBeNull();
+      unmount();
+    }
+    expect(state.setAnalyticsConsent).not.toHaveBeenCalled();
   });
   it("tutorial: banner suppressed so it cannot cover the tutorial NEXT bar", () => {
     state.consent = "unknown";

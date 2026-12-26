@@ -142,7 +142,7 @@ export const handler: Handler = async (event) => {
     if (!isTimeout) {
         const settings = JSON.parse(game.settings || "{}");
         // New submissions: constant moves (Left, Forward, Right,
-        // Stay, Laser) plus cards. Backward/Shoot/Shield/Blast/Mine
+        // Stay) plus cards. Backward/Shoot/Shield/Blast/Mine/Laser
         // as bare constants are rejected; play the card instead.
         // Already-locked legacy programs still execute in rules.
         const allowedTypes = new Set<string>([...CONSTANT_MOVES, ...CARD_TYPES]);
@@ -154,7 +154,7 @@ export const handler: Handler = async (event) => {
             return { statusCode: 400, body: JSON.stringify({ message: limit < PLAYER_MAX_COMMANDS ? `Blast drain: only ${limit} command slots this turn (cards take a slot).` : `Max ${PLAYER_MAX_COMMANDS} commands (cards take a slot).` }) };
         }
         if (moves.some((m: any) => !m || !allowedTypes.has(m.type))) {
-            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use constant moves (${CONSTANT_MOVES.join(", ")}) or card commands (${CARD_TYPES.join(", ")}) with the cardId of a card in your card hand. Backward, Shoot, Shield, Blast, and Mine are cards now, not constants.` }) };
+            return { statusCode: 400, body: JSON.stringify({ message: `Moves must use constant moves (${CONSTANT_MOVES.join(", ")}) or card commands (${CARD_TYPES.join(", ")}) with the cardId of a card in your card hand. Backward, Shoot, Shield, Blast, Mine, and Laser are cards now, not constants.` }) };
         }
         // Cards: any number may be played, each taking a
         // register slot, validated against the real hand

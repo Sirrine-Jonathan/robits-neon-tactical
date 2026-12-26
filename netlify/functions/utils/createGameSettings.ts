@@ -120,10 +120,10 @@ export function parseCreateGameSettings(
     return { ok: false, message: turnDeadlineHours.message };
   }
 
-  // specials / specialMoves is a legacy input: Laser is constant
-  // and Shoot/Shield/Blast/Mine are cards now. A supplied legacy
-  // selection is validated, stored as ["LASER"], and translated
-  // into enabledCards below when enabledCards itself is omitted.
+  // specials / specialMoves is a legacy input:
+  // Shoot/Shield/Blast/Mine/Laser are cards now. A supplied legacy
+  // selection is validated, stored as [], and translated into
+  // enabledCards below when enabledCards itself is omitted.
   let legacySpecials: SpecialMove[] | undefined;
   for (const supplied of [b.specials, b.specialMoves, q.specials, q.specialMoves]) {
     if (supplied === undefined) continue;
@@ -131,7 +131,7 @@ export function parseCreateGameSettings(
     if (!parsed) {
       return {
         ok: false,
-        message: `specials must be 0-5 distinct values from ${VALID_SPECIALS.join(", ")} (legacy; Laser is constant and Shoot/Shield/Blast/Mine are cards).`,
+        message: `specials must be 0-5 distinct values from ${VALID_SPECIALS.join(", ")} (legacy; Shoot/Shield/Blast/Mine/Laser are cards).`,
       };
     }
     legacySpecials = parsed;

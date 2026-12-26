@@ -8,6 +8,7 @@ import { accumulateActiveTiles } from "../game/activeTiles";
 interface PlaybackOptions {
   currentViewTurn: number;
   onCoinCollect: (pos: Position) => void;
+  onCoinLoss?: (pos: Position) => void;
   onHazardEncounter: (type: string, activeId: string) => void;
   onReplayComplete: (finalState: BattleState) => void;
   gameId?: string;
@@ -83,13 +84,34 @@ export const useGamePlayback = (options: PlaybackOptions) => {
       if (
         snapshot.commandType === "COIN" ||
         snapshot.reason.includes("Collect") ||
-        snapshot.reason.includes("Spawn Collect")
+        snapshot.reason.includes("Spawn Collect") ||
+        snapshot.effect?.kind === "COIN_PULL"
       ) {
         const activeRobot = snapshot.robots.find(
           (r: any) => r.id === snapshot.activePlayerId
         );
         if (activeRobot) {
+          // Magnet Pull: coins fly in via the COIN_PULL overlay,
+          // then the usual received-coin rise plays over the robit.
           options.onCoinCollect(activeRobot.position);
+        }
+      }
+
+      // Coin loss animation over each robit a mine, laser, or
+      // bullet actually took a coin from (shield-blocked hits are
+      // in blockedIds, and a hit at 0 coins loses nothing).
+      if (
+        options.onCoinLoss &&
+        ["MINE", "LASER", "BULLET", "SHOOT"].includes(snapshot.effect?.kind) &&
+        snapshot.effect.hitIds?.length
+      ) {
+        const previous = i > 0 ? log[i - 1] : null;
+        for (const hitId of snapshot.effect.hitIds) {
+          const robot = snapshot.robots.find((r: any) => r.id === hitId);
+          const before = previous?.robots?.find((r: any) => r.id === hitId);
+          if (robot && (!before || before.coins > robot.coins)) {
+            options.onCoinLoss(robot.position);
+          }
         }
       }
 

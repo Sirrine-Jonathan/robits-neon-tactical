@@ -9,11 +9,11 @@ describe("game creation defaults (pinned)", () => {
     expect(GAME_DEFAULTS.maxPlayers).toBe(4);
     expect(GAME_DEFAULTS.turnSequencing).toBe("INTERLEAVED");
     expect(GAME_DEFAULTS.turnDeadlineHours).toBe(24);
-    expect([...GAME_DEFAULTS.specialMoves]).toEqual(["LASER"]);
+    expect([...GAME_DEFAULTS.specialMoves]).toEqual([]);
     expect(GAME_DEFAULTS.cardHandSize).toBe(3);
     expect(MAX_COINS_TO_WIN).toBe(18);
-    expect(GAME_DEFAULTS.enabledCards).toHaveLength(10);
-    expect(GAME_DEFAULTS.enabledCards).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE"]));
+    expect(GAME_DEFAULTS.enabledCards).toHaveLength(11);
+    expect(GAME_DEFAULTS.enabledCards).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_LASER"]));
   });
   it("spawners stay enabled internally but hidden from setup options", () => {
     expect(GAME_DEFAULTS.enabledHazards).toContain("COIN_SPAWNER");

@@ -14,6 +14,14 @@ describe("HazardIntelContent", () => {
     expect(screen.queryByText(/Pusher|Scrambler/)).toBeNull();
   });
 
+  it("public database (no props) shows default cards incl. Laser, never cards-off", () => {
+    render(<HazardIntelContent />);
+    expect(screen.queryByText("Cards are off in this game.")).toBeNull();
+    expect(screen.getByText(/Left, Forward, Right, and Stay are always available/)).toBeTruthy();
+    expect(screen.getByText("Laser")).toBeTruthy();
+    expect(screen.getByText("Magnet Pull")).toBeTruthy();
+  });
+
   it("describes magnets as immediate but once per turn", () => {
     render(<HazardIntelContent turnSequencing="INTERLEAVED" />);
 

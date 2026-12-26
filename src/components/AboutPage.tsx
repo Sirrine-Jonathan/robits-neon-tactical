@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
+import { CARD_OPTIONS, ENABLED_CARD_TYPES } from "../game/cards";
 
 const AboutPage: React.FC = () => {
   return (
@@ -88,7 +89,7 @@ const AboutPage: React.FC = () => {
                 your robot. Choose wisely, as you cannot change them once the
                 execution phase begins.
               </p>
-              <div className="grid grid-cols-5 gap-2 mt-2">
+              <div className="grid grid-cols-4 gap-2 mt-2">
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCcw size={20} className="text-fuchsia-400" />
                   <span className="text-[10px] font-bold">LEFT</span>
@@ -105,17 +106,11 @@ const AboutPage: React.FC = () => {
                   <Circle size={20} className="text-slate-400" />
                   <span className="text-[10px] font-bold">STAY</span>
                 </div>
-                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <Zap size={20} className="text-fuchsia-300" />
-                  <span className="text-[10px] font-bold">LASER</span>
-                </div>
               </div>
               <p className="text-slate-400 text-sm md:text-base">
-                Those five constant moves are always available, in that
-                order: Left, Forward, Right, Stay, Laser.{" "}
-                <span className="font-bold text-white">Laser</span>{" "}
-                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
-                Backward, Shoot, Shield, Blast, and Mine are cards you
+                Those four constant moves are always available, in that
+                order: Left, Forward, Right, Stay.{" "}
+                Backward, Shoot, Shield, Blast, Mine, and Laser are cards you
                 play from your hand (the host can toggle each card type
                 at setup): <span className="font-bold text-white">Backward</span> steps
                 one tile back without turning. <span className="font-bold text-white">Shoot</span> fires
@@ -136,9 +131,10 @@ const AboutPage: React.FC = () => {
                 including you, loses 1 coin.{" "}
                 <span className="font-bold text-white">Blast</span> shocks all
                 8 tiles around you; robits hit lose one programmable slot
-                next turn.
+                next turn. <span className="font-bold text-white">Laser</span>{" "}
+                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-2">
                 <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <Crosshair size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">SHOOT</span>
@@ -155,12 +151,16 @@ const AboutPage: React.FC = () => {
                   <CircleDot size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">MINE</span>
                 </div>
+                <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <Zap size={20} className="text-fuchsia-300" />
+                  <span className="text-[10px] font-bold">LASER</span>
+                </div>
                 <div className="bg-amber-950/50 border border-amber-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <ArrowDown size={20} className="text-amber-300" />
                   <span className="text-[10px] font-bold">BACKWARD CARD</span>
                 </div>
               </div>
-              <p className="text-slate-500 text-xs">Shoot, Shield, Blast, Mine, and Backward above are cards, not constant moves.</p>
+              <p className="text-slate-500 text-xs">Shoot, Shield, Blast, Mine, Laser, and Backward above are cards, not constant moves.</p>
             </div>
             <div className="space-y-4">
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
@@ -246,16 +246,10 @@ const AboutPage: React.FC = () => {
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-5">
-            {[
-              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "forward 2 tiles, tile by tile." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "turn 180 degrees." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_MAGNET_PULL" size={22} /></span>, name: "MAGNET PULL", desc: "Collect every coin next to you, diagonals included." },
-            ].map((card) => (
-              <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
-                {card.icon}
-                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.name}</span>
+            {CARD_OPTIONS.filter((o) => ENABLED_CARD_TYPES.includes(o.id)).map((card) => (
+              <div key={card.id} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
+                <span className="text-amber-300"><CardIcon type={card.id} size={22} /></span>
+                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.label.toUpperCase()}</span>
                 <span className="text-[11px] leading-snug text-slate-400">{card.desc}</span>
               </div>
             ))}
@@ -300,7 +294,7 @@ const AboutPage: React.FC = () => {
               </h3>
               <p className="text-slate-400 text-sm mt-1">
                 Offensive. They go after the coin leader and anyone close to
-                the target, and spend Laser and cards eagerly.
+                the target, and spend their cards eagerly.
               </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -326,7 +320,7 @@ const AboutPage: React.FC = () => {
             <li>Multiplayer bots are always labeled <span className="font-bold text-white">BOT</span>.</li>
             <li>They may host starter matches or join a waiting match that has been open a while, and they lock their program from the public board.</li>
             <li>Hosts can add or remove bots, fill empty slots with bots, or set a match to humans only.</li>
-            <li>Bots use the same constant moves (including Laser), the same card hand size, and only their own cards, playing Backward, Shoot, Shield, Blast, and Mine from hand like everyone else.</li>
+            <li>Bots use the same constant moves, the same card hand size, and only their own cards, playing Backward, Shoot, Shield, Blast, Mine, and Laser from hand like everyone else.</li>
           </ul>
         </section>
 

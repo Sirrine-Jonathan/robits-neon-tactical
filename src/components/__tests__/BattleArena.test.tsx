@@ -208,7 +208,7 @@ describe("Polytopia circle buttons", () => {
     expect(screen.getByTestId("circle-program").getAttribute("aria-label")).toBe("Program, locked");
   });
 
-  it("cards badge says New for unseen cards and clears after open and close", () => {
+  it("cards badge says New for unseen cards and clears when viewed", () => {
     localStorage.clear();
     const battle = {
       ...mockBattle,
@@ -228,8 +228,8 @@ describe("Polytopia circle buttons", () => {
     expect(badge.getAttribute("data-new-badge")).toBe("true");
     expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards New, new cards unseen");
     fireEvent.click(screen.getByTestId("circle-cards"));
-    // Still New while open; clearing happens on close.
-    expect(screen.getByTestId("cards-count").textContent).toBe("New");
+    // Viewing the panel clears it immediately.
+    expect(screen.queryByTestId("cards-count")).toBeNull();
     fireEvent.click(screen.getByTestId("circle-cards"));
     expect(screen.queryByTestId("cards-count")).toBeNull();
     expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards");

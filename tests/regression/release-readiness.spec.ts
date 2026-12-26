@@ -8,7 +8,7 @@ import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
  *   the top edge;
  * - conveyor belts are static outside the conveyor movement
  *   phase, every belt scrolls during it, and the rider glides;
- * - constant palette order Left/Forward/Right/Stay/Laser;
+ * - constant palette order Left/Forward/Right/Stay (Laser is a card);
  * - theme switching from the in-game Menu accordion (8 themes,
  *   applies immediately, persists per device).
  */
@@ -127,7 +127,7 @@ test.describe("release readiness", () => {
     const palette = page.getByTestId("move-commands");
     await expect(palette).toBeVisible();
     const labels = await palette.locator("button").allTextContents();
-    expect(labels.map((s) => s.trim())).toEqual(["LEFT", "FORWARD", "RIGHT", "STAY", "LASER"]);
+    expect(labels.map((s) => s.trim())).toEqual(["LEFT", "FORWARD", "RIGHT", "STAY"]);
     await expect(page.getByTestId("special-commands")).toHaveCount(0);
 
     await page.getByTestId("circle-settings").click();

@@ -1,10 +1,10 @@
 import { CommandType, SpecialMove } from "../types";
 
 /**
- * Constant moves, in palette order: Left, Forward, Right, Stay,
- * Laser. Backward, Shoot, Shield, Blast, and Mine are cards now
+ * Constant moves, in palette order: Left, Forward, Right, Stay.
+ * Backward, Shoot, Shield, Blast, Mine, and Laser are cards now
  * (per-card setup toggles). The stored `specialMoves` field is
- * legacy: it normalizes to ["LASER"] for new games, and a legacy
+ * legacy: it normalizes to [] for new games, and a legacy
  * selection is translated into enabled cards by
  * resolveEnabledCards in cards.ts. SPECIAL_MOVE_OPTIONS keeps the
  * effect descriptions for Intel/docs.
@@ -14,7 +14,6 @@ export const CONSTANT_MOVES: CommandType[] = [
   CommandType.MOVE_FORWARD,
   CommandType.TURN_RIGHT,
   CommandType.STAY,
-  CommandType.LASER,
 ];
 export const SPECIAL_MOVE_OPTIONS: {
   id: SpecialMove;
@@ -48,23 +47,23 @@ export const SPECIAL_MOVE_OPTIONS: {
   },
 ];
 
-export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [CommandType.LASER];
+export const DEFAULT_SPECIAL_MOVES: SpecialMove[] = [];
 
 const VALID = new Set<string>(SPECIAL_MOVE_OPTIONS.map((o) => o.id));
 
 /**
- * Laser is a constant move in every game now, so the legacy field
- * always normalizes to ["LASER"] regardless of the stored legacy
- * selection. (The legacy selection still matters once, when
- * resolveEnabledCards translates it into card toggles.)
+ * There are no constant special moves anymore, so the legacy field
+ * always normalizes to [] for new games. (A stored legacy
+ * selection still matters once, when resolveEnabledCards
+ * translates it into card toggles; read it before normalizing.)
  */
 export function normalizeSpecialMoves(_input?: unknown): SpecialMove[] {
   return [...DEFAULT_SPECIAL_MOVES];
 }
 
-/** Display form for the constant special. */
+/** Display form for the constant moves. */
 export function specialMovesLabel(_input?: unknown): string {
-  return "Left, Forward, Right, Stay, Laser";
+  return "Left, Forward, Right, Stay";
 }
 
 export function specialMoveLabel(move: string): string {

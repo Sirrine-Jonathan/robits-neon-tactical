@@ -112,6 +112,27 @@ body {
 .coin-collect-effect {
     animation: coin-collect-rise 1s ease-out forwards;
 }
+/* Coin loss (mine/laser/bullet): greyed coin with a -1 badge
+   sinks and fades over the robit that lost it. */
+@keyframes coin-loss-sink {
+    0% { transform: translate(-50%, -90%); opacity: 1; }
+    100% { transform: translate(-50%, -30%); opacity: 0; }
+}
+.coin-loss-effect {
+    animation: coin-loss-sink 1s ease-in forwards;
+}
+/* Magnet Pull: each pulled coin flies from its tile into the
+   robit's tile (positions arrive as CSS vars from the overlay). */
+@keyframes coin-pull-fly {
+    0% { left: var(--pull-from-left); top: var(--pull-from-top); transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { left: var(--pull-to-left); top: var(--pull-to-top); transform: translate(-50%, -50%) scale(0.55); opacity: 0.95; }
+}
+.coin-pull-fly {
+    animation: coin-pull-fly 0.7s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .coin-collect-effect, .coin-loss-effect, .coin-pull-fly { animation: none; }
+}
 
 /* Every hazard (and coins/spawners) animates; walls do not.
    The reduced-motion block below stills all of these, as does the

@@ -17,12 +17,12 @@ const byId = (s: BattleState) =>
   Object.fromEntries([s.playerRobot, ...s.enemies].map((r) => [r.id, r]));
 
 describe("special move selection", () => {
-  it("constants are Left, Forward, Right, Stay, Laser; legacy field normalizes to Laser", () => {
-    expect(CONSTANT_MOVES).toEqual(["TURN_LEFT", "MOVE_FORWARD", "TURN_RIGHT", "STAY", "LASER"]);
+  it("constants are Left, Forward, Right, Stay; legacy field normalizes to empty", () => {
+    expect(CONSTANT_MOVES).toEqual(["TURN_LEFT", "MOVE_FORWARD", "TURN_RIGHT", "STAY"]);
     for (const input of [undefined, null, [], "", ["MINE"], ["SHOOT", "SHIELD", "BLAST", "MINE"], "blast"]) {
-      expect(normalizeSpecialMoves(input)).toEqual(["LASER"]);
+      expect(normalizeSpecialMoves(input)).toEqual([]);
     }
-    expect(specialMovesLabel([])).toBe("Left, Forward, Right, Stay, Laser");
+    expect(specialMovesLabel([])).toBe("Left, Forward, Right, Stay");
   });
   it("command limit applies drain, floor of one slot", () => {
     expect(commandLimitFor({ drainedSlots: 1 }, 7)).toBe(6);

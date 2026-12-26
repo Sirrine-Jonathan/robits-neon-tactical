@@ -56,6 +56,45 @@ describe("useGamePlayback final replay and lightning", () => {
     expect(current.hazards).toEqual([{ type: "SHOCK", pos: { x: 3, y: 3 } }]);
   });
 
+  it("coin loss fires for mine/laser/bullet hits; magnet pull plays received coin", async () => {
+    const onCoinCollect = vi.fn();
+    const onCoinLoss = vi.fn();
+    const { result } = renderHook(() => useGamePlayback({
+      currentViewTurn: -1,
+      onCoinCollect,
+      onCoinLoss,
+      onHazardEncounter: vi.fn(),
+      onReplayComplete: vi.fn(),
+      isTest: true,
+    }));
+    const hit = (kind: string, coins: number) => ({
+      ...snapshot(coins),
+      reason: "hit",
+      effect: { kind, robotId: "e1", from: { x: 2, y: 0 }, tiles: [{ x: 0, y: 0 }], hitIds: ["p1"], blockedIds: [] },
+    });
+    const pull = {
+      ...snapshot(4),
+      reason: "Magnet Pull collected 1 adjacent coin",
+      commandType: "CARD_MAGNET_PULL",
+      effect: { kind: "COIN_PULL", robotId: "p1", from: { x: 0, y: 0 }, tiles: [{ x: 1, y: 1 }], hitIds: ["p1"], blockedIds: [] },
+    };
+    let current = battle(3);
+    const setBattle = (next: any) => {
+      current = typeof next === "function" ? next(current) : next;
+    };
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.playTurnExecution(
+        [snapshot(3), hit("MINE", 2), hit("LASER", 1), hit("BULLET", 0), pull],
+        battle(4), setBattle
+      );
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); await done; });
+    expect(onCoinLoss).toHaveBeenCalledTimes(3);
+    expect(onCoinLoss).toHaveBeenCalledWith({ x: 0, y: 0 });
+    expect(onCoinCollect).toHaveBeenCalledWith({ x: 0, y: 0 });
+  });
+
   it("still auto-skips a non-final turn", async () => {
     localStorage.setItem("always_skip_playback", "true");
     const onReplayComplete = vi.fn();

@@ -235,7 +235,7 @@ const BattleArena: React.FC<{
   }, [activePanel, closePanel]);
   // Cards badge is an unseen indicator, not a count: it shows
   // "New" while any card in hand has not been seen, and clears
-  // only after the Cards panel has been opened and closed.
+  // as soon as the Cards panel is viewed.
   const seenCardsStorageKey = `robits_seen_cards:${gameId || "arcade"}:${serverBattle?.playerRobot?.id || "player"}`;
   const [seenCardIds, setSeenCardIds] = useState<string[]>(() => {
     try {
@@ -244,11 +244,8 @@ const BattleArena: React.FC<{
     } catch { return []; }
   });
   const currentHandIdsRef = React.useRef<string[]>([]);
-  const previousPanelRef = React.useRef<ArenaPanel | null>(activePanel);
   React.useEffect(() => {
-    const previous = previousPanelRef.current;
-    previousPanelRef.current = activePanel;
-    if (previous !== "cards" || activePanel === "cards") return;
+    if (activePanel !== "cards") return;
     const handIds = currentHandIdsRef.current;
     if (!handIds.length) return;
     setSeenCardIds((seen) => {
@@ -334,7 +331,7 @@ const BattleArena: React.FC<{
   >({});
   const lastProcessedTurnRef = React.useRef<number>(serverBattle?.turnCount || 0);
 
-  const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
+  const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position; kind?: "gain" | "loss" }[]>([]);
   const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
   const speechTokenRef = React.useRef(0);
   const preRoundBattleRef = React.useRef<BattleState | null>(null);
@@ -359,9 +356,9 @@ const BattleArena: React.FC<{
       setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, botSpeechDurationMs(line));
     }).catch(() => {});
   }, [isMultiplayer, user?.username]);
-  const triggerCoinAnimation = (pos: Position) => {
+  const triggerCoinAnimation = (pos: Position, kind: "gain" | "loss" = "gain") => {
     const id = Math.random().toString(36);
-    setCoinEffects((prev) => [...prev, { id, pos }]);
+    setCoinEffects((prev) => [...prev, { id, pos, kind }]);
     setTimeout(() => {
       setCoinEffects((prev) => prev.filter((e) => e.id !== id));
     }, 1000);
@@ -386,6 +383,7 @@ const BattleArena: React.FC<{
       // useGamePlayback, under the mute/volume settings.
       triggerCoinAnimation(pos);
     },
+    onCoinLoss: (pos) => triggerCoinAnimation(pos, "loss"),
     onHazardEncounter: (type, activeId) => {
       pushToDataLayer({
         event: "hazard_encountered",
@@ -870,7 +868,7 @@ const BattleArena: React.FC<{
       type="button"
       onClick={() => { track("playback_skipped", { mode: analyticsMode, turn: battle.turnCount }); setIsSkipping(true); }}
       aria-label="Skip playback"
-      className="shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+      className="flex min-h-[44px] shrink-0 items-center rounded bg-cyan-500 px-4 py-1 text-[10px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
     >
       Skip
     </button>
@@ -892,6 +890,8 @@ const BattleArena: React.FC<{
   currentHandIdsRef.current = programState.hand.map((card: any) => card.id);
   const hasUnseenCards = programState.cardHandSize > 0 && programState.hand.some((card: any) => !seenCardIds.includes(card.id));
   const togglePanel = (panel: ArenaPanel) => {
+    // A tile callout must not float over an opening panel sheet.
+    setActiveTile(null);
     track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
     if (activePanel === panel) { closePanel(); return; }
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
@@ -919,6 +919,7 @@ const BattleArena: React.FC<{
       id: "settings",
       label: "Menu",
       icon: <Menu size={22} aria-hidden="true" data-testid="menu-hamburger-icon" />,
+      ariaLabel: "Menu",
       tutorialTarget: "menu-toggle",
     },
     {
@@ -986,11 +987,10 @@ const BattleArena: React.FC<{
     <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
     <ul className="list-disc pl-5 space-y-1">
       <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-      <li>Laser: instant beam until a wall stops it, done immediately.</li>
+      <li>Laser card: instant beam until a wall stops it, done immediately.</li>
       <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
       <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
       <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-      <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
       <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
     </ul>
   </div>

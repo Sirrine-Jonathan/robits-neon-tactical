@@ -468,7 +468,7 @@ const COMMAND_PROP: Record<string, string> = {
   CARD_FORWARD_3: "card_forward_3_count", CARD_MAGNET_PULL: "card_magnet_pull_count",
   CARD_WARP_ALPHA: "card_warp_alpha_count", CARD_WARP_BETA: "card_warp_beta_count", CARD_WARP_GAMMA: "card_warp_gamma_count",
   CARD_BACKWARD: "card_backward_count", CARD_SHOOT: "card_shoot_count",
-  CARD_SHIELD: "card_shield_count", CARD_BLAST: "card_blast_count", CARD_MINE: "card_mine_count",
+  CARD_SHIELD: "card_shield_count", CARD_BLAST: "card_blast_count", CARD_MINE: "card_mine_count", CARD_LASER: "card_laser_count",
 };
 const COMMAND_LABEL: Record<string, string> = {
   MOVE_FORWARD: "forward", MOVE_BACKWARD: "backward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
@@ -480,7 +480,7 @@ const COMMAND_LABEL: Record<string, string> = {
   CARD_FORWARD_3: "card_forward_3", CARD_MAGNET_PULL: "card_magnet_pull",
   CARD_WARP_ALPHA: "card_warp_alpha", CARD_WARP_BETA: "card_warp_beta", CARD_WARP_GAMMA: "card_warp_gamma",
   CARD_BACKWARD: "card_backward", CARD_SHOOT: "card_shoot", CARD_SHIELD: "card_shield",
-  CARD_BLAST: "card_blast", CARD_MINE: "card_mine",
+  CARD_BLAST: "card_blast", CARD_MINE: "card_mine", CARD_LASER: "card_laser",
 };
 /** Aggregate a locked program; exact sequence/board state never sent. */
 export function programCompositionProps(
@@ -498,7 +498,7 @@ export function programCompositionProps(
     card_backstep_count: 0, card_forward_3_count: 0, card_magnet_pull_count: 0,
     card_warp_alpha_count: 0, card_warp_beta_count: 0, card_warp_gamma_count: 0,
     card_backward_count: 0, card_shoot_count: 0, card_shield_count: 0,
-    card_blast_count: 0, card_mine_count: 0,
+    card_blast_count: 0, card_mine_count: 0, card_laser_count: 0,
   };
   for (const type of types) {
     const key = COMMAND_PROP[type];

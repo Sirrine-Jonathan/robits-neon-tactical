@@ -284,7 +284,7 @@ export function setupLineFor(battle: BattleState): string {
     `first to ${battle.coinsToWin} coins`,
   ];
   if (hazards.length) parts.push(`hazards: ${hazards.join(", ")}`);
-  parts.push("constants: Left, Forward, Right, Stay, Laser");
+  parts.push("constants: Left, Forward, Right, Stay");
   const handSize = normalizeCardHandSize(battle.cardHandSize);
   parts.push(handSize > 0 ? `card hand: ${handSize}` : "cards off");
   return parts.join(" · ");

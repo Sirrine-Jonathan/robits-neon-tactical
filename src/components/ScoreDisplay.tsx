@@ -87,6 +87,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
       case CommandType.MINE:
         return <CircleDot size={size} className={className} />;
       case CommandType.LASER:
+      case CommandType.CARD_LASER:
         return <Zap size={size} className={className} />;
       default:
         return null;

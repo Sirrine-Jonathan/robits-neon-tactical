@@ -64,6 +64,19 @@ describe("GameBoard", () => {
     setShowMobileIntel: vi.fn(),
   };
 
+  it("hides system shocks during turn-1 programming, shows them later", () => {
+    const hazards = [{ type: "SHOCK", pos: { x: 2, y: 2 } }];
+    const { rerender } = render(
+      <GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards } as any} />
+    );
+    expect(screen.queryByLabelText(/hazard lightning/)).toBeNull();
+    // Execution (rerolled lightning) and turn 2 show shocks.
+    rerender(<GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards, phase: "EXECUTION" } as any} />);
+    expect(screen.getByLabelText(/hazard lightning/)).toBeTruthy();
+    rerender(<GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards, turnCount: 2 } as any} />);
+    expect(screen.getByLabelText(/hazard lightning/)).toBeTruthy();
+  });
+
   it("detects a board panned fully off-screen in every direction", () => {
     const viewport = { left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844 };
     const board = { left: 0, right: 390, top: 100, bottom: 490, width: 390, height: 390 };

@@ -23,7 +23,7 @@ interface BoardTileProps {
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
-  coinEffects: { id: string; pos: Position }[];
+  coinEffects: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   hasMine?: boolean;
   /** Own mine only: false while the placer still stands on it. */
   mineArmed?: boolean;
@@ -301,14 +301,28 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       {coinEffects.map(
         (effect) =>
           isSamePos(effect.pos, pos) && (
-            <div
-              key={effect.id}
-              data-testid="coin-collect-effect"
-              aria-hidden="true"
-              className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
-            >
-              <CoinIcon still />
-            </div>
+            effect.kind === "loss" ? (
+              <div
+                key={effect.id}
+                data-testid="coin-loss-effect"
+                aria-hidden="true"
+                className="coin-loss-effect absolute left-1/2 top-1/2 z-50 flex h-[56%] w-[56%] items-center justify-center pointer-events-none"
+              >
+                <span className="relative block h-full w-full opacity-80 grayscale">
+                  <CoinIcon still />
+                </span>
+                <span className="absolute -right-1 -top-1 rounded bg-red-600 px-1 text-[10px] font-black leading-tight text-white">-1</span>
+              </div>
+            ) : (
+              <div
+                key={effect.id}
+                data-testid="coin-collect-effect"
+                aria-hidden="true"
+                className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
+              >
+                <CoinIcon still />
+              </div>
+            )
           )
       )}
 
@@ -328,7 +342,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                     <span onClick={(e) => e.stopPropagation()}><ProfileLink username={person.name} className="font-black uppercase" /></span>
                   </div>
                   <span className="flex items-center gap-1 font-bold text-yellow-300">
-                    <Coins size={12} aria-hidden="true" /> {person.coins} coins
+                    <Coins size={12} aria-hidden="true" /> {person.coins} coin{person.coins === 1 ? "" : "s"}
                   </span>
                   {person.drainedSlots ? (
                     <span data-testid="drained-badge" className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-200 border border-slate-500">

@@ -68,8 +68,8 @@ describe("webmcp tool set", () => {
     expect(schema.properties.turnDeadlineHours.default).toBe(24);
     expect(schema.properties.specials.default).toBeUndefined(); // legacy translation input only
     expect(schema.properties.cardHandSize.enum).toEqual([0, 3, 6]);
-    expect(schema.properties.enabledCards.items.enum).toHaveLength(10);
-    expect(schema.properties.enabledCards.items.enum).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE"]));
+    expect(schema.properties.enabledCards.items.enum).toHaveLength(11);
+    expect(schema.properties.enabledCards.items.enum).toEqual(expect.arrayContaining(["CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_LASER"]));
     expect(schema.properties.specials).toMatchObject({ minItems: 0, maxItems: 5, uniqueItems: true });
     expect(schema.properties.specials.items.enum).toEqual([
       "SHOOT",
@@ -105,7 +105,7 @@ describe("webmcp tool set", () => {
     });
     expect(result.appliedSettings).toEqual({
       maxPlayers: 6, coinsToWin: 18, gridSize: 16, turnDeadlineHours: 48,
-      specials: ["LASER"], legacySpecials: ["LASER", "MINE"], cardHandSize: 3, enabledCards: ["CARD_SIDESTEP_RIGHT"],
+      specials: [], legacySpecials: ["LASER", "MINE"], cardHandSize: 3, enabledCards: ["CARD_SIDESTEP_RIGHT"],
     });
     expect(result.gameUrl).toContain("/game/42");
     expect(result.shareLink).toBe(result.gameUrl);
@@ -115,7 +115,7 @@ describe("webmcp tool set", () => {
     const created = await tool("robits_create_game").execute({});
     expect(created.appliedSettings).toEqual({
       maxPlayers: 2, coinsToWin: 10, gridSize: 12, turnDeadlineHours: 24,
-      specials: ["LASER"], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE"],
+      specials: [], cardHandSize: 3, enabledCards: ["CARD_DOUBLE_FORWARD", "CARD_U_TURN", "CARD_SIDESTEP_LEFT", "CARD_SIDESTEP_RIGHT", "CARD_MAGNET_PULL", "CARD_BACKWARD", "CARD_SHOOT", "CARD_SHIELD", "CARD_BLAST", "CARD_MINE", "CARD_LASER"],
     });
     const invited = await tool("robits_invite_player").execute({
       gameId: 42, targetUserId: "u2",
@@ -151,6 +151,10 @@ describe("webmcp tool set", () => {
     await expect(
       tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: [42] })
     ).rejects.toThrow(/command types/);
+    // Laser is a card now: bare LASER is not a constant.
+    await expect(
+      tool("robits_submit_moves").execute({ gameId: 1, turnNumber: 1, moves: ["LASER"] })
+    ).rejects.toThrow(/command types/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -158,7 +162,7 @@ describe("webmcp tool set", () => {
     await tool("robits_submit_moves").execute({
       gameId: 7,
       turnNumber: 3,
-      moves: ["MOVE_FORWARD", "laser"],
+      moves: ["MOVE_FORWARD", "stay"],
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/.netlify/functions/submit-moves");
@@ -167,7 +171,7 @@ describe("webmcp tool set", () => {
       turnNumber: 3,
       moves: [
         { id: "mcp-0", type: "MOVE_FORWARD" },
-        { id: "mcp-1", type: "LASER" },
+        { id: "mcp-1", type: "STAY" },
       ],
       cardTrashId: null,
     });

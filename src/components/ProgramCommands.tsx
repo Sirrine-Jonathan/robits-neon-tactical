@@ -252,7 +252,7 @@ export function ProgramPanelContent(props: any) {
           })}
         </div>
       )}
-      <div data-testid="move-commands" className="grid grid-cols-5 gap-1.5">
+      <div data-testid="move-commands" className="grid grid-cols-4 gap-1.5">
         <button
           type="button"
           disabled={paletteDisabled()}
@@ -292,18 +292,6 @@ export function ProgramPanelContent(props: any) {
         >
           <Circle size={18} aria-hidden="true" />
           STAY
-        </button>
-        <button
-          type="button"
-          disabled={paletteDisabled()}
-          data-tutorial-target="cmd-laser"
-          onClick={(e) => addToQueue(CommandType.LASER, e.detail)}
-          aria-label="Laser: instant beam straight ahead across the whole board. Every robit in the line loses 1 coin."
-          title="Instant beam straight ahead across the whole board. Every robit in the line loses 1 coin."
-          className="flex flex-col items-center gap-1 rounded border border-fuchsia-800/50 bg-fuchsia-950/60 p-2 text-[9px] font-bold text-fuchsia-200 transition-all hover:bg-fuchsia-900/60 active:bg-fuchsia-900/40 disabled:opacity-30"
-        >
-          <Zap size={18} aria-hidden="true" />
-          LASER
         </button>
       </div>
       <div className="mt-2 flex items-center gap-2">
