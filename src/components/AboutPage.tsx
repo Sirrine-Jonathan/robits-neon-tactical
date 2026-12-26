@@ -251,7 +251,6 @@ const AboutPage: React.FC = () => {
               { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "turn 180 degrees." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
               { icon: <span className="text-amber-300"><CardIcon type="CARD_MAGNET_PULL" size={22} /></span>, name: "MAGNET PULL", desc: "Collect every coin next to you, diagonals included." },
             ].map((card) => (
               <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">

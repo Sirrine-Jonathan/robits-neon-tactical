@@ -9,7 +9,8 @@ import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../
  * Host configures hand size 0, 3, or 6 (default 3). Only owner sees types;
  * opponents see cardCount. Per turn play any number of cards, each
  * taking one of your register slots, and/or trash one. Used/trashed cards refill after the turn. Bots use own
- * hand only. Forward 3 is rare: 5% of deals.
+ * hand only. Forward 3 is removed: defined for legacy labels/execution,
+ * always stripped by normalizeEnabledCards, never offered or dealt.
  */
 
 export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: string; weight: number }[] = [
@@ -106,6 +107,7 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
 export const CARD_TYPES = CARD_OPTIONS.map((o) => o.id);
 /** Card types disabled for release: defined for legacy safety, never enabled. */
 export const DISABLED_CARD_TYPES: CardType[] = [
+  CommandType.CARD_FORWARD_3,
   CommandType.CARD_WARP_ALPHA,
   CommandType.CARD_WARP_BETA,
   CommandType.CARD_WARP_GAMMA,
@@ -151,7 +153,7 @@ export function cardShortLabel(type: string): string {
 /**
  * Enabled card types for a game. Missing/null means all currently
  * enabled cards (legacy games); an explicit list, including empty,
- * is honored. Disabled types (Warp cards) are always stripped, even
+ * is honored. Disabled types (Forward 3, Warp cards) are always stripped, even
  * when a legacy game or client explicitly lists them.
  * Accepts arrays and comma-separated strings (query params).
  */
@@ -178,7 +180,6 @@ const PRE_CONVERSION_CARD_TYPES: CardType[] = [
   CommandType.CARD_DOUBLE_FORWARD, CommandType.CARD_U_TURN,
   CommandType.CARD_SIDESTEP_LEFT, CommandType.CARD_SIDESTEP_RIGHT,
   CommandType.CARD_MAGNET_PULL,
-  CommandType.CARD_FORWARD_3,
 ];
 
 /**

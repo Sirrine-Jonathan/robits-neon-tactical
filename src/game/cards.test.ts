@@ -32,8 +32,7 @@ describe("card hand helpers", () => {
   });
   it("deals, cleans, refills", () => {
     const hand = dealHand(3, () => 0);
-    expect(dealHand(3, () => 0.99)[0].type).toBe(CommandType.CARD_FORWARD_3);
-    expect(dealHand(3, () => 0.9)[0].type).not.toBe(CommandType.CARD_FORWARD_3);
+    expect(dealHand(6, () => 0.99).some((c) => c.type === CommandType.CARD_FORWARD_3)).toBe(false);
     expect(hand).toHaveLength(3);
     expect(new Set(hand.map((c) => c.id)).size).toBe(3);
     expect(cleanHand([{ id: "a", type: "CARD_SIDESTEP_RIGHT" }, { id: "a", type: "CARD_U_TURN" }, { id: "b", type: "CARD_BACKSTEP" }, null]))
@@ -43,7 +42,7 @@ describe("card hand helpers", () => {
     expect(refillHand(hand, 6)).toHaveLength(6);
   });
   it("enabled card subset controls dealing, refill, and validation", () => {
-    expect(normalizeEnabledCards(undefined)).toHaveLength(11);
+    expect(normalizeEnabledCards(undefined)).toHaveLength(10);
     expect(normalizeEnabledCards("")).toEqual([]);
     expect(normalizeEnabledCards(["CARD_SIDESTEP_RIGHT", "CARD_SIDESTEP_RIGHT", "NOPE"])).toEqual(["CARD_SIDESTEP_RIGHT"]);
     expect(dealHand(6, () => 0.99, ["CARD_SIDESTEP_RIGHT"]).every((c) => c.type === "CARD_SIDESTEP_RIGHT")).toBe(true);
@@ -100,7 +99,6 @@ describe("executeTurn cards", () => {
     [CommandType.CARD_U_TURN, { x: 5, y: 5 }, Direction.WEST],
     [CommandType.CARD_SIDESTEP_LEFT, { x: 5, y: 4 }, Direction.EAST],
     [CommandType.CARD_SIDESTEP_RIGHT, { x: 5, y: 6 }, Direction.EAST],
-    [CommandType.CARD_FORWARD_3, { x: 8, y: 5 }, Direction.EAST],
   ])("%s moves correctly and refills", (type, pos, facing) => {
     const p = robot("p1", 5, 5, [{ id: "b", type: CommandType.CARD_U_TURN }, { id: "c", type: CommandType.CARD_SIDESTEP_RIGHT }, { id: "a", type: type as any }]);
     const e = robot("e1", 9, 9, dealHand(3));
@@ -183,7 +181,7 @@ describe("cards take a register slot", () => {
   });
 });
 
-describe("per-card toggles (all 11 enabled types)", () => {
+describe("per-card toggles (all 10 enabled types)", () => {
   it.each(ENABLED_CARD_TYPES.map((t) => [t]))("disabling %s alone removes it from deal/refill/validation", (disabled) => {
     const enabled = ENABLED_CARD_TYPES.filter((t) => t !== disabled);
     expect(normalizeEnabledCards(enabled)).toEqual(enabled);
@@ -202,7 +200,7 @@ describe("per-card toggles (all 11 enabled types)", () => {
   });
 });
 
-describe("warp cards disabled for release", () => {
+describe("Forward 3 and warp cards disabled for release", () => {
   it("never enabled, dealt, kept, or playable, even when explicitly listed", () => {
     for (const warp of DISABLED_CARD_TYPES) {
       expect(normalizeEnabledCards(undefined)).not.toContain(warp);
@@ -253,14 +251,14 @@ describe("converted cards and legacy translation", () => {
     expect(legacy).not.toContain("CARD_SHIELD");
     // Legacy with no card list: pre-conversion cards (warp stripped) + backward + chosen.
     const legacyNoCards = resolveEnabledCards(undefined, ["BLAST"]);
-    expect(legacyNoCards).toHaveLength(8);
+    expect(legacyNoCards).toHaveLength(7);
     expect(legacyNoCards).toContain("CARD_BLAST");
     // Explicit empty legacy specials: pre-conversion cards (warp stripped) + backward only.
-    expect(resolveEnabledCards(undefined, [])).toHaveLength(7);
+    expect(resolveEnabledCards(undefined, [])).toHaveLength(6);
     // New format: host toggles honored exactly, nothing added back.
     expect(resolveEnabledCards(["CARD_U_TURN"], ["LASER"])).toEqual(["CARD_U_TURN"]);
-    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(11);
-    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(11);
+    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(10);
+    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(10);
   });
   it("Backward/Shoot/Shield/Blast/Mine execute from hand as cards", () => {
     const play = (type: CommandType, extra: Partial<BattleState> = {}, enemy?: RobotState) => {
