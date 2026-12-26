@@ -187,7 +187,8 @@ export interface ChangelogGateDecision {
 
 /**
  * Single decision point for the automatic modal:
- * - signed out: never (the footer link is their way in);
+ * - signed out: never, unless explicitly previewing
+ *   (?changelogPreview=1 shows it; dismissal marks nothing);
  * - dev/preview/local without the preview flag: never, the
  *   announcement belongs to the main release;
  * - already seen the current version: never, unless previewing;
@@ -209,10 +210,12 @@ export function changelogGate(input: {
     markSeenOnDismiss: false,
     preview,
   };
-  if (!input.isAuthenticated) return hide;
+  if (!input.isAuthenticated && !preview) return hide;
   if (!production && !preview) return hide;
 
-  let entries = unseenChangelogEntries(input.lastSeenVersion);
+  let entries = input.isAuthenticated
+    ? unseenChangelogEntries(input.lastSeenVersion)
+    : [];
   if (entries.length === 0) {
     if (!preview) return hide;
     entries = [CHANGELOG_ENTRIES[0]];
@@ -221,7 +224,7 @@ export function changelogGate(input: {
   return {
     action: isChangelogDeferredPath(input.pathname) ? "queue" : "show",
     entries,
-    markSeenOnDismiss: production,
+    markSeenOnDismiss: production && !preview,
     preview,
   };
 }

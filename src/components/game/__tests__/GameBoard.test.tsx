@@ -75,6 +75,12 @@ describe("GameBoard", () => {
     expect(screen.getByLabelText(/hazard lightning/)).toBeTruthy();
     rerender(<GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards, turnCount: 2 } as any} />);
     expect(screen.getByLabelText(/hazard lightning/)).toBeTruthy();
+    // Still hidden while waiting for others to lock turn 1.
+    rerender(<GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards, phase: "WAITING" } as any} />);
+    expect(screen.queryByLabelText(/hazard lightning/)).toBeNull();
+    // Deterministic tutorial/test boards keep their true shock tile.
+    rerender(<GameBoard {...defaultProps} battle={{ ...mockBattle, gridSize: 4, hazards, lightningReroll: false } as any} />);
+    expect(screen.getByLabelText(/hazard lightning/)).toBeTruthy();
   });
 
   it("detects a board panned fully off-screen in every direction", () => {

@@ -253,6 +253,8 @@ export function soundForSnapshot(snapshot: SnapshotLike): EffectSound | null {
         return /stopped/i.test(reason) ? "bulletStop" : "bulletAdvance";
       case "MAGNET":
         return "magnet";
+      case "COIN_PULL":
+        return "coin";
       case "LIGHTNING":
         return "lightningReroll";
       default:

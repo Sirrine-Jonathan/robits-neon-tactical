@@ -116,7 +116,10 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   // programming their shown positions mean nothing: hide them
   // until execution reveals the real tiles.
   const visibleHazards =
-    battle.turnCount === 1 && battle.phase === "PROGRAMMING"
+    battle.turnCount === 1 &&
+    (battle.phase === "PROGRAMMING" || battle.phase === "WAITING") &&
+    battle.lightningReroll !== false &&
+    !battle.isTest
       ? battle.hazards.filter((h) => h.type !== "SHOCK")
       : battle.hazards;
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);

@@ -16,7 +16,13 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
   // Match the board: system shocks are hidden while programming
   // turn 1 (they reroll after lock-in, so positions mean nothing).
   const visibleHazards = (battle.hazards ?? []).filter(
-    (h: any) => !(battle.turnCount === 1 && battle.phase === "PROGRAMMING" && h.type === "SHOCK")
+    (h: any) => !(
+      battle.turnCount === 1 &&
+      (battle.phase === "PROGRAMMING" || battle.phase === "WAITING") &&
+      battle.lightningReroll !== false &&
+      !battle.isTest &&
+      h.type === "SHOCK"
+    )
   );
   const content = (
       <div className={visuallyHidden ? undefined : "mt-2 space-y-2 text-sm text-slate-300"}>
