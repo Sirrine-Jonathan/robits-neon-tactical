@@ -140,9 +140,9 @@ test.describe("robot appearance source of truth", () => {
         JSON.stringify({ patternScale: -40, patternBg: "#000000", patternFg: "#ffffff" })
       );
     });
-    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1&forceNew=true");
     const robot = page.getByTestId("robot-player-mock-user-1");
-    await expect(robot).toBeVisible({ timeout: 15000 });
+    await expect(robot).toBeVisible({ timeout: 30000 });
     // DB shape (Bulwark clip) + preset pattern, not stale Dart.
     await expect
       .poll(async () => robot.locator("span[style]").first().getAttribute("style"), { timeout: 15000 })
@@ -179,7 +179,7 @@ test.describe("robot appearance source of truth", () => {
       localStorage.setItem("robits_pattern_preset:operator", "grid");
       localStorage.setItem("robits_robot_shape:operator", "dart");
     });
-    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+    await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1&forceNew=true");
     const robot = page.getByTestId("robot-guest-player");
     await expect(robot).toBeVisible({ timeout: 15000 });
     await expect

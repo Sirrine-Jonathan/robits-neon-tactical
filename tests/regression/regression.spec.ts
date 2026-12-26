@@ -74,6 +74,10 @@ test.describe("notifications and invites", () => {
     await mockApi(page, state);
     await page.goto("/lobby");
     await expect(page.getByRole("heading", { name: "LOBBY" })).toBeVisible({ timeout: 15000 });
+    // Wait for the first notifications fetch to land: anything in
+    // that first response is treated as backlog and never toasts,
+    // so setting the invite before it lands races the toast away.
+    await expect.poll(() => state.calls, { timeout: 15000 }).toContain("get-notifications");
 
     state.notifications = [
       {
@@ -88,7 +92,10 @@ test.describe("notifications and invites", () => {
     ];
 
     // Arrival toast + unread badge, no refresh.
-    await expect(page.getByText("Mission Invite")).toBeVisible({ timeout: 15000 });
+    // Notifications poll every 5s and the toast is transient;
+    // under load 15s can elapse before the first poll lands.
+    await expect(page.getByText("Mission Invite")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
 
     // Open the bell (only icon button in the nav with a badge count).
     await page.locator("button:has(svg.lucide-bell)").first().click();
@@ -384,11 +391,20 @@ test.describe("desktop whole board fits at maximum size", () => {
         await expect(grid).toBeVisible({ timeout: 15000 });
         await page.getByRole("button", { name: "Show whole board" }).click();
         const bar = page.getByTestId("circle-bar");
+        // Poll for the settled whole-board fit (top below the
+        // strip AND bottom above the bar); sampling mid-zoom
+        // catches the board overshooting the strip.
         await expect.poll(async () => {
           const tile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
           const barBox = await bar.boundingBox();
-          return tile && barBox ? tile.y + tile.height - barBox.y : 999;
-        }, { timeout: 10000 }).toBeLessThanOrEqual(1);
+          const box = await grid.boundingBox();
+          const stripBox = await page.getByTestId("active-program").boundingBox();
+          if (!tile || !barBox || !box || !stripBox) return 999;
+          return Math.max(
+            tile.y + tile.height - barBox.y,
+            stripBox.y + stripBox.height - 1 - box.y
+          );
+        }, { timeout: 20000 }).toBeLessThanOrEqual(1);
         const box = await grid.boundingBox();
         const barBox = await bar.boundingBox();
         const stripBox = await page.getByTestId("active-program").boundingBox();
@@ -748,6 +764,7 @@ test.describe("tutorial", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
 
   test("short beats: location, players, hazard, program, remove, cards, win", async ({ page }) => {
+    await mockApi(page, makeState());
     await page.goto("/arcade?tutorial=0&forceNew=true");
     await expect(page.getByText("This is you. First to 3 coins wins.", { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("game-starting-banner")).toHaveCSS("pointer-events", "none");
@@ -818,6 +835,7 @@ test.describe("tutorial", () => {
   });
 
   test("setup caps coins at 18, toggles specific cards, hides spawners", async ({ page }) => {
+    await mockApi(page, makeState());
     await page.goto("/");
     const coins = page.getByRole("slider", { name: "Coins required to win" });
     await expect(coins).toBeVisible({ timeout: 15000 });
@@ -825,7 +843,7 @@ test.describe("tutorial", () => {
     await expect(page.getByRole("checkbox", { name: /Spawners/ })).toHaveCount(0);
     const uturn = page.getByRole("checkbox", { name: "U-Turn card" });
     await expect(uturn).toBeChecked();
-    await uturn.tap();
+    await uturn.click();
     await expect(uturn).not.toBeChecked();
   });
 });

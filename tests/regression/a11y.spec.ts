@@ -182,6 +182,8 @@ test.describe("oil and coin spawner colors across themes", () => {
     daylight: "rgb(0, 0, 0)",
     blueprint: "rgb(0, 0, 0)",
     solar: "rgb(0, 0, 0)",
+    verdant: "rgb(255, 255, 255)",
+    "verdant-light": "rgb(0, 0, 0)",
   } as const;
   for (const [theme, spawnerStroke] of Object.entries(expectedSpawnerStroke)) {
     test(`oil and spawner filled lines in ${theme}`, async ({ page }) => {

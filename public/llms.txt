@@ -59,10 +59,7 @@
   Host may enable/disable each of the 10 card types via enabledCards.
   Backward (CARD_BACKWARD) steps one tile back without turning.
   Magnet Pull collects every adjacent coin
-  including diagonals. Each warp pair has exactly two copies in a
-  player's deck; playing one places an endpoint in that register,
-  inert until the second endpoint is placed, then the pair teleports.
-  Used/trashed warp copies never reshuffle. Endpoints go only on empty tiles: apart from you standing there, no wall, hazard, coin, bullet, other robot, or existing warp. If the tile is not empty the card returns to your hand. Placed pairs use reserved colors with a letter badge (Alpha white double border, Beta blue dashed, Gamma lime dotted), distinct from board warps.
+  including diagonals.
   Play any number of cards per turn, each taking one of your
   7 register slots, and/or trash one.
   Hands refill after the turn. Game state exposes only your

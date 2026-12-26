@@ -64,7 +64,7 @@ class ErrorBoundary extends React.Component<
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated, user, setUser } = useAuth();
+  const { token, isAuthenticated, user, setUser, isLoading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
@@ -234,6 +234,11 @@ const GameArena: React.FC = () => {
   const tutorialEntryRef = React.useRef<string | null>(null);
   useEffect(() => {
     if (scenario) return;
+    // Wait for session restore: initializing while auth is still
+    // resolving creates a guest battle (guest robot id/name and
+    // guest storage key) for a signed-in player, then re-inits
+    // under the account key when auth lands.
+    if (authLoading) return;
 
     // Stateless tutorial: entering /arcade?tutorial=N (including
     // right after finishing, at any step) always derives the
@@ -339,7 +344,7 @@ const GameArena: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [storageKey, !!scenario, isAuthenticated, token, location.search]);
+  }, [storageKey, !!scenario, isAuthenticated, token, location.search, authLoading]);
 
   // arcade_completed: win detection is render-derived in
   // BattleArena (shared with multiplayer), so fire it here, in the

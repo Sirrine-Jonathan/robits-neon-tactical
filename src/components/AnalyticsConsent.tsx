@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { parseTutorialStep } from "./TutorialOverlay";
 import {
   CONSENT_CHANGE_EVENT,
   analyticsConfigured,
@@ -15,6 +17,13 @@ import {
  * in Profile > Settings > Privacy.
  */
 export const AnalyticsConsentBanner: React.FC = () => {
+  const location = useLocation();
+  // Suppress during the tutorial: the banner floats above the
+  // circle bar, which is exactly where the tutorial bar and its
+  // NEXT button sit, so a fresh profile could not advance. Consent
+  // stays unknown, so the banner shows on the next non-tutorial
+  // page instead.
+  const inTutorial = parseTutorialStep(location.search) !== null;
   const [visible, setVisible] = useState(
     () => analyticsConfigured() && getAnalyticsConsent() === "unknown"
   );
@@ -26,7 +35,7 @@ export const AnalyticsConsentBanner: React.FC = () => {
     return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
   }, []);
 
-  if (!visible) return null;
+  if (!visible || inTutorial) return null;
 
   const choose = (granted: boolean) => {
     setAnalyticsConsent(granted, "banner");
@@ -107,7 +116,7 @@ export const AnalyticsSettings: React.FC = () => {
       <label className="flex items-center justify-between gap-3 cursor-pointer">
         <span className="text-sm text-slate-300">
           Share anonymous usage stats
-          <span className="block text-xs text-slate-500">
+          <span className="block text-xs text-slate-400">
             Screens, game milestones, and how you found us only. No
             name, email, or session recording. Turning this off deletes
             the anonymous id and saved source on this device.

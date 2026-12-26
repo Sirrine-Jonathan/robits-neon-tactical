@@ -29,7 +29,10 @@ Before initiating any implementation, ensure your environment is synchronized an
 Follow the **Research -> Strategy -> Execution** lifecycle.
 
 ### Testing Standards
-Validation is mandatory for every change.
+Validation is mandatory for every change. There is no GitHub
+Actions CI (the only workflow was removed 2026-12-26; Actions runs
+were billing-blocked and not running), so run these locally and
+report the exact counts in the PR.
 
 *   **Unit Tests**: Use Vitest for logic and utility functions.
     ```bash

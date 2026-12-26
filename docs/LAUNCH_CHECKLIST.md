@@ -29,7 +29,7 @@ Note: legal drafts are not lawyer-reviewed. Get attorney review before public pr
 ## Ops / security
 - [ ] Git history purge completed and caches purged; keys rotated; no secrets in repo (scan)
 - [ ] Backups: Neon PITR/branch restore tested; rollback plan for bad release
-- [ ] Error monitoring + uptime alerts; production watchdog workflow restored
+- [ ] Error monitoring + uptime alerts via an external monitor (no GitHub Actions; workflows removed 2026-12-26, billing-blocked)
 - [ ] Netlify credit budget for launch traffic; bandwidth/function limits understood
 - [ ] Load test lobby/match creation; database connection limits
 - [ ] Dependency/security updates; admin account MFA (GitHub, Netlify, Neon, Stripe)

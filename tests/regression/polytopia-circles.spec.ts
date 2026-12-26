@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockApi, makeState } from "./mock-api";
+import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
 
 /**
  * Polytopia-style layout: grid layer fullscreen with program
@@ -15,7 +15,7 @@ test.describe("polytopia circle buttons", () => {
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(3200) // intro zoom settles;
+    await waitForBoardSettled(page);
 
     const order = await page.getByTestId("circle-bar").locator("button").evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-testid"))
@@ -127,12 +127,12 @@ test.describe("polytopia circle buttons", () => {
     }
   });
 
-  test("mobile: board full height, lower panels, active circle is red X, no zoom bar", async ({ page }) => {
+  test("mobile: whole-board fit, lower panels, active circle is red X, no zoom bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(3200) // intro zoom settles;
+    await waitForBoardSettled(page);
 
     const stripBox = (await page.getByTestId("active-program").boundingBox())!;
     expect(stripBox.width).toBeGreaterThanOrEqual(388);
@@ -151,8 +151,15 @@ test.describe("polytopia circle buttons", () => {
     const playBox = (await page.getByTestId("play-area").boundingBox())!;
     expect(playBox.y).toBeLessThanOrEqual(0.5);
     expect(playBox.height).toBeGreaterThanOrEqual(843.5);
-    expect(gridBox.y).toBeLessThanOrEqual(stripBox.y + stripBox.height + 2);
-    expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(barBox.y - 2);
+    // Intro zoom ends at the whole-board fit: the square board is
+    // width-bound on a tall phone, centered between the floating
+    // registers and circle buttons (not cropped fill-height).
+    expect(gridBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
+    expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(barBox.y + 2);
+    expect(gridBox.width).toBeGreaterThanOrEqual(388);
+    expect(Math.abs(gridBox.height - gridBox.width)).toBeLessThanOrEqual(2);
+    const availCenter = (stripBox.y + stripBox.height + barBox.y) / 2;
+    expect(Math.abs(gridBox.y + gridBox.height / 2 - availCenter)).toBeLessThanOrEqual(4);
     expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(843.5);
     const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
     expect(circleBox.y + circleBox.height).toBeGreaterThanOrEqual(843.5);
@@ -187,7 +194,7 @@ test.describe("polytopia circle buttons", () => {
     await expect(positionBadge).toBeVisible();
     await expect(positionBadge).toHaveAttribute("data-position-badge", "true");
     await expect(positionBadge).toHaveText(/^\d+(st|nd|rd|th)$/);
-    await expect(page.getByTestId("circle-players")).toHaveAttribute("aria-label", /Players, you are in \d+(st|nd|rd|th) place/);
+    await expect(page.getByTestId("circle-players")).toHaveAttribute("aria-label", /Players \d+(st|nd|rd|th), you are in \d+(st|nd|rd|th) place/);
     await page.evaluate(() => { document.documentElement.dataset.theme = "neon"; });
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-board.png" });
 
@@ -247,6 +254,9 @@ test.describe("polytopia circle buttons", () => {
     }
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-players.png" });
     // Tapping a row closes the panel and centers that player.
+    // At the whole-board fit the board already fits the width, so
+    // centering clamps instead of panning it off-screen: the
+    // player ends up fully visible between strip and circle bar.
     const lastRow = rows.nth(3);
     const rowLabel = (await lastRow.getAttribute("aria-label"))!;
     const playerName = rowLabel.replace(/^Center view on /, "").replace(/, .*$/, "");
@@ -255,26 +265,34 @@ test.describe("polytopia circle buttons", () => {
     await page.waitForTimeout(600);
     const tile = page.locator(`[role="gridcell"][aria-label*="${playerName}"]`).first();
     const tileBox = (await tile.boundingBox())!;
-    expect(Math.abs(tileBox.x + tileBox.width / 2 - 195)).toBeLessThanOrEqual(70);
-    expect(Math.abs(tileBox.y + tileBox.height / 2 - (stripBox.height + barBox.y) / 2)).toBeLessThanOrEqual(80);
+    expect(tileBox.x).toBeGreaterThanOrEqual(0);
+    expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(390);
+    expect(tileBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
+    expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(barBox.y + 2);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-player-centered.png" });
 
     // Panning slides the grid behind the floating registers and
-    // behind the circle buttons.
-    await page.mouse.move(195, 420);
-    await page.mouse.down();
-    await page.mouse.move(195, 140, { steps: 16 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
+    // behind the circle buttons. One drag moves the board less
+    // than the pointer travel at fit scale, so drag until the
+    // grid actually passes behind each floating bar.
+    const dragBoard = async (fromY: number, toY: number) => {
+      await page.mouse.move(195, fromY);
+      await page.mouse.down();
+      await page.mouse.move(195, toY, { steps: 20 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+    };
     let panned = (await page.getByTestId("game-grid").boundingBox())!;
+    for (let i = 0; i < 4 && panned.y >= stripBox.y + stripBox.height; i++) {
+      await dragBoard(600, 120);
+      panned = (await page.getByTestId("game-grid").boundingBox())!;
+    }
     expect(panned.y).toBeLessThan(stripBox.y + stripBox.height);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-pan-behind-registers.png" });
-    await page.mouse.move(195, 420);
-    await page.mouse.down();
-    await page.mouse.move(195, 700, { steps: 12 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    panned = (await page.getByTestId("game-grid").boundingBox())!;
+    for (let i = 0; i < 4 && panned.y + panned.height <= barBox.y; i++) {
+      await dragBoard(200, 720);
+      panned = (await page.getByTestId("game-grid").boundingBox())!;
+    }
     expect(panned.y + panned.height).toBeGreaterThan(barBox.y);
     await page.screenshot({ path: "test-results/polytopia-v3-mobile-pan-behind-circles.png" });
   });
@@ -289,12 +307,39 @@ test.describe("polytopia circle buttons", () => {
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "LEFT", exact: true }).click();
     await page.getByRole("button", { name: "STAY", exact: true }).click();
+    // Playback states are transient; record them in-page so a
+    // poll sampling either side of a step cannot miss the
+    // played/current/upcoming window under load.
+    await page.evaluate(() => {
+      const seen = { triples: [] as string[], ariaCurrent: false };
+      (window as any).__playbackSeen = seen;
+      (window as any).__playbackTimer = setInterval(() => {
+        const buttons = document.querySelectorAll(
+          '[data-testid="program-registers"] button'
+        );
+        const triple = [...buttons]
+          .slice(0, 3)
+          .map((el) => el.getAttribute("data-playback-state"))
+          .join(",");
+        if (triple && !seen.triples.includes(triple)) seen.triples.push(triple);
+        const current = document.querySelector(
+          '[data-testid="program-registers"] button[aria-current="step"]'
+        );
+        if (current?.getAttribute("aria-label")?.includes("Turn left")) {
+          seen.ariaCurrent = true;
+        }
+      }, 50);
+    });
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
 
-    await expect.poll(async () => page.getByTestId("program-registers").locator("button").evaluateAll((els) =>
-      els.slice(0, 3).map((el) => el.getAttribute("data-playback-state"))
-    ), { timeout: 15000 }).toEqual(["played", "current", "upcoming"]);
-    await expect(page.getByRole("button", { name: "Turn left (playing now)" })).toHaveAttribute("aria-current", "step");
+    await expect.poll(async () =>
+      page.evaluate(() => (window as any).__playbackSeen.triples as string[]),
+      { timeout: 30000 }
+    ).toContain("played,current,upcoming");
+    await expect.poll(async () =>
+      page.evaluate(() => (window as any).__playbackSeen.ariaCurrent as boolean),
+      { timeout: 15000 }
+    ).toBe(true);
     await page.screenshot({ path: "test-results/previous-playback-mobile-playback.png" });
 
     await expect(page.getByTestId("previous-program-row")).toBeVisible({ timeout: 30000 });
