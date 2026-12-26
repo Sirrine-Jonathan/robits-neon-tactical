@@ -13,13 +13,18 @@ const at = (p: any) => `column ${p.x + 1}, row ${p.y + 1}`;
  */
 export default function BoardSummary({ battle, visuallyHidden = false }: { battle: any; visuallyHidden?: boolean }) {
   const robots = [battle.playerRobot, ...(battle.enemies ?? [])].filter(Boolean);
+  // Match the board: system shocks are hidden while programming
+  // turn 1 (they reroll after lock-in, so positions mean nothing).
+  const visibleHazards = (battle.hazards ?? []).filter(
+    (h: any) => !(battle.turnCount === 1 && battle.phase === "PROGRAMMING" && h.type === "SHOCK")
+  );
   const content = (
       <div className={visuallyHidden ? undefined : "mt-2 space-y-2 text-sm text-slate-300"}>
         <p>
           {battle.gridSize} by {battle.gridSize} arena. Turn {battle.turnCount}.{" "}
           First to {battle.coinsToWin} coins wins. Constant moves: Left,
-          Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast,
-          and Mine are cards.
+          Forward, Right, Stay. Backward, Shoot, Shield, Blast,
+          Mine, and Laser are cards.
           {normalizeCardHandSize(battle.cardHandSize) > 0
             ? ` Cards: private hand of ${normalizeCardHandSize(battle.cardHandSize)}. Your hand: ${cleanHand(battle.playerRobot.cardHand, battle.enabledCards).map((c: any) => cardLabel(c.type)).join(", ") || "empty"}. Play any number, each taking one of your register slots, and/or trash one.`
             : " Cards are off in this game."}
@@ -58,8 +63,8 @@ export default function BoardSummary({ battle, visuallyHidden = false }: { battl
             : "No bullets in flight."}
         </p>
         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Hazards</h3>
-        <p>{(battle.hazards ?? []).length
-          ? (battle.hazards ?? []).map((h: any) =>
+        <p>{visibleHazards.length
+          ? visibleHazards.map((h: any) =>
               `${h.type === "SHOCK" ? "lightning" : String(h.type).replaceAll("_", " ").toLowerCase()} at ${at(h.pos)}${h.dir !== undefined ? ` pointing ${DIRS[h.dir]}` : ""}`).join("; ") + "."
           : "No hazards."}</p>
         {battle.walls?.length > 0 && (

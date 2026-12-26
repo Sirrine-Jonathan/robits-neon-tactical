@@ -911,7 +911,11 @@ export function executeTurn(
         pulled.length
           ? `${robot.name} Magnet Pull collected ${pulled.length} adjacent coin${pulled.length === 1 ? "" : "s"}`
           : `${robot.name} Magnet Pull found no adjacent coins`,
-        robot.id, cmd.type, commandIndex
+        robot.id, cmd.type, commandIndex, undefined,
+        pulled.length
+          ? { kind: "COIN_PULL", robotId: robot.id, from: { ...robot.position },
+              tiles: pulled.map((c) => ({ ...c })), hitIds: [robot.id], blockedIds: [] }
+          : undefined
       );
       collectOccupiedCoin(robot, commandIndex);
     } else if (warpPairIdForCard(cmd.type)) {
@@ -970,7 +974,8 @@ export function executeTurn(
       step(((robot.facing + 2) % 4) as Direction);
     } else if (
       cmd.type === CommandType.CARD_SHOOT || cmd.type === CommandType.CARD_SHIELD ||
-      cmd.type === CommandType.CARD_BLAST || cmd.type === CommandType.CARD_MINE
+      cmd.type === CommandType.CARD_BLAST || cmd.type === CommandType.CARD_MINE ||
+      cmd.type === CommandType.CARD_LASER
     ) {
       const effectType = cmd.type.replace("CARD_", "");
       executeSpecial(robot, effectType, commandIndex, cmd.type);
@@ -1320,10 +1325,10 @@ export function executeTurn(
   };
 
   const executeSpecial = (robot: RobotState, type: string, commandIndex: number, displayType: string = type) => {
-    // Laser is constant; Shoot/Shield/Blast/Mine arrive here either
-    // as validated cards (displayType CARD_*) or as already-locked
-    // legacy constant programs, which must still resolve. New
-    // submissions are gated at submit time, not here.
+    // Shoot/Shield/Blast/Mine/Laser arrive here either as
+    // validated cards (displayType CARD_*) or as already-locked
+    // legacy programs, which must still resolve. New submissions
+    // are gated at submit time, not here.
     if (type === CommandType.SHIELD) {
       robot.shieldActive = true;
       pushSnapshot(`${robot.name} raised Shield`, robot.id, displayType, commandIndex, undefined, {

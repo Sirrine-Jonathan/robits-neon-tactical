@@ -35,10 +35,10 @@ describe("changelog entries", () => {
     const text = v4.changes.join("\n");
     // Constant palette and the converted cards, in order.
     expect(text).toContain(
-      "Constant moves are now Left, Forward, Right, Stay, and Laser."
+      "Constant moves are now Left, Forward, Right, and Stay."
     );
     expect(text).toContain(
-      "Backward, Shoot, Shield, Blast, and Mine are cards"
+      "Backward, Shoot, Shield, Blast, Mine, and Laser are cards"
     );
     expect(text).toContain("Magnet Pull collects every coin next to you.");
     // Disabled for release: never advertised to players.

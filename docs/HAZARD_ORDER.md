@@ -229,7 +229,7 @@ doing nothing.
 | Lightning reroll | Open, unoccupied, distinct tiles after lock-in; revealed before first playback move and active throughout; count preserved | Test |
 | Spawner spread/preload/stagger | Maximin spread, fair start distance, ~85-90% preloaded, staggered due turns, count/intervals unchanged | Property tests |
 | Shield vs bullet/laser/blast/mine | Blocks exactly one hit, then drops; expires at turn end | Existing tests |
-| Laser line | Whole row/column, walls do not block the beam | Docs (About/llms) |
+| Laser card line | Beam straight ahead until a wall stops it; robits before the wall lose 1 coin | Test |
 | Bullet into wall/edge | Bullet is spent, narrated | Existing tests |
 | Two robots swapping tiles | Impossible: moves are sequential and occupied targets fail, narrated | Test |
 | Move into wall/edge/robot | Move fails, cause narrated | Test |
@@ -240,10 +240,11 @@ doing nothing.
 | Co-located hazards (saved/custom boards) | All apply in hazards-array order within the iteration, then the destination tile evaluates | Test |
 | Removed legacy hazards on saved boards | Dropped at turn start, inert | Existing tests |
 
-Known deliberate choices, not bugs: laser and blast ignore walls;
+Known deliberate choices, not bugs: blast ignores walls and the laser card stops at walls;
 magnet rescue can pull a robot off a mine/bullet tile before landings
 resolve; a head-on belt pair on a saved board holds a robot until it
 moves off sideways; bullets never push robots;
 lightning positions shown during programming are last turn's and
-reroll after lock-in. The final moves replay before a winner is
+reroll after lock-in (hidden entirely while programming turn 1,
+when they carry no information). The final moves replay before a winner is
 declared, even with auto-skip on; manual Skip can end that replay.

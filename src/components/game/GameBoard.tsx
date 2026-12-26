@@ -7,6 +7,7 @@ import { getRobotSymbol } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
 import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
+import CoinIcon from "../CoinIcon";
 import { pushToDataLayer } from "../../utils/gtm";
 import { track, trackOncePerPageLoad } from "../../analytics";
 import { playEffectSound, playHazardSound } from "../../game/sounds";
@@ -14,7 +15,7 @@ import { playEffectSound, playHazardSound } from "../../game/sounds";
 interface GameBoardProps {
   battle: BattleState;
   robotVisualDegrees: Record<string, number>;
-  coinEffects: { id: string; pos: Position }[];
+  coinEffects: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
   isReplaying: boolean;
@@ -75,7 +76,7 @@ export function fillHeightScale(availHeight: number, gridHeight: number) {
 export interface BoardGridProps {
   battle: BattleState;
   robotVisualDegrees?: Record<string, number>;
-  coinEffects?: { id: string; pos: Position }[];
+  coinEffects?: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   activeTile?: Position | null;
   onTileClick?: (pos: Position) => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
@@ -111,6 +112,13 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const visibleMines = isViewerPlayer
     ? (battle.mines ?? []).filter((m) => m.ownerId === battle.playerRobot.id)
     : [];
+  // System shocks reroll after lock-in, so during turn-1
+  // programming their shown positions mean nothing: hide them
+  // until execution reveals the real tiles.
+  const visibleHazards =
+    battle.turnCount === 1 && battle.phase === "PROGRAMMING"
+      ? battle.hazards.filter((h) => h.type !== "SHOCK")
+      : battle.hazards;
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
   const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
   const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
@@ -118,12 +126,12 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
   });
   const handleTileClick = (pos: Position) => {
-    const hazardsHere = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+    const hazardsHere = visibleHazards.filter((h) => isSamePos(h.pos, pos));
     if (hazardsHere.length) playHazardSound(hazardsHere[0].type);
     else if (battle.walls.some((w) => isSamePos(w, pos))) playEffectSound("wallHit");
     const opening = !(activeTile && isSamePos(activeTile, pos));
     if (opening) {
-      const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+      const hazards = visibleHazards.filter((h) => isSamePos(h.pos, pos));
       const kind = isSamePos(battle.playerRobot.position, pos) ? "robot_self"
         : battle.enemies.some((e) => isSamePos(e.position, pos)) ? "robot_other"
         : (battle.bullets ?? []).some((b) => isSamePos(b.pos, pos)) ? "bullet"
@@ -203,9 +211,9 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     const ownMine = visibleMines.find((m) => isSamePos(m.pos, pos));
     if (ownMine) parts.push(ownMine.armed ? "your armed hidden mine" : "your hidden mine, inactive until you leave");
     if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
-    for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
+    for (const h of visibleHazards.filter((hz) => isSamePos(hz.pos, pos)))
       parts.push(h.type === "SHOCK" ? "hazard lightning" : `hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
-    const pullMagnets = battle.hazards.filter((h) =>
+    const pullMagnets = visibleHazards.filter((h) =>
       h.type === "MAGNET" &&
       Math.abs(h.pos.x - pos.x) <= 1 &&
       Math.abs(h.pos.y - pos.y) <= 1 &&
@@ -235,7 +243,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
     >
       <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
-      {activeTile && battle.hazards.some((h) => h.type === "MAGNET" && isSamePos(h.pos, activeTile)) &&
+      {activeTile && visibleHazards.some((h) => h.type === "MAGNET" && isSamePos(h.pos, activeTile)) &&
         Array.from({ length: 9 }).map((_, i) => {
           const tile = { x: activeTile.x + (i % 3) - 1, y: activeTile.y + Math.floor(i / 3) - 1 };
           if (tile.x < 0 || tile.y < 0 || tile.x >= gridSize || tile.y >= gridSize) return null;
@@ -286,8 +294,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 magnetPullRobotId={battle.activeEffect?.kind === "MAGNET" ? battle.activeEffect.robotId : null}
                 isWall={battle.walls.some((w) => isSamePos(w, pos))}
                 isCoin={battle.coins.some((c) => isSamePos(c, pos))}
-                hazardsOnTile={battle.hazards.filter((h) => isSamePos(h.pos, pos))}
-                allHazards={battle.hazards}
+                hazardsOnTile={visibleHazards.filter((h) => isSamePos(h.pos, pos))}
+                allHazards={visibleHazards}
                 turnCount={battle.turnCount}
                 turnSequencing={battle.turnSequencing}
                 robotVisualDegrees={robotVisualDegrees}
@@ -986,6 +994,35 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
             deg={robotVisualDegrees[r.robotId] || r.robot.facing * 90}
             snapshotIndex={effect.snapshotIndex}
           />
+        ))}
+      </div>
+    );
+  }
+  if (effect.kind === "COIN_PULL") {
+    // Magnet Pull card: every pulled coin flies from its tile
+    // into the robit; the received-coin rise over the robit is
+    // triggered separately by playback (onCoinCollect).
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40">
+        {(effect.tiles ?? []).map((tile: any, i: number) => (
+          <div
+            key={`${tile.x}-${tile.y}-${i}`}
+            data-testid="coin-pull-fly"
+            className="coin-pull-fly absolute drop-shadow-[0_0_10px_rgba(253,224,71,0.9)]"
+            style={{
+              width: `${tilePct * 0.56}%`,
+              height: `${tilePct * 0.56}%`,
+              left: `${(effect.from.x + 0.5) * tilePct}%`,
+              top: `${(effect.from.y + 0.5) * tilePct}%`,
+              transform: "translate(-50%, -50%)",
+              ["--pull-from-left" as any]: `${(tile.x + 0.5) * tilePct}%`,
+              ["--pull-from-top" as any]: `${(tile.y + 0.5) * tilePct}%`,
+              ["--pull-to-left" as any]: `${(effect.from.x + 0.5) * tilePct}%`,
+              ["--pull-to-top" as any]: `${(effect.from.y + 0.5) * tilePct}%`,
+            }}
+          >
+            <CoinIcon still />
+          </div>
         ))}
       </div>
     );

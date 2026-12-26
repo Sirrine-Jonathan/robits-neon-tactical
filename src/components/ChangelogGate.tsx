@@ -87,8 +87,12 @@ const ChangelogGate: React.FC<ChangelogGateProps> = ({
   });
 
   const shownVersion = decision.entries[0]?.version;
-  const currentKey =
-    user && shownVersion ? `${user.userId}:${shownVersion}` : null;
+  // Preview must work signed out too (docs promise
+  // ?changelogPreview=1 shows it); only the production
+  // announcement is tied to a signed-in user.
+  const currentKey = shownVersion
+    ? `${user?.userId ?? "preview"}:${shownVersion}`
+    : null;
 
   if (
     isLoading ||

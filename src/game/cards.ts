@@ -1,7 +1,7 @@
 import { CardType, Command, CommandType, HandCard, ProgramSubmission } from "../types";
 
 /**
- * Cards: a private hand of cards dealt to every player (movement, Backward, Shoot, Shield, Blast, Mine, Magnet Pull).
+ * Cards: a private hand of cards dealt to every player (movement, Backward, Shoot, Shield, Blast, Mine, Laser, Magnet Pull).
  * Warp Alpha/Beta/Gamma cards are disabled for release (not ready):
  * they stay defined for legacy labels/execution, but normalizeEnabledCards
  * always strips them, so they are never offered, dealt, or playable.
@@ -97,6 +97,12 @@ export const CARD_OPTIONS: { id: CardType; label: string; short: string; desc: s
     desc: "place a hidden mine on your tile (not on a coin spawner). Only you see its marker; it arms when you leave and triggers on the next robit to land there, including you, for 1 coin.", weight: 8,
   },
   {
+    id: CommandType.CARD_LASER,
+    label: "Laser",
+    short: "Laser",
+    desc: "instant beam straight ahead until a wall stops it. Every robit in the line loses 1 coin; a shield blocks the coin loss.", weight: 8,
+  },
+  {
     id: CommandType.CARD_FORWARD_3,
     label: "Forward 3",
     short: "3× Forward",
@@ -175,6 +181,7 @@ const LEGACY_SPECIAL_TO_CARD: Record<string, CardType> = {
   SHIELD: CommandType.CARD_SHIELD,
   BLAST: CommandType.CARD_BLAST,
   MINE: CommandType.CARD_MINE,
+  LASER: CommandType.CARD_LASER,
 };
 const PRE_CONVERSION_CARD_TYPES: CardType[] = [
   CommandType.CARD_DOUBLE_FORWARD, CommandType.CARD_U_TURN,
@@ -183,15 +190,24 @@ const PRE_CONVERSION_CARD_TYPES: CardType[] = [
 ];
 
 /**
- * Enabled cards for a game that may predate the constant-move
- * conversion (Laser constant; Backward/Shoot/Shield/Blast/Mine
- * cards). A stored legacy `specialMoves` selection is translated:
- * each chosen converted special becomes its card, unioned with the
- * stored enabled cards (or the pre-conversion nine when no card
- * list was stored). New games store specialMoves ["LASER"], which
- * adds nothing, so host card toggles are honored exactly. Backward
- * was a constant before, so legacy games gain the Backward card
- * whenever a legacy specialMoves field is present.
+ * Enabled cards for a game that may predate the card conversions.
+ * Backward, Shoot, Shield, Blast, Mine, and Laser are cards now;
+ * the only constants are Left, Forward, Right, and Stay.
+ *
+ * Stored shapes, oldest first:
+ * - Legacy `specialMoves` selection (any of SHOOT/SHIELD/BLAST/
+ *   MINE/LASER, possibly empty) with no card list: each chosen
+ *   special becomes its card, unioned with the pre-conversion
+ *   movement cards. Backward was a constant then, so legacy games
+ *   gain the Backward card. Laser was a chosen special, so it
+ *   becomes a card only when it was selected.
+ * - Laser-constant era: specialMoves ["LASER"] plus an explicit
+ *   enabledCards list (the 10 then-current cards). Laser was
+ *   available to everyone every turn, so those games gain the
+ *   Laser card on top of their stored toggles.
+ * - Current: specialMoves [] plus an explicit enabledCards list
+ *   (11 cards by default). Toggles are honored exactly, including
+ *   a host disabling Laser or every card.
  */
 export function resolveEnabledCards(enabledCards: unknown, specialMoves: unknown): CardType[] {
   if (specialMoves === undefined || specialMoves === null) {
@@ -203,11 +219,18 @@ export function resolveEnabledCards(enabledCards: unknown, specialMoves: unknown
       ? (specialMoves.trim() === "" ? [] : specialMoves.split(","))
       : [];
   const picked = list.map((v) => String(v).trim().toUpperCase());
-  const isNewFormat = picked.length === 1 && picked[0] === "LASER";
-  if (isNewFormat) return normalizeEnabledCards(enabledCards);
-  const base = enabledCards === undefined || enabledCards === null
-    ? [...PRE_CONVERSION_CARD_TYPES]
-    : normalizeEnabledCards(enabledCards);
+  const hasCardList = enabledCards !== undefined && enabledCards !== null;
+  // Current format: explicit toggles, no legacy specials.
+  if (picked.length === 0 && hasCardList) {
+    return normalizeEnabledCards(enabledCards);
+  }
+  // Laser-constant era: Laser joins the stored toggles as a card.
+  if (picked.length === 1 && picked[0] === "LASER" && hasCardList) {
+    return normalizeEnabledCards([...normalizeEnabledCards(enabledCards), CommandType.CARD_LASER]);
+  }
+  const base = hasCardList
+    ? normalizeEnabledCards(enabledCards)
+    : [...PRE_CONVERSION_CARD_TYPES];
   const converted = picked
     .map((v) => LEGACY_SPECIAL_TO_CARD[v])
     .filter((v): v is CardType => !!v);

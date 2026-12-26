@@ -147,7 +147,7 @@ describe("ProgramPanelContent", () => {
     expect(props.executeTurn).toHaveBeenCalledOnce();
   });
 
-  it("constant palette is Left, Forward, Right, Stay, Laser; converted moves are cards only", () => {
+  it("constant palette is Left, Forward, Right, Stay; converted moves are cards only", () => {
     const { container } = render(
       <ProgramPanelContent
         {...base}
@@ -162,10 +162,11 @@ describe("ProgramPanelContent", () => {
     );
     const palette = container.querySelector('[data-testid="move-commands"]')!;
     expect([...palette.querySelectorAll("button")].map((b) => b.textContent?.trim()))
-      .toEqual(["LEFT", "FORWARD", "RIGHT", "STAY", "LASER"]);
+      .toEqual(["LEFT", "FORWARD", "RIGHT", "STAY"]);
     expect(screen.queryByRole("button", { name: /Backward/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Shoot:/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Blast:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Laser/ })).toBeNull();
     expect(container.querySelector('[data-testid="special-commands"]')).toBeNull();
     expect(screen.getByText(/Blast drain: 1 fewer programmable slot/)).toBeTruthy();
   });

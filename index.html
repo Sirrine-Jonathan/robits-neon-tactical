@@ -48,8 +48,11 @@
       // Mirrors src/theme.ts; palettes only, layout is identical per theme.
       try {
         var t = localStorage.getItem('robits_theme');
-        if (['neon','forge','void','daylight','blueprint','solar'].indexOf(t) === -1) t = 'neon';
+        var colors = { neon: '#020617', forge: '#16120d', void: '#020605', verdant: '#031007', daylight: '#eef2f7', blueprint: '#f4efe2', solar: '#ffffff', 'verdant-light': '#f2fbf0' };
+        if (!colors[t]) t = 'neon';
         document.documentElement.dataset.theme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', colors[t]);
       } catch (e) { document.documentElement.dataset.theme = 'neon'; }
     </script>
     

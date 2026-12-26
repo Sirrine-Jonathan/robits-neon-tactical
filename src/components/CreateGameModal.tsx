@@ -154,7 +154,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({ isOpen, onClose, onCr
                     <span className="block text-[9px] text-slate-500">Bots are always labeled BOT and plan from the public board only. They never see programmed moves.</span>
                 </fieldset>
 
-                <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay, Laser. Backward, Shoot, Shield, Blast, and Mine are cards; toggle them in the card setup below.</p>
+                <p className="text-[10px] text-slate-400">Constant moves: Left, Forward, Right, Stay. Backward, Shoot, Shield, Blast, Mine, and Laser are cards; toggle them in the card setup below.</p>
 
                 <CardHandPicker value={cardHandSize} onChange={setCardHandSize} enabledCards={enabledCards} onEnabledCardsChange={setEnabledCards} />
 

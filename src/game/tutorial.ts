@@ -5,6 +5,7 @@ import {
   Team,
 } from "../types";
 import { BOT_PROFILES } from "./bots";
+import { GAME_DEFAULTS } from "./defaults";
 import { executeTurn } from "./rules";
 import { fillCommandQueue } from "./utils";
 
@@ -93,8 +94,9 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
     // A fixed private hand: the lesson plays Double Forward as
     // the first register and trades in U-Turn.
     cardHandSize: 3,
+    enabledCards: [...GAME_DEFAULTS.enabledCards] as BattleState["enabledCards"],
     turnSequencing: "INTERLEAVED",
-    specialMoves: [CommandType.LASER],
+    specialMoves: [],
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,

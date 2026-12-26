@@ -45,8 +45,9 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   await new Promise((resolve) => setTimeout(resolve, 300));
 
   const personality = botPersonality(robot);
-  // Laser is constant; Backward/Shoot/Shield/Blast/Mine are cards
-  // the bot may only play from its own hand.
+  // Backward/Shoot/Shield/Blast/Mine/Laser are cards the bot may
+  // only play from its own hand; constants are Left/Forward/
+  // Right/Stay.
   const others = [state.playerRobot, ...state.enemies].filter(
     (r) => r && r.id !== robot.id
   );
@@ -60,8 +61,8 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     r.coins * 40 + Math.max(0, r.coins - (coinsToWin - 3)) * 160;
 
   const threatened =
-    // Anyone can Laser down their facing line; a Blast card could
-    // come from any adjacent robit's private hand.
+    // Anyone might hold a Laser card for their facing line; a
+    // Blast card could come from any adjacent robit's hand.
     others.some((o) => {
       const d = DIRECTIONS[o.facing];
       return (
@@ -79,65 +80,214 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   const leading =
     robot.coins > 0 && others.every((o) => robot.coins >= o.coins);
 
-  // Simulate a base sequence; also record pos/facing before each slot
-  // so a special can be evaluated where it would actually fire.
+  // --- Board knowledge a player would use, from public state ---
+  const hazards = state.hazards ?? [];
+  const hazardAt = (pos: { x: number; y: number }) =>
+    hazards.filter((h) => isSamePos(h.pos, pos));
+  const wallAt = (pos: { x: number; y: number }) =>
+    walls.some((w) => isSamePos(w, pos));
+  const inBounds = (pos: { x: number; y: number }) =>
+    pos.x >= 0 && pos.x < gridSize && pos.y >= 0 && pos.y < gridSize;
+  // BFS distance fields around walls, one per coin and per spawner
+  // due by next turn, so routing values real path length instead
+  // of Manhattan distance through walls.
+  const distanceField = (target: { x: number; y: number }) => {
+    const dist = new Map<string, number>([[`${target.x},${target.y}`, 0]]);
+    const queue = [target];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      const d = dist.get(`${cur.x},${cur.y}`)!;
+      for (const delta of DIRECTIONS) {
+        const next = { x: cur.x + delta.dx, y: cur.y + delta.dy };
+        const key = `${next.x},${next.y}`;
+        if (!inBounds(next) || wallAt(next) || dist.has(key)) continue;
+        dist.set(key, d + 1);
+        queue.push(next);
+      }
+    }
+    return dist;
+  };
+  const turnCount = state.turnCount || 1;
+  const dueSpawners = hazards.filter(
+    (h) => h.type === "COIN_SPAWNER" &&
+      (h.nextSpawnTurn === undefined || h.nextSpawnTurn <= turnCount + 1) &&
+      !boardCoins.some((c) => isSamePos(c, h.pos))
+  );
+  const coinFields = new Map(boardCoins.map((c) => [c, distanceField(c)]));
+  const spawnerFields = dueSpawners.map((h) => distanceField(h.pos));
+  // A coin an opponent can reach well before this bot is likely
+  // theirs: discount planning around it.
+  const contested = (coin: { x: number; y: number }) => {
+    const field = coinFields.get(coin as any);
+    const mine = field?.get(`${robot.position.x},${robot.position.y}`) ?? 99;
+    const theirs = others.length
+      ? Math.min(...others.map((o) => field?.get(`${o.position.x},${o.position.y}`) ?? 99))
+      : 99;
+    return theirs + 1 < mine;
+  };
+  // Bullets advance one tile at each round start: the tile a
+  // bullet will enter in round `slot + 1` is dangerous to end a
+  // command on (unless the bot shields, valued separately).
+  const bulletDanger = (pos: { x: number; y: number }, slot: number) =>
+    (state.bullets ?? []).some((b) => {
+      if (b.ownerId === robot.id) return false;
+      const d = DIRECTIONS[b.direction];
+      const tile = { x: b.pos.x + d.dx * (slot + 1), y: b.pos.y + d.dy * (slot + 1) };
+      return isSamePos(tile, pos) && !wallAt(tile);
+    });
+  const ownArmedMines = (state.mines ?? []).filter(
+    (m) => m.ownerId === robot.id && m.armed
+  );
+  const riskScale = personality === "hunter" ? 0.5 : personality === "defender" ? 1.4 : 1;
+
+  // Simulate a sequence the way the board will actually treat it:
+  // oil slides, warps teleport, rotators turn, conveyors ride one
+  // tile after each register, magnets pull once, spawner timing
+  // and bullet trajectories count, and ending a slot in an
+  // opponent's likely Laser/Blast line costs a little. System
+  // shocks reroll after lock-in, so their current tiles are
+  // deliberately ignored. Also records pos/facing before each
+  // slot so a card can be valued where it would actually fire.
   const simulate = (seq: CommandType[]) => {
     let pos = { ...robot.position };
     let facing = robot.facing;
     let coinsCollected = 0;
     let bonus = 0;
+    let magnetPulled = false;
     const coinsLeft = [...boardCoins];
     const before: { pos: { x: number; y: number }; facing: number }[] = [];
-    for (const cmd of seq) {
-      before.push({ pos: { ...pos }, facing });
-      const stepIn = (direction: number) => {
-        const delta = DIRECTIONS[direction];
-        const next = { x: pos.x + delta.dx, y: pos.y + delta.dy };
-        const inBounds = next.x >= 0 && next.x < gridSize && next.y >= 0 && next.y < gridSize;
-        if (inBounds && !walls.some((w) => isSamePos(w, next))) {
-          pos = next;
-          const idx = coinsLeft.findIndex((c) => isSamePos(c, pos));
-          if (idx !== -1) { coinsCollected++; coinsLeft.splice(idx, 1); }
+    const collectAt = () => {
+      const idx = coinsLeft.findIndex((c) => isSamePos(c, pos));
+      if (idx !== -1) {
+        coinsCollected += contested(coinsLeft[idx]) ? 0.55 : 1;
+        coinsLeft.splice(idx, 1);
+      }
+    };
+    const stepIn = (direction: number): boolean => {
+      const delta = DIRECTIONS[direction];
+      const next = { x: pos.x + delta.dx, y: pos.y + delta.dy };
+      if (!inBounds(next) || wallAt(next)) return false;
+      // Opponents will move, but driving straight into where one
+      // stands is still likely to fail or collide: soft penalty.
+      if (others.some((o) => isSamePos(o.position, next))) bonus -= 25 * riskScale;
+      pos = next;
+      collectAt();
+      return true;
+    };
+    const resolveLanding = (travelDir: number) => {
+      for (let guard = 0; guard < 8; guard++) {
+        const here = hazardAt(pos);
+        const warp = here.find((h) => h.type === "WARP" && h.targetPos);
+        if (warp?.targetPos) {
+          pos = { ...warp.targetPos };
+          collectAt();
+          continue;
         }
+        const rotator = here.find(
+          (h) => h.type === "INSTANT_ROTATOR_CW" || h.type === "INSTANT_ROTATOR_CCW"
+        );
+        if (rotator) {
+          facing = (facing + (rotator.type === "INSTANT_ROTATOR_CW" ? 1 : 3)) % 4;
+        }
+        if (here.some((h) => h.type === "SLICK")) {
+          if (!stepIn(travelDir)) break;
+          continue;
+        }
+        break;
+      }
+      if (ownArmedMines.some((m) => isSamePos(m.pos, pos))) {
+        bonus -= 700; // stepping on your own armed mine loses a coin
+      }
+    };
+    const magnetSweep = () => {
+      if (magnetPulled) return;
+      const magnet = hazards.find(
+        (h) => h.type === "MAGNET" &&
+          Math.abs(h.pos.x - pos.x) <= 1 && Math.abs(h.pos.y - pos.y) <= 1 &&
+          !isSamePos(h.pos, pos)
+      );
+      if (magnet) {
+        magnetPulled = true;
+        pos = { ...magnet.pos };
+        collectAt();
+      }
+    };
+    seq.forEach((cmd, slot) => {
+      before.push({ pos: { ...pos }, facing });
+      const move = (direction: number) => {
+        if (stepIn(direction)) resolveLanding(direction);
       };
       if (cmd === CommandType.TURN_LEFT) facing = (facing + 3) % 4;
       else if (cmd === CommandType.TURN_RIGHT) facing = (facing + 1) % 4;
-      else if (cmd === CommandType.MOVE_FORWARD) stepIn(facing);
-      else if (cmd === CommandType.MOVE_BACKWARD) stepIn((facing + 2) % 4);
-      else if (cmd === CommandType.CARD_DOUBLE_FORWARD) { stepIn(facing); stepIn(facing); }
-      else if (cmd === CommandType.CARD_FORWARD_3) { stepIn(facing); stepIn(facing); stepIn(facing); }
+      else if (cmd === CommandType.MOVE_FORWARD) move(facing);
+      else if (cmd === CommandType.MOVE_BACKWARD) move((facing + 2) % 4);
+      else if (cmd === CommandType.CARD_DOUBLE_FORWARD) { move(facing); move(facing); }
+      else if (cmd === CommandType.CARD_FORWARD_3) { move(facing); move(facing); move(facing); }
       else if (cmd === CommandType.CARD_U_TURN) facing = (facing + 2) % 4;
-      else if (cmd === CommandType.CARD_SIDESTEP_LEFT) stepIn((facing + 3) % 4);
-      else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) stepIn((facing + 1) % 4);
-      else if (cmd === CommandType.CARD_BACKSTEP || cmd === CommandType.CARD_BACKWARD) stepIn((facing + 2) % 4);
+      else if (cmd === CommandType.CARD_SIDESTEP_LEFT) move((facing + 3) % 4);
+      else if (cmd === CommandType.CARD_SIDESTEP_RIGHT) move((facing + 1) % 4);
+      else if (cmd === CommandType.CARD_BACKSTEP || cmd === CommandType.CARD_BACKWARD) move((facing + 2) % 4);
       else if (cmd === CommandType.CARD_MAGNET_PULL) {
         for (let i = coinsLeft.length - 1; i >= 0; i--) {
           const c = coinsLeft[i];
           if (Math.abs(c.x - pos.x) <= 1 && Math.abs(c.y - pos.y) <= 1) {
-            coinsCollected++;
+            coinsCollected += contested(c) ? 0.55 : 1;
             coinsLeft.splice(i, 1);
           }
         }
       } else if (cmd.startsWith("CARD_WARP_")) {
-        // Endpoints only place on empty tiles (apart from the
-        // placer); a warp card on a hazard/coin/wall tile would
-        // bounce back to hand and waste the slot.
-        const empty = !walls.some((w) => isSamePos(w, pos)) &&
-          !state.hazards.some((h) => isSamePos(h.pos, pos)) &&
+        const empty = !wallAt(pos) && !hazardAt(pos).length &&
           !coinsLeft.some((c) => isSamePos(c, pos)) &&
           !others.some((o) => isSamePos(o.position, pos));
         bonus += empty ? 8 : -200;
       }
-    }
+      // Conveyors carry every rider one tile after each register;
+      // turning belts never rotate facing.
+      const belt = hazardAt(pos).find((h) => h.type === "CONVEYOR" && h.dir !== undefined);
+      if (belt && stepIn(belt.dir!)) resolveLanding(belt.dir!);
+      magnetSweep();
+      collectAt();
+      // Timing risks for ending this slot here.
+      if (bulletDanger(pos, slot)) bonus -= 260 * riskScale;
+      const inLaserLine = others.some((o) => {
+        const d = DIRECTIONS[o.facing];
+        const aligned = d.dx !== 0
+          ? o.position.y === pos.y && Math.sign(pos.x - o.position.x) === d.dx
+          : o.position.x === pos.x && Math.sign(pos.y - o.position.y) === d.dy;
+        if (!aligned) return false;
+        let x = o.position.x + d.dx, y = o.position.y + d.dy;
+        while (x !== pos.x || y !== pos.y) {
+          if (wallAt({ x, y })) return false;
+          x += d.dx; y += d.dy;
+        }
+        return true;
+      });
+      if (inLaserLine && robot.coins > 0) bonus -= 45 * riskScale;
+      if (others.some((o) =>
+        Math.abs(o.position.x - pos.x) <= 1 && Math.abs(o.position.y - pos.y) <= 1 &&
+        !isSamePos(o.position, pos))) {
+        bonus -= 18 * riskScale; // Blast-card adjacency
+      }
+    });
+    // Route value: nearest reachable coin (uncontested preferred)
+    // or spawner due by next turn, by real path length.
     let minDist = 0;
-    if (coinsLeft.length) {
-      minDist = Math.min(...coinsLeft.map(
-        (c) => Math.abs(pos.x - c.x) + Math.abs(pos.y - c.y)
-      ));
+    const targets: number[] = [];
+    for (const coin of coinsLeft) {
+      const d = coinFields.get(coin as any)?.get(`${pos.x},${pos.y}`);
+      if (d !== undefined) targets.push(d + (contested(coin) ? 3 : 0));
     }
+    for (const field of spawnerFields) {
+      const d = field.get(`${pos.x},${pos.y}`);
+      if (d !== undefined) targets.push(d + 1);
+    }
+    if (targets.length) minDist = Math.min(...targets);
+    else if (coinsLeft.length || dueSpawners.length) minDist = 24;
+    // Camping a spawner that pays out next turn is worth a nudge.
+    if (dueSpawners.some((h) => isSamePos(h.pos, pos))) bonus += 60;
     const stayPenalty = seq.filter((c) => c === CommandType.STAY).length * 5;
     return {
-      score: coinsCollected * 1000 - minDist - stayPenalty + bonus,
+      score: coinsCollected * 1000 - minDist * 12 - stayPenalty + bonus,
       before,
     };
   };
@@ -151,7 +301,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     facing: number,
     slot: number
   ): number => {
-    // Converted cards value like their old special; Laser is constant.
+    // Converted cards value like their old special.
     const effect = (type as string).replace("CARD_", "") as CommandType;
     if (effect === CommandType.SHIELD) {
       if (!threatened && !leading) return personality === "defender" ? 10 : -50;
@@ -249,22 +399,6 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   const cardGain = new Map<string, number>();
 
   for (const { seq, before } of scored.slice(0, 256)) {
-    for (const special of [CommandType.LASER]) {
-      for (let slot = 0; slot < limit; slot++) {
-        const value = specialValue(special, before[slot].pos, before[slot].facing, slot);
-        if (value <= 0) continue;
-        const swapped = [...seq];
-        swapped[slot] = special;
-        const baseScore = simulate(
-          swapped.map((c) => (c === special ? CommandType.STAY : c))
-        ).score;
-        const total = baseScore + value;
-        if (!best || total > best.score) {
-          best = { commands: swapped, score: total };
-          bestCardId = null;
-        }
-      }
-    }
     for (const card of cardCandidates) {
       for (let slot = 0; slot < limit; slot++) {
         // A card takes a register slot: swap it in, replacing
@@ -273,9 +407,9 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         swapped[slot] = card.type;
         // Small bonus for spending the card: it refills next turn,
         // so a card line that ties a plain line is worth taking.
-        // Converted action cards (Shoot/Shield/Blast/Mine) also
-        // earn their effect value at that slot.
-        const effectValue = [CommandType.CARD_SHOOT, CommandType.CARD_SHIELD, CommandType.CARD_BLAST, CommandType.CARD_MINE].includes(card.type)
+        // Converted action cards (Shoot/Shield/Blast/Mine/Laser)
+        // also earn their effect value at that slot.
+        const effectValue = [CommandType.CARD_SHOOT, CommandType.CARD_SHIELD, CommandType.CARD_BLAST, CommandType.CARD_MINE, CommandType.CARD_LASER].includes(card.type)
           ? Math.max(0, specialValue(card.type, before[slot].pos, before[slot].facing, slot))
           : 0;
         const total = simulate(swapped).score + 3 + effectValue;
@@ -305,11 +439,15 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   for (const card of hand) {
     if (cardPlays.some((p) => p.cardId === card.id)) continue;
     let bestInsert: { seq: CommandType[]; score: number } | null = null;
+    const currentBefore = simulate(commands).before;
     for (let slot = 0; slot < commands.length; slot++) {
       if (isCardCommand(commands[slot])) continue;
       const seq = [...commands];
       seq[slot] = card.type;
-      const score = simulate(seq).score + (cardPlays.length + 1) * 3;
+      const effectValue = [CommandType.CARD_SHOOT, CommandType.CARD_SHIELD, CommandType.CARD_BLAST, CommandType.CARD_MINE, CommandType.CARD_LASER].includes(card.type)
+        ? Math.max(0, specialValue(card.type, currentBefore[slot].pos, currentBefore[slot].facing, slot))
+        : 0;
+      const score = simulate(seq).score + (cardPlays.length + 1) * 3 + effectValue;
       if (!bestInsert || score > bestInsert.score) bestInsert = { seq, score };
     }
     if (bestInsert && bestInsert.score > currentScore) {

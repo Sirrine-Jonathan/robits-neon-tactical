@@ -42,7 +42,7 @@ describe("card hand helpers", () => {
     expect(refillHand(hand, 6)).toHaveLength(6);
   });
   it("enabled card subset controls dealing, refill, and validation", () => {
-    expect(normalizeEnabledCards(undefined)).toHaveLength(10);
+    expect(normalizeEnabledCards(undefined)).toHaveLength(11);
     expect(normalizeEnabledCards("")).toEqual([]);
     expect(normalizeEnabledCards(["CARD_SIDESTEP_RIGHT", "CARD_SIDESTEP_RIGHT", "NOPE"])).toEqual(["CARD_SIDESTEP_RIGHT"]);
     expect(dealHand(6, () => 0.99, ["CARD_SIDESTEP_RIGHT"]).every((c) => c.type === "CARD_SIDESTEP_RIGHT")).toBe(true);
@@ -181,7 +181,7 @@ describe("cards take a register slot", () => {
   });
 });
 
-describe("per-card toggles (all 10 enabled types)", () => {
+describe("per-card toggles (all 11 enabled types)", () => {
   it.each(ENABLED_CARD_TYPES.map((t) => [t]))("disabling %s alone removes it from deal/refill/validation", (disabled) => {
     const enabled = ENABLED_CARD_TYPES.filter((t) => t !== disabled);
     expect(normalizeEnabledCards(enabled)).toEqual(enabled);
@@ -206,7 +206,7 @@ describe("Forward 3 and warp cards disabled for release", () => {
       expect(normalizeEnabledCards(undefined)).not.toContain(warp);
       expect(normalizeEnabledCards([warp])).toEqual([]);
       expect(normalizeEnabledCards(CARD_TYPES)).not.toContain(warp);
-      expect(resolveEnabledCards([warp], ["LASER"])).toEqual([]);
+      expect(resolveEnabledCards([warp], ["LASER"])).toEqual(["CARD_LASER"]);
       expect(cleanHand([{ id: "w", type: warp }], CARD_TYPES)).toEqual([]);
       expect(validateCardAction({
         cardHandSize: 3, enabledCards: CARD_TYPES,
@@ -247,7 +247,7 @@ describe("converted cards and legacy translation", () => {
     const legacy = resolveEnabledCards(
       ["CARD_DOUBLE_FORWARD"], ["SHOOT", "MINE", "LASER"]);
     expect(legacy).toEqual(expect.arrayContaining(
-      ["CARD_DOUBLE_FORWARD", "CARD_BACKWARD", "CARD_SHOOT", "CARD_MINE"]));
+      ["CARD_DOUBLE_FORWARD", "CARD_BACKWARD", "CARD_SHOOT", "CARD_MINE", "CARD_LASER"]));
     expect(legacy).not.toContain("CARD_SHIELD");
     // Legacy with no card list: pre-conversion cards (warp stripped) + backward + chosen.
     const legacyNoCards = resolveEnabledCards(undefined, ["BLAST"]);
@@ -255,12 +255,16 @@ describe("converted cards and legacy translation", () => {
     expect(legacyNoCards).toContain("CARD_BLAST");
     // Explicit empty legacy specials: pre-conversion cards (warp stripped) + backward only.
     expect(resolveEnabledCards(undefined, [])).toHaveLength(6);
-    // New format: host toggles honored exactly, nothing added back.
-    expect(resolveEnabledCards(["CARD_U_TURN"], ["LASER"])).toEqual(["CARD_U_TURN"]);
-    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(10);
-    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(10);
+    // Laser-constant era: stored toggles gain the Laser card.
+    expect(resolveEnabledCards(["CARD_U_TURN"], ["LASER"])).toEqual(["CARD_U_TURN", "CARD_LASER"]);
+    expect(resolveEnabledCards(undefined, ["LASER"])).toHaveLength(7);
+    // Current format: host toggles honored exactly, Laser included
+    // only when the host enabled it.
+    expect(resolveEnabledCards(["CARD_U_TURN"], [])).toEqual(["CARD_U_TURN"]);
+    expect(resolveEnabledCards([], [])).toEqual([]);
+    expect(resolveEnabledCards(undefined, undefined)).toHaveLength(11);
   });
-  it("Backward/Shoot/Shield/Blast/Mine execute from hand as cards", () => {
+  it("Backward/Shoot/Shield/Blast/Mine/Laser execute from hand as cards", () => {
     const play = (type: CommandType, extra: Partial<BattleState> = {}, enemy?: RobotState) => {
       const p = robot("p1", 5, 5, [{ id: "x", type: type as any }]);
       p.coins = 2;
@@ -280,6 +284,12 @@ describe("converted cards and legacy translation", () => {
     expect(blast.finalState.enemies[0].drainedSlots).toBe(1);
     const mine = play(CommandType.CARD_MINE);
     expect(mine.finalState.mines).toHaveLength(1);
+    const laser = play(CommandType.CARD_LASER, {}, robot("e1", 8, 5));
+    expect(laser.finalState.enemies[0].coins).toBe(1);
+    expect(laser.snapshots.some((s) => s.commandType === "CARD_LASER" && s.effect?.kind === "LASER")).toBe(true);
+    // Laser stops at walls.
+    const walled = play(CommandType.CARD_LASER, { walls: [{ x: 7, y: 5 }] }, robot("e1", 8, 5));
+    expect(walled.finalState.enemies[0].coins).toBe(2);
     // Not in hand: fizzles, no effect.
     const p = robot("p1", 5, 5, []);
     const fizzle = executeTurn(

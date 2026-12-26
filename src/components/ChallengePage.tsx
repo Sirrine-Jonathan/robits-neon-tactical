@@ -204,7 +204,7 @@ export default function ChallengePage() {
                         </span>
                       ) : null}
                     </span>
-                    <span className="text-cyan-300 font-bold">{standing.coins} coins</span>
+                    <span className="text-cyan-300 font-bold">{standing.coins} coin{standing.coins === 1 ? "" : "s"}</span>
                   </li>
                 ))}
               </ol>

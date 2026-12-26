@@ -6,11 +6,12 @@ import { mockApi, makeState } from "./mock-api";
  * - changelog v4 shows the Dec 26 date, accurate constant/card
  *   copy, no disabled Warp/Forward 3 advertising, and no
  *   duplicated lightning clause;
- * - setup offers exactly the 10 enabled card types (Warp Alpha/
+ * - setup offers exactly the 11 enabled card types (Warp Alpha/
  *   Beta/Gamma and Forward 3 are disabled for release);
- * - the analytics consent banner floats above the game circle
- *   buttons instead of covering them, and is suppressed in the
- *   tutorial so it cannot cover the tutorial bar/NEXT (the
+ * - the analytics consent banner is suppressed in game (arcade,
+ *   multiplayer, tutorial) so it cannot cover the Program/Cards
+ *   sheets or the tutorial bar/NEXT, and shows on the next
+ *   non-game page (the
  *   regression build sets a dummy PostHog key so the banner can
  *   render; mockApi seeds consent=denied for every other spec).
  */
@@ -36,10 +37,10 @@ test.describe("release cleanup", () => {
     );
     await expect(dialog).toContainText("December 26, 2026");
     await expect(dialog).toContainText(
-      "Constant moves are now Left, Forward, Right, Stay, and Laser."
+      "Constant moves are now Left, Forward, Right, and Stay."
     );
     await expect(dialog).toContainText(
-      "Backward, Shoot, Shield, Blast, and Mine are cards you play from your hand."
+      "Backward, Shoot, Shield, Blast, Mine, and Laser are cards you play from your hand."
     );
     await expect(dialog).toContainText(
       "Magnet Pull collects every coin next to you."
@@ -52,7 +53,7 @@ test.describe("release cleanup", () => {
     expect(text.match(/lightning rerolls after lock-in/g)).toHaveLength(1);
   });
 
-  test("setup offers exactly the 10 enabled cards, no Warp or Forward 3", async ({
+  test("setup offers exactly the 11 enabled cards, no Warp or Forward 3", async ({
     page,
   }) => {
     const state = makeState();
@@ -75,6 +76,7 @@ test.describe("release cleanup", () => {
       "Shield card",
       "Blast card",
       "Mine card",
+      "Laser card",
     ]);
     for (const name of [
       "Warp Alpha card",
@@ -86,14 +88,12 @@ test.describe("release cleanup", () => {
     }
   });
 
-  test("consent banner floats above the circle buttons and circles stay tappable", async ({
+  test("consent banner suppressed in game; Program/Cards sheets uncovered", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const state = makeState();
     await mockApi(page, state);
-    // Undo mockApi's consent=denied seed, so the banner shows like
-    // a first visit with analytics configured.
     await page.addInitScript(() => {
       localStorage.removeItem("robits_analytics_consent");
     });
@@ -101,27 +101,15 @@ test.describe("release cleanup", () => {
       "/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true"
     );
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-
-    const banner = page.getByTestId("analytics-consent-banner");
-    await expect(banner).toBeVisible();
-    const bannerBox = (await banner.boundingBox())!;
-    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
-    // Banner bottom edge sits at or above the circle bar top.
-    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(barBox.y + 1);
-
-    // Every circle is reachable with the banner up.
-    for (const id of ["settings", "players", "program", "cards"]) {
-      const circle = page.getByTestId(`circle-${id}`);
-      await expect(circle).toBeVisible();
-      const box = (await circle.boundingBox())!;
-      expect(box.y, id).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height - 1);
-    }
+    await expect(page.getByTestId("analytics-consent-banner")).toHaveCount(0);
     await page.getByTestId("circle-program").click();
     await expect(page.getByTestId("arena-panel-program")).toBeVisible();
-    await page.getByTestId("circle-program").click();
-    await expect(page.getByTestId("arena-panel-program")).toBeHidden();
-
-    // Declining dismisses it and records the choice on this device.
+    await page.getByTestId("circle-cards").click();
+    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
+    // Consent untouched in game; banner shows on a non-game page.
+    await page.goto("/");
+    const banner = page.getByTestId("analytics-consent-banner");
+    await expect(banner).toBeVisible({ timeout: 15000 });
     await banner.getByRole("button", { name: "No thanks" }).click();
     await expect(banner).toBeHidden();
     await expect
@@ -151,9 +139,12 @@ test.describe("release cleanup", () => {
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Tap Players.", { exact: true })).toBeVisible();
 
-    // Consent was not consumed: the banner shows once the tutorial
-    // is over (non-tutorial page, still no choice recorded).
+    // Consent was not consumed: still suppressed in a normal game,
+    // then shows on the next non-game page.
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1&forceNew=true");
+    await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("analytics-consent-banner")).toHaveCount(0);
+    await page.goto("/");
     await expect(page.getByTestId("analytics-consent-banner")).toBeVisible({
       timeout: 15000,
     });

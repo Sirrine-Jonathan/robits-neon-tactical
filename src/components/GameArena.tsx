@@ -476,7 +476,16 @@ const GameArena: React.FC = () => {
         isMultiplayer={false}
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
-        onTutorialClose={() => setShowTutorial(false)}
+        onTutorialClose={() => {
+          setShowTutorial(false);
+          // Drop ?tutorial=N so consent suppression and tutorial
+          // restore do not linger after skipping/finishing.
+          const params = new URLSearchParams(location.search);
+          params.delete("tutorial");
+          params.delete("forceNew");
+          const query = params.toString();
+          navigate(query ? `/arcade?${query}` : "/arcade", { replace: true });
+        }}
         challengeTarget={isChallenge && challengeBattle
           ? { score: challengeBattle.targetScore, challengerName: challengeBattle.challengerName }
           : null}

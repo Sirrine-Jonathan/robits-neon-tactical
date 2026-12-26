@@ -45,6 +45,7 @@ export enum CommandType {
   CARD_SHIELD = "CARD_SHIELD",
   CARD_BLAST = "CARD_BLAST",
   CARD_MINE = "CARD_MINE",
+  CARD_LASER = "CARD_LASER",
 }
 
 /** The movement cards that can be dealt into a card hand. */
@@ -62,7 +63,8 @@ export type CardType =
   | CommandType.CARD_SHOOT
   | CommandType.CARD_SHIELD
   | CommandType.CARD_BLAST
-  | CommandType.CARD_MINE;
+  | CommandType.CARD_MINE
+  | CommandType.CARD_LASER;
 
 /** One dealt card instance. `id` is unique within the hand/game. */
 export interface HandCard {
@@ -70,7 +72,7 @@ export interface HandCard {
   type: CardType;
 }
 
-/** Legacy special-move ids. Laser is now a constant move; Shoot, Shield, Blast, and Mine are cards. Kept for stored games and already-locked legacy programs. */
+/** Legacy special-move ids. Shoot, Shield, Blast, Mine, and Laser are cards now. Kept for stored games and already-locked legacy programs. */
 export type SpecialMove =
   | CommandType.SHOOT
   | CommandType.SHIELD
@@ -82,7 +84,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING" | "CONVEYOR";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING" | "CONVEYOR" | "COIN_PULL";
   robotId: string;
   from: Position;
   direction?: Direction;
