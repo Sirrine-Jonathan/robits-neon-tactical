@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   CHANGELOG_ENTRIES,
@@ -25,6 +27,37 @@ describe("changelog entries", () => {
     expect(new Set(versions).size).toBe(versions.length);
     expect([...versions].sort((a, b) => b - a)).toEqual(versions);
     expect(CURRENT_CHANGELOG_VERSION).toBe(versions[0]);
+  });
+
+  it("version 4 is the 2026-12-26 release with accurate card copy", () => {
+    const v4 = CHANGELOG_ENTRIES.find((entry) => entry.version === 4)!;
+    expect(v4.date).toBe("2026-12-26");
+    const text = v4.changes.join("\n");
+    // Constant palette and the converted cards, in order.
+    expect(text).toContain(
+      "Constant moves are now Left, Forward, Right, Stay, and Laser."
+    );
+    expect(text).toContain(
+      "Backward, Shoot, Shield, Blast, and Mine are cards"
+    );
+    expect(text).toContain("Magnet Pull collects every coin next to you.");
+    // Disabled for release: never advertised to players.
+    expect(text).not.toMatch(/Warp (Alpha|Beta|Gamma)/);
+    expect(text).not.toContain("Forward 3");
+    // No duplicated clause.
+    expect(text.match(/lightning rerolls after lock-in/g)).toHaveLength(1);
+  });
+
+  it("CHANGELOG.md mirrors every entry exactly", () => {
+    const md = readFileSync(join(process.cwd(), "CHANGELOG.md"), "utf8");
+    for (const entry of CHANGELOG_ENTRIES) {
+      expect(md).toContain(
+        `### Version ${entry.version} - ${entry.date} - ${entry.title}`
+      );
+      for (const change of entry.changes) {
+        expect(md).toContain(`- ${change}`);
+      }
+    }
   });
 
   it("each entry has a valid date, title, and changes", () => {

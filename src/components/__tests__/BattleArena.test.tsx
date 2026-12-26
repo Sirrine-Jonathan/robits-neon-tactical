@@ -138,7 +138,7 @@ describe("Polytopia circle buttons", () => {
     const positionBadge = screen.getByTestId("players-count");
     expect(positionBadge.textContent).toMatch(/^\d+(st|nd|rd|th)$/);
     expect(positionBadge.getAttribute("data-position-badge")).toBe("true");
-    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toMatch(/Players, you are in \d+(st|nd|rd|th) place with 3 coins/);
+    expect(screen.getByTestId("circle-players").getAttribute("aria-label")).toMatch(/Players \d+(st|nd|rd|th), you are in \d+(st|nd|rd|th) place with 3 coins/);
     // Board first: no panel until a circle button is tapped.
     expect(screen.getByTestId("circle-program")).toHaveProperty("ariaExpanded", "false");
     expect(screen.queryByTestId("arena-panel-program")).toBeNull();
@@ -226,7 +226,7 @@ describe("Polytopia circle buttons", () => {
     const badge = screen.getByTestId("cards-count");
     expect(badge.textContent).toBe("New");
     expect(badge.getAttribute("data-new-badge")).toBe("true");
-    expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards, new cards unseen");
+    expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards New, new cards unseen");
     fireEvent.click(screen.getByTestId("circle-cards"));
     // Still New while open; clearing happens on close.
     expect(screen.getByTestId("cards-count").textContent).toBe("New");

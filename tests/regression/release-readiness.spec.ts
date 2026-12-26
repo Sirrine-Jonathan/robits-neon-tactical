@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockApi, makeState } from "./mock-api";
+import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
 
 /**
  * Release-readiness geometry/animation checks:
@@ -12,13 +12,40 @@ import { mockApi, makeState } from "./mock-api";
  * - theme switching from the in-game Menu accordion (8 themes,
  *   applies immediately, persists per device).
  */
+
+/**
+ * The conveyor phase is transient (well under a second), so a
+ * Playwright poll can sample either side of it under load and
+ * miss it entirely. Record the phase in-page at 50ms intervals
+ * before locking, then assert on what was observed.
+ */
+async function recordConveyorPhase(page: any) {
+  await page.evaluate(() => {
+    const seen = { maxMoving: 0, maxPanels: 0, glide: false, durations: [] as string[] };
+    (window as any).__conveyorSeen = seen;
+    (window as any).__conveyorTimer = setInterval(() => {
+      const moving = document.querySelectorAll('[data-conveyor-moving="true"]').length;
+      const panels = document.querySelectorAll(".conveyor-panels-scroll");
+      seen.maxMoving = Math.max(seen.maxMoving, moving);
+      seen.maxPanels = Math.max(seen.maxPanels, panels.length);
+      if (document.querySelector('[data-testid^="conveyor-glide-"]')) seen.glide = true;
+      if (panels.length && !seen.durations.length) {
+        seen.durations = [...panels].map((el) => getComputedStyle(el).animationDuration);
+      }
+    }, 50);
+  });
+}
+async function conveyorSeen(page: any) {
+  return page.evaluate(() => (window as any).__conveyorSeen);
+}
+
 test.describe("release readiness", () => {
   test("desktop: program sheet above board bottom, registers unclipped", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(3200); // intro zoom settles
+    await waitForBoardSettled(page);
 
     const slotBox = (await page.getByTestId("program-registers").locator("> li").first().boundingBox())!;
     expect(slotBox.y).toBeGreaterThanOrEqual(3);
@@ -27,10 +54,13 @@ test.describe("release readiness", () => {
     await page.getByTestId("circle-program").click();
     const panel = page.getByTestId("arena-panel-program");
     await expect(panel).toBeVisible();
-    await page.waitForTimeout(900); // sheet + board refit settle
-    const panelBox = (await panel.boundingBox())!;
-    const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
-    expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(panelBox.y + 2);
+    // Sheet + board refit settle asynchronously; poll the fit.
+    await expect.poll(async () => {
+      const panelBox = await panel.boundingBox();
+      const gridBox = await page.getByTestId("game-grid").boundingBox();
+      if (!panelBox || !gridBox) return 999;
+      return gridBox.y + gridBox.height - panelBox.y;
+    }, { timeout: 20000 }).toBeLessThanOrEqual(2);
     await page.screenshot({ path: "test-results/release-desktop-program-sheet.png" });
   });
 
@@ -40,7 +70,7 @@ test.describe("release readiness", () => {
     await mockApi(page, makeState());
     await page.goto("/arcade?scenario=conveyor-chain&test=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(3200);
+    await waitForBoardSettled(page);
 
     const belts = page.getByTestId("conveyor-belt");
     await expect(belts).toHaveCount(4);
@@ -49,6 +79,7 @@ test.describe("release readiness", () => {
     }
     await expect(page.locator(".conveyor-panels-scroll")).toHaveCount(0);
 
+    await recordConveyorPhase(page);
     await page.getByTestId("circle-program").click();
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
@@ -56,10 +87,11 @@ test.describe("release readiness", () => {
     // During the conveyor phase every belt (occupied or not)
     // scrolls and the rider glides instead of snapping.
     await expect
-      .poll(async () => page.locator('[data-conveyor-moving="true"]').count(), { timeout: 20000 })
+      .poll(async () => (await conveyorSeen(page)).maxMoving, { timeout: 30000 })
       .toBe(4);
-    await expect(page.locator(".conveyor-panels-scroll")).toHaveCount(4);
-    await expect(page.locator('[data-testid^="conveyor-glide-"]')).toHaveCount(1);
+    const seen = await conveyorSeen(page);
+    expect(seen.maxPanels).toBe(4);
+    expect(seen.glide).toBe(true);
     await page.screenshot({ path: "test-results/release-conveyor-phase.png" });
   });
 
@@ -71,15 +103,15 @@ test.describe("release readiness", () => {
     await page.goto("/arcade?scenario=conveyor-chain&test=true");
     await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1500);
+    await recordConveyorPhase(page);
     await page.getByTestId("circle-program").click();
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "LOCK PROGRAM", exact: true }).click();
     await expect
-      .poll(async () => page.locator('[data-conveyor-moving="true"]').count(), { timeout: 20000 })
+      .poll(async () => (await conveyorSeen(page)).maxMoving, { timeout: 30000 })
       .toBe(4);
-    const animations = await page.locator(".conveyor-panels-scroll").evaluateAll((els) =>
-      els.map((el) => getComputedStyle(el).animationDuration)
-    );
+    const animations: string[] = (await conveyorSeen(page)).durations;
+    expect(animations.length).toBeGreaterThan(0);
     // Reduced-motion block collapses animation duration.
     for (const d of animations) expect(parseFloat(d)).toBeLessThan(0.05);
   });

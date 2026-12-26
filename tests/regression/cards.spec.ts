@@ -84,7 +84,10 @@ test.describe("cards", () => {
     await expect(page.getByText(/CARDS: YOUR PRIVATE HAND/)).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/host can change it at setup/)).toBeVisible();
     await expect(page.getByText("DOUBLE FORWARD")).toBeVisible();
-    await expect(page.getByText("FORWARD 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("MAGNET PULL", { exact: true })).toBeVisible();
+    // Disabled for release: About must not advertise them.
+    await expect(page.getByText("FORWARD 3", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/WARP (ALPHA|BETA|GAMMA)/)).toHaveCount(0);
     await expect(page.getByText(/Hunters/)).toBeVisible();
   });
 });
