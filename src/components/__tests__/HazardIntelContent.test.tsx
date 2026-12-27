@@ -10,7 +10,7 @@ describe("HazardIntelContent", () => {
     expect(screen.getByText(/Execution opening:/)).toBeTruthy();
     expect(screen.getByText("On Move")).toBeTruthy();
     expect(screen.queryByText("Global Turn-end")).toBeNull();
-    expect(screen.getByText(/Instant Rotator \(Clockwise\)/)).toBeTruthy();
+    expect(screen.getByText(/Rotator \(Clockwise\)/)).toBeTruthy();
     expect(screen.queryByText(/Pusher|Scrambler/)).toBeNull();
   });
 
@@ -25,7 +25,7 @@ describe("HazardIntelContent", () => {
   it("describes magnets as immediate but once per turn", () => {
     render(<HazardIntelContent turnSequencing="INTERLEAVED" />);
 
-    expect(screen.getByText(/After each command:/)).toBeTruthy();
+    expect(screen.getAllByText(/After each register:/).length).toBeGreaterThan(0);
     expect(screen.getByText(/at most once per turn/i)).toBeTruthy();
   });
 

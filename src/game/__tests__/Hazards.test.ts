@@ -44,8 +44,10 @@ describe("TurnOrchestrator - Hazards", () => {
     // At (1,0) there is an EAST conveyor -> (2,0)
     expect(finalState.playerRobot.position).toEqual({ x: 2, y: 0 });
     expect(
-      snapshots.find((snapshot) => snapshot.reason === "Conveyor Slide")?.phase
-    ).toBe("ON_MOVE");
+      snapshots.find((snapshot) =>
+        snapshot.reason.startsWith("Conveyor carried")
+      )?.phase
+    ).toBe("AFTER_REGISTER");
   });
 
   it("ignores and drops legacy turn-end hazards from saved boards", () => {
@@ -109,14 +111,14 @@ describe("TurnOrchestrator - Hazards", () => {
     expect(finalState.coins).toContainEqual({ x: 4, y: 4 });
   });
 
-  it("pulls immediately after a command, at most once per turn", () => {
+  it("pulls in the register-end phase, at most once per turn", () => {
     const battleWithMagnet = {
       ...mockBattle,
       hazards: [{ type: "MAGNET", pos: { x: 2, y: 1 } }],
     };
     // Starts adjacent facing north: the first MOVE leaves to (1,0),
-    // still diagonally adjacent, so the magnet pulls immediately
-    // after that command. The robot then walks north twice; the
+    // still diagonally adjacent, so the magnet pulls in that
+    // register's end phase. The robot then walks north twice; the
     // first step is still adjacent to the magnet but the once-per-
     // turn pull is spent, so it escapes instead of sticking.
     const { finalState, snapshots } = executeTurn(
@@ -129,9 +131,9 @@ describe("TurnOrchestrator - Hazards", () => {
       },
       true
     );
-    const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
+    const pulls = snapshots.filter((snapshot) => snapshot.reason.startsWith("Magnet Pull:"));
     expect(pulls).toHaveLength(1);
-    expect(pulls[0]?.phase).toBe("AFTER_ROBOT_COMMAND");
+    expect(pulls[0]?.phase).toBe("AFTER_REGISTER");
     expect(pulls[0]?.commandIndex).toBe(0);
     expect(pulls[0]?.effect).toMatchObject({
       kind: "MAGNET",
@@ -151,7 +153,7 @@ describe("TurnOrchestrator - Hazards", () => {
       hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
     };
     // (1,5) north: (1,4), (1,3) diagonally adjacent -> pulled to
-    // (2,2) immediately; remaining moves north escape to (2,0)
+    // (2,2) at that register's end; remaining moves north escape to (2,0)
     // and the spent pull does not drag it back.
     const { finalState, snapshots } = executeTurn(
       battleWithMagnet as any,
@@ -163,7 +165,7 @@ describe("TurnOrchestrator - Hazards", () => {
       },
       true
     );
-    const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
+    const pulls = snapshots.filter((snapshot) => snapshot.reason.startsWith("Magnet Pull:"));
     expect(pulls).toHaveLength(1);
     expect(pulls[0]?.commandIndex).toBe(1);
     expect(finalState.playerRobot.position).toEqual({ x: 2, y: 0 });
@@ -178,15 +180,17 @@ describe("TurnOrchestrator - Hazards", () => {
           name: "Beta",
           team: Team.ENEMY,
           position: { x: 2, y: 1 },
-          facing: Direction.NORTH,
+          facing: Direction.EAST,
           coins: 0,
           color: "red",
         },
       ],
       hazards: [{ type: "MAGNET", pos: { x: 2, y: 1 } }],
     };
-    // p1 stays adjacent while p2 occupies the magnet, p2 moves
-    // north off it, then p1's next command lets the magnet pull.
+    // Register 1: p1 stays adjacent while p2 stays on the
+    // magnet, so the end phase is blocked and p1's pull is
+    // not spent. Register 2: p2 steps east off, p1 stays,
+    // and the end phase pulls p1 (leftmost in board order).
     const { finalState, snapshots } = executeTurn(
       battleWithMagnet as any,
       {
@@ -194,11 +198,14 @@ describe("TurnOrchestrator - Hazards", () => {
           { id: "s1", type: CommandType.STAY },
           { id: "s2", type: CommandType.STAY },
         ],
-        p2: [{ id: "m1", type: CommandType.MOVE_FORWARD }],
+        p2: [
+          { id: "s3", type: CommandType.STAY },
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+        ],
       },
       true
     );
-    const pulls = snapshots.filter((snapshot) => snapshot.reason === "Magnet Pull");
+    const pulls = snapshots.filter((snapshot) => snapshot.reason.startsWith("Magnet Pull:"));
     expect(pulls).toHaveLength(1);
     expect(pulls[0]?.activePlayerId).toBe("p1");
     expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });

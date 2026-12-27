@@ -171,23 +171,28 @@ const AboutPage: React.FC = () => {
                 in player order, then slot 2, and so on. Bullets advance
                 one tile at the start of each round, so a shield raised in
                 an earlier round can block one arriving later. Within a
-                move, oil, warp, and instant rotators resolve on
+                move, oil and warp resolve on
                 the tile you land on, then lightning shock is checked on
                 your final tile. After everyone locks in, every lightning
                 tile rerolls to a fresh open tile no robit occupies,
                 appears before the first move, and stays active
                 throughout execution, so you cannot plan around last
                 turn&apos;s lightning. Ending a move or magnet pull on
-                lightning skips your next command. Magnets sweep immediately after each command, topmost
-                row first, then leftmost, scanning robits in player order:
+                lightning skips your next command. Rotators and magnets
+                resolve once per register, after every robit has run that
+                register and conveyors have carried: queued rotator turns
+                apply first, then magnets sweep topmost
+                row first, then leftmost, scanning robits in board order,
+                never player order, so no one&apos;s same-register move
+                resolves before a hazard effect while another&apos;s
+                resolves after it:
                 when two magnets share an adjacent tile the first in that
                 order wins unless its tile is occupied, walled, or
                 sealed by walls on both sides of a diagonal corner.
                 A blocked pull does not use up a robit&apos;s pull, each
                 robit can be pulled at most once per turn, and magnets
                 never chain-pull. Select a magnet to see its 8-tile
-                pull zone; shields do not block pulls. Mine, bullet,
-                and lightning landings resolve after the magnet sweep.
+                pull zone; shields do not block pulls. Mine and bullet landings resolve after the magnet sweep.
                 The final moves always replay before a winner is
                 declared, even with auto-skip on.
               </p>
@@ -195,7 +200,7 @@ const AboutPage: React.FC = () => {
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase. Oil slicks, warps, instant rotators, lightning, and magnets resolve as commands run. Conveyors act after each register: every robit on a belt rides one tile, landing on another belt waits for the next register, and turning belts never rotate your facing, so you can ride or program a move off. Belt tiles scroll only while conveyors are carrying robits, and riders glide with the belt instead of snapping; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
+                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase. Oil slicks, warps, and lightning resolve as commands run. Conveyors act after each register: every robit on a belt rides one tile, oil/warp on the destination resolve then, landing on another belt waits for the next register, and turning belts never rotate your facing, so you can ride or program a move off. Then queued rotator turns apply and magnets sweep, once per register for everyone at the same time. Belt tiles scroll only while conveyors are carrying robits, and riders glide with the belt instead of snapping; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>

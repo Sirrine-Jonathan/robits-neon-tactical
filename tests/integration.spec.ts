@@ -109,7 +109,7 @@ test.describe("Production Integration Proofs", () => {
       await page.goto("/about");
       await waitForReady(page);
       await expect(page.getByText(/Execution opening: Checks its schedule/i)).toBeVisible({ timeout: 15000 });
-      await expect(page.getByText(/After each command: Immediately after each command/i)).toBeVisible();
+      await expect(page.getByText(/After each register: Once per register/i)).toBeVisible();
       await expect(page.getByText(/no global turn-end hazard phase/i)).toBeVisible();
   });
 });

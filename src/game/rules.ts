@@ -52,12 +52,26 @@ export type ExecutionPhase =
   | "ROBOT_COMMANDS"
   | "ON_MOVE"
   | "AFTER_ROBOT_COMMAND"
+  | "AFTER_REGISTER"
   | "AFTER_ROBOT_SEQUENCE"
   | "GLOBAL_TURN_END";
 
 /**
  * Interface for Snapshot logic to avoid tying rules to a specific log implementation.
  */
+/**
+ * A rotator a robot landed on during a register. Rotations are
+ * queued, not applied mid-register: every player executes the
+ * register against the same pre-hazard facing, then all queued
+ * rotations apply together in the register-end hazard phase,
+ * before magnets sweep. Player order therefore cannot change
+ * whose same-register move resolves before or after a rotation.
+ */
+export interface PendingRotation {
+  robotId: string;
+  clockwise: boolean;
+}
+
 export type SnapshotCallback = (
   reason: string,
   activePlayerId?: string,
@@ -83,7 +97,7 @@ export function processRobotMove(
     coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback,
-  opts: { ignoreSkip?: boolean } = {}
+  opts: { ignoreSkip?: boolean; pendingRotations?: PendingRotation[] } = {}
 ): { success: boolean } {
   if (robot.skipCommandFlag && !opts.ignoreSkip) {
     robot.skipCommandFlag = false;
@@ -142,7 +156,7 @@ export function processRobotMove(
   else if (dy === 1 && dx === 0) moveDir = Direction.SOUTH;
   else if (dy === -1 && dx === 0) moveDir = Direction.NORTH;
 
-  resolveInstantHazards(robot, gameState, onSnapshot, moveDir);
+  resolveInstantHazards(robot, gameState, onSnapshot, moveDir, "ON_MOVE", opts.pendingRotations);
 
   // 4. Instant Shock
   const shock = hazards.find(
@@ -167,6 +181,7 @@ interface InstantHazardContext {
   onSnapshot: SnapshotCallback;
   phase: ExecutionPhase;
   collectCoin: () => boolean;
+  pendingRotations?: PendingRotation[];
   changed: boolean;
   momentum?: Direction;
   stop: boolean;
@@ -255,6 +270,13 @@ function handleWarp(hazard: Hazard, context: InstantHazardContext) {
 
 function handleInstantRotatorCW(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
+  if (context.pendingRotations) {
+    // Deferred to the register-end hazard phase (see
+    // PendingRotation). Facing does not change mid-register.
+    context.pendingRotations.push({ robotId: robot.id, clockwise: true });
+    collectCoin();
+    return;
+  }
   const originalFacing = robot.facing;
   robot.facing = (robot.facing + 1) % 4;
   // Rotation alone must not repeat this tile, but preserve movement
@@ -268,6 +290,13 @@ function handleInstantRotatorCW(hazard: Hazard, context: InstantHazardContext) {
 
 function handleInstantRotatorCCW(hazard: Hazard, context: InstantHazardContext) {
   const { robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest, onSnapshot, phase, collectCoin } = context;
+  if (context.pendingRotations) {
+    // Deferred to the register-end hazard phase (see
+    // PendingRotation). Facing does not change mid-register.
+    context.pendingRotations.push({ robotId: robot.id, clockwise: false });
+    collectCoin();
+    return;
+  }
   const originalFacing = robot.facing;
   robot.facing = (robot.facing + 3) % 4;
   // Rotation alone must not repeat this tile, but preserve movement
@@ -296,7 +325,8 @@ export function resolveInstantHazards(
   },
   onSnapshot: SnapshotCallback,
   incomingDirection?: Direction,
-  phase: ExecutionPhase = "ON_MOVE"
+  phase: ExecutionPhase = "ON_MOVE",
+  pendingRotations?: PendingRotation[]
 ) {
   const { walls, hazards, allRobots, coins, isTest, turnCount, gridSize } = gameState;
   const currentGridSize = gridSize || GRID_SIZE;
@@ -321,7 +351,7 @@ export function resolveInstantHazards(
 
     const context: InstantHazardContext = {
       robot, walls, hazards, allRobots, turnCount, currentGridSize, isTest,
-      onSnapshot, phase, collectCoin: collectAtPosition, changed: false, momentum: currentMomentum, stop: false,
+      onSnapshot, phase, collectCoin: collectAtPosition, pendingRotations, changed: false, momentum: currentMomentum, stop: false,
     };
     for (const hazard of instantHazardsOnTile) {
       if (hazard.type === "SLICK") handleSlick(hazard, context);
@@ -340,7 +370,10 @@ export function resolveInstantHazards(
 }
 
 /**
- * Resolves Magnet hazards immediately after a command. A robot
+ * Resolves Magnet hazards once per register, in the
+ * register-end hazard phase after every player has executed
+ * that register (and after conveyors), from the post-register
+ * board state. A robot
  * that has already been pulled this turn (tracked in
  * `pulledRobotIds`, owned by executeTurn) is never pulled again
  * until the next turn; a pull blocked by an occupied or walled
@@ -358,7 +391,7 @@ export function resolveMagnets(
     coinsToWin?: number;
   },
   onSnapshot: SnapshotCallback,
-  phase: ExecutionPhase = "AFTER_ROBOT_COMMAND",
+  phase: ExecutionPhase = "AFTER_REGISTER",
   pulledRobotIds?: Set<string>,
   blockedNotifiedRobotIds?: Set<string>,
   immuneNotifiedRobotIds?: Set<string>
@@ -367,15 +400,23 @@ export function resolveMagnets(
   // Deterministic sweep order, documented for players: magnets
   // act topmost row first, then leftmost column, regardless of
   // the order they happen to sit in the hazards array. Robots
-  // are scanned in player order for each magnet.
+  // are scanned in board order (topmost row, then leftmost
+  // column), never player order, so swapping who moves first
+  // cannot change who a contested magnet pulls.
   const magnets = hazards
     .filter((h) => h.type === "MAGNET")
     .sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
 
   const collectForRobot = (robot: RobotState) => collectCoin(robot, coins, hazards, onSnapshot, phase);
 
+  const robotsInBoardOrder = [...allRobots].sort(
+    (a, b) =>
+      a.position.y - b.position.y ||
+      a.position.x - b.position.x ||
+      a.id.localeCompare(b.id)
+  );
   magnets.forEach((magnet) => {
-    allRobots.forEach((robot) => {
+    robotsInBoardOrder.forEach((robot) => {
       const dx = magnet.pos.x - robot.position.x;
       const dy = magnet.pos.y - robot.position.y;
       if (!(Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0))) return;
@@ -465,8 +506,10 @@ export function resolveMagnets(
 
 /**
  * End-of-turn cleanup. There are no global turn-end hazards any
- * more (rotators, pushers, and scramblers were removed; magnets
- * act immediately after each command), so this only clears any
+ * more (legacy turn-end rotators, pushers, and scramblers were
+ * removed; instant rotators and magnets act once per register,
+ * after every player has executed that register), so this only
+ * clears any
  * leftover shock flag. Kept as an exported step so callers and
  * legacy boards have one obvious place for turn-end cleanup.
  */
@@ -775,6 +818,10 @@ export function executeTurn(
   const magnetPulledRobotIds = new Set<string>();
   const magnetBlockedNotifiedRobotIds = new Set<string>();
   const magnetImmuneNotifiedRobotIds = new Set<string>();
+  // Rotator landings queue here during a register (moves, card
+  // steps, oil slides, conveyor rides) and apply together in
+  // the register-end hazard phase, before magnets sweep.
+  let pendingRotations: PendingRotation[] = [];
   const resolveRobotMagnets = (commandIndex: number) =>
     resolveMagnets(
       {
@@ -793,10 +840,10 @@ export function executeTurn(
           activeId,
           type,
           commandIndex,
-          eventPhase || "AFTER_ROBOT_COMMAND",
+          eventPhase || "AFTER_REGISTER",
           effect
         ),
-      "AFTER_ROBOT_COMMAND",
+      "AFTER_REGISTER",
       magnetPulledRobotIds,
       magnetBlockedNotifiedRobotIds,
       magnetImmuneNotifiedRobotIds
@@ -877,7 +924,7 @@ export function executeTurn(
         },
         (reason, activeId, type, phase) =>
           pushSnapshot(reason, activeId, type, commandIndex, phase || "ON_MOVE"),
-        { ignoreSkip }
+        { ignoreSkip, pendingRotations }
       );
     };
     if (cmd.type === CommandType.CARD_DOUBLE_FORWARD || cmd.type === CommandType.CARD_FORWARD_3) {
@@ -1016,7 +1063,8 @@ export function executeTurn(
           coinsToWin: currentCoinsToWin,
         },
         (reason, activeId, type, phase) =>
-          pushSnapshot(reason, activeId, type, commandIndex, phase || "ON_MOVE")
+          pushSnapshot(reason, activeId, type, commandIndex, phase || "ON_MOVE"),
+        { pendingRotations }
       );
     } else if (cmd.type === CommandType.STAY) {
       pushSnapshot("Stayed", robot.id, cmd.type, commandIndex);
@@ -1030,9 +1078,13 @@ export function executeTurn(
 
   // Timing semantics (also in Game Info / How to play):
   // - Turns are always interleaved: slot 1 for every robit in player
-  //   order, then slot 2, and so on. Magnets act immediately after
-  //   each command, but each robit can be pulled at most once per
-  //   turn, so a pull never sticks it in place for the whole turn.
+  //   order, then slot 2, and so on. Rotators and magnets act
+  //   once per register, after every player has executed that
+  //   register (conveyors first, then queued rotations, then the
+  //   magnet sweep), so no player's same-register move resolves
+  //   before a hazard effect while another's resolves after it.
+  //   Each robit can be pulled at most once per turn, so a pull
+  //   never sticks it in place for the whole turn.
   // - Shield: up from when it resolves until end of turn, blocks
   //   exactly one hit (bullet, laser, blast, or mine), then drops.
   // - Shoot: temporal bullet. It enters the next tile immediately,
@@ -1462,9 +1514,11 @@ export function executeTurn(
   // each robit standing on a belt rides exactly one tile in the
   // belt direction. Facing never changes, including on turning
   // belts. Landing on another belt waits for the next register,
-  // so you can ride or program a move off. Other instant hazards
-  // at the destination (oil/warp/rotator) resolve now; belts do
-  // not chain within the phase.
+  // so you can ride or program a move off. Oil/warp at the
+  // destination resolve now; a destination rotator queues for
+  // the register-end hazard phase right after conveyors, and
+  // magnets sweep after that, from the post-conveyor board.
+  // Belts do not chain within the phase.
   const conveyorPhase = (commandIndex: number) => {
     const riders = allRobots
       .map((robot) => ({
@@ -1524,7 +1578,7 @@ export function executeTurn(
               : "another robot";
         pushSnapshot(
           `Conveyor blocked by ${reason}`,
-          rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND",
+          rider.robot.id, "CONVEYOR", commandIndex, "AFTER_REGISTER",
           // Belts scroll during the conveyor phase even when this
           // rider is blocked; nobody glides.
           { kind: "CONVEYOR", robotId: rider.robot.id, from: rider.from, to: rider.from, tiles: [rider.from], hitIds: [], blockedIds: [rider.robot.id], riders: [] }
@@ -1537,7 +1591,7 @@ export function executeTurn(
     for (const rider of moved) {
       pushSnapshot(
         `Conveyor carried ${rider.robot.name} ${DIRECTIONS[rider.dir].name.toLowerCase()}`,
-        rider.robot.id, "CONVEYOR", commandIndex, "AFTER_ROBOT_COMMAND",
+        rider.robot.id, "CONVEYOR", commandIndex, "AFTER_REGISTER",
         {
           kind: "CONVEYOR", robotId: rider.robot.id, from: rider.from, to: rider.to,
           tiles: [rider.from, rider.to], hitIds: moved.map((r) => r.robot.id), blockedIds: [],
@@ -1563,12 +1617,40 @@ export function executeTurn(
           coinsToWin: currentCoinsToWin,
         },
         (reason, activeId, type, phase) =>
-          pushSnapshot(reason, activeId, type, commandIndex, phase || "AFTER_ROBOT_COMMAND"),
+          pushSnapshot(reason, activeId, type, commandIndex, phase || "AFTER_REGISTER"),
         rider.dir,
-        "AFTER_ROBOT_COMMAND"
+        "AFTER_REGISTER",
+        pendingRotations
       );
       if (allRobots.some((r) => r.coins >= currentCoinsToWin)) break;
     }
+    armMinesWhosePlacerLeft();
+    // Landings resolve after the register-end hazard phase, so
+    // a magnet can still pull a rider off a mine/bullet tile.
+  };
+
+  // Register-end hazard phase: queued rotations apply first
+  // (every player already executed this register against their
+  // pre-rotation facing), then magnets sweep once from the
+  // post-register, post-conveyor board, then mine/bullet
+  // landings resolve on final positions.
+  const registerHazardPhase = (commandIndex: number) => {
+    const queued = pendingRotations;
+    pendingRotations = [];
+    for (const rotation of queued) {
+      const robot = allRobots.find((r) => r.id === rotation.robotId);
+      if (!robot) continue;
+      robot.facing = ((robot.facing + (rotation.clockwise ? 1 : 3)) % 4) as Direction;
+      pushSnapshot(
+        rotation.clockwise ? "Instant Rotate CW" : "Instant Rotate CCW",
+        robot.id,
+        "ROTATOR",
+        commandIndex,
+        "AFTER_REGISTER"
+      );
+      collectOccupiedCoin(robot, commandIndex);
+    }
+    resolveRobotMagnets(commandIndex);
     armMinesWhosePlacerLeft();
     resolveLandings(commandIndex);
   };
@@ -1588,14 +1670,16 @@ export function executeTurn(
       if (!cmd) continue;
       executeCommand(robot, cmd, commandIndex);
       armMinesWhosePlacerLeft();
-      if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
-        resolveRobotMagnets(commandIndex);
-      }
-      armMinesWhosePlacerLeft();
-      resolveLandings(commandIndex);
+      // No magnet sweep or landings between players in the same
+      // register: rotators and magnets resolve once, after every
+      // player has executed this register, so player order cannot
+      // put one move before a hazard effect and another after it.
     }
     if (!allRobots.some((r) => r.coins >= currentCoinsToWin)) {
       conveyorPhase(commandIndex);
+      registerHazardPhase(commandIndex);
+    } else {
+      pendingRotations = [];
     }
   }
 

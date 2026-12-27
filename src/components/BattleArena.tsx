@@ -979,7 +979,7 @@ const BattleArena: React.FC<{
     <dt className="font-bold text-slate-400">Cards</dt>
     <dd>{cardHandLabel(battle.cardHandSize, battle.enabledCards)}</dd>
     <dt className="font-bold text-slate-400">Turn order</dt>
-    <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+    <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on. Rotators and magnets resolve once per register, after every robit has run that register, so player order never puts one move before a hazard effect and another after it.</dd>
     <dt className="font-bold text-slate-400">Hazards</dt>
     <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
   </dl>

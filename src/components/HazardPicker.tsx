@@ -3,10 +3,10 @@ import HazardIcon from "./HazardIcon";
 
 export const HAZARD_OPTIONS = [
   { id: "CONVEYOR", label: "Conveyors", desc: "Moves robots 1 tile" },
-  { id: "INSTANT_ROTATOR", label: "Fast Rotators", desc: "Rotate mid-move" },
+  { id: "INSTANT_ROTATOR", label: "Rotators", desc: "Turn you at register end" },
   { id: "SLICK", label: "Oil Slicks", desc: "Slides with your momentum" },
   { id: "SHOCK", label: "Lightning", desc: "Rerolls before execution; skips next command" },
-  { id: "MAGNET", label: "Magnets", desc: "Pulls adjacent robots once per turn" },
+  { id: "MAGNET", label: "Magnets", desc: "Pulls adjacent robots at register end, once per robot per turn" },
   { id: "WARP", label: "Warp Nodes", desc: "Teleportation links" },
 ];
 

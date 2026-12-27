@@ -5,7 +5,6 @@ export type HazardTiming =
   | "Execution opening, then on move"
   | "On move"
   | "After each register"
-  | "After each command"
   | "Removed";
 
 export interface HazardInfo {
@@ -27,7 +26,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Standard Conveyor",
     timing: "After each register",
     description:
-      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Blocked by a wall, edge, or robot, it stays on the belt. Belt tiles scroll only while conveyors are carrying robits, and riders glide along instead of snapping.",
+      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Oil and warp hazards on the destination tile resolve right then; a destination rotator queues its turn for the register-end phase right after conveyors, and magnets sweep after that, so a belt can carry you into magnet range and be pulled in the same register. Blocked by a wall, edge, or robot, it stays on the belt. Belt tiles scroll only while conveyors are carrying robits, and riders glide along instead of snapping.",
     group: "onMove",
   },
   SLICK: {
@@ -52,29 +51,31 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     group: "onMove",
   },
   INSTANT_ROTATOR_CW: {
-    title: "Instant Rotator (Clockwise)",
-    timing: "On move",
-    description: "Immediately turns a robot 90° clockwise when it reaches this tile.",
+    title: "Rotator (Clockwise)",
+    timing: "After each register",
+    description:
+      "Landing here by a move, oil slide, or conveyor ride queues a 90° clockwise turn. Queued turns apply once per register, after every player has run that register and conveyors have carried, before magnets sweep, so no player's same-register move resolves before or after the turn because of player order. Standing here and turning or staying does not retrigger it, and arriving by magnet pull or warp does not trigger it.",
     group: "onMove",
   },
   INSTANT_ROTATOR_CCW: {
-    title: "Instant Rotator (Counter-clockwise)",
-    timing: "On move",
-    description: "Immediately turns a robot 90° counter-clockwise when it reaches this tile.",
+    title: "Rotator (Counter-clockwise)",
+    timing: "After each register",
+    description:
+      "Landing here by a move, oil slide, or conveyor ride queues a 90° counter-clockwise turn. Queued turns apply once per register, after every player has run that register and conveyors have carried, before magnets sweep, so no player's same-register move resolves before or after the turn because of player order. Standing here and turning or staying does not retrigger it, and arriving by magnet pull or warp does not trigger it.",
     group: "onMove",
   },
   MAGNET: {
     title: "Magnet",
-    timing: "After each command",
+    timing: "After each register",
     description:
-      "Immediately after each command, pulls any robot on one of the 8 neighboring tiles (including diagonals) onto this tile if it is unoccupied. Select the magnet to highlight that pull zone. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is occupied, walled, or sealed off by walls on both sides of a diagonal corner, in which case the next magnet may pull and the blocked pull does not use up the robot's pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn. A shield does not block a magnet pull. The pull collects a coin here and can land on a mine, bullet, or lightning, but does not trigger conveyor, oil, warp, or rotator effects co-located here.",
+      "Once per register, after every player has run that register, conveyors have carried, and queued rotator turns have applied, pulls any robot on one of the 8 neighboring tiles (including diagonals) onto this tile if it is unoccupied. Select the magnet to highlight that pull zone. Magnets act topmost row first, then leftmost, scanning robots in board order (topmost row first, then leftmost), never player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is occupied, walled, or sealed off by walls on both sides of a diagonal corner, in which case the next magnet may pull and the blocked pull does not use up the robot's pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn. A shield does not block a magnet pull. The pull collects a coin here and can land on a mine, bullet, or lightning, but does not trigger conveyor, oil, warp, or rotator effects co-located here.",
     group: "onMove",
   },
 };
 
 export const getHazardInfo = (
   type: HazardType | string,
-  _turnSequencing?: TurnSequencingMode
+  _turnSequencing?: TurnSequencingMode,
 ): HazardInfo => {
   return (
     hazardInfo[type as HazardType] ?? {

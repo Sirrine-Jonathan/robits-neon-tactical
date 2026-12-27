@@ -256,11 +256,11 @@ describe('Hazard Logic Unit Tests', () => {
             const state = {
                 walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1
             };
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', pulled);
             expect(robot.position).toEqual({ x: 1, y: 2 });
             // Robot steps back adjacent; a second sweep must not pull.
             robot.position = { x: 1, y: 1 };
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', pulled);
             expect(robot.position).toEqual({ x: 1, y: 1 });
         });
     });
@@ -370,7 +370,7 @@ describe('Hazard Logic Unit Tests', () => {
                 { type: 'MAGNET', pos: { x: 2, y: 1 } },
             ];
             const pulled = new Set<string>();
-            resolveMagnets({ walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            resolveMagnets({ walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_REGISTER', pulled);
             // (2,1) is row 1, (1,2) is row 2: topmost wins regardless
             // of hazards-array order, and no second pull chains.
             expect(robot.position).toEqual({ x: 2, y: 1 });
@@ -378,7 +378,7 @@ describe('Hazard Logic Unit Tests', () => {
             const robot2 = createBaseRobot({ x: 1, y: 1 });
             const blocker = createBaseRobot({ x: 2, y: 1 });
             blocker.id = 'blocker';
-            resolveMagnets({ walls: [], hazards, allRobots: [robot2, blocker], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set());
+            resolveMagnets({ walls: [], hazards, allRobots: [robot2, blocker], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_REGISTER', new Set());
             expect(robot2.position).toEqual({ x: 1, y: 2 });
         });
 
@@ -390,9 +390,9 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             const pulled = new Set<string>();
             const state = { walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 };
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', pulled);
             expect(robot.position).toEqual({ x: 2, y: 1 });
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', pulled);
             expect(robot.position).toEqual({ x: 2, y: 1 });
         });
 
@@ -450,8 +450,8 @@ describe('Hazard Logic Unit Tests', () => {
             const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 2, y: 1 } }];
             const notified = new Set<string>();
             const state = { walls: [], hazards, allRobots: [robot, blocker], coins: [], isTest: true, turnCount: 1 };
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set(), notified);
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set(), notified);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', new Set(), notified);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', new Set(), notified);
             const blocked = mockSnapshot.mock.calls.filter((c) => String(c[0]).startsWith('Magnet pull blocked:'));
             expect(String(blocked[0][0])).toContain('column 3, row 2');
             expect(String(blocked[0][0])).toContain('one pull this turn is not used up');
@@ -466,7 +466,7 @@ describe('Hazard Logic Unit Tests', () => {
             resolveMagnets({
                 walls: [{ x: 2, y: 1 }, { x: 1, y: 2 }], hazards,
                 allRobots: [robot], coins: [], isTest: true, turnCount: 1,
-            }, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled, new Set());
+            }, mockSnapshot, 'AFTER_REGISTER', pulled, new Set());
             expect(robot.position).toEqual({ x: 1, y: 1 });
             expect(pulled.has(robot.id)).toBe(false);
             expect(mockSnapshot.mock.calls.map((c) => c[0]).join(' ')).toContain('walls seal the diagonal corner');
@@ -474,7 +474,7 @@ describe('Hazard Logic Unit Tests', () => {
             resolveMagnets({
                 walls: [{ x: 2, y: 1 }], hazards,
                 allRobots: [robot], coins: [], isTest: true, turnCount: 1,
-            }, mockSnapshot, 'AFTER_ROBOT_COMMAND', pulled, new Set());
+            }, mockSnapshot, 'AFTER_REGISTER', pulled, new Set());
             expect(robot.position).toEqual({ x: 2, y: 2 });
             expect(pulled.has(robot.id)).toBe(true);
         });
@@ -487,8 +487,8 @@ describe('Hazard Logic Unit Tests', () => {
             ];
             const immune = new Set<string>();
             const state = { walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 };
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set([robot.id]), new Set(), immune);
-            resolveMagnets(state, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set([robot.id]), new Set(), immune);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', new Set([robot.id]), new Set(), immune);
+            resolveMagnets(state, mockSnapshot, 'AFTER_REGISTER', new Set([robot.id]), new Set(), immune);
             const notes = mockSnapshot.mock.calls.filter((c) => String(c[0]).includes('already pulled this turn'));
             expect(notes).toHaveLength(1);
             expect(robot.position).toEqual({ x: 2, y: 2 });
@@ -500,18 +500,18 @@ describe('Hazard Logic Unit Tests', () => {
                 { type: 'MAGNET', pos: { x: 2, y: 1 } },
                 { type: 'SHOCK', pos: { x: 2, y: 1 } },
             ];
-            resolveMagnets({ walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set());
+            resolveMagnets({ walls: [], hazards, allRobots: [robot], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_REGISTER', new Set());
             expect(robot.position).toEqual({ x: 2, y: 1 });
             expect(robot.skipCommandFlag).toBe(true);
             expect(mockSnapshot.mock.calls.map((c) => c[0]).join(' ')).toContain('pulled onto lightning');
         });
 
-        it('multiple robots adjacent to one magnet: player order gets the tile', () => {
+        it('multiple robots adjacent to one magnet: board order gets the tile, not player order', () => {
             const first = createBaseRobot({ x: 1, y: 1 });
             const second = createBaseRobot({ x: 3, y: 1 });
             second.id = 'second';
             const hazards: Hazard[] = [{ type: 'MAGNET', pos: { x: 2, y: 1 } }];
-            resolveMagnets({ walls: [], hazards, allRobots: [first, second], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_ROBOT_COMMAND', new Set());
+            resolveMagnets({ walls: [], hazards, allRobots: [second, first], coins: [], isTest: true, turnCount: 1 }, mockSnapshot, 'AFTER_REGISTER', new Set());
             expect(first.position).toEqual({ x: 2, y: 1 });
             expect(second.position).toEqual({ x: 3, y: 1 });
         });

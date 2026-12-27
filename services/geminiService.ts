@@ -141,8 +141,10 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
   const riskScale = personality === "hunter" ? 0.5 : personality === "defender" ? 1.4 : 1;
 
   // Simulate a sequence the way the board will actually treat it:
-  // oil slides, warps teleport, rotators turn, conveyors ride one
-  // tile after each register, magnets pull once, spawner timing
+  // oil slides and warps teleport during the move; rotators and
+  // magnets resolve once at register end, after conveyors ride
+  // one tile, so facing/position during the register are the
+  // pre-hazard ones. Magnets pull once, spawner timing
   // and bullet trajectories count, and ending a slot in an
   // opponent's likely Laser/Blast line costs a little. System
   // shocks reroll after lock-in, so their current tiles are
@@ -154,6 +156,7 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
     let coinsCollected = 0;
     let bonus = 0;
     let magnetPulled = false;
+    let pendingRotation = 0;
     const coinsLeft = [...boardCoins];
     const before: { pos: { x: number; y: number }; facing: number }[] = [];
     const collectAt = () => {
@@ -181,13 +184,18 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
         if (warp?.targetPos) {
           pos = { ...warp.targetPos };
           collectAt();
-          continue;
+          // A warp ends hazard resolution for that move:
+          // destination rotators do not fire.
+          break;
         }
         const rotator = here.find(
           (h) => h.type === "INSTANT_ROTATOR_CW" || h.type === "INSTANT_ROTATOR_CCW"
         );
         if (rotator) {
-          facing = (facing + (rotator.type === "INSTANT_ROTATOR_CW" ? 1 : 3)) % 4;
+          // Queued for the register-end phase, not applied
+          // mid-register.
+          pendingRotation =
+            (pendingRotation + (rotator.type === "INSTANT_ROTATOR_CW" ? 1 : 3)) % 4;
         }
         if (here.some((h) => h.type === "SLICK")) {
           if (!stepIn(travelDir)) break;
@@ -245,6 +253,9 @@ export async function getEnemyMove(state: BattleState, robotId: string) {
       // turning belts never rotate facing.
       const belt = hazardAt(pos).find((h) => h.type === "CONVEYOR" && h.dir !== undefined);
       if (belt && stepIn(belt.dir!)) resolveLanding(belt.dir!);
+      // Register-end hazard phase: queued rotation, then magnet.
+      facing = (facing + pendingRotation) % 4;
+      pendingRotation = 0;
       magnetSweep();
       collectAt();
       // Timing risks for ending this slot here.

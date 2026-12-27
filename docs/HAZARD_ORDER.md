@@ -23,13 +23,25 @@ document is stale; fix one of them in the same PR.
    1. **Bullets advance** one tile at the start of the round (before any
       robot's command in that slot). A bullet fired this turn already entered
       its first tile when shot, so it first advances next round.
-   2. **The robot's command resolves** (see below).
-   3. **Magnets sweep** immediately after the command (see below), unless
-      someone has already reached the coin target.
-   4. **Landings resolve:** for each robot in player order, an armed
+   2. **The robot's command resolves** (see below). No rotator or
+      magnet effect fires between players in the same register:
+      landing on a rotator queues its turn, and magnets do not
+      sweep yet.
+   3. **Conveyors carry** after every robot has run that register
+      (see below).
+   4. **Register-end hazard phase:** queued rotator turns apply,
+      then **magnets sweep** once from the post-register,
+      post-conveyor board state (see below), unless someone has
+      already reached the coin target. Rotators and magnets
+      therefore resolve once per register for everyone at the
+      same time: player order cannot put one player's
+      same-register move before a hazard effect and another's
+      after it.
+   5. **Landings resolve:** for each robot in player order, an armed
       mine on its tile triggers first, then a bullet on its tile. This
       covers robots moved onto mines/bullets by conveyors, oil, warps,
-      or magnets.
+      or magnets, and lets a magnet pull a robot off a mine/bullet
+      tile before the landing triggers.
 3. **Turn end.** No hazards fire. Leftover shock flags clear, landings
    resolve once more, shields expire, and blast move-drain becomes next
    turn's reduced programming limit.
@@ -37,7 +49,7 @@ document is stale; fix one of them in the same PR.
 ## Inside one command
 
 - **Skip flag:** if the robot is shocked, its command is skipped and the
-  flag clears. Magnets still sweep after a skipped command.
+  flag clears. The register-end hazard phase still runs.
 - **Turn / stay:** facing changes or nothing; a coin under the robot is
   collected. Standing on a conveyor, oil, warp, or rotator does **not**
   retrigger it: move-triggered hazards only fire when a robot moves onto
@@ -103,18 +115,23 @@ tile in the belt direction. Landing on another belt waits until the
 next register, so a rider can keep riding or program a move off.
 Turning belts never rotate facing. Riders move simultaneously: a
 rider behind a blocked rider is blocked, swaps/cycles move together,
-and a wall, edge, or non-riding robot blocks. Destination oil, warp,
-and rotator hazards then resolve; belts do not chain in the phase.
+and a wall, edge, or non-riding robot blocks. Destination oil and warp resolve then; a destination rotator
+queues its turn for the register-end hazard phase immediately
+after conveyors, and magnets sweep after that, so a belt can
+carry a robot into magnet range and be pulled in the same
+register. Belts do not chain in the phase.
 Generation rejects conveyor cycles and head-on belts. Presentation:
 belt tiles scroll only during the conveyor movement phase (every
 belt tile, not just occupied ones), riders glide one tile with the
 belt instead of snapping, and reduced-motion / hazard-animations-off
 stills both.
 
-## Instant hazards (oil, warp, instant rotators)
+## Move hazards (oil, warp) and queued rotators
 
-These resolve only as part of a move, in a loop over the robot's current
-tile. Coins are collected on every tile entered.
+Oil and warp resolve only as part of a move, in a loop over the
+robot's current tile. Coins are collected on every tile entered.
+Rotator landings (by move, oil slide, or conveyor ride) queue
+instead of turning the robot mid-register.
 
 - **Oil slick:** slides the robot one tile in its momentum direction (the
   direction it was travelling, including a conveyor ride), never its
@@ -126,24 +143,36 @@ tile. Coins are collected on every tile entered.
   when unoccupied, and **ends instant-hazard resolution for that move**:
   hazards on the destination tile do not fire until the robot later
   moves onto them. Momentum clears.
-- **Instant rotators:** turn the robot 90 degrees. They do not change
-  momentum, so a rotator followed by oil still slides the robot the way it
-  was travelling, not the way it now faces.
+- **Rotators:** landing on one queues a 90-degree turn, applied
+  in the register-end hazard phase after conveyors and before
+  magnets. Facing does not change during the register, so a
+  Double Forward through a rotator keeps stepping the same way,
+  and same-register laser/blast/shoot commands read the
+  pre-rotation facing and position for every player. Standing
+  on a rotator and turning or staying does not retrigger it;
+  arriving by magnet pull or warp does not trigger it. Queued
+  turns do not change momentum.
 
 The loop is capped at twice the grid size as a backstop.
 
 ## Magnets
 
-Magnets sweep immediately after **every** command (including turn, stay,
-special, and skipped commands), acting on **all** robots, not just the one
-that just moved.
+Magnets sweep once per register, in the register-end hazard
+phase after every player has executed that register, conveyors
+have carried, and queued rotator turns have applied. The sweep
+reads the post-register board state and acts on **all** robots.
+There is no sweep between players in a register, at execution
+opening, or at turn end.
 
 - **Range:** a magnet pulls any robot on one of its 8 adjacent tiles
   (diagonals included) onto the magnet tile. A robot already on the magnet
   tile is not pulled by that magnet, but a neighboring magnet can pull it
   off.
 - **Sweep order:** magnets act in a fixed order: topmost row first, then
-  leftmost column. For each magnet, robots are scanned in player order.
+  leftmost column. For each magnet, robots are scanned in board
+  order (topmost row first, then leftmost column), never player
+  order, so swapping who moves first cannot change who a
+  contested magnet pulls.
   The order magnets happen to sit in the hazards array does not matter.
 - **Shared adjacent tiles:** if two magnets can both reach the same robot,
   the first magnet in sweep order (topmost, then leftmost) wins. If that
@@ -158,9 +187,10 @@ that just moved.
   across the board, and a pulled robot can move away on its next command
   without being stuck again that turn. A blocked pull (occupied or walled
   magnet tile) does not consume the robot's one pull.
-- **Multiple robots, one magnet:** the first robot in player order gets
-  the tile; the rest are blocked while it is occupied, without consuming
-  their pull, so they can be pulled by a later sweep if the tile frees up.
+- **Multiple robots, one magnet:** the first robot in board order
+  (topmost, then leftmost) gets the tile; the rest are blocked
+  while it is occupied, without consuming their pull, so they
+  can be pulled by a later register's sweep if the tile frees up.
 - **After a pull:** the robot collects any coin on the magnet tile, and
   mine/bullet landings resolve after the sweep. Lightning co-located
   on the magnet tile does shock the pulled robot. A magnet pull does
@@ -214,7 +244,7 @@ doing nothing.
 | Adjacent magnets | Never chain-pull; one pull per robot per turn; later magnets narrate the immunity once | Test |
 | Magnet diagonal sealed corner | Both orthogonal side tiles walled blocks the pull without consuming it; one wall does not | Test |
 | Magnet pull onto lightning | Shock applies and skips the next command | Test |
-| Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
+| Several robots, one magnet | Board order (topmost, then leftmost) gets the tile, never player order; others blocked without consuming their pull, narrated once per robot per turn | Test |
 | Magnet pulls robot onto mine/bullet | Landing resolves after the sweep and triggers | Order rule |
 | Conveyor/oil/warp lands robot on mine/bullet, magnet then pulls it off | Mine/bullet does not trigger; landings check final positions after magnets | Order rule |
 | Robot moves onto its own bullet | Never triggers | Existing tests |
@@ -236,7 +266,8 @@ doing nothing.
 | Spawner occupied at execution opening | Occupant auto-collects; schedule waits for the tile to clear | Existing tests |
 | Spawner/start enclosed by walls | Generation removes border walls until every start and spawner is reachable | Generation repair + property test |
 | Coin under a robot after any effect | Collected on entry; occupied coins also collect at opening and on turn/stay | Existing tests |
-| Standing on a move hazard and turning/staying | Does not retrigger; only moving onto the tile fires it | Docs |
+| Standing on a move hazard and turning/staying | Does not retrigger; only landing on the tile queues/fires it | Docs |
+| Rotator/magnet vs same-register moves | Both resolve once per register after every player executes it (conveyors, then queued rotations, then magnet sweep, then landings); swapping player order does not change any player's outcome | Test |
 | Co-located hazards (saved/custom boards) | All apply in hazards-array order within the iteration, then the destination tile evaluates | Test |
 | Removed legacy hazards on saved boards | Dropped at turn start, inert | Existing tests |
 

@@ -71,14 +71,14 @@
   active throughout execution; then spawners tick at execution
   opening; bullets
   advance at each round start; each command resolves (move-triggered
-  oil/warp/instant rotators on the landing tile, then
-  lightning shock on the final tile);
-  magnets sweep after every command; after all commands in a register, conveyors carry each rider one tile (turning belts never rotate facing; landing on another belt waits for the next register; belt tiles scroll only during that movement phase and riders glide along); mine/bullet landings resolve last.
+  oil/warp on the landing tile, then lightning shock on the final
+  tile; landing on a rotator queues its turn instead of applying
+  it mid-register);
+  after all commands in a register, conveyors carry each rider one tile (turning belts never rotate facing; landing on another belt waits for the next register; oil/warp on the destination resolve then; belt tiles scroll only during that movement phase and riders glide along); then queued rotator turns apply and magnets sweep once, from the post-register board, so player order never puts one same-register move before a hazard effect and another after it; mine/bullet landings resolve last.
   No global turn-end hazard phase. Standing on a move hazard does not
   retrigger it, and a warp ends hazard resolution for that move.
-  Warps come in even matched pairs with the same color and label/symbol and teleport to the paired tile. Magnets pull adjacent robots (diagonals included) immediately after
-  each command, acting topmost row first, then leftmost, scanning robots
-  in player order: if two magnets share an adjacent tile, the first in
+  Warps come in even matched pairs with the same color and label/symbol and teleport to the paired tile. Rotators queue a 90-degree turn when a move, oil slide, or conveyor ride lands a robot on them (standing and turning/staying does not retrigger; arriving by magnet pull or warp does not trigger), applied at register end before magnets. Magnets pull adjacent robots (diagonals included) once per register at register end, acting topmost row first, then leftmost, scanning robots
+  in board order (topmost, then leftmost), never player order: if two magnets share an adjacent tile, the first in
   that order wins unless its tile is occupied/walled, in which case the
   next magnet may pull; a diagonal pull is also blocked when walls
   seal both sides of the corner. Each robot can be pulled at most
