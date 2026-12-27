@@ -3,9 +3,11 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import ChangelogModal from "./ChangelogModal";
 import {
+  CHANGELOG_SEEN_STORAGE_KEY,
   changelogGate,
   changelogPreviewFromSearch,
   isChangelogPreviewEnabled,
+  parseStoredChangelogVersion,
 } from "../changelog";
 
 /**
@@ -17,10 +19,14 @@ import {
  *   while an active game is on screen (/arcade, /game/*) and
  *   shown when the player reaches the lobby or another non-game
  *   page;
+ * - production + signed out + unseen version: same once-per-
+ *   version modal and same queueing, with the seen version kept
+ *   in localStorage on this device instead of the database;
  * - dismissal closes immediately and records the shown version
- *   server-side; if that request fails the modal stays closed
- *   for this session and returns on a later sign-in, because the
- *   database still says unseen;
+ *   (server-side signed in, localStorage signed out); if the
+ *   server request fails the modal stays closed for this session
+ *   and returns on a later sign-in, because the database still
+ *   says unseen;
  * - dev/preview shows nothing unless the preview flag is on
  *   (VITE_CHANGELOG_PREVIEW on dev/preview contexts only, or
  *   ?changelogPreview=1, sticky for the tab session so it
@@ -38,6 +44,19 @@ const readSessionPreview = (): boolean => {
   }
 };
 
+const readSignedOutSeenVersion = (): number | null => {
+  try {
+    return parseStoredChangelogVersion(
+      localStorage.getItem(CHANGELOG_SEEN_STORAGE_KEY)
+    );
+  } catch {
+    // Storage unavailable (blocked/private mode): treat as
+    // unseen; dismissal still closes it for this session via
+    // dismissedKey, it just cannot persist across visits.
+    return null;
+  }
+};
+
 interface ChangelogGateProps {
   /** Test seams; the app uses the real host and build-time flag. */
   hostname?: string;
@@ -52,6 +71,9 @@ const ChangelogGate: React.FC<ChangelogGateProps> = ({
   const { pathname, search } = useLocation();
   const [sessionPreview, setSessionPreview] = useState(readSessionPreview);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [signedOutSeenVersion, setSignedOutSeenVersion] = useState(
+    readSignedOutSeenVersion
+  );
 
   // ?changelogPreview=1 sticks for the tab session (the queue
   // test navigates from a game to the lobby, dropping the query);
@@ -79,6 +101,7 @@ const ChangelogGate: React.FC<ChangelogGateProps> = ({
   const decision = changelogGate({
     isAuthenticated,
     lastSeenVersion: user?.lastSeenChangelogVersion,
+    signedOutLastSeenVersion: signedOutSeenVersion,
     hostname:
       hostname ??
       (typeof window !== "undefined" ? window.location.hostname : ""),
@@ -87,11 +110,10 @@ const ChangelogGate: React.FC<ChangelogGateProps> = ({
   });
 
   const shownVersion = decision.entries[0]?.version;
-  // Preview must work signed out too (docs promise
-  // ?changelogPreview=1 shows it); only the production
-  // announcement is tied to a signed-in user.
+  // Signed-out production visitors and preview both have no
+  // user; key the session dismissal on that instead.
   const currentKey = shownVersion
-    ? `${user?.userId ?? "preview"}:${shownVersion}`
+    ? `${user?.userId ?? "signed-out"}:${shownVersion}`
     : null;
 
   if (
@@ -105,7 +127,23 @@ const ChangelogGate: React.FC<ChangelogGateProps> = ({
 
   const handleClose = () => {
     setDismissedKey(currentKey);
-    if (!decision.markSeenOnDismiss || !user || !token || !shownVersion) {
+    if (!shownVersion) return;
+    if (decision.markLocalSeenOnDismiss) {
+      // Signed-out production dismissal: persist on this device
+      // only. Preview never reaches here (both flags false).
+      setSignedOutSeenVersion(shownVersion);
+      try {
+        localStorage.setItem(
+          CHANGELOG_SEEN_STORAGE_KEY,
+          String(shownVersion)
+        );
+      } catch {
+        // Storage unavailable; dismissedKey still hides it for
+        // this session.
+      }
+      return;
+    }
+    if (!decision.markSeenOnDismiss || !user || !token) {
       return;
     }
     setUser({ ...user, lastSeenChangelogVersion: shownVersion });

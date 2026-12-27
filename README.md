@@ -28,6 +28,10 @@ Available now at **[Robits.fun](https://www.robits.fun)**.
 
 See [ENVIRONMENT_WORKFLOW.md](./ENVIRONMENT_WORKFLOW.md) for details on managing Dev/Prod environments and database migrations.
 
+## Contributing
+
+Start with [CONTRIBUTING.md](./CONTRIBUTING.md); the full development process (branching, releases, testing, changelog, tagging) is [docs/DEV_PROCESS.md](./docs/DEV_PROCESS.md). AI agents: read [AGENTS.md](./AGENTS.md) and follow `docs/DEV_PROCESS.md`.
+
 ## Running Locally
 
 1.  **Clone the repository:**
