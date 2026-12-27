@@ -46,3 +46,6 @@ public/apple-icon-180-local.png
 public/favicon-196-dev.png
 public/favicon-196-preview.png
 public/favicon-196-local.png
+
+# Coverage reports (npm run test:coverage)
+coverage/
