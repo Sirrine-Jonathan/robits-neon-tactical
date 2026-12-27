@@ -456,7 +456,7 @@ export function deviceContextProps(
 }
 
 const COMMAND_PROP: Record<string, string> = {
-  MOVE_FORWARD: "forward_count", TURN_LEFT: "turn_left_count",
+  MOVE_FORWARD: "forward_count", MOVE_BACKWARD: "backward_count", TURN_LEFT: "turn_left_count",
   TURN_RIGHT: "turn_right_count", STAY: "stay_count",
   SHOOT: "shoot_count", SHIELD: "shield_count", BLAST: "blast_count",
   MINE: "mine_count", LASER: "laser_count",
@@ -465,16 +465,22 @@ const COMMAND_PROP: Record<string, string> = {
   CARD_SIDESTEP_LEFT: "card_sidestep_left_count",
   CARD_SIDESTEP_RIGHT: "card_sidestep_right_count",
   CARD_BACKSTEP: "card_backstep_count",
-  CARD_FORWARD_3: "card_forward_3_count",
+  CARD_FORWARD_3: "card_forward_3_count", CARD_MAGNET_PULL: "card_magnet_pull_count",
+  CARD_WARP_ALPHA: "card_warp_alpha_count", CARD_WARP_BETA: "card_warp_beta_count", CARD_WARP_GAMMA: "card_warp_gamma_count",
+  CARD_BACKWARD: "card_backward_count", CARD_SHOOT: "card_shoot_count",
+  CARD_SHIELD: "card_shield_count", CARD_BLAST: "card_blast_count", CARD_MINE: "card_mine_count", CARD_LASER: "card_laser_count",
 };
 const COMMAND_LABEL: Record<string, string> = {
-  MOVE_FORWARD: "forward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
+  MOVE_FORWARD: "forward", MOVE_BACKWARD: "backward", TURN_LEFT: "turn_left", TURN_RIGHT: "turn_right",
   STAY: "stay", SHOOT: "shoot", SHIELD: "shield", BLAST: "blast",
   MINE: "mine", LASER: "laser",
   CARD_DOUBLE_FORWARD: "card_double_forward", CARD_U_TURN: "card_u_turn",
   CARD_SIDESTEP_LEFT: "card_sidestep_left",
   CARD_SIDESTEP_RIGHT: "card_sidestep_right", CARD_BACKSTEP: "card_backstep",
-  CARD_FORWARD_3: "card_forward_3",
+  CARD_FORWARD_3: "card_forward_3", CARD_MAGNET_PULL: "card_magnet_pull",
+  CARD_WARP_ALPHA: "card_warp_alpha", CARD_WARP_BETA: "card_warp_beta", CARD_WARP_GAMMA: "card_warp_gamma",
+  CARD_BACKWARD: "card_backward", CARD_SHOOT: "card_shoot", CARD_SHIELD: "card_shield",
+  CARD_BLAST: "card_blast", CARD_MINE: "card_mine", CARD_LASER: "card_laser",
 };
 /** Aggregate a locked program; exact sequence/board state never sent. */
 export function programCompositionProps(
@@ -484,12 +490,15 @@ export function programCompositionProps(
   const types = (commands ?? []).map((c) => typeof c === "string" ? c : c?.type ?? "");
   const props: Props = {
     command_count: types.length,
-    forward_count: 0, turn_left_count: 0, turn_right_count: 0,
+    forward_count: 0, backward_count: 0, turn_left_count: 0, turn_right_count: 0,
     stay_count: 0, shoot_count: 0, shield_count: 0, blast_count: 0,
     mine_count: 0, laser_count: 0, other_command_count: 0,
     card_double_forward_count: 0, card_u_turn_count: 0,
     card_sidestep_left_count: 0, card_sidestep_right_count: 0,
-    card_backstep_count: 0, card_forward_3_count: 0,
+    card_backstep_count: 0, card_forward_3_count: 0, card_magnet_pull_count: 0,
+    card_warp_alpha_count: 0, card_warp_beta_count: 0, card_warp_gamma_count: 0,
+    card_backward_count: 0, card_shoot_count: 0, card_shield_count: 0,
+    card_blast_count: 0, card_mine_count: 0, card_laser_count: 0,
   };
   for (const type of types) {
     const key = COMMAND_PROP[type];
@@ -503,7 +512,8 @@ export function programCompositionProps(
   props.card_count = [
     "card_double_forward_count", "card_u_turn_count",
     "card_sidestep_left_count", "card_sidestep_right_count",
-    "card_backstep_count", "card_forward_3_count",
+    "card_backstep_count", "card_forward_3_count", "card_magnet_pull_count",
+    "card_warp_alpha_count", "card_warp_beta_count", "card_warp_gamma_count",
   ].reduce((sum, key) => sum + Number(props[key]), 0);
   props.used_card = Number(props.card_count) > 0;
   props.first_command = COMMAND_LABEL[types[0]] ?? "none";

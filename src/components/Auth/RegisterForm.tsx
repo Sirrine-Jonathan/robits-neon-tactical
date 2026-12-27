@@ -8,7 +8,8 @@ import PasswordInput from '../common/PasswordInput';
 import { pushToDataLayer } from '../../utils/gtm';
 import { safeReturnPath } from '../../utils/returnTo';
 import { accountUnlockGateEnabled, capturePendingInvite, redeemPendingInvite } from '../../services/accountUnlock';
-import { UNLOCK_COPY } from '../../accountUnlock';
+import { INVITE_ONLY_UNLOCK_COPY, UNLOCK_COPY, shouldShowPaidUnlockCopy } from '../../accountUnlock';
+import { useRolloutFeature } from '../../services/rollout';
 import { track } from '../../analytics';
 
 interface RegisterFormProps {
@@ -27,6 +28,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
   const returnTo = safeReturnPath(location.state, location.search);
   const { login } = useAuth();
   const inviteCode = capturePendingInvite(location.search);
+  const paidUnlockOpen = useRolloutFeature('paidUnlock');
+  const showPaidUnlockCopy = shouldShowPaidUnlockCopy({
+    gateEnabled: accountUnlockGateEnabled(),
+    paidUnlockOpen,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +92,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onRegisterSuccess }) => {
           Friend invite applied: this account unlocks multiplayer, friends, and customization at no charge.
         </p>
       ) : accountUnlockGateEnabled() ? (
-        <p className="mb-4 text-center text-sm text-slate-300">{UNLOCK_COPY.body}</p>
+        <p className="mb-4 text-center text-sm text-slate-300">{showPaidUnlockCopy ? UNLOCK_COPY.body : INVITE_ONLY_UNLOCK_COPY.body}</p>
       ) : null}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

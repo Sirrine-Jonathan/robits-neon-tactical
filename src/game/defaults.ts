@@ -8,15 +8,31 @@
  * 4 operators while the server defaulted to 10). The pinning test in
  * defaults.test.ts fails if these values change without intent.
  */
+export const MAX_COINS_TO_WIN = 18;
+
 export const GAME_DEFAULTS = {
   gridSize: 12,
   coinsToWin: 10,
   maxPlayers: 4,
   turnSequencing: "INTERLEAVED",
-  /** Default specials; host may pick any count 0-5 of Shoot/Shield/Blast/Mine/Laser. */
-  specialMoves: ["SHOOT", "SHIELD", "BLAST", "MINE", "LASER"],
-  /** Private card hand size; host may set 0 (off) to 5. */
+  /** No constant specials; Backward/Shoot/Shield/Blast/Mine/Laser are cards. Legacy field kept for stored-game compatibility. */
+  specialMoves: [],
+  /** Private card hand size; host may set 0 (off), 3, or 6. */
   cardHandSize: 3,
+  /** Card types that may be dealt; host may disable specific cards. */
+  enabledCards: [
+    "CARD_DOUBLE_FORWARD",
+    "CARD_U_TURN",
+    "CARD_SIDESTEP_LEFT",
+    "CARD_SIDESTEP_RIGHT",
+    "CARD_MAGNET_PULL",
+    "CARD_BACKWARD",
+    "CARD_SHOOT",
+    "CARD_SHIELD",
+    "CARD_BLAST",
+    "CARD_MINE",
+    "CARD_LASER",
+  ],
   /** Hours a player has to lock in before auto-STAY resolves the turn. */
   turnDeadlineHours: 24,
   enabledHazards: [
@@ -36,6 +52,7 @@ export const ARCADE_DEFAULTS = {
   gridSize: GAME_DEFAULTS.gridSize,
   coinsToWin: GAME_DEFAULTS.coinsToWin,
   cardHandSize: GAME_DEFAULTS.cardHandSize,
+  enabledCards: GAME_DEFAULTS.enabledCards,
 } as const;
 
 export type TurnSequencing = typeof GAME_DEFAULTS.turnSequencing | "INTERLEAVED";

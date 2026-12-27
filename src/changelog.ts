@@ -42,6 +42,20 @@ export interface ChangelogEntry {
 /** Newest first. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: 4,
+    date: "2026-12-26",
+    title: "Floating registers, circle buttons, and new cards",
+    changes: [
+      "A new board layout: your program registers float at the top, the whole grid fills the screen, and Menu, Players, Program, and Cards are circle buttons at the bottom. Panels open as lower sheets, Players shows your position badge, and tapping a player centers them.",
+      "Cards now take a register slot when played, the Cards button shows a New badge for fresh cards, and the host can enable or disable each card type at setup. Coins to win caps at 18.",
+      "Constant moves are now Left, Forward, Right, and Stay. Backward, Shoot, Shield, Blast, Mine, and Laser are cards you play from your hand. Magnet Pull collects every coin next to you.",
+      "Conveyors now carry riders after each register (landing on another belt waits for the next register, and turning belts never rotate your facing). Belts scroll only while carrying, and riders glide along.",
+      "The tutorial is rewritten in short beats, and the final moves always replay before a winner is declared.",
+      "Coin gains and losses animate over your robit, Magnet Pull coins fly in, system shocks stay hidden while you program turn 1, and bots weigh hazards and likely opponent moves more carefully.",
+      "New Verdant and Verdant Light themes join the theme picker, and you can switch any of the 8 themes from the in-game Menu (saved on this device, applies immediately), lightning rerolls after lock-in, and magnets, shocks, and previous moves are clearer during playback.",
+    ],
+  },
+  {
     version: 3,
     date: "2026-12-23",
     title: "Challenge links and a clearer board",
@@ -173,7 +187,8 @@ export interface ChangelogGateDecision {
 
 /**
  * Single decision point for the automatic modal:
- * - signed out: never (the footer link is their way in);
+ * - signed out: never, unless explicitly previewing
+ *   (?changelogPreview=1 shows it; dismissal marks nothing);
  * - dev/preview/local without the preview flag: never, the
  *   announcement belongs to the main release;
  * - already seen the current version: never, unless previewing;
@@ -195,10 +210,12 @@ export function changelogGate(input: {
     markSeenOnDismiss: false,
     preview,
   };
-  if (!input.isAuthenticated) return hide;
+  if (!input.isAuthenticated && !preview) return hide;
   if (!production && !preview) return hide;
 
-  let entries = unseenChangelogEntries(input.lastSeenVersion);
+  let entries = input.isAuthenticated
+    ? unseenChangelogEntries(input.lastSeenVersion)
+    : [];
   if (entries.length === 0) {
     if (!preview) return hide;
     entries = [CHANGELOG_ENTRIES[0]];
@@ -207,7 +224,7 @@ export function changelogGate(input: {
   return {
     action: isChangelogDeferredPath(input.pathname) ? "queue" : "show",
     entries,
-    markSeenOnDismiss: production,
+    markSeenOnDismiss: production && !preview,
     preview,
   };
 }

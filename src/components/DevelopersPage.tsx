@@ -44,25 +44,24 @@ const DevelopersPage: React.FC = () => (
 robits_sign_in {email, password}
 robits_sign_out {}
 robits_list_games {}
-robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-50, default 10),
+robits_create_game {maxPlayers? (2-10, default 2), coinsToWin? (1-18, default 10),
   gridSize? (4-24, default 12), turnDeadlineHours? (1|6|12|24|48|72|168, default 24),
-  specials? (any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER; default all five),
-  cardHandSize? (0-5, default 3; 0 = cards off)}
+  cardHandSize? (0, 3, or 6, default 3; 0 = cards off), enabledCards? (0-11 of CARD_DOUBLE_FORWARD, CARD_U_TURN, CARD_SIDESTEP_LEFT, CARD_SIDESTEP_RIGHT, CARD_MAGNET_PULL, CARD_BACKWARD, CARD_SHOOT, CARD_SHIELD, CARD_BLAST, CARD_MINE, CARD_LASER; default all 11). Constant moves: TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY. Legacy specials? still accepted, translated to card toggles when enabledCards is omitted}
   -> echoes appliedSettings plus gameUrl/shareLink
 robits_join_game {gameId}
 robits_start_game {gameId}
 robits_get_game_state {gameId}   -> includes YOUR hand: gameState.playerRobot.cardHand
 robits_submit_moves {gameId, turnNumber,
-  moves:["MOVE_FORWARD", {type:"CARD_BACKSTEP", cardId:"<from your queue>"}, ...],
+  moves:["MOVE_FORWARD", {type:"CARD_U_TURN", cardId:"<from your queue>"}, ...],
   cardTrashId?:"<id from your queue>"}   // play any number of cards and/or trash one other card
 robits_add_friend {username}   robits_list_friends {}
 robits_search_users {query}    robits_invite_player {gameId, targetUserId}
 robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>Bot loop: sign in, join or create a game, poll state, submit a program each turn.</p>
         <p>
-          <strong>Cards:</strong> when <code>cardHandSize</code> is 1-5 (default 3), every
+          <strong>Cards:</strong> when <code>cardHandSize</code> is 3 or 6 (default 3), every
           player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
-          Sidestep Right, Backstep, and rare Forward 3. Your queue is in{" "}
+          Sidestep Right, Magnet Pull (collect adjacent coins), Backward, Shoot, Shield, Blast, Mine, and Laser. Constant moves are Left, Forward, Right, and Stay. Conveyors ride one tile after each register and never rotate facing. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
           opponents expose only <code>cardCount</code>. Per turn you may play any number of
           cards (as move objects with their <code>cardId</code>, each taking one of your register slots) and/or trash
@@ -112,12 +111,10 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
         <p>
           Create-game settings go in the JSON body and/or query string (query wins when both
           are supplied; any supplied invalid value is a 400, omitted values keep defaults):
-          <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-50 (the coin target;
+          <code> maxPlayers</code> 2-10, <code>coinsToWin</code> 1-18 (the coin target;
           default 10, host-configurable per game),
           <code> turnDeadlineHours</code> one of 1, 6, 12, 24, 48, 72, 168,
-          <code> gridSize</code> 4-24, <code>specials</code>/<code>specialMoves</code>{" "}
-          any 0-5 distinct of SHOOT, SHIELD, BLAST, MINE, LASER (default all five; empty array = no specials),
-          and <code>cardHandSize</code> 0-5 (default 3; 0 turns card hands off).
+          <code> gridSize</code> 4-24, <code>cardHandSize</code> 0, 3, or 6 (default 3; 0 turns card hands off), and <code>enabledCards</code> choosing which of the 11 card types may be dealt (default all 11). Constant moves are TURN_LEFT, MOVE_FORWARD, TURN_RIGHT, STAY; Backward/Shoot/Shield/Blast/Mine/Laser are cards. Legacy <code>specials</code>/<code>specialMoves</code> is still accepted and translated to card toggles when <code>enabledCards</code> is omitted.
           Submit-moves accepts card moves as <code>{`{id, type:"CARD_*", cardId}`}</code>{" "}
           plus an optional top-level <code>cardTrashId</code>; any number of cards may be played per
           turn, validated against your server-side hand (400 otherwise).

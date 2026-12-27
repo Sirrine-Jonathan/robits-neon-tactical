@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { parseTutorialStep } from "./TutorialOverlay";
 import {
   CONSENT_CHANGE_EVENT,
   analyticsConfigured,
@@ -15,6 +17,19 @@ import {
  * in Profile > Settings > Privacy.
  */
 export const AnalyticsConsentBanner: React.FC = () => {
+  const location = useLocation();
+  // Suppress during the tutorial: the banner floats above the
+  // circle bar, which is exactly where the tutorial bar and its
+  // NEXT button sit, so a fresh profile could not advance. Consent
+  // stays unknown, so the banner shows on the next non-tutorial
+  // page instead.
+  const inTutorial = parseTutorialStep(location.search) !== null;
+  // Suppress inside a game entirely: the banner floated above the
+  // circle bar but covered the Program palette and Cards sheet
+  // (including TRADE IN) for fresh guests. Consent stays unknown,
+  // so it shows on the next non-game page instead.
+  const inGame =
+    location.pathname === "/arcade" || location.pathname.startsWith("/game/");
   const [visible, setVisible] = useState(
     () => analyticsConfigured() && getAnalyticsConsent() === "unknown"
   );
@@ -26,7 +41,18 @@ export const AnalyticsConsentBanner: React.FC = () => {
     return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
   }, []);
 
-  if (!visible) return null;
+  const show = visible && !inTutorial && !inGame;
+  // Reserve scroll room so the fixed banner never permanently
+  // covers page content (e.g. the install card on home): with
+  // bottom padding, everything can scroll clear of it.
+  useEffect(() => {
+    if (!show) return;
+    const previous = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "calc(11rem + env(safe-area-inset-bottom))";
+    return () => { document.body.style.paddingBottom = previous; };
+  }, [show]);
+
+  if (!show) return null;
 
   const choose = (granted: boolean) => {
     setAnalyticsConsent(granted, "banner");
@@ -37,7 +63,10 @@ export const AnalyticsConsentBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Analytics consent"
-      className="fixed bottom-0 inset-x-0 z-[10000] bg-slate-900 border-t border-cyan-500/40 text-slate-200 pt-4 safe-area-banner"
+      data-testid="analytics-consent-banner"
+      // Non-game pages only (suppressed in game above); body
+      // padding reserves scroll room beneath it.
+      className="fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[10000] rounded-xl border border-cyan-500/40 bg-slate-900/95 shadow-2xl backdrop-blur text-slate-200 pt-4 safe-area-banner"
     >
       <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
         <p className="text-sm flex-1">
@@ -102,7 +131,7 @@ export const AnalyticsSettings: React.FC = () => {
       <label className="flex items-center justify-between gap-3 cursor-pointer">
         <span className="text-sm text-slate-300">
           Share anonymous usage stats
-          <span className="block text-xs text-slate-500">
+          <span className="block text-xs text-slate-400">
             Screens, game milestones, and how you found us only. No
             name, email, or session recording. Turning this off deletes
             the anonymous id and saved source on this device.

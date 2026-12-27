@@ -51,7 +51,7 @@ test("no modal on localhost without the preview flag", async ({ page }) => {
   const state = makeState({ lastSeenChangelogVersion: null });
   await mockApi(page, state);
   await page.goto("/lobby");
-  await expect(page.getByRole("heading", { name: /open signals/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /open games/i })).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
@@ -62,7 +62,7 @@ test("queues during a game and shows in the lobby", async ({ page }) => {
   });
   await mockApi(page, state);
   await page.goto("/game/42?changelogPreview=1");
-  await expect(page.getByText("MATCH ROOM")).toBeVisible();
+  await expect(page.getByText("GAME ROOM")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.getByRole("button", { name: /back to lobby/i }).click();
@@ -73,13 +73,13 @@ test("footer What's new opens past changes on demand", async ({ page }) => {
   const state = makeState();
   await mockApi(page, state);
   await page.goto("/lobby");
-  await expect(page.getByRole("heading", { name: /open signals/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /open games/i })).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.getByRole("button", { name: /what's new/i }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: /challenge links and a clearer board/i })
+    page.getByRole("heading", { name: /floating registers, circle buttons, and new cards/i })
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();

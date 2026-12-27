@@ -118,6 +118,7 @@ test.describe("keyboard and screen-reader basics", () => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=4&coinsToWin=2&botCount=1");
+    await page.getByTestId("circle-settings").click();
     const exit = page.getByRole("button", { name: /EXIT TO MENU/i });
     await expect(exit).toBeVisible({ timeout: 15000 });
     await exit.click();
@@ -140,7 +141,7 @@ test.describe("keyboard and screen-reader basics", () => {
 });
 
 test.describe("axe scans across all themes and key routes", () => {
-  const themes = ["neon", "forge", "void", "daylight", "blueprint", "solar"] as const;
+  const themes = ["neon", "forge", "void", "verdant", "daylight", "blueprint", "solar", "verdant-light"] as const;
   const routes = [
     { path: "/", label: "home", ready: "Tactical Programming Combat" },
     { path: "/login", label: "login", ready: "LOG IN" },
@@ -181,6 +182,8 @@ test.describe("oil and coin spawner colors across themes", () => {
     daylight: "rgb(0, 0, 0)",
     blueprint: "rgb(0, 0, 0)",
     solar: "rgb(0, 0, 0)",
+    verdant: "rgb(255, 255, 255)",
+    "verdant-light": "rgb(0, 0, 0)",
   } as const;
   for (const [theme, spawnerStroke] of Object.entries(expectedSpawnerStroke)) {
     test(`oil and spawner filled lines in ${theme}`, async ({ page }) => {

@@ -1,4 +1,4 @@
-import { ArrowDown, ChevronsUp, ChevronsUp as TripleUp } from "lucide-react";
+import { ArrowDown, Bomb, CircleDot, Crosshair, ChevronsUp, ChevronsUp as TripleUp, Magnet, Shield, Sparkles, Zap } from "lucide-react";
 
 /** Card icons. Sidestep: perpendicular arrow with a line behind it
  * (the facing axis it leaves). U-Turn: arrow up, turning left 180
@@ -11,7 +11,14 @@ export function CardIcon({ type, size = 20 }: { type: string; size?: number }) {
       <span className="absolute -right-1 -top-1 text-[8px] font-black leading-none">3</span>
     </span>
   );
-  if (type === "CARD_BACKSTEP") return <ArrowDown size={size} aria-hidden="true" />;
+  if (type === "CARD_MAGNET_PULL") return <Magnet size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type.startsWith("CARD_WARP_")) return <Sparkles size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_BACKSTEP" || type === "CARD_BACKWARD") return <ArrowDown size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_SHOOT") return <Crosshair size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_SHIELD") return <Shield size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_BLAST") return <Bomb size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_MINE") return <CircleDot size={size} aria-hidden="true" data-card-icon={type} />;
+  if (type === "CARD_LASER") return <Zap size={size} aria-hidden="true" data-card-icon={type} />;
   const common = {
     width: size, height: size, viewBox: "0 0 24 24", fill: "none",
     stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round" as const,

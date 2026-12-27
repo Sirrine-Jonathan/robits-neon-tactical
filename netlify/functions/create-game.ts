@@ -109,7 +109,7 @@ export const handler: Handler = async (event) => {
           headers: { "Content-Type": "application/json", ...rl.headers },
         };
     }
-    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, cardHandSize, humansOnly, fillWithBots } = parsed.settings;
+    const { gridSize, coinsToWin, maxPlayers, turnDeadlineHours, specialMoves, cardHandSize, enabledCards, humansOnly, fillWithBots } = parsed.settings;
 
     const enabledHazards = event.queryStringParameters?.enabledHazards?.split(",") || [...GAME_DEFAULTS.enabledHazards];
 
@@ -129,6 +129,7 @@ export const handler: Handler = async (event) => {
         turnDeadlineHours,
         specialMoves,
         cardHandSize,
+        enabledCards,
         humansOnly,
         fillWithBots
     };
@@ -180,7 +181,7 @@ export const handler: Handler = async (event) => {
         coins: 0,
         color: "cyan",
         skipCommandFlag: false,
-        cardHand: dealHand(cardHandSize),
+        cardHand: dealHand(cardHandSize, Math.random, enabledCards),
     };
 
     await db.insert(schema.gamePlayers).values({
@@ -198,8 +199,8 @@ export const handler: Handler = async (event) => {
         name: gameName,
         publicId,
         status: "waiting",
-        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, cardHandSize, enabledHazards },
-        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, cardHandSize },
+        settings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, specialMoves, cardHandSize, enabledCards, enabledHazards },
+        appliedSettings: { maxPlayers, coinsToWin, gridSize, turnDeadlineHours, specials: specialMoves, cardHandSize, enabledCards },
         gameUrl: `/game/${publicId || gameId}`,
         shareLink: `/game/${publicId || gameId}`,
       }),

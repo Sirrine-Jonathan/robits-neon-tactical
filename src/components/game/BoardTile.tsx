@@ -23,7 +23,7 @@ interface BoardTileProps {
   turnCount: number;
   turnSequencing?: TurnSequencingMode;
   robotVisualDegrees: Record<string, number>;
-  coinEffects: { id: string; pos: Position }[];
+  coinEffects: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   hasMine?: boolean;
   /** Own mine only: false while the placer still stands on it. */
   mineArmed?: boolean;
@@ -40,6 +40,8 @@ interface BoardTileProps {
   overlayRobotIds?: string[];
   /** Direction a stationary bullet on this tile is travelling. */
   bulletDirection?: number;
+  /** Conveyor movement phase: every belt tile scrolls. */
+  conveyorMoving?: boolean;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -67,6 +69,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   magnetPullRobotId,
   overlayRobotIds,
   bulletDirection,
+  conveyorMoving = false,
 }) => {
   const { x, y } = pos;
   const [calloutPage, setCalloutPage] = React.useState(0);
@@ -140,7 +143,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       aria-selected={!!activeTile && isSamePos(activeTile, pos)}
       onFocus={onFocus}
       onClick={() => onTileClick(pos)}
-      className={`aspect-square rounded-sm border border-slate-800/10 bg-slate-950 flex items-center justify-center relative transition-all duration-300`}
+      className={`aspect-square rounded-sm border border-[color:var(--theme-tile-border)] bg-[var(--theme-tile-bg)] flex items-center justify-center relative transition-all duration-300`}
     >
       {isWall && (
         <BrickWall
@@ -176,6 +179,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 isOccupied={isPlayer || !!enemyRobot}
                 pos={pos}
                 warpPair={h.type === "WARP" ? getWarpPairInfo(allHazards ?? hazardsOnTile, h) : undefined}
+                conveyorMoving={conveyorMoving}
               />
             </div>
           ))}
@@ -244,14 +248,28 @@ export const BoardTile: React.FC<BoardTileProps> = ({
             aria-hidden="true"
             data-testid="warp-pair-border"
             data-warp-border-style={pair.borderStyle}
+            data-player-warp={pair.playerPlaced ? pair.pairLabel : undefined}
             className="pointer-events-none absolute inset-[3%] z-[6] rounded-[8%]"
             style={{
               borderColor: pair.color,
               borderStyle: pair.borderStyle,
-              borderWidth: pair.borderStyle === "double" ? 4 : 2,
-              boxShadow: `inset 0 0 0 1px rgba(2,6,23,0.55), 0 0 4px ${pair.color}66`,
+              borderWidth: pair.playerPlaced ? 4 : pair.borderStyle === "double" ? 4 : 2,
+              boxShadow: pair.playerPlaced
+                ? `inset 0 0 0 2px rgba(2,6,23,0.85), inset 0 0 0 4px ${pair.color}, 0 0 6px ${pair.color}88`
+                : `inset 0 0 0 1px rgba(2,6,23,0.55), 0 0 4px ${pair.color}66`,
             }}
-          />
+          >
+            {pair.playerPlaced && (
+              <span
+                aria-hidden="true"
+                data-testid="player-warp-badge"
+                className="absolute -top-[7%] -right-[7%] flex h-[34%] min-w-[34%] items-center justify-center rounded-full px-[2px] text-[8px] font-black leading-none text-slate-950"
+                style={{ backgroundColor: pair.color }}
+              >
+                {pair.pairLabel?.[0]}{pair.ownerName ? `·${pair.ownerName[0].toUpperCase()}` : ""}
+              </span>
+            )}
+          </span>
         ) : null;
       })()}
       {hasMine && (
@@ -283,14 +301,28 @@ export const BoardTile: React.FC<BoardTileProps> = ({
       {coinEffects.map(
         (effect) =>
           isSamePos(effect.pos, pos) && (
-            <div
-              key={effect.id}
-              data-testid="coin-collect-effect"
-              aria-hidden="true"
-              className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
-            >
-              <CoinIcon still />
-            </div>
+            effect.kind === "loss" ? (
+              <div
+                key={effect.id}
+                data-testid="coin-loss-effect"
+                aria-hidden="true"
+                className="coin-loss-effect absolute left-1/2 top-1/2 z-50 flex h-[56%] w-[56%] items-center justify-center pointer-events-none"
+              >
+                <span className="relative block h-full w-full opacity-80 grayscale">
+                  <CoinIcon still />
+                </span>
+                <span className="absolute -right-1 -top-1 rounded bg-red-600 px-1 text-[10px] font-black leading-tight text-white">-1</span>
+              </div>
+            ) : (
+              <div
+                key={effect.id}
+                data-testid="coin-collect-effect"
+                aria-hidden="true"
+                className="coin-collect-effect absolute left-1/2 top-1/2 z-50 h-[56%] w-[56%] pointer-events-none drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]"
+              >
+                <CoinIcon still />
+              </div>
+            )
           )
       )}
 
@@ -310,7 +342,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                     <span onClick={(e) => e.stopPropagation()}><ProfileLink username={person.name} className="font-black uppercase" /></span>
                   </div>
                   <span className="flex items-center gap-1 font-bold text-yellow-300">
-                    <Coins size={12} aria-hidden="true" /> {person.coins} coins
+                    <Coins size={12} aria-hidden="true" /> {person.coins} coin{person.coins === 1 ? "" : "s"}
                   </span>
                   {person.drainedSlots ? (
                     <span data-testid="drained-badge" className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-200 border border-slate-500">

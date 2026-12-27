@@ -62,13 +62,16 @@ const AppRoutesContent: React.FC = () => {
   const { pathname } = useLocation();
   // Game views are exactly 100dvh with no footer: the board and
   // program controls get every pixel. Legal/support links live
-  // on non-game pages.
+  // on non-game pages. Game views skip the root safe-area padding:
+  // the program strip and circle bar apply only their own edge
+  // inset, so slots pin to the top and circles to the bottom with
+  // no doubled band in the fullscreen PWA.
   const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
 
   return (
     <div
       data-neural-link={isLoading ? "loading" : "ready"}
-      className={`app-safe-area ${isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}`}
+      className={isGameView ? "h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-hidden flex flex-col" : "app-safe-area min-h-[100dvh] w-full max-w-full overflow-x-clip flex flex-col"}
     >
       <a
         href="#main-content"

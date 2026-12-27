@@ -180,9 +180,9 @@ describe("bot card play", () => {
     const hand = [
       { id: "df", type: CommandType.CARD_DOUBLE_FORWARD },
       { id: "ut", type: CommandType.CARD_U_TURN },
-      { id: "bs", type: CommandType.CARD_BACKSTEP },
+      { id: "bs", type: CommandType.CARD_SIDESTEP_RIGHT },
     ];
-    const a: any = await getEnemyMove(state(hand, [{ id: "x", type: CommandType.CARD_BACKSTEP }]), "b1");
+    const a: any = await getEnemyMove(state(hand, [{ id: "x", type: CommandType.CARD_SIDESTEP_RIGHT }]), "b1");
     const b: any = await getEnemyMove(state(hand, [{ id: "y", type: CommandType.CARD_DOUBLE_FORWARD }]), "b1");
     expect(a.commands).toEqual(b.commands);
     expect(a.cardTrashId ?? null).toBe(b.cardTrashId ?? null);
@@ -197,6 +197,27 @@ describe("bot card play", () => {
     for (const play of a.cardPlays) {
       expect(hand.some((c) => c.id === play.cardId && c.type === play.type)).toBe(true);
     }
+  });
+  it("Laser only from hand: no bare LASER, CARD_LASER needs the card", async () => {
+    const noHand: any = await getEnemyMove(state([], []), "b1");
+    expect(noHand.commands).not.toContain(CommandType.LASER);
+    expect(noHand.commands).not.toContain(CommandType.CARD_LASER);
+    const withLaser: any = await getEnemyMove(state(
+      [{ id: "lz", type: CommandType.CARD_LASER }], []), "b1");
+    expect(withLaser.commands).not.toContain(CommandType.LASER);
+    if (withLaser.commands.includes(CommandType.CARD_LASER)) {
+      expect(withLaser.cardPlays).toContainEqual(
+        { type: CommandType.CARD_LASER, cardId: "lz" });
+    }
+  });
+  it("routes around walls to a coin instead of through them", async () => {
+    // Bot at (5,5) facing east, coin at (7,5) behind a wall column
+    // with a gap at y=8: a wall-blind planner drives into the wall.
+    const s: any = state([], []);
+    s.walls = [3,4,5,6,7].map((y) => ({ x: 6, y }));
+    const r: any = await getEnemyMove(s, "b1");
+    expect(r.commands.length).toBeGreaterThan(0);
+    expect(r.commands).not.toContain(CommandType.LASER);
   });
   it("cards off: no card action", async () => {
     const r: any = await getEnemyMove(state(

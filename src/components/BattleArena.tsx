@@ -21,6 +21,7 @@ import {
   getColorHex,
   API_BASE_URL,
   fillCommandQueue,
+  coinLabel,
 } from "../game/utils";
 import { getEnemyMove } from "../../services/geminiService";
 import {
@@ -29,12 +30,16 @@ import {
   Zap,
   Logs,
   LogOut,
-  Menu,
-  ChevronDown,
-  ChevronUp,
   X,
   Volume2,
   VolumeX,
+  Menu,
+  Users,
+  ListOrdered,
+  Info,
+  Lock,
+  LockOpen,
+  Palette,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -44,11 +49,12 @@ import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
-import { ProgramCommands } from "./ProgramCommands";
+import { ActiveProgramBar, CardsPanelContent, PlayingCardsFan, ProgramPanelContent, deriveProgramState } from "./ProgramCommands";
 import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
 import { HazardIntelContent } from "./HazardIntelContent";
+import { ThemePicker } from "./ThemePicker";
 import AdOverlay from "./AdOverlay";
 import { executeTurn as simExecuteTurn } from "../game/rules";
 import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
@@ -62,7 +68,7 @@ import Modal from "./common/Modal";
 import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDurationMs } from "../game/botSpeech";
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
-import { TutorialOverlay, parseTutorialStep } from "./TutorialOverlay";
+import { TutorialOverlay, TUTORIAL_STEPS, parseTutorialStep, type TutorialQueueItem } from "./TutorialOverlay";
 import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
 import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
@@ -115,6 +121,8 @@ const BattleArena: React.FC<{
   challengeTarget?: { score: number; challengerName: string } | null;
   /** This match came from a challenge link (reshare analytics). */
   challengeReshared?: boolean;
+  /** Multiplayer final turn finished replaying; safe to declare winner. */
+  onFinalReplayComplete?: () => void;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -138,59 +146,116 @@ const BattleArena: React.FC<{
   onTutorialClose,
   challengeTarget,
   challengeReshared,
+  onFinalReplayComplete,
 }) => {
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const [showMobileIntel, setShowMobileIntel] = useState(false);
   const [showGameInfo, setShowGameInfo] = useState(false);
-  const [showMobileControls, setShowMobileControls] = useState(false);
-  // Mobile player list starts closed so the board gets the space;
-  // the desktop sidebar Players accordion stays open by default.
-  const [playersExpanded, setPlayersExpanded] = useState(false);
-  const [programPanelOpen, setProgramPanelOpen] = useState(true);
-  // Desktop puts turn/phase/auto-skip in the sidebar instead of a
-  // header bar above the board; render each control in one place.
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches
-  );
-  React.useEffect(() => {
-    const mq = window.matchMedia?.("(min-width: 1024px)");
-    if (!mq) return;
-    const onChange = () => setIsDesktop(mq.matches);
-    onChange();
-    mq.addEventListener?.("change", onChange);
-    return () => mq.removeEventListener?.("change", onChange);
+  // Polytopia-style layout: the active program slots sit full
+  // width at the top, the board fills the height between, and
+  // four circle buttons
+  // at the bottom (Settings, Players, Program, Cards) each open
+  // their own panel. All four stay visible over an open panel:
+  // the active circle becomes a red X in the same spot and
+  // closes its panel, the other three switch panels. Panels
+  // open only from their circle button and
+  // close on lock-in, so playback gets the full board.
+  type ArenaPanel = "settings" | "players" | "program" | "cards";
+  const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() => {
+    if (gameStatus === "completed" || serverBattle?.phase !== "PROGRAMMING") return null;
+    // Tutorial board-inspection steps need the board; command
+    // steps need the fullscreen Program panel.
+    if (tutorialStep !== null && tutorialStep !== undefined) {
+      const step = TUTORIAL_STEPS[tutorialStep];
+      if (step?.panel !== undefined) return step.panel;
+      const target = step?.target ?? "";
+      return target.startsWith("cmd-") || target === "lock-program" ? "program" : null;
+    }
+    // Board first: fullscreen panels open only from their
+    // circle button (tutorial command steps excepted above).
+    return null;
+  });
+  const circleButtonRefs = React.useRef<Partial<Record<ArenaPanel, HTMLButtonElement | null>>>({});
+  // Panel open/close animates; switching directly between panels
+  // (toggle) is instant. closingPanel stays mounted for the
+  // close animation only.
+  const [closingPanel, setClosingPanel] = useState<ArenaPanel | null>(null);
+  const [panelInstant, setPanelInstant] = useState(false);
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closePanel = React.useCallback(() => {
+    setActivePanel((current) => {
+      if (current) {
+        circleButtonRefs.current[current]?.focus();
+        setClosingPanel(current);
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        closeTimerRef.current = setTimeout(() => setClosingPanel(null), reduced ? 0 : 230);
+      }
+      return null;
+    });
   }, []);
-  const playersToggleRef = React.useRef<HTMLButtonElement>(null);
-  const mobileControlsButtonRef = React.useRef<HTMLButtonElement>(null);
-  const mobileControlsMenuRef = React.useRef<HTMLDivElement>(null);
-  // Close the mobile playback-controls menu on Escape or outside tap.
+  // Game page only: no page scroll or page pinch zoom. The
+  // board owns pinch/pan; panels keep their own vertical scroll.
   React.useEffect(() => {
-    if (!showMobileControls) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setShowMobileControls(false);
-        mobileControlsButtonRef.current?.focus();
-      }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const previousViewport = meta?.getAttribute("content");
+    meta?.setAttribute(
+      "content",
+      "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    );
+    document.documentElement.classList.add("game-page-locked");
+    document.body.classList.add("game-page-locked");
+    const preventGesture = (event: Event) => event.preventDefault();
+    const preventCtrlWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) event.preventDefault();
     };
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (
-        !mobileControlsMenuRef.current?.contains(target) &&
-        !mobileControlsButtonRef.current?.contains(target)
-      ) {
-        setShowMobileControls(false);
-      }
+    document.addEventListener("gesturestart", preventGesture);
+    document.addEventListener("gesturechange", preventGesture);
+    document.addEventListener("gestureend", preventGesture);
+    document.addEventListener("wheel", preventCtrlWheel, { passive: false });
+    return () => {
+      if (meta && previousViewport) meta.setAttribute("content", previousViewport);
+      document.documentElement.classList.remove("game-page-locked");
+      document.body.classList.remove("game-page-locked");
+      document.removeEventListener("gesturestart", preventGesture);
+      document.removeEventListener("gesturechange", preventGesture);
+      document.removeEventListener("gestureend", preventGesture);
+      document.removeEventListener("wheel", preventCtrlWheel);
+    };
+  }, []);
+  React.useEffect(() => {
+    if (!activePanel) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePanel();
     };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [showMobileControls]);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activePanel, closePanel]);
+  // Cards badge is an unseen indicator, not a count: it shows
+  // "New" while any card in hand has not been seen, and clears
+  // as soon as the Cards panel is viewed.
+  const seenCardsStorageKey = `robits_seen_cards:${gameId || "arcade"}:${serverBattle?.playerRobot?.id || "player"}`;
+  const [seenCardIds, setSeenCardIds] = useState<string[]>(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(seenCardsStorageKey) || "[]");
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+    } catch { return []; }
+  });
+  const currentHandIdsRef = React.useRef<string[]>([]);
+  React.useEffect(() => {
+    if (activePanel !== "cards") return;
+    const handIds = currentHandIdsRef.current;
+    if (!handIds.length) return;
+    setSeenCardIds((seen) => {
+      const next = [...new Set([...seen, ...handIds])].slice(-100);
+      try { localStorage.setItem(seenCardsStorageKey, JSON.stringify(next)); } catch { /* best-effort */ }
+      return next;
+    });
+  }, [activePanel, seenCardsStorageKey]);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
+  const [centerRequest, setCenterRequest] = useState<{ position: Position; nonce: number } | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
     const stored = localStorage.getItem("always_skip_playback");
     if (stored !== null) return stored === "true";
@@ -266,7 +331,7 @@ const BattleArena: React.FC<{
   >({});
   const lastProcessedTurnRef = React.useRef<number>(serverBattle?.turnCount || 0);
 
-  const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position }[]>([]);
+  const [coinEffects, setCoinEffects] = useState<{ id: string; pos: Position; kind?: "gain" | "loss" }[]>([]);
   const [botSpeech, setBotSpeech] = useState<{ robotId: string; name: string; text: string } | null>(null);
   const speechTokenRef = React.useRef(0);
   const preRoundBattleRef = React.useRef<BattleState | null>(null);
@@ -291,9 +356,9 @@ const BattleArena: React.FC<{
       setTimeout(() => { if (speechTokenRef.current === token) setBotSpeech(null); }, botSpeechDurationMs(line));
     }).catch(() => {});
   }, [isMultiplayer, user?.username]);
-  const triggerCoinAnimation = (pos: Position) => {
+  const triggerCoinAnimation = (pos: Position, kind: "gain" | "loss" = "gain") => {
     const id = Math.random().toString(36);
-    setCoinEffects((prev) => [...prev, { id, pos }]);
+    setCoinEffects((prev) => [...prev, { id, pos, kind }]);
     setTimeout(() => {
       setCoinEffects((prev) => prev.filter((e) => e.id !== id));
     }, 1000);
@@ -318,6 +383,7 @@ const BattleArena: React.FC<{
       // useGamePlayback, under the mute/volume settings.
       triggerCoinAnimation(pos);
     },
+    onCoinLoss: (pos) => triggerCoinAnimation(pos, "loss"),
     onHazardEncounter: (type, activeId) => {
       pushToDataLayer({
         event: "hazard_encountered",
@@ -383,7 +449,14 @@ const BattleArena: React.FC<{
 
   // Sync live multiplayer turns
   React.useEffect(() => {
-    if (!isMultiplayer || currentViewTurn !== -1) return;
+    if (!isMultiplayer) return;
+    if (gameStatus === "completed" && currentViewTurn !== -1) {
+      // Final moves replay live before standings, even if the
+      // player was browsing an earlier turn when the game ended.
+      setCurrentViewTurn(-1);
+      return;
+    }
+    if (currentViewTurn !== -1) return;
     const syncLive = async () => {
       const turnFromServer = serverBattle.turnCount;
       if (turnFromServer > lastProcessedTurnRef.current) {
@@ -397,8 +470,11 @@ const BattleArena: React.FC<{
           }
           track("turn_resolved", { mode: "multiplayer", turn: turnFromServer - 1, player_coins_after: serverBattle.playerRobot.coins, leader_coins: Math.max(serverBattle.playerRobot.coins, ...serverBattle.enemies.map((e) => e.coins)), player_count: serverBattle.enemies.length + 1, authenticated: isAuthenticated, ...hazardOutcomeProps(executionLog) });
           track("playback_started", { mode: "multiplayer", turn: turnFromServer - 1, auto_skip: isAlwaysSkip });
-          await playTurnExecution(executionLog, serverBattle, setBattle);
+          const finalTurn = gameStatus === "completed" ||
+            [serverBattle.playerRobot, ...serverBattle.enemies].some((r) => r.coins >= (serverBattle.coinsToWin || COINS_TO_WIN));
+          await playTurnExecution(executionLog, serverBattle, setBattle, { forceReplay: finalTurn });
           track("playback_completed", { mode: "multiplayer", turn: turnFromServer - 1, skipped: isSkipping });
+          if (finalTurn) onFinalReplayComplete?.();
         } else {
           setBattle(serverBattle);
           lastProcessedTurnRef.current = turnFromServer;
@@ -417,7 +493,7 @@ const BattleArena: React.FC<{
       }
     };
     syncLive();
-  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history]);
+  }, [serverBattle?.turnCount, executionLog, currentViewTurn, hasLockedMoves, history, gameStatus]);
 
   const handleViewTurn = (turnNum: number) => {
     if (isReplaying) return;
@@ -457,6 +533,19 @@ const BattleArena: React.FC<{
   };
 
   const [commandQueue, setCommandQueue] = useState<Command[]>([]);
+  // Locking closes the Program/Cards panels so playback gets the
+  // full board (the locked program stays visible in the top
+  // strip); the next programming phase reopens Program.
+  const programLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
+  const wasProgramLockedRef = React.useRef(programLocked);
+  React.useEffect(() => {
+    if (programLocked && !wasProgramLockedRef.current) {
+      setClosingPanel(null); setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
+    }
+    // No auto-reopen on the next programming phase: the board
+    // stays front and center until a circle button is tapped.
+    wasProgramLockedRef.current = programLocked;
+  }, [programLocked]);
   const [cardTrashId, setCardTrashId] = useState<string | null>(null);
   const cardTrashTurnRef = React.useRef<number>(battle.turnCount);
   React.useEffect(() => {
@@ -475,6 +564,11 @@ const BattleArena: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battle.turnCount, battle.phase]);
   const [lockError, setLockError] = useState<string | null>(null);
+  // A failed lock reopens the fullscreen Program panel (locking
+  // closed it) so the kept queue can be fixed and re-locked.
+  React.useEffect(() => {
+    if (lockError) { setClosingPanel(null); setPanelInstant(false); setActivePanel("program"); }
+  }, [lockError]);
   const [rematchBusy, setRematchBusy] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
@@ -491,13 +585,13 @@ const BattleArena: React.FC<{
         const parsed = JSON.parse(raw);
         const specials = normalizeSpecialMoves(battle.specialMoves);
         const validTypes = new Set<string>([
-          CommandType.MOVE_FORWARD, CommandType.TURN_LEFT,
+          CommandType.MOVE_FORWARD, CommandType.MOVE_BACKWARD, CommandType.TURN_LEFT,
           CommandType.TURN_RIGHT, CommandType.STAY, ...specials,
         ]);
         // Drafts are a bare queue (legacy) or {queue, cardTrashId}.
         const draftQueue = Array.isArray(parsed) ? parsed : parsed?.queue;
         const draftTrash = Array.isArray(parsed) ? null : parsed?.cardTrashId;
-        const hand = cleanHand(battle.playerRobot.cardHand);
+        const hand = cleanHand(battle.playerRobot.cardHand, battle.enabledCards);
         const validCommand = (c: any) =>
           c && typeof c.id === "string" &&
           (validTypes.has(c.type) ||
@@ -556,8 +650,13 @@ const BattleArena: React.FC<{
   // Tutorial step state lives in the tutorial query param; the
   // programmed queue follows the step, so Back unprograms moves
   // from later steps and a reload restores the step's program.
-  const handleTutorialStepChange = React.useCallback((step: number, queue: CommandType[]) => {
-    setCommandQueue(queue.map((type, i) => ({ id: `tutorial-${step}-${i}`, type })));
+  const handleTutorialStepChange = React.useCallback((step: number, queue: TutorialQueueItem[], cardTrashId: string | null) => {
+    setCommandQueue(queue.map((item, i) => ({ id: `tutorial-${step}-${i}`, type: item.type, cardId: item.cardId })));
+    setCardTrashId(cardTrashId);
+    const tutorialStepDef = TUTORIAL_STEPS[step];
+    const target = tutorialStepDef?.target ?? "";
+    setClosingPanel(null); setPanelInstant(true);
+    setActivePanel(tutorialStepDef?.panel !== undefined ? tutorialStepDef.panel : target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tutorial") !== String(step)) {
@@ -769,14 +868,155 @@ const BattleArena: React.FC<{
       type="button"
       onClick={() => { track("playback_skipped", { mode: analyticsMode, turn: battle.turnCount }); setIsSkipping(true); }}
       aria-label="Skip playback"
-      className="shrink-0 rounded bg-cyan-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
+      className="flex min-h-[44px] shrink-0 items-center rounded bg-cyan-500 px-4 py-1 text-[10px] font-black uppercase tracking-widest text-slate-950 hover:bg-cyan-400"
     >
       Skip
     </button>
   ) : null;
 
+  const programProps = {
+    playerLockStatus, commandQueue, setCommandQueue, addToQueue, executeTurn,
+    battle, isGameOver: !!winningRobot, lockedMoves, lockedCardTrashId,
+    cardTrashId, setCardTrashId, addCardToQueue,
+    lastProgrammedMoves: lastProgrammedMoves[battle.playerRobot.id],
+    playback: { isReplaying, activeReplayId, currentCommandIndex, executedMoveCounts },
+    isMultiplayer, isPending,
+    onProgramEdit: (action: string, count: number) => {
+      if (action === "clear") programEditsRef.current.clears += 1;
+      if (action === "remove") programEditsRef.current.removes += count;
+    },
+  };
+  const programState = deriveProgramState(programProps);
+  currentHandIdsRef.current = programState.hand.map((card: any) => card.id);
+  const hasUnseenCards = programState.cardHandSize > 0 && programState.hand.some((card: any) => !seenCardIds.includes(card.id));
+  const togglePanel = (panel: ArenaPanel) => {
+    // A tile callout must not float over an opening panel sheet.
+    setActiveTile(null);
+    track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
+    if (activePanel === panel) { closePanel(); return; }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    setClosingPanel(null);
+    // Switching panel-to-panel is instant; opening from the
+    // board animates in.
+    setPanelInstant(!!activePanel);
+    setActivePanel(panel);
+  };
+  const renderedPanel = activePanel ?? closingPanel;
+  // Polytopia's four circle buttons, in order. Each opens its
+  // own panel sheet; tapping the active one closes it.
+  const playerRank = 1 + [battle.playerRobot, ...battle.enemies].filter((r) => r.coins > battle.playerRobot.coins).length;
+  const playerRankLabel = `${playerRank}${playerRank % 100 >= 11 && playerRank % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][Math.min(playerRank % 10, 4)] ?? "th"}`;
+  const circleButtons: {
+    id: ArenaPanel;
+    label: string;
+    icon: React.ReactNode;
+    badge?: React.ReactNode;
+    badgeKind?: "position" | "new" | "lock";
+    ariaLabel?: string;
+    tutorialTarget?: string;
+  }[] = [
+    {
+      id: "settings",
+      label: "Menu",
+      icon: <Menu size={22} aria-hidden="true" data-testid="menu-hamburger-icon" />,
+      ariaLabel: "Menu",
+      tutorialTarget: "menu-toggle",
+    },
+    {
+      id: "players",
+      label: "Players",
+      icon: <Users size={22} aria-hidden="true" />,
+      badge: playerRankLabel,
+      badgeKind: "position",
+      ariaLabel: `Players ${playerRankLabel}, you are in ${playerRankLabel} place with ${battle.playerRobot.coins} coin${battle.playerRobot.coins === 1 ? "" : "s"}`,
+      tutorialTarget: "players-toggle",
+    },
+    {
+      id: "program",
+      label: "Program",
+      icon: <ListOrdered size={22} aria-hidden="true" />,
+      badge: programState.isLocked
+        ? <Lock size={12} aria-hidden="true" data-testid="program-lock-icon" />
+        : <LockOpen size={12} aria-hidden="true" data-testid="program-unlock-icon" />,
+      badgeKind: "lock",
+      ariaLabel: `Program, ${programState.isLocked ? "locked" : "unlocked"}${commandQueue.length ? `, ${commandQueue.length} command${commandQueue.length === 1 ? "" : "s"} queued` : ""}`,
+      tutorialTarget: "program-toggle",
+    },
+    {
+      id: "cards",
+      label: "Cards",
+      icon: <PlayingCardsFan size={22} aria-hidden="true" />,
+      badge: hasUnseenCards ? "New" : undefined,
+      badgeKind: "new",
+      ariaLabel: hasUnseenCards ? "Cards New, new cards unseen" : "Cards",
+      tutorialTarget: "cards-toggle",
+    },
+  ];
+  const panelTitles: Record<ArenaPanel, string> = {
+    settings: "Menu",
+    players: "Players",
+    program: "Program",
+    cards: "Cards",
+  };
+
+  const gameInfoContent = (
+<div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
+  <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+    <dt className="font-bold text-slate-400">Game</dt>
+    <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
+    <dt className="font-bold text-slate-400">Status</dt>
+    <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
+    <dt className="font-bold text-slate-400">Turn</dt>
+    <dd>{battle.turnCount}</dd>
+    <dt className="font-bold text-slate-400">Phase</dt>
+    <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
+    <dt className="font-bold text-slate-400">Grid</dt>
+    <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
+    <dt className="font-bold text-slate-400">Coins to win</dt>
+    <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
+    <dt className="font-bold text-slate-400">Constant moves</dt>
+    <dd>{specialMovesLabel(battle.specialMoves)}</dd>
+    <dt className="font-bold text-slate-400">Cards</dt>
+    <dd>{cardHandLabel(battle.cardHandSize, battle.enabledCards)}</dd>
+    <dt className="font-bold text-slate-400">Turn order</dt>
+    <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+    <dt className="font-bold text-slate-400">Hazards</dt>
+    <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
+  </dl>
+  <div>
+    <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
+    <ul className="list-disc pl-5 space-y-1">
+      <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
+      <li>Laser card: instant beam until a wall stops it, done immediately.</li>
+      <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
+      <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
+      <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
+      <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
+    </ul>
+  </div>
+  <div>
+    <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
+    <ul className="flex flex-col space-y-1">
+      {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
+        const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
+        return (
+          <li key={robot.id}>
+            <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
+              <span className="flex items-center justify-between gap-2">
+                <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
+                {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
+              </span>
+            </PlayerCard>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</div>
+  );
+
   return (
-    <div className="h-full min-h-0 w-full max-w-full bg-[#020617] flex flex-col items-center justify-between p-0 lg:p-2 font-rajdhani overflow-hidden relative">
+    <div data-testid="battle-arena" className="relative h-full min-h-0 w-full max-w-full touch-none select-none overflow-hidden overscroll-none bg-[#020617] p-0 font-rajdhani">
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -784,217 +1024,53 @@ const BattleArena: React.FC<{
           const final = snaps.length ? snaps[snaps.length - 1] : null;
           if (!final || battle.turnCount <= 1) return "";
           const robots = (final.robots || []).map((r: any) =>
-            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${r.coins} coins${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
+            `${r.name} at column ${r.position.x + 1}, row ${r.position.y + 1}, facing ${["North", "East", "South", "West"][r.facing]}, with ${coinLabel(r.coins)}${r.drainedSlots ? `, blast-drained ${r.drainedSlots} slot${r.drainedSlots > 1 ? "s" : ""} this turn` : ""}`).join("; ");
           const specials = snaps.filter((s: any) => s.effect).map((s: any) => s.reason).join(". ");
           return `Turn ${battle.turnCount - 1} results: ${specials ? specials + ". " : ""}${robots}. Coins on board: ${(final.coins || []).length}. Now programming turn ${battle.turnCount}.`;
         })()}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
-        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${battle.playerRobot.coins} coins.`}
+        {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${coinLabel(battle.playerRobot.coins)}.`}
       </div>
-      <div className="w-full max-w-none lg:max-w-7xl flex-grow min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-0 lg:gap-4 items-stretch overflow-hidden">
-        <div className="lg:col-span-3 flex flex-col gap-1 lg:gap-1.5 h-full min-h-0 overflow-hidden relative">
-          {!isDesktop && (
-          <div className="flex-shrink-0">
-            {/* One larger mobile row: the Players toggle houses the
-                turn/phase, skip, Exit, and the hamburger menu that
-                used to sit in a separate header row below it. */}
-            <div data-testid="arena-header" className="relative z-50 flex flex-nowrap items-center gap-1.5 bg-slate-900/80 px-1.5 py-1 rounded-none border-y border-slate-800 backdrop-blur-sm">
-              <button
-                ref={playersToggleRef}
-                type="button"
-                onClick={() => { track("sidebar_section_toggled", { section: "players", open: !playersExpanded, surface: "mobile" }); setPlayersExpanded((v) => !v); }}
-                aria-expanded={playersExpanded}
-                aria-controls="mobile-players-panel"
-                data-tutorial-target="players-toggle"
-                aria-label={playersExpanded ? "Players: collapse player list" : "Players: expand player list"}
-                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded px-2.5 py-2 text-left text-sm font-black uppercase tracking-widest text-cyan-400 hover:bg-slate-800"
-              >
-                {playersExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-                Players
-              </button>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-                <span className="min-w-0 flex-1 text-[10px] leading-tight font-black text-slate-400 uppercase tracking-wide" data-testid="turn-phase">{turnPhaseText}</span>
-              </div>
-              <span className="flex shrink-0">{skipOrAuto}</span>
-              <button
-                type="button"
-                onClick={onQuit}
-                aria-label="Exit"
-                title="Exit"
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded bg-transparent p-2.5 text-red-400"
-              >
-                <LogOut size={16} aria-hidden="true" />
-              </button>
-              <button
-                ref={mobileControlsButtonRef}
-                type="button"
-                onClick={() => setShowMobileControls((v) => !v)}
-                aria-expanded={showMobileControls}
-                aria-controls="arena-secondary-controls"
-                aria-label="Playback controls"
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-2.5 text-cyan-400 hover:bg-slate-700"
-              >
-                <Menu size={20} aria-hidden="true" />
-              </button>
-              <div
-                ref={mobileControlsMenuRef}
-                id="arena-secondary-controls"
-                className={`${showMobileControls ? "flex" : "hidden"} absolute right-1 top-full z-50 mt-1 flex-col items-stretch gap-3 rounded border border-slate-700 bg-slate-900 p-3 shadow-2xl`}
-              >
-                <button
-                  type="button"
-                  onClick={() => { setShowMobileControls(false); setShowGameInfo(true); track("game_info_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
-                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-                >
-                  Game Info
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowMobileControls(false); setShowMobileIntel(true); track("intel_opened", { surface: "mobile_modal", mode: analyticsMode }); }}
-                  className="px-3 py-1 rounded text-[9px] font-black uppercase bg-slate-800 text-cyan-400"
-                >
-                  Intel
-                </button>
-                {autoSkipToggle}
-                {muteToggle}
-              </div>
-            </div>
-            <div id="mobile-players-panel" className={playersExpanded ? "block" : "hidden"}>
-              <ScoreDisplay linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-              <div className="flex items-center justify-between gap-2 px-2 py-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
-                  {(() => {
-                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
-                    const top = Math.max(...robots.map((r) => r.coins));
-                    const leaders = robots.filter((r) => r.coins === top);
-                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
-                  })()}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setPlayersExpanded(false); playersToggleRef.current?.focus(); }}
-                  data-tutorial-target="players-toggle"
-                  aria-label="Close players"
-                  className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded bg-slate-800 p-1.5 text-cyan-400 hover:bg-slate-700"
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-          )}
-          <BoardSummary battle={battle} visuallyHidden />
-          <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
-          <GameBoard
-            botSpeech={botSpeech}
-            battle={displayBattle}
-            robotVisualDegrees={robotVisualDegrees}
-            coinEffects={coinEffects}
-            activeTile={activeTile}
-            onTileClick={handleTileClick}
-            isReplaying={isReplaying}
-            isAlwaysSkip={isAlwaysSkip}
-            isSkipping={isSkipping}
-            setIsAlwaysSkip={setIsAlwaysSkip}
-            setIsSkipping={setIsSkipping}
-            onQuit={onQuit}
-            setShowMobileIntel={setShowMobileIntel}
-            gameId={gameId}
-            isMultiplayer={isMultiplayer}
-            gameName={gameName}
-            onReset={handleReset}
-            programPanelOpen={programPanelOpen}
-          />
-        </div>
-        <div data-testid="arena-sidebar" className="hidden lg:flex flex-col gap-2 h-full min-h-0 overflow-y-auto overscroll-contain pr-1">
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-3 shadow-lg flex-shrink-0">
-             <h2 data-testid="arena-game-title" className="break-words text-sm font-black uppercase tracking-widest text-slate-200">{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</h2>
-             <div className="flex items-center gap-2">
-               <Zap size={14} className={isSkipping ? "text-slate-500" : "text-cyan-400"} />
-               {isDesktop && <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest" data-testid="turn-phase">{turnPhaseText}</span>}
-               <span className="ml-auto flex">{isDesktop ? skipOrAuto : null}</span>
-             </div>
-             <div className="flex items-center justify-between gap-2">
-               {isDesktop ? autoSkipToggle : <span />}
-               {isDesktop ? muteToggle : null}
-             </div>
-             <button onClick={onQuit} className="btn-danger flex items-center gap-3 px-3 py-2 rounded text-sm font-bold w-full"><LogOut size={14} /> EXIT TO MENU</button>
-             <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
-          </div>
-          {isDesktop && (
-          <Accordion title="Players" icon={<User size={14} />} defaultOpen={true} tutorialTarget="players-toggle">
-            <ScoreDisplay variant="stacked" linkProfiles battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-          </Accordion>
-          )}
-          <Accordion title="Game Info" icon={<Zap size={14} />} defaultOpen={true}>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300">
-              <dt className="font-bold text-slate-400">Game</dt>
-              <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
-              <dt className="font-bold text-slate-400">Status</dt>
-              <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
-              <dt className="font-bold text-slate-400">Turn</dt>
-              <dd>{battle.turnCount}</dd>
-              <dt className="font-bold text-slate-400">Phase</dt>
-              <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
-              <dt className="font-bold text-slate-400">Grid</dt>
-              <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
-              <dt className="font-bold text-slate-400">Coins to win</dt>
-              <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
-              <dt className="font-bold text-slate-400">Special moves</dt>
-              <dd>{specialMovesLabel(battle.specialMoves)}</dd>
-              <dt className="font-bold text-slate-400">Cards</dt>
-              <dd>{cardHandLabel(battle.cardHandSize)}</dd>
-              <dt className="font-bold text-slate-400">Turn order</dt>
-              <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
-              <dt className="font-bold text-slate-400">Hazards</dt>
-              <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
-            </dl>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Special timing</h3>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-slate-300">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam until a wall stops it, done immediately.</li>
-              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
-              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-            </ul>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mt-3 mb-2">Players</h3>
-            <ul className="flex flex-col space-y-1">
-              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
-                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
-                return (
-                  <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
-                      <span className="flex items-center justify-between gap-2">
-                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
-                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
-                      </span>
-                    </PlayerCard>
-                  </li>
-                );
-              })}
-            </ul>
-          </Accordion>
-          <Accordion title="Intel" icon={<Cpu size={14} />} defaultOpen={true}><HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} /></Accordion>
-          <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={true}><FieldStatus battle={battle} /></Accordion>
-          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={true}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
-        </div>
+      <ActiveProgramBar {...programProps} flushTop />
+      <div className="absolute inset-0 flex min-h-0 w-full flex-col overflow-hidden">
+        <BoardSummary battle={battle} visuallyHidden />
+        <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
+        <GameBoard
+          botSpeech={botSpeech}
+          battle={displayBattle}
+          robotVisualDegrees={robotVisualDegrees}
+          coinEffects={coinEffects}
+          activeTile={activeTile}
+          onTileClick={handleTileClick}
+          isReplaying={isReplaying}
+          isAlwaysSkip={isAlwaysSkip}
+          isSkipping={isSkipping}
+          setIsAlwaysSkip={setIsAlwaysSkip}
+          setIsSkipping={setIsSkipping}
+          onQuit={onQuit}
+          setShowMobileIntel={setShowMobileIntel}
+          gameId={gameId}
+          isMultiplayer={isMultiplayer}
+          gameName={gameName}
+          onReset={handleReset}
+          programPanelOpen={!!renderedPanel && renderedPanel !== "settings"}
+          centerRequest={centerRequest}
+          initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
+        />
       </div>
-      {challengeTarget && !winningRobot && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-cyan-800 rounded-xl px-4 py-2 flex flex-wrap items-center gap-3" role="status">
+      {challengeTarget && !winningRobot && !isReplaying && (
+        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2" role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
           </span>
           <span className="text-slate-400 text-xs">
-            Set by {challengeTarget.challengerName}. You have {battle.playerRobot.coins} coins.
+            Set by {challengeTarget.challengerName}. You have {coinLabel(battle.playerRobot.coins)}.
           </span>
         </div>
       )}
-      {winningRobot && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
-        <div className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-slate-900 border border-fuchsia-800 rounded-xl p-4 flex flex-wrap items-center gap-3" role="status">
+      {winningRobot && !isReplaying && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
+        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-800 bg-slate-900 p-4" role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
@@ -1045,11 +1121,127 @@ const BattleArena: React.FC<{
         </div>
       )}
       {lockError && (
-        <div role="alert" aria-live="assertive" className="w-full max-w-none lg:max-w-7xl flex-shrink-0 mt-1 lg:mt-2 bg-red-950/60 border border-red-500/60 text-red-200 rounded-lg px-4 py-2 text-sm font-bold">
+        <div role="alert" aria-live="assertive" className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-lg border border-red-500/60 bg-red-950/60 px-4 py-2 text-sm font-bold text-red-200">
           {lockError} Your queued program was kept.
         </div>
       )}
-      {gameStatus !== "completed" && <ProgramCommands playerLockStatus={playerLockStatus} commandQueue={commandQueue} setCommandQueue={setCommandQueue} addToQueue={addToQueue} executeTurn={executeTurn} battle={battle} isGameOver={!!winningRobot} lockedMoves={lockedMoves} lockedCardTrashId={lockedCardTrashId} cardTrashId={cardTrashId} setCardTrashId={setCardTrashId} addCardToQueue={addCardToQueue} lastProgrammedMoves={lastProgrammedMoves[battle.playerRobot.id]} isMultiplayer={isMultiplayer} isPending={isPending} onExpandedChange={setProgramPanelOpen} onProgramEdit={(action: string, count: number) => { if (action === "clear") programEditsRef.current.clears += 1; if (action === "remove") programEditsRef.current.removes += count; }} />}
+      {skipOrAuto && !activePanel && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
+          {skipOrAuto}
+        </div>
+      )}
+      {renderedPanel && (
+        <section
+          id={renderedPanel === "program" ? "program-commands-sheet" : `arena-panel-${renderedPanel}`}
+          data-testid={`arena-panel-${renderedPanel}`}
+          role="region"
+          aria-label={panelTitles[renderedPanel]}
+          data-panel-state={closingPanel ? "closing" : panelInstant ? "instant" : "open"}
+          style={renderedPanel === "settings" ? undefined : { borderTopLeftRadius: "var(--theme-panel-radius, 1.5rem)", borderTopRightRadius: "var(--theme-panel-radius, 1.5rem)", boxShadow: "var(--theme-panel-shadow, 0 -18px 50px rgba(0,0,0,0.55))" }}
+          className={`${renderedPanel === "settings"
+            ? "absolute inset-0 z-50 flex flex-col bg-slate-950"
+            : "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col border-t border-slate-700 bg-slate-950"} ${closingPanel ? "arena-panel-close" : panelInstant ? "" : "arena-panel-open"}`}
+        >
+          {renderedPanel === "settings" && (
+          <div className={`flex flex-shrink-0 items-center px-4 pb-2 ${renderedPanel === "settings" ? "pt-[calc(0.5rem+env(safe-area-inset-top))]" : "pt-3"}`}>
+            <h2 className="min-w-0 flex-1 truncate text-base font-black uppercase tracking-widest text-slate-100">
+              {gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}
+            </h2>
+          </div>
+          )}
+          <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [touch-action:pan-y] px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
+          {renderedPanel === "settings" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{turnPhaseText}</span>
+                {autoSkipToggle}
+                {muteToggle}
+              </div>
+              <Accordion title="Game Info" icon={<Info size={14} />} defaultOpen={false}>{gameInfoContent}</Accordion>
+              <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
+                <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
+              </Accordion>
+              <Accordion title="Theme" icon={<Palette size={14} />} defaultOpen={false}><ThemePicker surface="game_menu" compact /></Accordion>
+              <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
+              <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
+              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
+              <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
+            </div>
+          )}
+          {renderedPanel === "players" && (
+            <div>
+              <ScoreDisplay variant="list" onSelectPlayer={(robot) => { closePanel(); setCenterRequest({ position: robot.position, nonce: Date.now() }); }} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+              <div className="flex items-center justify-between gap-2 px-2 py-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
+                  {(() => {
+                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
+                    const top = Math.max(...robots.map((r) => r.coins));
+                    const leaders = robots.filter((r) => r.coins === top);
+                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
+                  })()}
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  First to {battle.coinsToWin || COINS_TO_WIN} coins
+                </span>
+              </div>
+            </div>
+          )}
+          {renderedPanel === "program" && <ProgramPanelContent {...programProps} />}
+          {renderedPanel === "cards" && <CardsPanelContent {...programProps} />}
+          </div>
+        </section>
+      )}
+      <nav
+        aria-label="Game panels"
+        data-testid="circle-bar"
+        data-tutorial-target="circle-bar"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[60] flex w-full items-end justify-center gap-3 bg-transparent px-2 pb-[env(safe-area-inset-bottom)] pt-0 sm:gap-5 lg:px-6 lg:pb-[calc(1rem+env(safe-area-inset-bottom))] [&_button]:pointer-events-auto"
+      >
+        {circleButtons.map((button) => {
+          const open = activePanel === button.id;
+          return (
+            <button
+              key={button.id}
+              ref={(el) => { circleButtonRefs.current[button.id] = el; }}
+              type="button"
+              onClick={() => togglePanel(button.id)}
+              aria-label={open ? `Close ${button.label.toLowerCase()} panel` : button.ariaLabel}
+              aria-expanded={open}
+              aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
+              data-tutorial-target={button.tutorialTarget}
+              data-testid={`circle-${button.id}`}
+              className={`relative flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:h-14 sm:w-14 ${
+                open
+                  ? "border-red-300 bg-red-600 text-white hover:bg-red-500"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+              }`}
+            >
+              {open ? <X size={24} aria-hidden="true" data-testid="circle-close-icon" /> : button.icon}
+              <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
+                {open ? "Close" : button.label}
+              </span>{" "}
+              {button.badge !== undefined && (
+                <span
+                  aria-hidden="true"
+                  data-testid={button.id === "program" ? "program-lock-state" : `${button.id}-count`}
+                  {...(button.badgeKind === "position" ? { "data-position-badge": "true" } : {})}
+                  {...(button.badgeKind === "new" ? { "data-new-badge": "true" } : {})}
+                  {...(button.id === "program" ? { "data-lock-state": programState.isLocked ? "locked" : "unlocked" } : {})}
+                  className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
+                    button.badgeKind === "position"
+                      ? "bg-amber-400 text-slate-950 ring-2 ring-amber-200"
+                      : button.id === "cards" ? "bg-amber-400 px-1.5 text-slate-950"
+                      : button.id === "program" ? (programState.isLocked ? "bg-fuchsia-500 text-white ring-2 ring-fuchsia-300" : "bg-emerald-400 text-slate-950 ring-2 ring-emerald-200")
+                      : "bg-fuchsia-500 text-white"
+                  }`}
+                >
+                  {button.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
@@ -1058,60 +1250,7 @@ const BattleArena: React.FC<{
         title="Game Info"
         className="max-w-lg max-h-[85vh]"
       >
-        <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)] space-y-4 text-sm text-slate-300">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <dt className="font-bold text-slate-400">Game</dt>
-            <dd>{gameName || (isMultiplayer ? "Multiplayer game" : "Arcade")}</dd>
-            <dt className="font-bold text-slate-400">Status</dt>
-            <dd className="capitalize">{(gameStatus || battle.phase).toLowerCase()}</dd>
-            <dt className="font-bold text-slate-400">Turn</dt>
-            <dd>{battle.turnCount}</dd>
-            <dt className="font-bold text-slate-400">Phase</dt>
-            <dd className="capitalize">{battle.phase.toLowerCase()}</dd>
-            <dt className="font-bold text-slate-400">Grid</dt>
-            <dd>{battle.gridSize || GRID_SIZE} x {battle.gridSize || GRID_SIZE}</dd>
-            <dt className="font-bold text-slate-400">Coins to win</dt>
-            <dd>{battle.coinsToWin || COINS_TO_WIN}</dd>
-            <dt className="font-bold text-slate-400">Special moves</dt>
-            <dd>{specialMovesLabel(battle.specialMoves)}</dd>
-            <dt className="font-bold text-slate-400">Cards</dt>
-            <dd>{cardHandLabel(battle.cardHandSize)}</dd>
-            <dt className="font-bold text-slate-400">Turn order</dt>
-            <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
-            <dt className="font-bold text-slate-400">Hazards</dt>
-            <dd>{battle.hazards.length === 0 ? "None" : [...new Set(battle.hazards.map((h) => h.type.toLowerCase().replaceAll("_", " ")))].join(", ")}</dd>
-          </dl>
-          <div>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Special timing</h3>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Shoot: the bullet enters the next tile when fired, then advances one tile at the start of each following round, across turns, until it hits a robit, a wall, or the edge. A hit robit loses 1 coin only and is never pushed; moving onto a bullet also costs 1 coin only. A bullet that runs into another bullet pushes it, and any contiguous chain of bullets, one tile in its direction; pushed bullets keep their own direction, and a wall or the edge behind the chain stops the chain. Your own bullet never hits you.</li>
-              <li>Laser: instant beam until a wall stops it, done immediately.</li>
-              <li>Shield: up for the rest of the turn, blocks exactly one hit, then drops. It must already be up when a bullet arrives.</li>
-              <li>Mine: placed hidden on your tile, not on a coin spawner. Only you see its marker; placement is shown during execution, then it hides again, and an explosion reveals it. It is inactive while you stand on it and arms when you leave; after that the next robit to land there, including you, loses 1 coin and the mine is spent.</li>
-              <li>Blast: shocks the 8 tiles around you; robits hit program one fewer slot next turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-              <li>Cards: your hand is private. Play any number of cards, each taking one of your register slots, and/or trash one (its type stays private). Hands refill after the turn.</li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Players</h3>
-            <ul className="flex flex-col space-y-1">
-              {[displayBattle.playerRobot, ...displayBattle.enemies].map((robot) => {
-                const lock = playerLockStatus?.find((entry: any) => entry.playerId === robot.id);
-                return (
-                  <li key={robot.id}>
-                    <PlayerCard username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} avatarSizeClass="h-7 w-7" linkProfile={false} nameClassName="text-slate-100">
-                      <span className="flex items-center justify-between gap-2">
-                        <span>{robot.coins}/{battle.coinsToWin || COINS_TO_WIN} coins</span>
-                        {isMultiplayer ? <span>{lock ? "Locked in" : "Programming"}</span> : null}
-                      </span>
-                    </PlayerCard>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        {gameInfoContent}
       </Modal>
       {tutorialStep !== null && tutorialStep !== undefined && onTutorialClose && (
         <TutorialOverlay
@@ -1133,7 +1272,7 @@ const BattleArena: React.FC<{
         className="max-w-lg max-h-[85vh]"
       >
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-4rem)]">
-          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} />
+          <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
         </div>
       </Modal>
     </div>

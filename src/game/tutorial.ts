@@ -5,6 +5,7 @@ import {
   Team,
 } from "../types";
 import { BOT_PROFILES } from "./bots";
+import { GAME_DEFAULTS } from "./defaults";
 import { executeTurn } from "./rules";
 import { fillCommandQueue } from "./utils";
 
@@ -31,10 +32,12 @@ import { fillCommandQueue } from "./utils";
  * forward steps onto it and it carries the player east onto the
  * coin at (2, 0).
  *
- * Player turn 1 (after programming and removing a wrong RIGHT):
- * MOVE (conveyor to the coin at (2,0)), MOVE, MOVE (coin at
- * (4,0)), RIGHT (face south), MOVE ends at (4,1) with 2 coins.
- * Two slots are left empty; locking fills them with Stay.
+ * Player turn 1 (after programming and removing a wrong RIGHT,
+ * then playing Double Forward and trading in U-Turn):
+ * Double Forward (conveyor to the coin at (2,0), then east),
+ * MOVE (coin at (4,0)), RIGHT (face south), MOVE ends at (4,1)
+ * with 2 coins. Three slots are left empty; locking fills them
+ * with Stay.
  * Player turn 2: MOVE, MOVE collects the coin at (4,3) and wins,
  * again with empty slots left over.
  *
@@ -51,9 +54,9 @@ export const TUTORIAL_BOT_ID = "bot-0";
 export const TUTORIAL_INSPECT_TILE = { x: 1, y: 0 };
 
 export const TUTORIAL_PLAYER_PROGRAMS: Record<number, CommandType[]> = {
-  // Locked with two empty slots; fillCommandQueue pads with Stay.
+  // Locked with three empty slots; fillCommandQueue pads with Stay.
   1: [
-    CommandType.MOVE_FORWARD,
+    CommandType.CARD_DOUBLE_FORWARD,
     CommandType.MOVE_FORWARD,
     CommandType.MOVE_FORWARD,
     CommandType.TURN_RIGHT,
@@ -88,17 +91,12 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
   return {
     gridSize: TUTORIAL_GRID_SIZE,
     coinsToWin: TUTORIAL_COINS_TO_WIN,
-    // Tutorial stays cards-off so its scripted lesson is deterministic;
-    // Cards are taught on /about and in Game Info / Intel.
-    cardHandSize: 0,
+    // A fixed private hand: the lesson plays Double Forward as
+    // the first register and trades in U-Turn.
+    cardHandSize: 3,
+    enabledCards: [...GAME_DEFAULTS.enabledCards] as BattleState["enabledCards"],
     turnSequencing: "INTERLEAVED",
-    specialMoves: [
-      CommandType.SHOOT,
-      CommandType.SHIELD,
-      CommandType.MINE,
-      CommandType.LASER,
-      CommandType.BLAST,
-    ],
+    specialMoves: [],
     turn: Team.PLAYER,
     phase: "PROGRAMMING",
     isThinking: false,
@@ -146,6 +144,12 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
       maxHp: 100,
       color: "cyan",
       skipCommandFlag: false,
+      cardHand: [
+        { id: "tutorial-card-double-forward", type: CommandType.CARD_DOUBLE_FORWARD },
+        { id: "tutorial-card-sidestep-left", type: CommandType.CARD_SIDESTEP_LEFT },
+        { id: "tutorial-card-u-turn", type: CommandType.CARD_U_TURN },
+      ],
+      cardCount: 3,
     },
     enemies: [
       {
@@ -165,6 +169,12 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
         patternFg: bot.patternFg,
         patternScale: bot.patternScale,
         botPersonality: bot.personality,
+        cardHand: [
+          { id: "tutorial-bot-card-u-turn", type: CommandType.CARD_U_TURN },
+          { id: "tutorial-bot-card-sidestep-right", type: CommandType.CARD_SIDESTEP_RIGHT },
+          { id: "tutorial-bot-card-double-forward", type: CommandType.CARD_DOUBLE_FORWARD },
+        ],
+        cardCount: 3,
       },
     ],
   };
@@ -172,9 +182,9 @@ export function createTutorialBattle(playerName: string, playerId: string): Batt
 
 /**
  * Stateless tutorial entry: the battle for a step is derived from
- * the step alone, never from a saved game. Steps 0-9 are turn 1
- * programming; steps 10-11 start from the deterministic result
- * of turn 1, so entering /arcade?tutorial=10 directly (or after
+ * the step alone, never from a saved game. Steps 0-12 are turn 1
+ * programming/playback; steps 13-16 start from the deterministic result
+ * of turn 1, so entering /arcade?tutorial=13 directly (or after
  * finishing, at any step) shows that step's board, not a stale
  * saved win.
  */
@@ -184,9 +194,13 @@ export function createTutorialBattleForStep(
   playerId: string
 ): BattleState {
   const battle = createTutorialBattle(playerName, playerId);
-  if (step < 10) return battle;
+  if (step < 18) return battle;
   const program = (types: CommandType[]) =>
-    fillCommandQueue(types.map((type, i) => ({ id: `tutorial-${i}`, type })));
+    fillCommandQueue(types.map((type, i) => ({
+      id: `tutorial-${i}`,
+      type,
+      cardId: type === CommandType.CARD_DOUBLE_FORWARD ? "tutorial-card-double-forward" : undefined,
+    })));
   const { finalState } = executeTurn(
     battle,
     {

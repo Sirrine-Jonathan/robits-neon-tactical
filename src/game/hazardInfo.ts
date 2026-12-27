@@ -4,6 +4,7 @@ export type HazardTiming =
   | "Execution opening"
   | "Execution opening, then on move"
   | "On move"
+  | "After each register"
   | "After each command"
   | "Removed";
 
@@ -24,30 +25,30 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
   },
   CONVEYOR: {
     title: "Standard Conveyor",
-    timing: "On move",
+    timing: "After each register",
     description:
-      "After a robot moves onto this tile, it moves in the arrow direction when the path is clear; a same-direction belt ahead carries it two tiles, and a turning belt ahead then applies. Chains never form a cycle or point head-on, so a belt always lets go. Blocked by a wall, edge, or robot, it stays on the belt.",
+      "After every robot has run that register, each robot standing on a conveyor rides one tile in the arrow direction. Landing on another belt waits until the next register, so you can ride it or program a move off. Turning belts never rotate your facing. Blocked by a wall, edge, or robot, it stays on the belt. Belt tiles scroll only while conveyors are carrying robits, and riders glide along instead of snapping.",
     group: "onMove",
   },
   SLICK: {
     title: "Oil Slick",
     timing: "On move",
     description:
-      "After a robot moves onto this tile, it slides one tile in the direction of its momentum, if the path is clear. That is the direction it was travelling, including a conveyor push, not necessarily the way it is facing. With no momentum, it does not slide.",
+      "After a robot moves onto this tile, it slides one tile in the direction of its momentum, if the path is clear. That is the direction it was travelling, including a conveyor ride, not necessarily the way it is facing. With no momentum, it does not slide.",
     group: "onMove",
   },
   WARP: {
     title: "Warp Node",
     timing: "On move",
     description:
-      "Warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
+      "Board warps come in matched pairs with the same color and border style. After a robot moves onto this tile, it teleports to the other warp in its pair; inspect the tile for the destination column and row.",
     group: "onMove",
   },
   SHOCK: {
     title: "Lightning",
     timing: "Execution opening, then on move",
     description:
-      "Just before execution, every lightning tile rerolls to a fresh open tile that no robot occupies, so last turn's positions cannot be planned around. After move-triggered effects resolve, a robot ending its move here skips its next command in this turn's sequence. Any remaining shock flag clears at the end of the turn.",
+      "After everyone locks in, every lightning tile rerolls to a fresh open tile that no robot occupies, appears before the first move, and stays active throughout execution, so last turn's positions cannot be planned around. A robot ending a move or magnet pull here skips its next command in this turn's sequence. Passing through on a conveyor does not shock. Any remaining shock flag clears at the end of the turn.",
     group: "onMove",
   },
   INSTANT_ROTATOR_CW: {
@@ -66,7 +67,7 @@ const hazardInfo: Partial<Record<HazardType, HazardInfo>> = {
     title: "Magnet",
     timing: "After each command",
     description:
-      "Immediately after each command, pulls any adjacent robot (including diagonals) onto this tile if it is unoccupied. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is blocked, in which case the next magnet may pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn.",
+      "Immediately after each command, pulls any robot on one of the 8 neighboring tiles (including diagonals) onto this tile if it is unoccupied. Select the magnet to highlight that pull zone. Magnets act topmost row first, then leftmost, scanning robots in player order: if two magnets share an adjacent tile, the first in that order wins, unless its tile is occupied, walled, or sealed off by walls on both sides of a diagonal corner, in which case the next magnet may pull and the blocked pull does not use up the robot's pull. Each robot can be pulled at most once per turn, so adjacent magnets never chain-pull it and it can move away without being stuck again that turn. A shield does not block a magnet pull. The pull collects a coin here and can land on a mine, bullet, or lightning, but does not trigger conveyor, oil, warp, or rotator effects co-located here.",
     group: "onMove",
   },
 };

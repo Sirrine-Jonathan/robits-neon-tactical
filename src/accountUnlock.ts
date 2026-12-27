@@ -48,6 +48,28 @@ export const UNLOCK_COPY = {
     `unlock or an admin-issued invite code.`,
 } as const;
 
+/** Price-free copy for when the gate is on but paid unlock is not open. */
+export const INVITE_ONLY_UNLOCK_COPY = {
+  headline: "Multiplayer is invite-only for now",
+  body:
+    "Arcade mode and the tutorial are free. Multiplayer games, " +
+    "friends and play-again games, and profile customization open " +
+    "with an admin-issued invite code.",
+} as const;
+
+/**
+ * The $1.99 price may only be advertised when BOTH the account gate
+ * and the paid-unlock rollout stage are open. Gate-on alone (stage 1,
+ * Stripe/unlock off in production) must never show a price players
+ * cannot pay yet.
+ */
+export function shouldShowPaidUnlockCopy(input: {
+  gateEnabled: boolean;
+  paidUnlockOpen: boolean;
+}): boolean {
+  return input.gateEnabled && input.paidUnlockOpen;
+}
+
 /** Env flags arrive as strings; only an explicit true enables the gate. */
 export function isUnlockFlagEnabled(value: unknown): boolean {
   return value === true || value === "true" || value === "1";

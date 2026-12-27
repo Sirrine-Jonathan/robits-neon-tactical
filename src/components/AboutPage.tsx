@@ -6,6 +6,7 @@ import {
   Zap,
   Play,
   ArrowUp,
+  ArrowDown,
   RotateCcw,
   RotateCw,
   Circle,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import Nav from "./Nav";
 import { HazardIntelContent } from "./HazardIntelContent";
+import { CARD_OPTIONS, ENABLED_CARD_TYPES } from "../game/cards";
 
 const AboutPage: React.FC = () => {
   return (
@@ -50,7 +52,7 @@ const AboutPage: React.FC = () => {
             <span className="text-yellow-400 font-bold">coin target</span> for
             that game. The target is{" "}
             <span className="text-yellow-400 font-bold">10 coins by default,
-            but the host can change it at setup</span> (anywhere from 1 to 50
+            but the host can change it at setup</span> (anywhere from 1 to 18
             in Arcade and multiplayer), so always check Game Info for the
             target you are actually racing to. Coins come from spawner tiles
             across the arena. You are competing against AI bots or other
@@ -87,14 +89,14 @@ const AboutPage: React.FC = () => {
                 your robot. Choose wisely, as you cannot change them once the
                 execution phase begins.
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-                <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
-                  <ArrowUp size={20} className="text-cyan-400" />
-                  <span className="text-[10px] font-bold">FORWARD</span>
-                </div>
+              <div className="grid grid-cols-4 gap-2 mt-2">
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCcw size={20} className="text-fuchsia-400" />
                   <span className="text-[10px] font-bold">LEFT</span>
+                </div>
+                <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <ArrowUp size={20} className="text-cyan-400" />
+                  <span className="text-[10px] font-bold">FORWARD</span>
                 </div>
                 <div className="bg-slate-800 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <RotateCw size={20} className="text-fuchsia-400" />
@@ -106,16 +108,19 @@ const AboutPage: React.FC = () => {
                 </div>
               </div>
               <p className="text-slate-400 text-sm md:text-base">
-                Plus any special moves the host chose at setup, from none
-                to all five: <span className="font-bold text-white">Shoot</span> fires
+                Those four constant moves are always available, in that
+                order: Left, Forward, Right, Stay.{" "}
+                Backward, Shoot, Shield, Blast, Mine, and Laser are cards you
+                play from your hand (the host can toggle each card type
+                at setup): <span className="font-bold text-white">Backward</span> steps
+                one tile back without turning. <span className="font-bold text-white">Shoot</span> fires
                 a bullet that enters the next tile, then advances one tile
                 each following round until it hits a robit, a wall, or the
                 edge. A hit robit loses 1 coin only and is never pushed.
                 A bullet that runs into another bullet pushes it, and any
                 contiguous chain of bullets, one tile in its direction;
                 pushed bullets keep their own direction, and a wall or
-                the edge behind the chain stops the chain. <span className="font-bold text-white">Laser</span>{" "}
-                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.{" "}
+                the edge behind the chain stops the chain.{" "}
                 <span className="font-bold text-white">Shield</span> protects
                 you for the rest of the turn and blocks one hit.{" "}
                 <span className="font-bold text-white">Mine</span> is hidden
@@ -126,9 +131,10 @@ const AboutPage: React.FC = () => {
                 including you, loses 1 coin.{" "}
                 <span className="font-bold text-white">Blast</span> shocks all
                 8 tiles around you; robits hit lose one programmable slot
-                next turn.
+                next turn. <span className="font-bold text-white">Laser</span>{" "}
+                is an instant beam straight ahead until a wall stops it; robits before the wall lose 1 coin.
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-2">
                 <div className="bg-fuchsia-950/50 border border-fuchsia-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
                   <Crosshair size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">SHOOT</span>
@@ -149,7 +155,12 @@ const AboutPage: React.FC = () => {
                   <Zap size={20} className="text-fuchsia-300" />
                   <span className="text-[10px] font-bold">LASER</span>
                 </div>
+                <div className="bg-amber-950/50 border border-amber-800/50 p-2 rounded flex flex-col items-center gap-1 w-full">
+                  <ArrowDown size={20} className="text-amber-300" />
+                  <span className="text-[10px] font-bold">BACKWARD CARD</span>
+                </div>
               </div>
+              <p className="text-slate-500 text-xs">Shoot, Shield, Blast, Mine, Laser, and Backward above are cards, not constant moves.</p>
             </div>
             <div className="space-y-4">
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2">
@@ -160,23 +171,31 @@ const AboutPage: React.FC = () => {
                 in player order, then slot 2, and so on. Bullets advance
                 one tile at the start of each round, so a shield raised in
                 an earlier round can block one arriving later. Within a
-                move, conveyor, oil, warp, and instant rotators resolve on
+                move, oil, warp, and instant rotators resolve on
                 the tile you land on, then lightning shock is checked on
-                your final tile. Just before execution, every lightning
-                tile rerolls to a fresh open tile no robit occupies, so
-                you cannot plan around last turn&apos;s lightning. Magnets sweep immediately after each command, topmost
+                your final tile. After everyone locks in, every lightning
+                tile rerolls to a fresh open tile no robit occupies,
+                appears before the first move, and stays active
+                throughout execution, so you cannot plan around last
+                turn&apos;s lightning. Ending a move or magnet pull on
+                lightning skips your next command. Magnets sweep immediately after each command, topmost
                 row first, then leftmost, scanning robits in player order:
                 when two magnets share an adjacent tile the first in that
-                order wins unless its tile is blocked, and each robit can
-                be pulled at most once per turn, so magnets never
-                chain-pull. Mine and bullet landings resolve after the
-                magnet sweep.
+                order wins unless its tile is occupied, walled, or
+                sealed by walls on both sides of a diagonal corner.
+                A blocked pull does not use up a robit&apos;s pull, each
+                robit can be pulled at most once per turn, and magnets
+                never chain-pull. Select a magnet to see its 8-tile
+                pull zone; shields do not block pulls. Mine, bullet,
+                and lightning landings resolve after the magnet sweep.
+                The final moves always replay before a winner is
+                declared, even with auto-skip on.
               </p>
               <h3 className="text-lg md:text-xl font-bold text-slate-200 uppercase tracking-wide border-b border-slate-700 pb-2 pt-4">
                 3. Environment Phase
               </h3>
               <p className="text-slate-400 text-sm md:text-base">
-                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase: conveyors, oil slicks, warps, instant rotators, lightning, and magnets all resolve immediately as commands run. Conveyor chains never form a cycle or point head-on, so a belt always lets go; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
+                All coins come from spawner tiles, spread fairly across the board: most start preloaded with a coin, the rest count down the turns until a coin appears, and schedules are staggered so due turns do not bunch up. The segmented square around the tile shows one segment per turn left; spawners reload in 3-7 turns. At execution opening, a due coin spawns or is collected automatically if a robot occupies the tile. There is no global turn-end hazard phase. Oil slicks, warps, instant rotators, lightning, and magnets resolve as commands run. Conveyors act after each register: every robit on a belt rides one tile, landing on another belt waits for the next register, and turning belts never rotate your facing, so you can ride or program a move off. Belt tiles scroll only while conveyors are carrying robits, and riders glide with the belt instead of snapping; a warp ends hazard resolution for that move, so hazards on the destination wait until you move onto them.
               </p>
             </div>
           </div>
@@ -193,8 +212,8 @@ const AboutPage: React.FC = () => {
             Most games deal every player a{" "}
             <span className="font-bold text-amber-300">private card hand</span>.
             The host sets the hand size at setup:{" "}
-            <span className="font-bold text-white">3 cards by default, anywhere from 0 (cards off) to 5</span>.
-            Your hand is yours alone: other players see only how many cards
+            <span className="font-bold text-white">3 cards by default, 0 (cards off), 3, or 6</span>.
+            The host can enable or disable each specific card type at setup, and coins to win caps at 18. Coin spawners are always on and are not shown as a setup toggle. Your hand is yours alone: other players see only how many cards
             you hold, never which ones, and bots play from their own hands.
           </p>
           <div className="grid gap-3 mt-5 sm:grid-cols-3">
@@ -227,17 +246,10 @@ const AboutPage: React.FC = () => {
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-5">
-            {[
-              { icon: <ChevronsUp size={22} className="text-amber-300" />, name: "DOUBLE FORWARD", desc: "forward 2 tiles, tile by tile." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_U_TURN" size={22} /></span>, name: "U-TURN", desc: "turn 180 degrees." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_LEFT" size={22} /></span>, name: "SIDESTEP LEFT", desc: "Move one tile left, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_SIDESTEP_RIGHT" size={22} /></span>, name: "SIDESTEP RIGHT", desc: "Move one tile right, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_BACKSTEP" size={22} /></span>, name: "BACKSTEP", desc: "Move one tile backward, facing unchanged." },
-              { icon: <span className="text-amber-300"><CardIcon type="CARD_FORWARD_3" size={22} /></span>, name: "FORWARD 3", desc: "Rare. Forward 3 tiles, tile by tile." },
-            ].map((card) => (
-              <div key={card.name} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
-                {card.icon}
-                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.name}</span>
+            {CARD_OPTIONS.filter((o) => ENABLED_CARD_TYPES.includes(o.id)).map((card) => (
+              <div key={card.id} className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-lg flex flex-col items-center gap-1.5 text-center">
+                <span className="text-amber-300"><CardIcon type={card.id} size={22} /></span>
+                <span className="text-[11px] font-black tracking-wide text-amber-300">{card.label.toUpperCase()}</span>
                 <span className="text-[11px] leading-snug text-slate-400">{card.desc}</span>
               </div>
             ))}
@@ -245,19 +257,19 @@ const AboutPage: React.FC = () => {
           <p className="text-slate-400 text-sm mt-4">
             Card moves follow the same rules as Forward: walls, robits, and the
             board edge block them, and coins, conveyors, oil, warps, and shock
-            resolve on every tile you land on. Sidesteps and Backstep keep your
+            resolve on every tile you land on. Sidesteps keep your
             facing, which makes them perfect for grabbing a coin beside you
             without spending turns rotating.
           </p>
           <figure className="mt-6">
             <img
               src="/screenshots/cards-preview.svg"
-              alt="Preview of the card hand: Double Forward, U-Turn, Sidestep Left, Sidestep Right, Backstep, and rare Forward 3 cards"
+              alt="Preview of the card hand"
               className="w-full rounded-xl border border-slate-800"
               loading="lazy"
             />
             <figcaption className="mt-2 text-center text-xs text-slate-500">
-              Tap the cards icon under your program to open your hand. Play any number of cards, and/or trash one, each turn.
+              Your program sits at the top of the screen. Tap the Cards button at the bottom to open your hand; Menu, Players, and Program live beside it. Play any number of cards, and/or trash one, each turn.
             </figcaption>
           </figure>
         </section>
@@ -282,7 +294,7 @@ const AboutPage: React.FC = () => {
               </h3>
               <p className="text-slate-400 text-sm mt-1">
                 Offensive. They go after the coin leader and anyone close to
-                the target, and spend specials and cards eagerly.
+                the target, and spend their cards eagerly.
               </p>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -308,7 +320,7 @@ const AboutPage: React.FC = () => {
             <li>Multiplayer bots are always labeled <span className="font-bold text-white">BOT</span>.</li>
             <li>They may host starter matches or join a waiting match that has been open a while, and they lock their program from the public board.</li>
             <li>Hosts can add or remove bots, fill empty slots with bots, or set a match to humans only.</li>
-            <li>Bots use whichever special moves the host chose at setup, from none to all five, and the same card hand size as everyone else.</li>
+            <li>Bots use the same constant moves, the same card hand size, and only their own cards, playing Backward, Shoot, Shield, Blast, Mine, and Laser from hand like everyone else.</li>
           </ul>
         </section>
 

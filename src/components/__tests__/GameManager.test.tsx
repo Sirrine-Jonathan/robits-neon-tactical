@@ -43,10 +43,10 @@ describe("Arcade initialization settings", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Coins required to win" }), {
       target: { value: "17" },
     });
-    // Hazard Protocols are open by default.
-    const spawners = screen.getByRole("checkbox", { name: /Spawners \(Required\)/ }) as HTMLInputElement;
-    expect(spawners.checked).toBe(true);
-    expect(spawners.disabled).toBe(true);
+    expect((screen.getByRole("slider", { name: "Coins required to win" }) as HTMLInputElement).max).toBe("18");
+    // Spawners are required internally and hidden from setup.
+    expect(screen.queryByRole("checkbox", { name: /Spawners/ })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "U-Turn card" }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Conveyors:/ }));
     fireEvent.click(screen.getByRole("button", { name: "INITIALIZE ARCADE MODE" }));
 
@@ -59,6 +59,8 @@ describe("Arcade initialization settings", () => {
     expect(params.get("turnSequencing")).toBe("INTERLEAVED");
     expect(params.get("enabledHazards")?.split(",")).not.toContain("CONVEYOR");
     expect(params.get("enabledHazards")?.split(",")).toContain("COIN_SPAWNER");
+    expect(params.get("enabledCards")?.split(",")).not.toContain("CARD_U_TURN");
+    expect(params.get("enabledCards")?.split(",")).toContain("CARD_SIDESTEP_RIGHT");
   });
 
   it("pitches account creation when logged out with no arcade game", async () => {

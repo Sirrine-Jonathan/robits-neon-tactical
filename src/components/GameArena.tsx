@@ -17,8 +17,8 @@ import { TEST_SCENARIOS } from '../game/testScenarios';
 import { GRID_SIZE, BOT_CONFIGS, COINS_TO_WIN } from '../game/utils';
 import { Team, Direction, BattleState, BotPersonality } from '../types';
 import { normalizeSpecialMoves } from '../game/specials';
-import { cleanHand, dealHand, normalizeCardHandSize, refillHand } from '../game/cards';
-import { GAME_DEFAULTS } from '../game/defaults';
+import { cleanHand, dealHand, normalizeCardHandSize, normalizeEnabledCards, refillHand, resolveEnabledCards } from '../game/cards';
+import { GAME_DEFAULTS, MAX_COINS_TO_WIN } from '../game/defaults';
 import { createTutorialBattleForStep } from '../game/tutorial';
 import {
   loadChallengeBattle,
@@ -64,7 +64,7 @@ class ErrorBoundary extends React.Component<
 const GameArena: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { token, isAuthenticated, user, setUser } = useAuth();
+  const { token, isAuthenticated, user, setUser, isLoading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [localBattle, setLocalBattle] = useState<BattleState | null>(null);
 
@@ -134,6 +134,12 @@ const GameArena: React.FC = () => {
     const cardHandSize = cardHandSizeParam === null
         ? GAME_DEFAULTS.cardHandSize
         : normalizeCardHandSize(Number(cardHandSizeParam));
+    const enabledCardsParam = queryParams.get("enabledCards");
+    // Legacy specialMoves query param translates to card toggles.
+    const enabledCards = resolveEnabledCards(
+        enabledCardsParam === null ? undefined : enabledCardsParam,
+        queryParams.get("specialMoves") ?? undefined
+    );
     const botConfigs = BOT_CONFIGS.map((config, i) => ({
         ...config,
         facing: getFacingTowardCenter(botStarts[i], currentGridSize)
@@ -156,7 +162,7 @@ const GameArena: React.FC = () => {
         patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
         patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
-        cardHand: dealHand(cardHandSize),
+        cardHand: dealHand(cardHandSize, Math.random, enabledCards),
     }));
 
     const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
@@ -164,10 +170,11 @@ const GameArena: React.FC = () => {
 
     return {
         gridSize: currentGridSize,
-        coinsToWin: parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)),
+        coinsToWin: Math.min(MAX_COINS_TO_WIN, Math.max(1, parseInt(queryParams.get("coinsToWin") || String(COINS_TO_WIN)) || COINS_TO_WIN)),
         turnSequencing: "INTERLEAVED",
         specialMoves: normalizeSpecialMoves(queryParams.get("specialMoves")),
         cardHandSize,
+        enabledCards,
         turn: Team.PLAYER,
         phase: "PROGRAMMING",
         isThinking: false,
@@ -187,7 +194,7 @@ const GameArena: React.FC = () => {
             maxHp: 100,
             color: "cyan",
             skipCommandFlag: false,
-            cardHand: dealHand(cardHandSize),
+            cardHand: dealHand(cardHandSize, Math.random, enabledCards),
         },
         enemies,
     };
@@ -227,6 +234,11 @@ const GameArena: React.FC = () => {
   const tutorialEntryRef = React.useRef<string | null>(null);
   useEffect(() => {
     if (scenario) return;
+    // Wait for session restore: initializing while auth is still
+    // resolving creates a guest battle (guest robot id/name and
+    // guest storage key) for a signed-in player, then re-inits
+    // under the account key when auth lands.
+    if (authLoading) return;
 
     // Stateless tutorial: entering /arcade?tutorial=N (including
     // right after finishing, at any step) always derives the
@@ -255,9 +267,10 @@ const GameArena: React.FC = () => {
       if (pendingChallenge && isAuthenticated) {
         const pending = loadPendingChallengeBattle();
         if (pending) {
+          pending.enabledCards = resolveEnabledCards(pending.enabledCards, pending.specialMoves);
           pending.specialMoves = normalizeSpecialMoves(pending.specialMoves);
         pending.cardHandSize = normalizeCardHandSize(pending.cardHandSize);
-          setLocalBattle(pending);
+                    setLocalBattle(pending);
           return;
         }
       }
@@ -265,11 +278,12 @@ const GameArena: React.FC = () => {
       if (saved && !forceNew) {
         try {
           const parsed = JSON.parse(saved);
+          parsed.enabledCards = resolveEnabledCards(parsed.enabledCards, parsed.specialMoves);
           parsed.specialMoves = normalizeSpecialMoves(parsed.specialMoves);
           parsed.cardHandSize = normalizeCardHandSize(parsed.cardHandSize);
-          if (parsed.cardHandSize > 0 && parsed.playerRobot) {
-            parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize);
-            parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize) }));
+                    if (parsed.cardHandSize > 0 && parsed.playerRobot) {
+            parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards);
+            parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards) }));
           }
           setLocalBattle(parsed);
           return;
@@ -280,11 +294,12 @@ const GameArena: React.FC = () => {
 
       if (isChallenge && challengeBattle) {
         const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
+        fresh.enabledCards = resolveEnabledCards(fresh.enabledCards, fresh.specialMoves);
         fresh.specialMoves = normalizeSpecialMoves(fresh.specialMoves);
         fresh.cardHandSize = normalizeCardHandSize(fresh.cardHandSize);
-        if (fresh.cardHandSize > 0) {
-          fresh.playerRobot.cardHand = refillHand(fresh.playerRobot.cardHand, fresh.cardHandSize);
-          fresh.enemies = fresh.enemies.map((e) => ({ ...e, cardHand: refillHand(e.cardHand, fresh.cardHandSize) }));
+                if (fresh.cardHandSize > 0) {
+          fresh.playerRobot.cardHand = refillHand(fresh.playerRobot.cardHand, fresh.cardHandSize, Math.random, fresh.enabledCards);
+          fresh.enemies = fresh.enemies.map((e) => ({ ...e, cardHand: refillHand(e.cardHand, fresh.cardHandSize, Math.random, fresh.enabledCards) }));
         }
         if (!cancelled) {
           setLocalBattle(fresh);
@@ -301,9 +316,10 @@ const GameArena: React.FC = () => {
           if (response.ok) {
             const data = await response.json();
             if (data.gameState) {
+              data.gameState.enabledCards = resolveEnabledCards(data.gameState.enabledCards, data.gameState.specialMoves);
               data.gameState.specialMoves = normalizeSpecialMoves(data.gameState.specialMoves);
               data.gameState.cardHandSize = normalizeCardHandSize(data.gameState.cardHandSize);
-              if (!cancelled) {
+                            if (!cancelled) {
                 setLocalBattle(data.gameState);
                 localStorage.setItem(storageKey, JSON.stringify(data.gameState));
               }
@@ -328,7 +344,7 @@ const GameArena: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [storageKey, !!scenario, isAuthenticated, token, location.search]);
+  }, [storageKey, !!scenario, isAuthenticated, token, location.search, authLoading]);
 
   // arcade_completed: win detection is render-derived in
   // BattleArena (shared with multiplayer), so fire it here, in the
@@ -460,7 +476,16 @@ const GameArena: React.FC = () => {
         isMultiplayer={false}
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
-        onTutorialClose={() => setShowTutorial(false)}
+        onTutorialClose={() => {
+          setShowTutorial(false);
+          // Drop ?tutorial=N so consent suppression and tutorial
+          // restore do not linger after skipping/finishing.
+          const params = new URLSearchParams(location.search);
+          params.delete("tutorial");
+          params.delete("forceNew");
+          const query = params.toString();
+          navigate(query ? `/arcade?${query}` : "/arcade", { replace: true });
+        }}
         challengeTarget={isChallenge && challengeBattle
           ? { score: challengeBattle.targetScore, challengerName: challengeBattle.challengerName }
           : null}

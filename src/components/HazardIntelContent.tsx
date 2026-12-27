@@ -4,12 +4,10 @@ import HazardIcon from "./HazardIcon";
 import { HazardType, TurnSequencingMode } from "../types";
 import { HAZARD_INFO_GROUPS, getHazardInfo } from "../game/hazardInfo";
 import HazardInfoItem from "./HazardInfoItem";
-import { SPECIAL_MOVE_OPTIONS, normalizeSpecialMoves } from "../game/specials";
-import { CARD_OPTIONS, normalizeCardHandSize } from "../game/cards";
-import { Crosshair, Shield, Bomb, Zap as ZapIcon, Radiation } from "lucide-react";
+import { CARD_OPTIONS, normalizeCardHandSize, resolveEnabledCards } from "../game/cards";
 import { CardIcon } from "./CardIcon";
 
-const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(["CARD_DOUBLE_FORWARD","CARD_U_TURN","CARD_SIDESTEP_LEFT","CARD_SIDESTEP_RIGHT","CARD_BACKSTEP","CARD_FORWARD_3"].map((t) => [t, <CardIcon key={t} type={t} size={14} />]));
+const cardIcons: Record<string, React.ReactNode> = Object.fromEntries(CARD_OPTIONS.map((o) => [o.id, <CardIcon key={o.id} type={o.id} size={14} />]));
 
 // Same animated icons as the board and hazard picker.
 const icons: Partial<Record<HazardType, React.ReactNode>> = {
@@ -43,43 +41,35 @@ const colors: Partial<Record<HazardType, string>> = {
   MAGNET: "text-purple-400",
 };
 
-const specialIcons: Record<string, React.ReactNode> = {
-  SHOOT: <Crosshair size={14} />, SHIELD: <Shield size={14} />, MINE: <Bomb size={14} />,
-  LASER: <ZapIcon size={14} />, BLAST: <Radiation size={14} />,
-};
-
 export const HazardIntelContent: React.FC<{
   turnSequencing?: TurnSequencingMode;
   specialMoves?: unknown;
   cardHandSize?: unknown;
-}> = ({ turnSequencing, specialMoves, cardHandSize }) => (
+  enabledCards?: unknown;
+}> = ({ turnSequencing, specialMoves, cardHandSize, enabledCards }) => {
+  // No props = the public Hazard Database on About: show the
+  // default game (hand of 3, every card type), not "cards off".
+  const handSize = cardHandSize === undefined ? 3 : normalizeCardHandSize(cardHandSize);
+  const enabled = resolveEnabledCards(enabledCards, specialMoves);
+  return (
   <>
   <section className="space-y-2 pb-4">
-    <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Special Moves</h4>
-    {normalizeSpecialMoves(specialMoves).length === 0 ? (
-      <p className="text-xs text-slate-400">No special moves in this game.</p>
-    ) : (
-      <div className="space-y-3">
-        {SPECIAL_MOVE_OPTIONS.filter((o) => normalizeSpecialMoves(specialMoves).includes(o.id)).map((o) => (
-          <HazardInfoItem key={o.id} icon={specialIcons[o.id]} iconTextColor="text-fuchsia-400" title={o.label} description={o.desc} />
-        ))}
-      </div>
-    )}
+    <h4 className="text-sm font-black text-fuchsia-400 uppercase tracking-widest border-b border-slate-800 pb-1">Constant Moves</h4>
+    <p className="text-xs text-slate-400">Left, Forward, Right, and Stay are always available. Backward, Shoot, Shield, Blast, Mine, and Laser are cards (see Cards below).</p>
   </section>
   <section className="space-y-2 pb-4">
     <h4 className="text-sm font-black text-amber-400 uppercase tracking-widest border-b border-slate-800 pb-1">Cards</h4>
-    {normalizeCardHandSize(cardHandSize) === 0 ? (
+    {handSize === 0 ? (
       <p className="text-xs text-slate-400">Cards are off in this game.</p>
     ) : (
       <>
         <p className="text-xs text-slate-400">
-          Everyone has a card hand of {normalizeCardHandSize(cardHandSize)} card{normalizeCardHandSize(cardHandSize) === 1 ? "" : "s"}.
-          Play any number of cards, each taking one of your register slots, and/or trash one.
-          Hands refill after each turn. You see only how many cards others hold, never which ones;
-          a played card is revealed as it executes, a trashed card stays private.
+          {enabled.length === 0
+            ? "No card types are enabled in this game."
+            : `Everyone has a card hand of ${handSize} cards. Play any number of cards, each taking one of your register slots, and/or trash one. Hands refill after each turn. You see only how many cards others hold, never which ones; a played card is revealed as it executes, a trashed card stays private.`}
         </p>
         <div className="space-y-3">
-          {CARD_OPTIONS.map((o) => (
+          {CARD_OPTIONS.filter((o) => enabled.includes(o.id as any)).map((o) => (
             <HazardInfoItem key={o.id} icon={cardIcons[o.id]} iconTextColor="text-amber-400" title={o.label} description={o.desc} />
           ))}
         </div>
@@ -121,4 +111,5 @@ export const HazardIntelContent: React.FC<{
     ))}
   </div>
   </>
-);
+  );
+};

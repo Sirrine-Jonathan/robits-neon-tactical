@@ -1,6 +1,7 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 const state = vi.hoisted(() => ({
   consent: "unknown" as "unknown" | "granted" | "denied",
@@ -14,6 +15,7 @@ vi.mock("../../analytics", () => ({
   getAnalyticsConsent: () => state.consent,
   privacySignalOptOut: () => state.privacySignal,
   setAnalyticsConsent: state.setAnalyticsConsent,
+  track: vi.fn(),
 }));
 
 import {
@@ -30,12 +32,17 @@ describe("analytics consent UI", () => {
 
   it("fresh/unknown: banner shows, toggle unchecked, sharing off until allowed", () => {
     render(
-      <>
+      <MemoryRouter>
         <AnalyticsConsentBanner />
         <AnalyticsSettings />
-      </>
+      </MemoryRouter>
     );
-    expect(screen.getByRole("region", { name: "Analytics consent" })).toBeTruthy();
+    const banner = screen.getByRole("region", { name: "Analytics consent" });
+    expect(banner).toBeTruthy();
+    // Non-game pages only (suppressed in game): sits at the bottom,
+    // body padding reserved so page content can scroll clear.
+    expect(banner.className).toContain("bottom-[calc(0.5rem+env(safe-area-inset-bottom))]");
+    expect(banner.className).not.toContain("bottom-0");
     const toggle = screen.getByLabelText(
       "Share anonymous usage stats"
     ) as HTMLInputElement;
@@ -48,10 +55,10 @@ describe("analytics consent UI", () => {
   it("granted on this device: no banner, toggle checked, status explains why", () => {
     state.consent = "granted";
     render(
-      <>
+      <MemoryRouter>
         <AnalyticsConsentBanner />
         <AnalyticsSettings />
-      </>
+      </MemoryRouter>
     );
     expect(screen.queryByRole("region", { name: "Analytics consent" })).toBeNull();
     const toggle = screen.getByLabelText(
@@ -66,10 +73,10 @@ describe("analytics consent UI", () => {
   it("denied: no banner, toggle unchecked, sharing off", () => {
     state.consent = "denied";
     render(
-      <>
+      <MemoryRouter>
         <AnalyticsConsentBanner />
         <AnalyticsSettings />
-      </>
+      </MemoryRouter>
     );
     expect(screen.queryByRole("region", { name: "Analytics consent" })).toBeNull();
     expect(
@@ -99,5 +106,29 @@ describe("analytics consent UI", () => {
     render(<AnalyticsSettings />);
     fireEvent.click(screen.getByLabelText("Share anonymous usage stats"));
     expect(state.setAnalyticsConsent).toHaveBeenCalledWith(true, "settings");
+  });
+  it("in game: banner suppressed so it cannot cover Program/Cards sheets", () => {
+    state.consent = "unknown";
+    for (const path of ["/arcade", "/game/42"]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[path]}>
+          <AnalyticsConsentBanner />
+        </MemoryRouter>
+      );
+      expect(screen.queryByRole("region", { name: "Analytics consent" })).toBeNull();
+      unmount();
+    }
+    expect(state.setAnalyticsConsent).not.toHaveBeenCalled();
+  });
+  it("tutorial: banner suppressed so it cannot cover the tutorial NEXT bar", () => {
+    state.consent = "unknown";
+    render(
+      <MemoryRouter initialEntries={["/arcade?tutorial=0&forceNew=true"]}>
+        <AnalyticsConsentBanner />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole("region", { name: "Analytics consent" })).toBeNull();
+    // Consent is untouched: it still shows after the tutorial.
+    expect(state.setAnalyticsConsent).not.toHaveBeenCalled();
   });
 });

@@ -65,6 +65,11 @@ export const getTileDescription = (
     }
     if (hazard.type === "WARP") {
       const pair = allHazards ? getWarpPairInfo(allHazards, hazard) : null;
+      if (pair?.playerPlaced) {
+        return pair.active
+          ? `PLAYER WARP ${pair.pairLabel?.toUpperCase()} (${info.timing}): ${pair.ownerName ? `${pair.ownerName}'s ` : ""}placed endpoint, ${pair.colorName} with a ${pair.borderStyle} border and letter badge. Teleports to its paired endpoint at column ${pair.destination.x + 1}, row ${pair.destination.y + 1}.`
+          : `PLAYER WARP ${pair.pairLabel?.toUpperCase()} (${info.timing}): ${pair.ownerName ? `${pair.ownerName}'s ` : ""}placed endpoint, ${pair.colorName} with a ${pair.borderStyle} border and letter badge. Inert until its pair is placed on an empty tile.`;
+      }
       return pair
         ? `WARP (${info.timing}): ${pair.colorName} warp with a ${pair.borderStyle} border. Teleports to its paired ${pair.colorName} ${pair.borderStyle}-border warp at column ${pair.destination.x + 1}, row ${pair.destination.y + 1}.`
         : `${info.title.toUpperCase()} (${info.timing}): ${info.description}`;

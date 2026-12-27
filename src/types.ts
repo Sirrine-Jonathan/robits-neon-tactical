@@ -18,6 +18,7 @@ export enum Direction {
 
 export enum CommandType {
   MOVE_FORWARD = "MOVE_FORWARD",
+  MOVE_BACKWARD = "MOVE_BACKWARD",
   TURN_LEFT = "TURN_LEFT",
   TURN_RIGHT = "TURN_RIGHT",
   STAY = "STAY",
@@ -35,16 +36,35 @@ export enum CommandType {
   CARD_SIDESTEP_RIGHT = "CARD_SIDESTEP_RIGHT",
   CARD_BACKSTEP = "CARD_BACKSTEP",
   CARD_FORWARD_3 = "CARD_FORWARD_3",
+  CARD_MAGNET_PULL = "CARD_MAGNET_PULL",
+  CARD_WARP_ALPHA = "CARD_WARP_ALPHA",
+  CARD_WARP_BETA = "CARD_WARP_BETA",
+  CARD_WARP_GAMMA = "CARD_WARP_GAMMA",
+  CARD_BACKWARD = "CARD_BACKWARD",
+  CARD_SHOOT = "CARD_SHOOT",
+  CARD_SHIELD = "CARD_SHIELD",
+  CARD_BLAST = "CARD_BLAST",
+  CARD_MINE = "CARD_MINE",
+  CARD_LASER = "CARD_LASER",
 }
 
-/** The five movement cards that can be dealt into a card hand. */
+/** The movement cards that can be dealt into a card hand. */
 export type CardType =
   | CommandType.CARD_DOUBLE_FORWARD
   | CommandType.CARD_U_TURN
   | CommandType.CARD_SIDESTEP_LEFT
   | CommandType.CARD_SIDESTEP_RIGHT
-  | CommandType.CARD_BACKSTEP
-  | CommandType.CARD_FORWARD_3;
+  | CommandType.CARD_FORWARD_3
+  | CommandType.CARD_MAGNET_PULL
+  | CommandType.CARD_WARP_ALPHA
+  | CommandType.CARD_WARP_BETA
+  | CommandType.CARD_WARP_GAMMA
+  | CommandType.CARD_BACKWARD
+  | CommandType.CARD_SHOOT
+  | CommandType.CARD_SHIELD
+  | CommandType.CARD_BLAST
+  | CommandType.CARD_MINE
+  | CommandType.CARD_LASER;
 
 /** One dealt card instance. `id` is unique within the hand/game. */
 export interface HandCard {
@@ -52,7 +72,7 @@ export interface HandCard {
   type: CardType;
 }
 
-/** Special moves; the host picks any count 0-5 per game. */
+/** Legacy special-move ids. Shoot, Shield, Blast, Mine, and Laser are cards now. Kept for stored games and already-locked legacy programs. */
 export type SpecialMove =
   | CommandType.SHOOT
   | CommandType.SHIELD
@@ -64,7 +84,7 @@ export type BotPersonality = "hunter" | "defender" | "balanced";
 
 /** Visual/narration payload attached to a special-move snapshot. */
 export interface SpecialEffect {
-  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING";
+  kind: "SHOOT" | "SHIELD" | "BLAST" | "MINE" | "LASER" | "BULLET" | "MAGNET" | "LIGHTNING" | "CONVEYOR" | "COIN_PULL";
   robotId: string;
   from: Position;
   direction?: Direction;
@@ -80,6 +100,8 @@ export interface SpecialEffect {
   pushBlocked?: boolean;
   /** Mine lifecycle shown by this snapshot, when kind is MINE. */
   mineAction?: "placed" | "exploded" | "blocked" | "failed";
+  /** Conveyor phase riders gliding from belt tile to destination. */
+  riders?: { robotId: string; from: Position; to: Position }[];
 }
 
 export type TurnSequencingMode = "SEQUENTIAL" | "INTERLEAVED";
@@ -146,6 +168,8 @@ export interface RobotState extends RobotIdentity {
   cardHand?: HandCard[];
   /** Public count of cards held (never their types). */
   cardCount?: number;
+  /** Warp pair ids whose two endpoint cards are used up (never reshuffled). */
+  spentWarpPairs?: string[];
 }
 
 export type HazardType =
@@ -176,6 +200,11 @@ export interface Hazard {
   nextSpawnTurn?: number; // For COIN_SPAWNER logic
   waitingForClear?: boolean; // For COIN_SPAWNER logic
   spawnOffset?: number; // For COIN_SPAWNER logic
+  /** Card-placed warp endpoint: named pair, owner, active once both placed. */
+  warpPairId?: string;
+  warpOwnerId?: string;
+  warpOwnerName?: string;
+  warpActive?: boolean;
 }
 
 export interface Bullet {
@@ -215,9 +244,11 @@ export interface BattleState {
   specialMoves?: SpecialMove[];
   /**
    * Private hand size dealt to every player (0 = cards off,
-   * 1-5 = on). Missing on legacy games, which stay cards-off.
+   * 3 or 6 = on). Missing on legacy games, which stay cards-off.
    */
   cardHandSize?: number;
+  /** Card types allowed in this game; missing means all (legacy). */
+  enabledCards?: CardType[];
   /** Transient playback effect (bullet/blast/shield) for animation. */
   activeEffect?: SpecialEffect | null;
   /** Tiles involved in the move currently executing (playback). */

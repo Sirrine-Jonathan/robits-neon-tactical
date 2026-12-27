@@ -82,7 +82,7 @@ describe("BoardTile", () => {
       />
     );
     expect(container.querySelector('[data-testid="conveyor-belt"]')).toBeTruthy();
-    expect(container.querySelector(".conveyor-panels-scroll")).toBeTruthy();
+    expect(container.querySelector(".conveyor-panels-scroll")).toBeNull();
   });
 
   it("shows warp pair border distinction, no corner letter/symbol", () => {

@@ -23,3 +23,34 @@ describe("warp pairing",()=>{
   expect(getWarpPairInfo([warp(1,1),warp(2,2),warp(3,3)],warp(1,1))).toBeNull();
  });
 });
+
+describe("player-placed warp styles", () => {
+  const placed = (pair: string, x: number, y: number, active = true, owner = "p1") => ({
+    type: "WARP" as const, pos: { x, y }, warpPairId: pair, warpOwnerId: owner,
+    warpOwnerName: "Ada", warpActive: active,
+  });
+  it("reserved colors/borders distinct from board warps, mates match", () => {
+    const board = [warp(0, 0, 11, 11), warp(11, 11, 0, 0), warp(0, 11, 11, 0), warp(11, 0, 0, 11),
+      warp(1, 1, 10, 10), warp(10, 10, 1, 1), warp(2, 2, 9, 9), warp(9, 9, 2, 2)];
+    const boardColors = new Set(board.map((h) => getWarpPairInfo(board, h)!.color));
+    for (const pair of ["alpha", "beta", "gamma"]) {
+      const hazards = [placed(pair, 3, 3), placed(pair, 8, 8)];
+      const a = getWarpPairInfo(hazards, hazards[0])!;
+      const b = getWarpPairInfo(hazards, hazards[1])!;
+      expect(a.playerPlaced).toBe(true);
+      expect(boardColors.has(a.color)).toBe(false);
+      expect([a.color, a.borderStyle, a.pairLabel]).toEqual([b.color, b.borderStyle, b.pairLabel]);
+      expect(a.destination).toEqual({ x: 8, y: 8 });
+      expect(a.active).toBe(true);
+    }
+    const styles = ["alpha", "beta", "gamma"].map((pair) =>
+      getWarpPairInfo([placed(pair, 3, 3)], placed(pair, 3, 3))!);
+    expect(new Set(styles.map((s) => s.color)).size).toBe(3);
+    expect(new Set(styles.map((s) => s.borderStyle)).size).toBe(3);
+  });
+  it("inert first endpoint already carries its pair style", () => {
+    const h = placed("beta", 4, 4, false);
+    const info = getWarpPairInfo([h], h)!;
+    expect(info).toMatchObject({ playerPlaced: true, pairLabel: "Beta", colorName: "blue", borderStyle: "dashed", active: false });
+  });
+});

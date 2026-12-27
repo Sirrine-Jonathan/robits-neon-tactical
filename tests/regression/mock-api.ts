@@ -36,6 +36,10 @@ export async function mockApi(page: Page, state: MockState) {
 
   await page.addInitScript(() => {
     localStorage.setItem("authToken", "regression-test-token");
+    // Regression build configures a dummy analytics provider so the
+    // consent banner is testable; default to denied so it stays out
+    // of every other spec. The consent spec removes this seed.
+    localStorage.setItem("robits_analytics_consent", "denied");
   });
 
   await page.route("**/.netlify/functions/**", async (route) => {
@@ -74,4 +78,37 @@ export async function mockApi(page: Page, state: MockState) {
       body: JSON.stringify({ message: `Unmocked: ${req.url()}` }),
     });
   });
+}
+
+/**
+ * Wait out the intro zoom / GAME STARTING banner. A fixed sleep
+ * samples mid-zoom under load, and the grid transiently spans
+ * strip-to-bar before the zoom even starts, so poll for the
+ * banner to go and the grid box to hold still across samples.
+ */
+export async function waitForBoardSettled(page: Page) {
+  await page
+    .getByTestId("game-starting-banner")
+    .waitFor({ state: "hidden", timeout: 30000 })
+    .catch(() => {});
+  const grid = page.getByTestId("game-grid");
+  let previous = await grid.boundingBox();
+  let stableSamples = 0;
+  for (let i = 0; i < 120 && stableSamples < 3; i++) {
+    await page.waitForTimeout(250);
+    const current = await grid.boundingBox();
+    if (
+      current &&
+      previous &&
+      Math.abs(current.x - previous.x) < 0.5 &&
+      Math.abs(current.y - previous.y) < 0.5 &&
+      Math.abs(current.width - previous.width) < 0.5 &&
+      Math.abs(current.height - previous.height) < 0.5
+    ) {
+      stableSamples++;
+    } else {
+      stableSamples = 0;
+    }
+    previous = current;
+  }
 }

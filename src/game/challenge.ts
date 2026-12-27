@@ -1,7 +1,7 @@
 import { BattleState, BotPersonality, Hazard, Position, RobotState, Team } from "../types";
 import { getArenaStartPositions, getBotStartPositions, getFacingTowardCenter } from "./boardGenerator";
-import { normalizeSpecialMoves, specialMoveLabel } from "./specials";
-import { dealHand, normalizeCardHandSize, publicRobot } from "./cards";
+import { normalizeSpecialMoves } from "./specials";
+import { dealHand, normalizeCardHandSize, normalizeEnabledCards, publicRobot, resolveEnabledCards } from "./cards";
 
 /**
  * Challenge links: a finished game becomes a shareable challenge.
@@ -210,7 +210,7 @@ export function sanitizeFinishedBattle(
     return { error: "That board size is not supported." };
   }
   const coinsToWin = Math.floor(Number(input.coinsToWin));
-  if (!Number.isFinite(coinsToWin) || coinsToWin < 1 || coinsToWin > 50) {
+  if (!Number.isFinite(coinsToWin) || coinsToWin < 1 || coinsToWin > 18) {
     return { error: "That coin target is not supported." };
   }
   const player = cleanRobot(input.playerRobot, gridSize, "Operator");
@@ -267,6 +267,7 @@ export function sanitizeFinishedBattle(
       // Hand size is public setup; the hands themselves are
       // private and are never carried in a challenge snapshot.
       cardHandSize: normalizeCardHandSize(input.cardHandSize),
+      enabledCards: resolveEnabledCards(input.enabledCards, input.specialMoves),
       bullets: [],
       mines: [],
     },
@@ -278,13 +279,12 @@ export function setupLineFor(battle: BattleState): string {
     h.type === "SHOCK"
       ? "lightning"
       : String(h.type).toLowerCase().replaceAll("_", " ")))];
-  const specials = normalizeSpecialMoves(battle.specialMoves).map(specialMoveLabel);
   const parts = [
     `${battle.gridSize}x${battle.gridSize} arena`,
     `first to ${battle.coinsToWin} coins`,
   ];
   if (hazards.length) parts.push(`hazards: ${hazards.join(", ")}`);
-  if (specials.length) parts.push(`specials: ${specials.join(", ")}`);
+  parts.push("constants: Left, Forward, Right, Stay");
   const handSize = normalizeCardHandSize(battle.cardHandSize);
   parts.push(handSize > 0 ? `card hand: ${handSize}` : "cards off");
   return parts.join(" · ");
@@ -315,6 +315,7 @@ export function snapshotFromBattle(
       mines: [],
       bullets: [],
       cardHandSize: normalizeCardHandSize(battle.cardHandSize),
+      enabledCards: resolveEnabledCards(battle.enabledCards, battle.specialMoves),
       playerRobot: publicRobot(battle.playerRobot),
       enemies: battle.enemies.map((e) => publicRobot(e)),
     },
@@ -359,7 +360,7 @@ export function cloneArcadeBattle(
       drainedSlots: 0,
       pendingMoveDrain: 0,
       isBot: true,
-      cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
+      cardHand: dealHand(normalizeCardHandSize(source.cardHandSize), Math.random, source.enabledCards),
     } as RobotState;
   });
   const playerRobot: RobotState = {
@@ -377,7 +378,7 @@ export function cloneArcadeBattle(
     drainedSlots: 0,
     pendingMoveDrain: 0,
     isBot: false,
-    cardHand: dealHand(normalizeCardHandSize(source.cardHandSize)),
+    cardHand: dealHand(normalizeCardHandSize(source.cardHandSize), Math.random, source.enabledCards),
   };
 
   const blocked = new Set<string>();
@@ -429,6 +430,7 @@ export function cloneArcadeBattle(
     turnSequencing: "INTERLEAVED",
     specialMoves: normalizeSpecialMoves(source.specialMoves),
     cardHandSize: normalizeCardHandSize(source.cardHandSize),
+    enabledCards: resolveEnabledCards(source.enabledCards, source.specialMoves),
     bullets: [],
     mines: [],
   };

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { CURRENT_CHANGELOG_VERSION } from "../changelog";
+import { GAME_DEFAULTS } from "../game/defaults";
 
 /**
  * Shared MSW handlers for every `/.netlify/functions/*` endpoint the
@@ -114,7 +115,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     battle: {
       gridSize: 4, coinsToWin: 2, turn: "PLAYER", phase: "PROGRAMMING",
       isThinking: false, turnCount: 5, turnSequencing: "INTERLEAVED",
-      specialMoves: ["SHOOT", "SHIELD"],
+      specialMoves: [],
       cardHandSize: 3,
       walls: [{ x: 1, y: 1 }], coins: [{ x: 2, y: 2 }],
       hazards: [{ type: "SLICK", pos: { x: 3, y: 1 } }],
@@ -140,7 +141,7 @@ export const mockChallenge = (overrides: Record<string, any> = {}) => ({
     challengerName: "Challenger",
     challengerIsBot: false,
     turns: 5,
-    setupLine: "4x4 arena · first to 2 coins · hazards: slick · specials: Shoot, Shield · card hand of 3 cards",
+    setupLine: "4x4 arena · first to 2 coins · hazards: slick · constants: Left, Forward, Right, Stay · card hand: 3",
   },
   ...overrides,
 });
@@ -218,8 +219,9 @@ const battleState = (state: MockApiState) => ({
   gridSize: 12,
   coinsToWin: 10,
   turnSequencing: "INTERLEAVED",
-  specialMoves: ["SHOOT", "SHIELD"],
+  specialMoves: [],
   cardHandSize: 3,
+  enabledCards: [...GAME_DEFAULTS.enabledCards],
   turn: "PLAYER",
   phase: "PROGRAMMING",
   isThinking: false,
@@ -232,7 +234,7 @@ const battleState = (state: MockApiState) => ({
     patternPreset: state.playerPatternPreset,
     cardHand: [
       { id: "mock-card-1", type: "CARD_DOUBLE_FORWARD" },
-      { id: "mock-card-2", type: "CARD_BACKSTEP" },
+      { id: "mock-card-2", type: "CARD_U_TURN" },
       { id: "mock-card-3", type: "CARD_U_TURN" },
     ],
     cardCount: 3,

@@ -2,11 +2,12 @@ import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize, Info, GripVertical, Rows3, Columns3, LocateFixed, Zap } from "lucide-react";
 import { BattleState, Position, Team } from "../../types";
-import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex } from "../../game/utils";
+import { GRID_SIZE, isSamePos, COINS_TO_WIN, getColorHex, coinLabel } from "../../game/utils";
 import { getRobotSymbol } from "../../utils/gameUIUtils";
 import RobotPiece from "../../profile/RobotPiece";
 import { BoardTile } from "./BoardTile";
 import { BattleStatus } from "../BattleStatus";
+import CoinIcon from "../CoinIcon";
 import { pushToDataLayer } from "../../utils/gtm";
 import { track, trackOncePerPageLoad } from "../../analytics";
 import { playEffectSound, playHazardSound } from "../../game/sounds";
@@ -14,7 +15,7 @@ import { playEffectSound, playHazardSound } from "../../game/sounds";
 interface GameBoardProps {
   battle: BattleState;
   robotVisualDegrees: Record<string, number>;
-  coinEffects: { id: string; pos: Position }[];
+  coinEffects: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   activeTile: Position | null;
   onTileClick: (pos: Position) => void;
   isReplaying: boolean;
@@ -29,8 +30,25 @@ interface GameBoardProps {
   gameName?: string | null;
   onReset?: () => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
-  /** Programming panel open: board centers in the space above it. */
+  /** Lower sheet open: board refits in the space above it. */
   programPanelOpen?: boolean;
+  /** Center the view on a board position (Players panel tap). */
+  centerRequest?: { position: Position; nonce: number } | null;
+  /** Start fitted to the whole board instead of fill-height. */
+  initialWholeBoard?: boolean;
+  /** Test seam for the off-screen recenter delay. */
+  offscreenRecenterDelayMs?: number;
+}
+
+export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 5 * 1000;
+
+type RectLike = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
+
+/** True only when no part of the board intersects the play area. */
+export function isBoardFullyOffscreen(board: RectLike, viewport: RectLike) {
+  if (board.width <= 0 || board.height <= 0 || viewport.width <= 0 || viewport.height <= 0) return false;
+  return board.right <= viewport.left || board.left >= viewport.right ||
+    board.bottom <= viewport.top || board.top >= viewport.bottom;
 }
 
 export const DEFAULT_BOARD_SCALE = 0.9;
@@ -46,10 +64,19 @@ export function wholeBoardScale(wrapperWidth: number, availHeight: number, topIn
   );
 }
 
+/** Default view scale: the square board fills the full height
+ * between the program slots and the circle buttons (Polytopia
+ * style), centered horizontally; on a tall phone the sides are
+ * off-screen and reachable by panning. "Show whole board" still
+ * fits everything with wholeBoardScale. */
+export function fillHeightScale(availHeight: number, gridHeight: number) {
+  return availHeight / gridHeight;
+}
+
 export interface BoardGridProps {
   battle: BattleState;
   robotVisualDegrees?: Record<string, number>;
-  coinEffects?: { id: string; pos: Position }[];
+  coinEffects?: { id: string; pos: Position; kind?: "gain" | "loss" }[];
   activeTile?: Position | null;
   onTileClick?: (pos: Position) => void;
   botSpeech?: { robotId: string; name: string; text: string } | null;
@@ -74,7 +101,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   activeTile: controlledActiveTile,
   onTileClick,
   botSpeech,
-  className = "relative grid gap-0.5 w-[min(100%,54dvh)] supports-[width:1cqw]:w-[min(100cqw,700px)] max-w-[700px] aspect-square mx-auto",
+  className = "relative grid gap-0.5 w-[min(100%,72dvh)] supports-[width:1cqw]:w-[min(100cqh,1100px)] max-w-[1100px] aspect-square mx-auto",
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
@@ -85,6 +112,16 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const visibleMines = isViewerPlayer
     ? (battle.mines ?? []).filter((m) => m.ownerId === battle.playerRobot.id)
     : [];
+  // System shocks reroll after lock-in, so during turn-1
+  // programming their shown positions mean nothing: hide them
+  // until execution reveals the real tiles.
+  const visibleHazards =
+    battle.turnCount === 1 &&
+    (battle.phase === "PROGRAMMING" || battle.phase === "WAITING") &&
+    battle.lightningReroll !== false &&
+    !battle.isTest
+      ? battle.hazards.filter((h) => h.type !== "SHOCK")
+      : battle.hazards;
   const [focusedTile, setFocusedTile] = React.useState<Position>(battle.playerRobot.position);
   const [internalActiveTile, setInternalActiveTile] = React.useState<Position | null>(null);
   const activeTile = controlledActiveTile !== undefined ? controlledActiveTile : internalActiveTile;
@@ -92,12 +129,12 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     setInternalActiveTile((prev) => (prev && isSamePos(prev, pos) ? null : pos));
   });
   const handleTileClick = (pos: Position) => {
-    const hazardsHere = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+    const hazardsHere = visibleHazards.filter((h) => isSamePos(h.pos, pos));
     if (hazardsHere.length) playHazardSound(hazardsHere[0].type);
     else if (battle.walls.some((w) => isSamePos(w, pos))) playEffectSound("wallHit");
     const opening = !(activeTile && isSamePos(activeTile, pos));
     if (opening) {
-      const hazards = battle.hazards.filter((h) => isSamePos(h.pos, pos));
+      const hazards = visibleHazards.filter((h) => isSamePos(h.pos, pos));
       const kind = isSamePos(battle.playerRobot.position, pos) ? "robot_self"
         : battle.enemies.some((e) => isSamePos(e.position, pos)) ? "robot_other"
         : (battle.bullets ?? []).some((b) => isSamePos(b.pos, pos)) ? "bullet"
@@ -165,10 +202,10 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const describeTile = (pos: Position) => {
     const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
     if (isSamePos(battle.playerRobot.position, pos))
-      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${battle.playerRobot.coins} coins`);
+      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${coinLabel(battle.playerRobot.coins)}`);
     const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
     if (enemy)
-      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${enemy.coins} coins`);
+      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${coinLabel(enemy.coins)}`);
     const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
     if (robotHere?.shieldActive) parts.push("shield up");
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
@@ -177,8 +214,19 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     const ownMine = visibleMines.find((m) => isSamePos(m.pos, pos));
     if (ownMine) parts.push(ownMine.armed ? "your armed hidden mine" : "your hidden mine, inactive until you leave");
     if ((battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))) parts.push("bullet");
-    for (const h of battle.hazards.filter((hz) => isSamePos(hz.pos, pos)))
+    for (const h of visibleHazards.filter((hz) => isSamePos(hz.pos, pos)))
       parts.push(h.type === "SHOCK" ? "hazard lightning" : `hazard ${h.type.toLowerCase().replaceAll("_", " ")}`);
+    const pullMagnets = visibleHazards.filter((h) =>
+      h.type === "MAGNET" &&
+      Math.abs(h.pos.x - pos.x) <= 1 &&
+      Math.abs(h.pos.y - pos.y) <= 1 &&
+      !isSamePos(h.pos, pos)
+    );
+    if (pullMagnets.length) {
+      parts.push(
+        `in the pull zone of ${pullMagnets.map((h) => `the magnet at column ${h.pos.x + 1}, row ${h.pos.y + 1}`).join(" and ")}; after each command it can pull a robit here onto the magnet tile, at most once per robit per turn`
+      );
+    }
     if (parts.length === 1) parts.push("empty");
     return parts.join(", ");
   };
@@ -198,6 +246,26 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
     >
       <SpecialEffectOverlay battle={battle} gridSize={gridSize} robotVisualDegrees={robotVisualDegrees} />
+      {activeTile && visibleHazards.some((h) => h.type === "MAGNET" && isSamePos(h.pos, activeTile)) &&
+        Array.from({ length: 9 }).map((_, i) => {
+          const tile = { x: activeTile.x + (i % 3) - 1, y: activeTile.y + Math.floor(i / 3) - 1 };
+          if (tile.x < 0 || tile.y < 0 || tile.x >= gridSize || tile.y >= gridSize) return null;
+          const center = isSamePos(tile, activeTile);
+          return (
+            <div
+              key={`magnet-zone-${tile.x}-${tile.y}`}
+              data-testid={center ? "magnet-pull-center" : "magnet-pull-zone"}
+              aria-hidden="true"
+              className={`pointer-events-none absolute z-[15] rounded-sm ${center ? "border-[3px] border-purple-300 shadow-[inset_0_0_0_2px_rgba(168,85,247,0.75)]" : "border-2 border-dashed border-purple-400/90 bg-purple-500/15"}`}
+              style={{
+                width: `${100 / gridSize}%`,
+                height: `${100 / gridSize}%`,
+                left: `${(tile.x * 100) / gridSize}%`,
+                top: `${(tile.y * 100) / gridSize}%`,
+              }}
+            />
+          );
+        })}
       {(battle.activeTiles ?? []).map((tile) => (
         <div
           key={`active-${tile.x}-${tile.y}`}
@@ -229,8 +297,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 magnetPullRobotId={battle.activeEffect?.kind === "MAGNET" ? battle.activeEffect.robotId : null}
                 isWall={battle.walls.some((w) => isSamePos(w, pos))}
                 isCoin={battle.coins.some((c) => isSamePos(c, pos))}
-                hazardsOnTile={battle.hazards.filter((h) => isSamePos(h.pos, pos))}
-                allHazards={battle.hazards}
+                hazardsOnTile={visibleHazards.filter((h) => isSamePos(h.pos, pos))}
+                allHazards={visibleHazards}
                 turnCount={battle.turnCount}
                 turnSequencing={battle.turnSequencing}
                 robotVisualDegrees={robotVisualDegrees}
@@ -239,7 +307,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 mineArmed={visibleMines.find((m) => isSamePos(m.pos, pos))?.armed}
                 hasBullet={(battle.bullets ?? []).some((b) => isSamePos(b.pos, pos))}
                 bulletDirection={(battle.bullets ?? []).find((b) => isSamePos(b.pos, pos))?.direction}
-                overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : undefined}
+                overlayRobotIds={battle.activeEffect?.kind === "LASER" ? [battle.activeEffect.robotId, ...(battle.activeEffect.hitIds ?? []), ...(battle.activeEffect.blockedIds ?? [])] : battle.activeEffect?.kind === "CONVEYOR" ? (battle.activeEffect.riders ?? []).map((r) => r.robotId) : undefined}
+                conveyorMoving={battle.activeEffect?.kind === "CONVEYOR"}
                 activeTile={activeTile}
                 onTileClick={handleTileClick}
                 tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
@@ -274,6 +343,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
   onReset,
   botSpeech,
   programPanelOpen = true,
+  centerRequest = null,
+  initialWholeBoard = false,
+  offscreenRecenterDelayMs = BOARD_OFFSCREEN_RECENTER_DELAY_MS,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
@@ -296,8 +368,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // state; any pan or zoom away from it is preserved exactly.
   const boardContainerRef = React.useRef<HTMLDivElement>(null);
   const showWholeBoardRef = React.useRef(true);
+  const boardViewRef = React.useRef<"fill" | "fit">("fit");
   const programmaticTransformUntilRef = React.useRef(0);
   const settleTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Opening cinematic: start centered on the player's robit,
+  // slowly zoom out to the whole board, translucent banner.
+  const introEligibleRef = React.useRef(
+    battle.turnCount === 1 && battle.phase === "PROGRAMMING" && !isReplaying
+  );
+  const introStateRef = React.useRef<"pending" | "running" | "done">(
+    introEligibleRef.current ? "pending" : "done"
+  );
+  const [showGameStarting, setShowGameStarting] = React.useState(false);
+  const introTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only a real user pan/zoom leaves whole-board state. Layout
   // shifts (panel open/close, resize) emit transform events too
   // and must not clear it, or the board stops recentering.
@@ -305,6 +388,14 @@ const GameBoard: React.FC<GameBoardProps> = ({
     showWholeBoardRef.current = false;
     settleTimersRef.current.forEach(clearTimeout);
     settleTimersRef.current = [];
+    if (introStateRef.current === "running") {
+      introStateRef.current = "done";
+      setShowGameStarting(false);
+      if (introTimerRef.current) clearTimeout(introTimerRef.current);
+      const utils = zoomUtilsRef.current;
+      const state = utils?.instance?.transformState ?? utils?.state;
+      if (utils && state) utils.setTransform(state.positionX, state.positionY, state.scale, 0);
+    }
   }, []);
   // The whole-board transform for the current layout: scale that
   // fits the board in the available space at maximum size,
@@ -315,7 +406,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // leaving the board overflowing behind the panel. On mobile the
   // panel overlays the board's bottom, so the available height
   // ends where the sheet starts.
-  const desiredWholeBoard = React.useCallback((panelOpen: boolean) => {
+  const desiredWholeBoard = React.useCallback((panelOpen: boolean, view: "fill" | "fit" = boardViewRef.current) => {
     const utils = zoomUtilsRef.current;
     const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
     const content = utils?.instance?.contentComponent as HTMLElement | undefined;
@@ -326,9 +417,26 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const gridWidth = grid?.offsetWidth ?? content.offsetWidth;
     const gridHeight = grid?.offsetHeight ?? content.offsetHeight;
     if (gridWidth === 0 || gridHeight === 0) return null;
-    let availHeight = wrapperRect.height;
+    // The grid layer is fullscreen; the program registers and
+    // circle buttons float above it. The default/whole-board
+    // position fits between those floating items, but panning
+    // (limitToBounds off) can slide the grid behind either.
+    const registers = document.querySelector<HTMLElement>('[data-testid="active-program"]');
+    const registersRect = registers?.getBoundingClientRect();
+    const circleBar = document.querySelector<HTMLElement>('[data-testid="circle-bar"]');
+    const circleRect = circleBar?.getBoundingClientRect();
+    const floatingTop = registersRect && registersRect.bottom > wrapperRect.top
+      ? registersRect.bottom - wrapperRect.top : 0;
+    const floatingBottom = circleRect && circleRect.top < wrapperRect.bottom
+      ? wrapperRect.bottom - circleRect.top : 0;
+    let availHeight = Math.max(0, wrapperRect.height - floatingTop - floatingBottom);
     if (panelOpen) {
-      const sheet = document.getElementById("program-commands-sheet");
+      // Any lower sheet (Program/Players/Cards), not just Program:
+      // the board refits into the space above it instead of the
+      // sheet covering the bottom board rows.
+      const sheet =
+        document.getElementById("program-commands-sheet") ??
+        document.querySelector<HTMLElement>('[data-testid^="arena-panel-"]');
       const sheetRect = sheet?.getBoundingClientRect();
       if (
         sheetRect &&
@@ -336,7 +444,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         sheetRect.top < wrapperRect.bottom &&
         sheetRect.bottom > wrapperRect.top
       ) {
-        availHeight = Math.max(0, sheetRect.top - wrapperRect.top);
+        availHeight = Math.max(0, sheetRect.top - wrapperRect.top - floatingTop);
       }
     }
     const margin = 8;
@@ -345,10 +453,17 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const toolbar = document.querySelector<HTMLElement>('[data-testid="board-toolbar"]');
     const toolbarRect = toolbar?.getBoundingClientRect();
     const topInset =
-      toolbarRect && toolbarRect.bottom > wrapperRect.top
-        ? Math.max(margin, toolbarRect.bottom - wrapperRect.top + margin)
-        : margin;
-    const scale = wholeBoardScale(wrapperRect.width, availHeight, topInset, gridWidth, gridHeight);
+      toolbarRect && toolbarRect.height > 0 && toolbarRect.bottom > wrapperRect.top
+        ? Math.max(floatingTop, toolbarRect.bottom - wrapperRect.top + margin)
+        : floatingTop;
+    const fitHeight = Math.max(0, availHeight - (topInset - floatingTop));
+    // "Show whole board" is the maximum size that fits the full
+    // view between the floating registers and circle buttons
+    // (the desktop toolbar floats over the board, so it does not
+    // shrink the fit); fill additionally reserves toolbar space.
+    const scale = view === "fill"
+      ? fillHeightScale(fitHeight, gridHeight)
+      : Math.min(wrapperRect.width / gridWidth, availHeight / gridHeight);
     if (!(scale > 0)) return null;
     // Actual offsets, not assumed centering: when the grid is
     // taller than the content box, flex alignment leaves it at
@@ -357,16 +472,16 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const gridLeftInContent = grid?.offsetLeft ?? (content.offsetWidth - gridWidth) / 2;
     const gridTopInContent = grid?.offsetTop ?? (content.offsetHeight - gridHeight) / 2;
     const x = wrapperRect.width / 2 - gridWidth * scale / 2 - gridLeftInContent * scale;
-    const y = panelOpen
+    const y = view === "fill"
       ? topInset - gridTopInContent * scale
-      : topInset + (availHeight - topInset) / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
+      : floatingTop + availHeight / 2 - gridHeight * scale / 2 - gridTopInContent * scale;
     return { x, y, scale };
   }, []);
   const applyWholeBoard = React.useCallback(
-    (panelOpen: boolean, animationTime = 0) => {
+    (panelOpen: boolean, animationTime = 0, view?: "fill" | "fit") => {
       const utils = zoomUtilsRef.current;
       if (!utils) return false;
-      const desired = desiredWholeBoard(panelOpen);
+      const desired = desiredWholeBoard(panelOpen, view);
       if (!desired) return false;
       programmaticTransformUntilRef.current = Date.now() + animationTime + 250;
       utils.setTransform(desired.x, desired.y, desired.scale, animationTime);
@@ -374,8 +489,89 @@ const GameBoard: React.FC<GameBoardProps> = ({
     },
     [desiredWholeBoard]
   );
+  const startIntro = React.useCallback(() => {
+    if (introStateRef.current !== "pending") return introStateRef.current === "running";
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const fit = desiredWholeBoard(false, "fit");
+    const grid = wrapper?.querySelector<HTMLElement>('[data-testid="game-grid"]');
+    if (!utils || !wrapper || !fit || !grid) return false;
+    introStateRef.current = "running";
+    boardViewRef.current = "fit";
+    showWholeBoardRef.current = true;
+    setShowGameStarting(true);
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      utils.setTransform(fit.x, fit.y, fit.scale, 0);
+      introTimerRef.current = setTimeout(() => {
+        introStateRef.current = "done";
+        setShowGameStarting(false);
+      }, 1200);
+      return true;
+    }
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
+    const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
+    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
+    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const startScale = Math.min(4, Math.max(fit.scale * 2.4, wrapperRect.width / (grid.offsetWidth * 0.5)));
+    const centerX = (grid.offsetLeft ?? 0) + ((battle.playerRobot.position.x + 0.5) / gridSize) * grid.offsetWidth;
+    const centerY = (grid.offsetTop ?? 0) + ((battle.playerRobot.position.y + 0.5) / gridSize) * grid.offsetHeight;
+    utils.setTransform(
+      wrapperRect.width / 2 - centerX * startScale,
+      topInset + (wrapperRect.height - topInset - bottomInset) / 2 - centerY * startScale,
+      startScale,
+      0
+    );
+    programmaticTransformUntilRef.current = Date.now() + 2650;
+    requestAnimationFrame(() => {
+      if (introStateRef.current !== "running") return;
+      const settledFit = desiredWholeBoard(false, "fit") ?? fit;
+      utils.setTransform(settledFit.x, settledFit.y, settledFit.scale, 2400);
+    });
+    introTimerRef.current = setTimeout(() => {
+      introStateRef.current = "done";
+      setShowGameStarting(false);
+      applyWholeBoard(false, 0, "fit");
+    }, 2800);
+    return true;
+  }, [applyWholeBoard, battle.playerRobot.position.x, battle.playerRobot.position.y, desiredWholeBoard, gridSize]);
+  React.useEffect(() => () => {
+    if (introTimerRef.current) clearTimeout(introTimerRef.current);
+  }, []);
+
+  // If the board is panned fully off-screen and stays there for
+  // five seconds, offer a centered Recenter button. Panning any
+  // part back into view hides it and resets the clock.
+  const [showOffscreenRecenter, setShowOffscreenRecenter] = React.useState(false);
+  const offscreenSinceRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const check = () => {
+      const container = boardContainerRef.current;
+      const grid = container?.querySelector<HTMLElement>('[data-testid="game-grid"]');
+      if (!container || !grid) return;
+      const offscreen = isBoardFullyOffscreen(grid.getBoundingClientRect(), container.getBoundingClientRect());
+      if (!offscreen) {
+        offscreenSinceRef.current = null;
+        setShowOffscreenRecenter(false);
+        return;
+      }
+      if (offscreenSinceRef.current === null) offscreenSinceRef.current = Date.now();
+      if (Date.now() - offscreenSinceRef.current >= offscreenRecenterDelayMs) {
+        setShowOffscreenRecenter(true);
+      }
+    };
+    check();
+    const timer = setInterval(check, 500);
+    return () => clearInterval(timer);
+  }, [offscreenRecenterDelayMs]);
   const didInitialCenterRef = React.useRef(false);
   const recenterIfWholeBoard = React.useCallback(() => {
+    if (introStateRef.current === "running") return;
+    if (introStateRef.current === "pending") {
+      if (startIntro()) didInitialCenterRef.current = true;
+      return;
+    }
     if (!didInitialCenterRef.current) {
       // Only mark initial centering done once it actually
       // applied; zoom utils/layout may not be ready on first try.
@@ -386,7 +582,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     }
     if (!showWholeBoardRef.current) return;
     applyWholeBoard(programPanelOpen);
-  }, [applyWholeBoard, programPanelOpen]);
+  }, [applyWholeBoard, programPanelOpen, startIntro]);
   React.useEffect(() => {
     const raf = requestAnimationFrame(recenterIfWholeBoard);
     // The programming sheet and sidebar can settle a beat after
@@ -401,7 +597,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const wasWholeBoard = showWholeBoardRef.current || !didInitialCenterRef.current;
     const settleTimers = [100, 300, 600].map((ms) =>
       setTimeout(() => {
-        if (wasWholeBoard) applyWholeBoard(programPanelOpen);
+        if (wasWholeBoard && introStateRef.current !== "running") applyWholeBoard(programPanelOpen);
       }, ms)
     );
     settleTimersRef.current = settleTimers;
@@ -430,6 +626,45 @@ const GameBoard: React.FC<GameBoardProps> = ({
     if (sheet) observer.observe(sheet);
     return () => observer.disconnect();
   }, [recenterIfWholeBoard, programPanelOpen]);
+  const lastCenterNonceRef = React.useRef(0);
+  React.useEffect(() => {
+    if (!centerRequest || centerRequest.nonce === lastCenterNonceRef.current) return;
+    lastCenterNonceRef.current = centerRequest.nonce;
+    const utils = zoomUtilsRef.current;
+    const wrapper = utils?.instance?.wrapperComponent as HTMLElement | undefined;
+    const content = utils?.instance?.contentComponent as HTMLElement | undefined;
+    if (!utils || !wrapper || !content) return;
+    const grid = wrapper.querySelector<HTMLElement>('[data-testid="game-grid"]');
+    if (!grid) return;
+    leaveWholeBoard();
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
+    const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
+    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
+    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const scale = utils.instance?.transformState?.scale ?? utils.state?.scale ?? 1;
+    const tileW = grid.offsetWidth / gridSize;
+    const tileH = grid.offsetHeight / gridSize;
+    const centerX = (grid.offsetLeft ?? 0) + (centerRequest.position.x + 0.5) * tileW;
+    const centerY = (grid.offsetTop ?? 0) + (centerRequest.position.y + 0.5) * tileH;
+    programmaticTransformUntilRef.current = Date.now() + 550;
+    // Center the player, but never pan a board that fits out of
+    // the viewport (corner players would push the far side off).
+    const clampAxis = (value: number, min: number, max: number) =>
+      min > max ? value : Math.min(max, Math.max(min, value));
+    const x = clampAxis(
+      wrapperRect.width / 2 - centerX * scale,
+      wrapperRect.width - ((grid.offsetLeft ?? 0) + grid.offsetWidth) * scale,
+      -(grid.offsetLeft ?? 0) * scale
+    );
+    const availHeight = wrapperRect.height - topInset - bottomInset;
+    const y = clampAxis(
+      topInset + availHeight / 2 - centerY * scale,
+      topInset + availHeight - ((grid.offsetTop ?? 0) + grid.offsetHeight) * scale,
+      topInset - (grid.offsetTop ?? 0) * scale
+    );
+    utils.setTransform(x, y, scale, 300);
+  }, [centerRequest, gridSize, leaveWholeBoard]);
   const onToolbarDragStart = (e: React.PointerEvent) => {
     toolbarDragRef.current = { startX: e.clientX, startY: e.clientY, baseX: toolbarOffset.x, baseY: toolbarOffset.y };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -444,11 +679,13 @@ const GameBoard: React.FC<GameBoardProps> = ({
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= currentCoinsToWin
   );
-  const isGameOver = !!winningRobot;
+  // Never declare a winner over the final moves: the overlay
+  // waits until replay finishes (manual Skip still ends replay).
+  const isGameOver = !!winningRobot && !isReplaying;
 
   return (
-    <div ref={boardContainerRef} onWheel={leaveWholeBoard} className="bg-slate-900 p-0 lg:p-1 rounded-none lg:rounded-lg border-y lg:border border-slate-800 shadow-2xl relative flex-grow min-h-0 flex flex-col items-center justify-start overflow-hidden w-full">
-      <BattleStatus battle={battle} gameName={gameName} />
+    <div ref={boardContainerRef} onWheel={leaveWholeBoard} data-testid="play-area" className="relative flex h-full min-h-0 w-full touch-none select-none flex-col items-center justify-start overflow-hidden overscroll-none rounded-none border-0 bg-[var(--theme-bg)] p-0">
+      <BattleStatus battle={battle} />
 
       <TransformWrapper
         initialScale={typeof window !== "undefined" && window.innerWidth < 1024 ? 1 : DEFAULT_BOARD_SCALE}
@@ -481,7 +718,36 @@ const GameBoard: React.FC<GameBoardProps> = ({
           );
         }}
       </TransformWrapper>
-      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className="absolute left-1/2 top-1 z-[45]" style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+      {showGameStarting && (
+        <div
+          data-testid="game-starting-banner"
+          role="status"
+          className="game-starting-banner pointer-events-none absolute left-1/2 top-1/2 z-[55] rounded-2xl border border-cyan-300/40 bg-slate-950/55 px-6 py-3 text-center shadow-2xl backdrop-blur-sm"
+        >
+          <span className="font-orbitron text-lg font-black uppercase whitespace-nowrap tracking-[0.22em] text-cyan-300">
+            Game Starting
+          </span>
+        </div>
+      )}
+      {showOffscreenRecenter && (
+        <button
+          type="button"
+          data-testid="board-recenter"
+          onClick={() => {
+            trackOncePerPageLoad("board-recenter-offscreen", "board_centered", { action: "recenter_offscreen", surface: "offscreen_button" });
+            offscreenSinceRef.current = null;
+            setShowOffscreenRecenter(false);
+            showWholeBoardRef.current = true;
+            boardViewRef.current = "fit";
+            applyWholeBoard(programPanelOpen, 300, "fit");
+          }}
+          className="absolute left-1/2 top-1/2 z-[60] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border-2 border-cyan-300 bg-slate-950/90 px-5 py-3 text-xs font-black uppercase tracking-widest text-cyan-200 shadow-2xl backdrop-blur-sm transition hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:scale-95"
+        >
+          <LocateFixed size={18} aria-hidden="true" />
+          Recenter board
+        </button>
+      )}
+      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className={`absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden ${initialWholeBoard ? "" : "lg:block"}`} style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>
@@ -528,7 +794,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   onClick={() => {
                     trackOncePerPageLoad("board-whole", "board_centered", { action: "whole_board", surface: "toolbar" });
                     showWholeBoardRef.current = true;
-                    applyWholeBoard(programPanelOpen, 300);
+                    boardViewRef.current = "fit";
+                    applyWholeBoard(programPanelOpen, 300, "fit");
                   }}
                   aria-label="Show whole board"
                   title="Show whole board"
@@ -638,6 +905,42 @@ export default GameBoard;
  * tile-by-tile jump. Blast pulses its 3x3 ring; shield is drawn as
  * a ring on the robot tile itself (BoardTile).
  */
+function ConveyorGlideRobot({ robot, from, to, tilePct, deg, snapshotIndex }: any) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!ref.current) return;
+    const reduced = typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.dataset.hazardAnimations === "off");
+    if (reduced) return;
+    const anim = ref.current.animate(
+      [
+        { left: `${(from.x + 0.5) * tilePct}%`, top: `${(from.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg)` },
+        { left: `${(to.x + 0.5) * tilePct}%`, top: `${(to.y + 0.5) * tilePct}%`, transform: `translate(-50%, -50%) rotate(${deg}deg)` },
+      ],
+      { duration: 700, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "forwards" }
+    );
+    return () => anim.cancel();
+  }, [snapshotIndex]);
+  return (
+    <div
+      ref={ref}
+      data-testid={`conveyor-glide-${robot.id}`}
+      data-conveyor-from={`${from.x},${from.y}`}
+      data-conveyor-to={`${to.x},${to.y}`}
+      className="absolute z-10"
+      style={{
+        width: `${tilePct * 0.8}%`, height: `${tilePct * 0.8}%`,
+        left: `${(to.x + 0.5) * tilePct}%`, top: `${(to.y + 0.5) * tilePct}%`,
+        transform: `translate(-50%, -50%) rotate(${deg}deg)`,
+        filter: robot.shieldActive ? "drop-shadow(0 0 6px rgba(103,232,249,0.95))" : undefined,
+      }}
+    >
+      <RobotPiece source={robot} color={getColorHex(robot.color)} className="h-full w-full" />
+    </div>
+  );
+}
+
 function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle: BattleState; gridSize: number; robotVisualDegrees: Record<string, number> }) {
   const effect: any = battle.activeEffect;
   const bulletRef = React.useRef<HTMLDivElement>(null);
@@ -681,6 +984,52 @@ function SpecialEffectOverlay({ battle, gridSize, robotVisualDegrees }: { battle
     return () => anim.cancel();
   }, [effect?.snapshotIndex, effect?.kind]);
   if (!effect) return null;
+  if (effect.kind === "CONVEYOR") {
+    const riders = (effect.riders ?? [])
+      .map((r: any) => ({ ...r, robot: [battle.playerRobot, ...battle.enemies].find((x) => x.id === r.robotId) }))
+      .filter((r: any) => r.robot);
+    if (!riders.length) return null;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">
+        {riders.map((r: any) => (
+          <ConveyorGlideRobot
+            key={r.robotId} robot={r.robot} from={r.from} to={r.to} tilePct={tilePct}
+            deg={robotVisualDegrees[r.robotId] || r.robot.facing * 90}
+            snapshotIndex={effect.snapshotIndex}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (effect.kind === "COIN_PULL") {
+    // Magnet Pull card: every pulled coin flies from its tile
+    // into the robit; the received-coin rise over the robit is
+    // triggered separately by playback (onCoinCollect).
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40">
+        {(effect.tiles ?? []).map((tile: any, i: number) => (
+          <div
+            key={`${tile.x}-${tile.y}-${i}`}
+            data-testid="coin-pull-fly"
+            className="coin-pull-fly absolute drop-shadow-[0_0_10px_rgba(253,224,71,0.9)]"
+            style={{
+              width: `${tilePct * 0.56}%`,
+              height: `${tilePct * 0.56}%`,
+              left: `${(effect.from.x + 0.5) * tilePct}%`,
+              top: `${(effect.from.y + 0.5) * tilePct}%`,
+              transform: "translate(-50%, -50%)",
+              ["--pull-from-left" as any]: `${(tile.x + 0.5) * tilePct}%`,
+              ["--pull-from-top" as any]: `${(tile.y + 0.5) * tilePct}%`,
+              ["--pull-to-left" as any]: `${(effect.from.x + 0.5) * tilePct}%`,
+              ["--pull-to-top" as any]: `${(effect.from.y + 0.5) * tilePct}%`,
+            }}
+          >
+            <CoinIcon still />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (effect.kind === "LIGHTNING") {
     return (
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30">

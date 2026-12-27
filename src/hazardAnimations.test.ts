@@ -43,9 +43,9 @@ describe("hazard animations setting", () => {
     };
     // Dark themes (neon is the :root default): full white.
     expect(block()).toContain("--spawner-filled: #ffffff");
-    for (const t of ["forge", "void"]) expect(block(t)).toContain("--spawner-filled: #ffffff");
+    for (const t of ["forge", "void", "verdant"]) expect(block(t)).toContain("--spawner-filled: #ffffff");
     // Light themes: full black.
-    for (const t of ["daylight", "blueprint", "solar"]) expect(block(t)).toContain("--spawner-filled: #000000");
+    for (const t of ["daylight", "blueprint", "solar", "verdant-light"]) expect(block(t)).toContain("--spawner-filled: #000000");
     // Oil is not theme-dependent anymore: no per-theme oil vars.
     expect(css).not.toContain("--oil-fill");
     expect(css).not.toContain("--oil-stroke");
