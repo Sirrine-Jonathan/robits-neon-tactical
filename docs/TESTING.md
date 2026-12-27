@@ -93,7 +93,7 @@ just `npm install`; verify with `git config core.hooksPath`
 As of 2026-12-26 the unit suite has roughly 10 pre-existing stale
 failures on `dev`, unrelated to any single change: Hazards
 snapshots (x4), TutorialOverlay (x3), BattleStatus, and timeouts.
-Measured 2026-12-26: 658 passed / 11 failed (669 tests, 88 files) with coverage on; the 8 stale failures above plus 3 `boardGenerator` property tests timing out at the old 5s default under parallel coverage load. The global `testTimeout` is now 15s in `vitest.config.ts` for those heavy property tests, which should remove the timeout class; the 8 stale assertion failures remain until their areas are next touched. If your change touches one of those areas,
+Measured 2026-12-26 with coverage on, before the timeout change: 658 passed / 11 failed (669 tests, 88 files): the 8 stale failures above plus 3 `boardGenerator` property tests timing out at the old 5s default under parallel coverage load. The global `testTimeout` is now 15s in `vitest.config.ts` for those heavy property tests; the final verification run after that change was 664 passed / 5 failed (Hazards x4, BattleStatus x1; TutorialOverlay passed that run, so treat it as flaky), coverage lines 58.83%, and no threshold failure. The remaining stale assertion failures stay until their areas are next touched. If your change touches one of those areas,
 fix the stale test in the same PR when the correct behavior is
 clear; otherwise note the pre-existing failure in the PR with the
 exact counts (passed/failed) so reviewers can tell yours from
