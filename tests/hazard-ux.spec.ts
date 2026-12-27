@@ -106,7 +106,7 @@ test.describe("Hazard and coin UX", () => {
     await page.getByRole("button", { name: "Intel" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Hazard Intel")).toBeVisible();
-    await expect(dialog.getByText(/After each command:/)).toBeVisible();
+    await expect(dialog.getByText(/After each register:/).first()).toBeVisible();
     await expect(
       dialog.getByText(/at most once per turn/i)
     ).toBeVisible();

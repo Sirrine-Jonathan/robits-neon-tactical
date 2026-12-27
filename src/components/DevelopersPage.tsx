@@ -61,7 +61,7 @@ robits_notifications {}        robits_create_rematch {gameId}`}</Code>
         <p>
           <strong>Cards:</strong> when <code>cardHandSize</code> is 3 or 6 (default 3), every
           player holds a card hand dealt from Double Forward, U-Turn, Sidestep Left,
-          Sidestep Right, Magnet Pull (collect adjacent coins), Backward, Shoot, Shield, Blast, Mine, and Laser. Constant moves are Left, Forward, Right, and Stay. Conveyors ride one tile after each register and never rotate facing. Your queue is in{" "}
+          Sidestep Right, Magnet Pull (collect adjacent coins), Backward, Shoot, Shield, Blast, Mine, and Laser. Constant moves are Left, Forward, Right, and Stay. Conveyors ride one tile after each register and never rotate facing. Rotators and magnets resolve once per register, after every player has run that register and conveyors have carried (queued rotator turns first, then the magnet sweep in board order, never player order), so player order cannot put one same-register move before a hazard effect and another after it. Your queue is in{" "}
           <code>gameState.playerRobot.cardHand</code> as <code>{`{id, type}`}</code> entries;
           opponents expose only <code>cardCount</code>. Per turn you may play any number of
           cards (as move objects with their <code>cardId</code>, each taking one of your register slots) and/or trash

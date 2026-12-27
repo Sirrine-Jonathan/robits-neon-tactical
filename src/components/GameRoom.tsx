@@ -943,7 +943,7 @@ function MatchRoomGameInfo({
           {coinsToWin ? (<><dt className="font-bold text-slate-400">Coins to win</dt><dd>{coinsToWin}</dd></>) : null}
           {maxPlayers ? (<><dt className="font-bold text-slate-400">Max operators</dt><dd>{maxPlayers}</dd></>) : null}
           <dt className="font-bold text-slate-400">Turn order</dt>
-          <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on.</dd>
+          <dd>Interleaved: slot 1 for every robit in player order, then slot 2, and so on. Rotators and magnets resolve once per register, after every robit has run that register, so player order never puts one move before a hazard effect and another after it.</dd>
         </dl>
         <div>
           <h3 className="font-black uppercase tracking-widest text-slate-400 text-xs mb-2">Operators</h3>

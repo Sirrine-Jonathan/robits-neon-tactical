@@ -7,6 +7,7 @@ const phaseNames: Record<string, string> = {
   ROBOT_COMMANDS: "Robot commands",
   ON_MOVE: "On move",
   AFTER_ROBOT_COMMAND: "After robot command",
+  AFTER_REGISTER: "After register",
   AFTER_ROBOT_SEQUENCE: "After robot sequence",
   GLOBAL_TURN_END: "Global turn-end",
 };
@@ -84,11 +85,13 @@ export function Log({ battle, executionLog, history }: LogProps) {
                         (event.commandType === "SPAWN"
                           ? phaseNames.EXECUTION_OPENING
                           : event.commandType === "MAGNET"
-                            ? phaseNames.AFTER_ROBOT_COMMAND
+                            ? phaseNames.AFTER_REGISTER
                             : ["CONVEYOR", "SLICK", "WARP", "SHOCK", "LIGHTNING"].includes(
                                     event.commandType
-                                  ) || event.reason?.startsWith("Instant Rotate")
+                                  )
                                 ? phaseNames.ON_MOVE
+                                : event.reason?.startsWith("Instant Rotate")
+                                  ? phaseNames.AFTER_REGISTER
                                 : "Simulation");
                       const coinLocations =
                         event.commandType === "SPAWN" && event.coins?.length
