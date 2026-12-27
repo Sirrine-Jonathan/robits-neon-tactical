@@ -1,0 +1,18 @@
+# Build output and generated files
+dist
+coverage
+playwright-report
+test-results
+netlify/functions-build
+node_modules
+
+# Lockfiles and generated data are never hand-formatted
+package-lock.json
+deno.lock
+drizzle
+
+# Gradual adoption (see docs/TESTING.md): Prettier is applied to
+# staged/changed files via lint-staged, not to the whole repo at
+# once. Nothing under src/ is ignored here on purpose, so a file
+# you touch gets formatted; untouched legacy files are simply not
+# checked until they are next changed.
