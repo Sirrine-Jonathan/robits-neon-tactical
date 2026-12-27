@@ -14,15 +14,22 @@ changes, newest first.
 - On production, a signed-in player whose
   `users.last_seen_changelog_version` is below the newest entry
   sees a What's new modal once. It queues during an active game
-  (`/arcade`, `/game/*`) and appears in the lobby or on another
-  non-game page. Dismissing it marks that version seen.
+  (`/arcade`, `/game/*`), on auth/unlock/challenge paths, and
+  appears in the lobby or on another ordinary page. Dismissing
+  it marks that version seen in the database.
 - New accounts start stamped with the current version, so they
   never see announcements for releases that predate their
   account. Accounts from before this feature (NULL) see only the
   newest entry once, not the whole history.
-- Signed-out visitors never get the modal. Everyone, signed in or
-  out, can open past changes from the What's new link in the
-  footer; viewing from the footer does not mark anything seen.
+- Signed-out visitors on production get the same
+  once-per-version modal with the same queueing; their seen
+  version lives in localStorage on that device
+  (`robits_last_seen_changelog_version`), and dismissing records
+  it there. No stored version means only the newest entry.
+  Everyone, signed in or out, can open past changes from the
+  What's new link in the footer; viewing from the footer does
+  not mark anything seen. See `docs/DEV_PROCESS.md` for the
+  localStorage-vs-cookie decision.
 - Dev and deploy previews never show the modal on their own and
   never mark anything seen, because accounts and the database are
   shared with production. To preview on dev, set

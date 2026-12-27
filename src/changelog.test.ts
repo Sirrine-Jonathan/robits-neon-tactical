@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   CHANGELOG_ENTRIES,
+  CHANGELOG_SEEN_STORAGE_KEY,
   CURRENT_CHANGELOG_VERSION,
   changelogGate,
   changelogPreviewFromSearch,
@@ -11,6 +12,7 @@ import {
   isChangelogDeferredPath,
   isChangelogPreviewEnabled,
   isProductionHost,
+  parseStoredChangelogVersion,
   unseenChangelogEntries,
 } from "./changelog";
 import {
@@ -150,16 +152,80 @@ describe("changelogGate", () => {
     expect(decision.markSeenOnDismiss).toBe(true);
   });
 
-  it("never shows signed out without preview; preview shows and marks nothing", () => {
-    expect(changelogGate({ ...base, isAuthenticated: false }).action).toBe("hide");
+  it("signed out on production shows once per version, marks localStorage", () => {
+    // No stored version (first visit): only the newest entry.
+    const first = changelogGate({ ...base, isAuthenticated: false });
+    expect(first.action).toBe("show");
+    expect(first.entries).toEqual([CHANGELOG_ENTRIES[0]]);
+    expect(first.markSeenOnDismiss).toBe(false);
+    expect(first.markLocalSeenOnDismiss).toBe(true);
+
+    // Stored older version: every newer entry, still local only.
+    const older = changelogGate({
+      ...base,
+      isAuthenticated: false,
+      signedOutLastSeenVersion: CURRENT_CHANGELOG_VERSION - 1,
+    });
+    expect(older.entries.map((entry) => entry.version)).toEqual([
+      CURRENT_CHANGELOG_VERSION,
+    ]);
+    expect(older.markLocalSeenOnDismiss).toBe(true);
+
+    // Already dismissed this version on this device: hidden.
+    expect(
+      changelogGate({
+        ...base,
+        isAuthenticated: false,
+        signedOutLastSeenVersion: CURRENT_CHANGELOG_VERSION,
+      }).action
+    ).toBe("hide");
+
+    // Signed in ignores the local value entirely (DB decides).
+    const signedIn = changelogGate({
+      ...base,
+      signedOutLastSeenVersion: CURRENT_CHANGELOG_VERSION,
+    });
+    expect(signedIn.action).toBe("show");
+    expect(signedIn.markSeenOnDismiss).toBe(true);
+    expect(signedIn.markLocalSeenOnDismiss).toBe(false);
+  });
+
+  it("signed out queues on game/auth/challenge paths like signed in", () => {
+    for (const pathname of [
+      "/arcade",
+      "/game/AbC123",
+      "/login",
+      "/register",
+      "/forgot-password",
+      "/reset-password",
+      "/unlock",
+      "/challenge/AbC123",
+    ]) {
+      expect(
+        changelogGate({ ...base, isAuthenticated: false, pathname }).action
+      ).toBe("queue");
+    }
+    expect(
+      changelogGate({ ...base, isAuthenticated: false, pathname: "/" }).action
+    ).toBe("show");
+  });
+
+  it("preview shows signed out and marks nothing anywhere", () => {
     const decision = changelogGate({
-      ...base, isAuthenticated: false, preview: true, pathname: "/",
+      ...base,
+      isAuthenticated: false,
+      signedOutLastSeenVersion: CURRENT_CHANGELOG_VERSION,
+      preview: true,
+      pathname: "/",
     });
     expect(decision.action).toBe("show");
     expect(decision.entries).toEqual([CHANGELOG_ENTRIES[0]]);
     expect(decision.markSeenOnDismiss).toBe(false);
+    expect(decision.markLocalSeenOnDismiss).toBe(false);
     // Preview on production never marks seen either.
-    expect(changelogGate({ ...base, preview: true }).markSeenOnDismiss).toBe(false);
+    const signedInPreview = changelogGate({ ...base, preview: true });
+    expect(signedInPreview.markSeenOnDismiss).toBe(false);
+    expect(signedInPreview.markLocalSeenOnDismiss).toBe(false);
   });
 
   it("never shows on dev/preview/local without the preview flag", () => {
@@ -169,6 +235,14 @@ describe("changelogGate", () => {
       "localhost",
     ]) {
       expect(changelogGate({ ...base, hostname }).action).toBe("hide");
+      // Signed out too: dev/local never shows or records.
+      const signedOut = changelogGate({
+        ...base,
+        hostname,
+        isAuthenticated: false,
+      });
+      expect(signedOut.action).toBe("hide");
+      expect(signedOut.markLocalSeenOnDismiss).toBe(false);
     }
   });
 
@@ -204,6 +278,23 @@ describe("changelogGate", () => {
       ).toBe("queue");
     }
     expect(changelogGate({ ...base, pathname: "/lobby" }).action).toBe("show");
+  });
+});
+
+describe("parseStoredChangelogVersion", () => {
+  it("parses a stored version and treats junk as unseen (null)", () => {
+    expect(CHANGELOG_SEEN_STORAGE_KEY).toBe(
+      "robits_last_seen_changelog_version"
+    );
+    expect(parseStoredChangelogVersion("4")).toBe(4);
+    expect(parseStoredChangelogVersion("0")).toBe(0);
+    expect(parseStoredChangelogVersion(null)).toBeNull();
+    expect(parseStoredChangelogVersion(undefined)).toBeNull();
+    expect(parseStoredChangelogVersion("")).toBeNull();
+    expect(parseStoredChangelogVersion("  ")).toBeNull();
+    expect(parseStoredChangelogVersion("nope")).toBeNull();
+    expect(parseStoredChangelogVersion("-1")).toBeNull();
+    expect(parseStoredChangelogVersion("1.5")).toBeNull();
   });
 });
 

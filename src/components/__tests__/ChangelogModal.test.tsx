@@ -7,6 +7,7 @@ import ChangelogGate from "../ChangelogGate";
 import { LegalFooter } from "../LegalPages";
 import {
   CHANGELOG_ENTRIES,
+  CHANGELOG_SEEN_STORAGE_KEY,
   CURRENT_CHANGELOG_VERSION,
 } from "../../changelog";
 
@@ -54,6 +55,10 @@ const renderGate = (
           element={<Link to="/lobby">Back to Lobby</Link>}
         />
         <Route path="/lobby" element={<div>Lobby page</div>} />
+        <Route
+          path="/login"
+          element={<Link to="/lobby">Continue to Lobby</Link>}
+        />
         <Route path="*" element={<div>Other page</div>} />
       </Routes>
       <ChangelogGate {...props} />
@@ -67,6 +72,7 @@ describe("ChangelogModal", () => {
     authMock.isAuthenticated = false;
     authMock.setUserCalls = [];
     sessionStorage.clear();
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 
@@ -128,6 +134,7 @@ describe("ChangelogGate", () => {
     authMock.isAuthenticated = false;
     authMock.setUserCalls = [];
     sessionStorage.clear();
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 
@@ -150,10 +157,37 @@ describe("ChangelogGate", () => {
     );
   });
 
-  it("never shows signed out, already current, or on dev without preview", () => {
-    const signedOut = renderGate({ hostname: "robits.fun" });
+  it("signed out on production shows once and dismissal records localStorage", () => {
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const first = renderGate({ hostname: "robits.fun" }, "/");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /got it/i }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    signedOut.unmount();
+    // Recorded on this device only; no server write signed out.
+    expect(localStorage.getItem(CHANGELOG_SEEN_STORAGE_KEY)).toBe(
+      String(CURRENT_CHANGELOG_VERSION)
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    first.unmount();
+
+    // Next visit on this device: already seen, stays hidden.
+    renderGate({ hostname: "robits.fun" }, "/");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("signed out queues on auth paths and shows on an ordinary page", () => {
+    renderGate({ hostname: "robits.fun" }, "/login");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /continue to lobby/i }));
+    expect(screen.getByText("Lobby page")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("never shows already current, or on dev without preview", () => {
+    const signedOutDev = renderGate({ hostname: "dev--robits.netlify.app" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    signedOutDev.unmount();
 
     signedIn(CURRENT_CHANGELOG_VERSION);
     const current = renderGate({ hostname: "robits.fun" });
@@ -175,6 +209,18 @@ describe("ChangelogGate", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(authMock.setUserCalls).toEqual([]);
+    expect(localStorage.getItem(CHANGELOG_SEEN_STORAGE_KEY)).toBeNull();
+  });
+
+  it("preview signed out shows and records nothing in localStorage", () => {
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderGate({ hostname: "robits.fun", previewFlag: true }, "/");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /got it/i }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(localStorage.getItem(CHANGELOG_SEEN_STORAGE_KEY)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("queues mid-game and shows after reaching the lobby", () => {
@@ -195,6 +241,7 @@ describe("LegalFooter What's new", () => {
     authMock.isAuthenticated = false;
     authMock.setUserCalls = [];
     sessionStorage.clear();
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 

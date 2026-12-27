@@ -15,7 +15,11 @@
  * 3. On production, a signed-in player whose
  *    users.last_seen_changelog_version is below the newest entry
  *    sees the modal once - queued, never interrupting an active
- *    game - and dismissing it marks that version seen.
+ *    game - and dismissing it marks that version seen. A
+ *    signed-out visitor gets the same once-per-version modal,
+ *    with the seen version kept in localStorage on that device
+ *    (CHANGELOG_SEEN_STORAGE_KEY) instead of the database; see
+ *    docs/DEV_PROCESS.md for why localStorage, not a cookie.
  * 4. New accounts are stamped with the current version at
  *    creation (auth-sync), so they never see announcements for
  *    releases that predate their account. Existing accounts from
@@ -169,6 +173,36 @@ export function isChangelogPreviewEnabled(input: {
   return truthy(input.envFlag) || input.sessionFlag === true;
 }
 
+/**
+ * localStorage key holding the newest changelog version a
+ * signed-out visitor dismissed on this device/browser. Per
+ * device by design: it needs no account and no server write,
+ * and it is origin-scoped, so a dev/preview origin can never
+ * consume the production announcement (the gate also only
+ * records on production hosts). Signed-in players keep using
+ * users.last_seen_changelog_version, which follows the account
+ * across devices. A cookie would add nothing here: the value
+ * never needs to reach the server, and sending it on every
+ * request would only widen its footprint.
+ */
+export const CHANGELOG_SEEN_STORAGE_KEY =
+  "robits_last_seen_changelog_version";
+
+/**
+ * Parse a stored signed-out seen version. Absent or unusable
+ * values are null, which unseenChangelogEntries treats as
+ * "show only the newest entry" - a first visit (or cleared
+ * storage) sees the current announcement once, not history.
+ */
+export function parseStoredChangelogVersion(
+  raw: string | null | undefined
+): number | null {
+  if (raw === null || raw === undefined || raw.trim() === "") return null;
+  const version = Number(raw);
+  if (!Number.isInteger(version) || version < 0) return null;
+  return version;
+}
+
 export type ChangelogGateAction = "show" | "queue" | "hide";
 
 export interface ChangelogGateDecision {
@@ -182,22 +216,37 @@ export interface ChangelogGateDecision {
    * still appear after the main release.
    */
   markSeenOnDismiss: boolean;
+  /**
+   * True only for a signed-out visitor on production (never in
+   * preview): dismissing records the shown version in
+   * localStorage under CHANGELOG_SEEN_STORAGE_KEY.
+   */
+  markLocalSeenOnDismiss: boolean;
   preview: boolean;
 }
 
 /**
  * Single decision point for the automatic modal:
- * - signed out: never, unless explicitly previewing
- *   (?changelogPreview=1 shows it; dismissal marks nothing);
+ * - signed in, production, unseen version (database): show once,
+ *   dismissal marks seen server-side;
+ * - signed out, production, unseen version (localStorage on
+ *   this device): show once per version, dismissal records the
+ *   version in localStorage; no stored version means only the
+ *   newest entry, like a pre-feature account;
  * - dev/preview/local without the preview flag: never, the
  *   announcement belongs to the main release;
  * - already seen the current version: never, unless previewing;
- * - mid-game (/arcade, /game/*): queue until the player reaches
- *   the lobby or another non-game page.
+ * - preview (?changelogPreview=1): shows even when seen, signed
+ *   in or out, and dismissal records nothing anywhere;
+ * - queued, never interrupting, on game/auth/unlock/challenge
+ *   paths (isChangelogDeferredPath) for signed-in and signed-out
+ *   alike, until an ordinary page.
  */
 export function changelogGate(input: {
   isAuthenticated: boolean;
   lastSeenVersion: number | null | undefined;
+  /** Signed-out seen version from localStorage; ignored signed in. */
+  signedOutLastSeenVersion?: number | null | undefined;
   hostname: string | null | undefined;
   pathname: string;
   preview?: boolean;
@@ -208,14 +257,16 @@ export function changelogGate(input: {
     action: "hide",
     entries: [],
     markSeenOnDismiss: false,
+    markLocalSeenOnDismiss: false,
     preview,
   };
-  if (!input.isAuthenticated && !preview) return hide;
   if (!production && !preview) return hide;
 
-  let entries = input.isAuthenticated
-    ? unseenChangelogEntries(input.lastSeenVersion)
-    : [];
+  let entries = unseenChangelogEntries(
+    input.isAuthenticated
+      ? input.lastSeenVersion
+      : input.signedOutLastSeenVersion
+  );
   if (entries.length === 0) {
     if (!preview) return hide;
     entries = [CHANGELOG_ENTRIES[0]];
@@ -224,7 +275,9 @@ export function changelogGate(input: {
   return {
     action: isChangelogDeferredPath(input.pathname) ? "queue" : "show",
     entries,
-    markSeenOnDismiss: production && !preview,
+    markSeenOnDismiss: production && !preview && input.isAuthenticated,
+    markLocalSeenOnDismiss:
+      production && !preview && !input.isAuthenticated,
     preview,
   };
 }

@@ -5,30 +5,39 @@ queue for `dev`. Nothing here blocks a release; each item is a
 small, separately reviewable change for after the Dec 26 release.
 Current state is noted so the next agent does not re-derive it.
 
-## Changelog seen-state: evaluate localStorage/cookies vs DB
+`docs/DEV_PROCESS.md` is now the process source of truth
+(`CONTRIBUTING.md` for humans, `AGENTS.md` for agents). Items
+below marked Done landed with that document; the rest remain
+open.
+
+## Changelog seen-state: evaluate localStorage/cookies vs DB - Done
 
 - Current: `users.last_seen_changelog_version` in Neon, modal on
   production only, dev/preview via `?changelogPreview=1`
   (see `CHANGELOG.md` and `src/changelog.ts`). Accounts and the DB
   are shared across dev/prod, which is why dev dismissals must
   never mark seen.
-- Evaluate: localStorage/cookie seen-state (per device, no DB
-  write, works signed-out) vs current DB state (per account,
-  follows the player across devices, needs the production gate).
-  Decide explicitly; if local, keep a version key and a migration
-  story for accounts that already dismissed in the DB.
+- Done: decided and implemented. Signed-in keeps the DB value
+  (per account, follows the player); signed-out visitors on
+  production get the same once-per-version modal with the seen
+  version in localStorage (`robits_last_seen_changelog_version`),
+  queued out of game/auth/unlock/challenge paths, preview never
+  records. Cookie rejected (value never needs the server);
+  rationale and trade-offs in `docs/DEV_PROCESS.md`. No migration
+  needed: the two stores are deliberately not synced.
 
-## GitHub release tagging
+## GitHub release tagging - Done (convention)
 
 - Current: releases are `dev` -> `main` PRs; no git tags or GitHub
   Releases. Changelog versions (v1, v2, ...) are the only version
   numbers players see.
-- Add: tag each `main` release (e.g. `v4` matching the changelog
-  version) with short release notes linking the changelog entry.
-  Decide who tags (Jonathan or Mica after his release call) and
-  whether tagging is manual or scripted. No GitHub Actions
-  (removed 2026-12-26, billing-blocked), so do not design this
-  around a workflow.
+- Done: convention documented in `docs/DEV_PROCESS.md` -
+  annotated `v<changelog-version>` tag (or
+  `release-YYYY-MM-DD` with no changelog bump) on the `main`
+  release merge commit, created manually at release time by
+  whoever Jonathan has merge the release, after his explicit
+  release call. No GitHub Actions. First tag is created at the
+  next release sitting; tags are never moved or reused.
 
 ## Test coverage targets
 
@@ -50,29 +59,28 @@ Current state is noted so the next agent does not re-derive it.
   then a lightweight pre-commit hook (format + unit tests for
   touched areas). Avoid a hook so slow that agents bypass it.
 
-## API / webhooks / WebMCP docs kept current
+## API / webhooks / WebMCP docs kept current - Done (checklist)
 
 - Current surfaces: Netlify functions API, Stripe webhook
   (entitlement source of truth, see `docs/ACCOUNT_UNLOCK.md`),
   WebMCP tools (`src/services/webmcp.ts`), and `public/llms.txt`
   for agents. Docs have drifted before (disabled Warp cards were
   still described in `llms.txt` until 2026-12-26).
-- Add a docs-current check to the PR template/checklist: any PR
-  changing commands, cards, hazards, endpoints, webhook behavior,
-  or WebMCP tools updates `llms.txt`, the Developers page, and the
-  relevant `docs/` file in the same PR. Consider a unit test that
-  asserts enabled card types and constant moves match `llms.txt`.
+- Done: the docs-currency requirement (llms.txt, Developers
+  page, `docs/`, WebMCP, changelog, same PR) is in
+  `docs/DEV_PROCESS.md` and in the PR description checklist
+  there. Still open as a smaller follow-up: a unit test that
+  asserts enabled card types and constant moves match
+  `llms.txt`.
 
-## CONTRIBUTING: branch / PR / commit conventions
+## CONTRIBUTING: branch / PR / commit conventions - Done
 
 - Current: conventions live in `AGENTS.md` (branch off `dev`, PRs
   to `dev`, batched `dev` -> `main` releases on Jonathan's call,
   never push `main`, local tests with exact counts in the PR).
-- Add a human-facing `CONTRIBUTING.md` that mirrors `AGENTS.md`
-  without duplicating it into drift: link to `AGENTS.md` for the
-  agent workflow and state the branch/PR/commit-message
-  conventions once (conventional-commit prefixes are already the
-  de facto style: `feat:`, `fix:`, `chore:`, `docs:`).
+- Done: `CONTRIBUTING.md` (human summary) and `AGENTS.md`
+  (agent summary) both point at `docs/DEV_PROCESS.md`, where
+  branch/PR/commit conventions are stated once.
 
 ## Feature branches optional for small work?
 
