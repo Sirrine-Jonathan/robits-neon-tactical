@@ -144,3 +144,53 @@ describe("arcade_completed analytics", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("portal guest mode", () => {
+  beforeEach(() => {
+    navigateMock.mockReset();
+    battleProps.length = 0;
+    authMock.isAuthenticated = false;
+    authMock.user = null;
+    authMock.token = null;
+    localStorage.clear();
+    trackMock.mockClear();
+    vi.unstubAllGlobals();
+  });
+
+  it("lands a signed-in visitor in a guest match vs labeled bots, no analytics", async () => {
+    authMock.isAuthenticated = true;
+    authMock.user = { userId: "user-9", username: "Pilot" };
+    authMock.token = "test-token";
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={["/play"]}>
+        <GameArena />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(battleProps.at(-1)?.battle?.playerRobot?.name).toBe("GUEST_OP"));
+    const props = battleProps.at(-1);
+    expect(props.portalMode).toBe(true);
+    expect(props.battle.playerRobot.id).toBe("guest-player");
+    expect(props.battle.enemies).toHaveLength(3);
+    expect(props.battle.enemies.every((e: any) => e.isBot === true)).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem("guest_arcade_state")).toBeTruthy();
+    expect(localStorage.getItem("arcade_state_user-9")).toBeNull();
+  });
+
+  it("quit in portal mode starts a new guest game instead of leaving", async () => {
+    render(
+      <MemoryRouter initialEntries={["/arcade?portal=1"]}>
+        <GameArena />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(battleProps.at(-1)?.portalMode).toBe(true));
+    await act(async () => { battleProps.at(-1).onQuit(); });
+    expect(navigateMock).not.toHaveBeenCalledWith("/");
+    expect(battleProps.at(-1)?.battle?.turnCount).toBe(1);
+  });
+});

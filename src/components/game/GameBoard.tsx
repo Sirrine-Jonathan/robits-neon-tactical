@@ -38,6 +38,8 @@ interface GameBoardProps {
   initialWholeBoard?: boolean;
   /** Test seam for the off-screen recenter delay. */
   offscreenRecenterDelayMs?: number;
+  /** Portal embed: no exit-to-menu (there is no menu). */
+  portalMode?: boolean;
 }
 
 export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 5 * 1000;
@@ -346,6 +348,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   centerRequest = null,
   initialWholeBoard = false,
   offscreenRecenterDelayMs = BOARD_OFFSCREEN_RECENTER_DELAY_MS,
+  portalMode = false,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
@@ -882,7 +885,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           >
             {isMultiplayer ? "CONTINUE" : "PLAY AGAIN"}
           </button>
-          {!isMultiplayer && (
+          {!isMultiplayer && !portalMode && (
             <button
               onClick={onQuit}
               className="mt-3 border border-white/60 bg-slate-900/80 hover:bg-slate-800 text-white font-orbitron font-bold py-2 px-8 rounded-sm transition-all uppercase text-sm"
