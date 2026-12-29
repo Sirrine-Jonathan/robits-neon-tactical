@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent } from "@testing-library/react";
+import { render, fireEvent, screen } from "@testing-library/react";
 import { BoardTile } from "./BoardTile";
 import React from "react";
 import { Team, Direction } from "../../types";
@@ -153,5 +153,21 @@ describe("BoardTile", () => {
     expect(callout.style.overflow).toBe("visible");
     expect(callout.style.width).toBe("240px");
     expect(callout.style.fontSize).toBe("14px");
+  });
+
+  it("shows a BOT nameplate on the board for bot enemies", () => {
+    const enemyRobot = { ...mockPlayerRobot, id: "bot-1", name: "SIGMA", team: Team.ENEMY, color: "red", isBot: true };
+    const { getByTestId } = render(<BoardTile {...defaultProps} enemyRobot={enemyRobot} />);
+    const plate = getByTestId("bot-nameplate-bot-1");
+    expect(plate.textContent).toContain("SIGMA");
+    expect(plate.textContent).toContain("BOT");
+    expect(plate.getAttribute("aria-hidden")).toBe("true"); // tile aria-label carries "bot player"
+  });
+
+  it("portal tile callout labels bots and carries no profile link", () => {
+    const enemyRobot = { ...mockPlayerRobot, id: "bot-1", name: "SIGMA", team: Team.ENEMY, color: "red", isBot: true };
+    render(<BoardTile {...defaultProps} enemyRobot={enemyRobot} activeTile={{ x: 0, y: 0 }} portalMode />);
+    expect(screen.queryByRole("link", { name: /profile/i })).toBeNull();
+    expect(document.querySelector('[data-testid="tile-callout"]')?.textContent).toContain("BOT");
   });
 });

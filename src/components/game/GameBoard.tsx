@@ -88,6 +88,8 @@ export interface BoardGridProps {
   /** False for spectator playback: playerRobot is just the first
    * recorded robot, so tiles must not call it "your robit". */
   isViewerPlayer?: boolean;
+  /** Portal embed: tile callouts carry no profile links. */
+  portalMode?: boolean;
 }
 
 /**
@@ -107,6 +109,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   ariaLabel,
   onPanStart,
   isViewerPlayer = true,
+  portalMode = false,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Hidden mines: only the viewer's own mines ever render, even if
@@ -202,12 +205,17 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     }
   };
   const describeTile = (pos: Position) => {
-    const parts = [`Column ${pos.x + 1}, row ${pos.y + 1}`];
+    const botHere = battle.enemies.find((en) => en.isBot && isSamePos(en.position, pos));
+    // Label-in-name: visible "NAME BOT" nameplate leads the
+    // accessible name for bot tiles.
+    const parts = botHere
+      ? [`${botHere.name} BOT`, `Column ${pos.x + 1}, row ${pos.y + 1}`]
+      : [`Column ${pos.x + 1}, row ${pos.y + 1}`];
     if (isSamePos(battle.playerRobot.position, pos))
-      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${coinLabel(battle.playerRobot.coins)}`);
+      parts.push(`${isViewerPlayer ? "your robit" : "robit"} ${battle.playerRobot.name}${battle.playerRobot.isBot ? " BOT, bot player" : ""}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, ${coinLabel(battle.playerRobot.coins)}`);
     const enemy = battle.enemies.find((en) => isSamePos(en.position, pos));
     if (enemy)
-      parts.push(`robit ${enemy.name}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${coinLabel(enemy.coins)}`);
+      parts.push(`${enemy.isBot ? "bot robit" : "robit"} ${enemy.name}${enemy.isBot ? " BOT, bot player" : ""}, facing ${["North", "East", "South", "West"][enemy.facing]}, ${coinLabel(enemy.coins)}`);
     const robotHere = [battle.playerRobot, ...battle.enemies].find((r) => isSamePos(r.position, pos));
     if (robotHere?.shieldActive) parts.push("shield up");
     if (robotHere?.drainedSlots) parts.push(`blast-drained ${robotHere.drainedSlots} slot${robotHere.drainedSlots > 1 ? "s" : ""}`);
@@ -316,6 +324,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                 tabIndex={isSamePos(focusedTile, pos) ? 0 : -1}
                 ariaLabel={describeTile(pos)}
                 onFocus={() => setFocusedTile(pos)}
+                portalMode={portalMode}
               />
             );
           })}
@@ -377,7 +386,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
   // Opening cinematic: start centered on the player's robit,
   // slowly zoom out to the whole board, translucent banner.
   const introEligibleRef = React.useRef(
-    battle.turnCount === 1 && battle.phase === "PROGRAMMING" && !isReplaying
+    !portalMode && battle.turnCount === 1 && battle.phase === "PROGRAMMING" && !isReplaying
   );
   const introStateRef = React.useRef<"pending" | "running" | "done">(
     introEligibleRef.current ? "pending" : "done"
@@ -466,7 +475,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
     // shrink the fit); fill additionally reserves toolbar space.
     const scale = view === "fill"
       ? fillHeightScale(fitHeight, gridHeight)
-      : Math.min(wrapperRect.width / gridWidth, availHeight / gridHeight);
+      : Math.min(
+          Math.max(0, wrapperRect.width - margin * 2) / gridWidth,
+          Math.max(0, availHeight - margin * 2) / gridHeight
+        );
     if (!(scale > 0)) return null;
     // Actual offsets, not assumed centering: when the grid is
     // taller than the content box, flex alignment leaves it at
@@ -716,6 +728,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 onTileClick={onTileClick}
                 botSpeech={botSpeech}
                 onPanStart={leaveWholeBoard}
+                portalMode={portalMode}
               />
             </TransformComponent>
           );

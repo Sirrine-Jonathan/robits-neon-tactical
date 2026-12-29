@@ -577,6 +577,7 @@ const BattleArena: React.FC<{
     if (lockError) { setClosingPanel(null); setPanelInstant(false); setActivePanel("program"); }
   }, [lockError]);
   const [rematchBusy, setRematchBusy] = useState(false);
+  const [confirmNewGame, setConfirmNewGame] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
   // and when the turn advances (stale key simply never restores).
@@ -821,6 +822,22 @@ const BattleArena: React.FC<{
     return <div className="h-full min-h-0 flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
   }
 
+  const handlePortalNewGame = () => {
+    setConfirmNewGame(false);
+    setClosingPanel(null);
+    setPanelInstant(true);
+    setActivePanel(null);
+    setActiveTile(null);
+    setCenterRequest(null);
+    setBotSpeech(null);
+    setCoinEffects([]);
+    setCommandQueue([]);
+    setCardTrashId(null);
+    setLastProgrammedMoves({});
+    setLocalExecutionHistory([]);
+    onQuit();
+  };
+
   const handleReset = () => {
     setCommandQueue([]);
     setBattle(serverBattle);
@@ -899,6 +916,7 @@ const BattleArena: React.FC<{
   const togglePanel = (panel: ArenaPanel) => {
     // A tile callout must not float over an opening panel sheet.
     setActiveTile(null);
+    setConfirmNewGame(false);
     track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
     if (activePanel === panel) { closePanel(); return; }
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
@@ -1063,7 +1081,7 @@ const BattleArena: React.FC<{
           onReset={handleReset}
           programPanelOpen={!!renderedPanel && renderedPanel !== "settings"}
           centerRequest={centerRequest}
-          initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
+          initialWholeBoard={portalMode || (tutorialStep !== null && tutorialStep !== undefined)}
           portalMode={portalMode}
         />
       </div>
@@ -1178,7 +1196,17 @@ const BattleArena: React.FC<{
               <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
               <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
               {!portalMode && <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />}
-              <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> {portalMode ? "NEW GAME" : "EXIT TO MENU"}</button>
+              {portalMode && confirmNewGame ? (
+                <div role="alertdialog" aria-label="Start a new game?" className="space-y-2 rounded border border-red-500/50 bg-red-950/40 p-3">
+                  <p className="text-sm font-bold text-slate-100">Start a new game? This match will be abandoned.</p>
+                  <div className="flex gap-2">
+                    <button onClick={handlePortalNewGame} className="btn-danger flex-1 rounded px-3 py-2.5 text-sm font-bold">Yes, new game</button>
+                    <button onClick={() => setConfirmNewGame(false)} className="flex-1 rounded bg-slate-800 px-3 py-2.5 text-sm font-bold text-slate-100 hover:bg-slate-700">Keep playing</button>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={() => portalMode ? setConfirmNewGame(true) : onQuit()} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> {portalMode ? "NEW GAME" : "EXIT TO MENU"}</button>
+              )}
             </div>
           )}
           {renderedPanel === "players" && (

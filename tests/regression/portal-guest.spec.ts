@@ -33,9 +33,23 @@ test("portal entry lands in guest match with no chrome", async ({ page }) => {
     (v) => v.impact === "critical" || v.impact === "serious"
   );
   expect(serious, serious.map((v) => `${v.id} (${v.nodes.length})`).join(", ")).toEqual([]);
-  // Bots are labeled in the players panel.
+  // Bots are labeled on the board itself, not only in panels.
+  await expect(page.locator('[data-testid^="bot-nameplate-"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid^="bot-nameplate-"]').first()).toContainText("BOT");
+  // Landing is whole-board: no intro zoom banner, grid fits viewport.
+  await expect(page.getByText(/game starting/i)).toHaveCount(0);
+  const gridBox = await page.getByTestId("game-grid").boundingBox();
+  expect(gridBox).toBeTruthy();
+  expect(gridBox!.x).toBeGreaterThanOrEqual(0);
+  expect(gridBox!.y).toBeGreaterThanOrEqual(0);
+  expect(gridBox!.x + gridBox!.width).toBeLessThanOrEqual(1280);
+  expect(gridBox!.y + gridBox!.height).toBeLessThanOrEqual(800);
+  // No profile links anywhere in portal mode.
+  await expect(page.getByRole("link", { name: /profile/i })).toHaveCount(0);
+  // Bots are also labeled in the players panel.
   await page.getByTestId("circle-players").click();
   await expect(page.getByText("BOT").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /profile/i })).toHaveCount(0);
 });
 
 test("portal mode survives blocked localStorage", async ({ page }) => {
@@ -50,4 +64,22 @@ test("portal mode survives blocked localStorage", async ({ page }) => {
   await page.goto("/play");
   await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("circle-bar")).toBeVisible();
+});
+
+test("portal new game asks for confirmation and closes menu", async ({ page }) => {
+  const state = makeState();
+  await mockApi(page, state);
+  await page.addInitScript(() => localStorage.removeItem("guest_arcade_state"));
+  await page.goto("/play");
+  await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+  await page.getByTestId("circle-settings").click();
+  await page.getByRole("button", { name: /new game/i }).click();
+  await expect(page.getByRole("alertdialog", { name: /start a new game/i })).toBeVisible();
+  await page.getByRole("button", { name: /keep playing/i }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /new game/i }).click();
+  await page.getByRole("button", { name: /yes, new game/i }).click();
+  await expect(page.getByTestId("arena-panel-settings")).toHaveCount(0);
+  await expect(page.getByTestId("game-grid")).toBeVisible();
+  await expect(page.getByText(/previous turn program/i)).toHaveCount(0);
 });
