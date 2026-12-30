@@ -7,7 +7,8 @@ import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
  * top, four circle buttons at the bottom opening lower sheets,
  * active circle a red X that closes its sheet). At >=1100px the
  * desktop Tabbed Rail: square board flush left, right rail with
- * registers, MENU/PLAYERS/PROGRAM/CARDS pill tabs, and the lock
+ * players pinned at the top, registers, MENU/PROGRAM/CARDS pill
+ * tabs, and the lock
  * button pinned at the rail bottom. Detailed rail geometry and
  * keyboard coverage lives in desktop-tabbed-rail.spec.ts.
  */
@@ -22,8 +23,10 @@ test.describe("polytopia circle buttons", () => {
     const order = await page.getByTestId("circle-bar").locator("button").evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-testid"))
     );
-    expect(order).toEqual(["circle-settings", "circle-players", "circle-program", "circle-cards"]);
+    expect(order).toEqual(["circle-settings", "circle-program", "circle-cards"]);
     await expect(page.getByRole("tablist", { name: "Game panels" })).toBeVisible();
+    await expect(page.getByTestId("desktop-players")).toBeVisible();
+    await expect(page.getByTestId("circle-players")).toHaveCount(0);
 
     // Registers live in the rail, same seven slots as mobile.
     const rail = page.getByTestId("desktop-rail");
@@ -70,7 +73,7 @@ test.describe("polytopia circle buttons", () => {
     await expect(panel).toBeVisible();
     await expect(strip.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
 
-    for (const id of ["cards", "players", "settings"]) {
+    for (const id of ["cards", "settings"]) {
       await page.getByTestId(`circle-${id}`).click();
       const p = page.getByTestId(`arena-panel-${id}`);
       await expect(p).toBeVisible();

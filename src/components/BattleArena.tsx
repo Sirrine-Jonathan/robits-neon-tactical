@@ -50,7 +50,7 @@ import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from 
 import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
 import { ActiveProgramBar, CardsPanelContent, LockProgramButton, PlayingCardsFan, ProgramPanelContent, deriveProgramState } from "./ProgramCommands";
-import { DESKTOP_RAIL_QUERY, desktopRailMatches, nextArenaPanel, type ArenaPanelId } from "./desktopRail";
+import { DESKTOP_PANEL_ORDER, DESKTOP_RAIL_QUERY, desktopRailMatches, nextArenaPanel, type ArenaPanelId } from "./desktopRail";
 import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
@@ -182,7 +182,11 @@ const BattleArena: React.FC<{
     // steps need the Program panel/tab.
     if (tutorialStep !== null && tutorialStep !== undefined) {
       const step = TUTORIAL_STEPS[tutorialStep];
-      if (step?.panel !== undefined && step.panel !== null) return step.panel;
+      if (step?.panel !== undefined && step.panel !== null) {
+        // Desktop pins players above the registers; there is no
+        // Players tab to select for the tutorial players step.
+        return desktopRailMatches() && step.panel === "players" ? "program" : step.panel;
+      }
       const target = step?.target ?? "";
       if (target.startsWith("cmd-") || target === "lock-program") return "program";
       // On desktop a tab is always selected; the board stays
@@ -254,7 +258,7 @@ const BattleArena: React.FC<{
   // Crossing into desktop width always selects a rail tab;
   // crossing back keeps that panel open as a sheet.
   React.useEffect(() => {
-    if (isDesktop && !activePanel) {
+    if (isDesktop && (!activePanel || activePanel === "players")) {
       setClosingPanel(null);
       setActivePanel("program");
     }
@@ -688,7 +692,11 @@ const BattleArena: React.FC<{
     if (desktopRailMatches()) {
       // Rail targets (tabs, registers, lock) are always mounted;
       // board steps keep the current tab selected beside the board.
-      setActivePanel((current) => tutorialStepDef?.panel ?? current ?? "program");
+      setActivePanel((current) => {
+        const panel = tutorialStepDef?.panel;
+        if (panel === "players") return "program";
+        return panel ?? (current === "players" ? "program" : current) ?? "program";
+      });
     } else {
       setActivePanel(tutorialStepDef?.panel !== undefined ? tutorialStepDef.panel : target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
     }
@@ -1079,6 +1087,24 @@ const BattleArena: React.FC<{
       </div>
     </div>
   );
+  const desktopPlayers = (
+    <section aria-label="Players" className="mt-3 shrink-0">
+      <ScoreDisplay variant="rail" onSelectPlayer={(robot) => setCenterRequest({ position: robot.position, nonce: Date.now() })} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+      <div className="flex items-center justify-between gap-2 px-1 pt-1">
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
+          {(() => {
+            const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
+            const top = Math.max(...robots.map((r) => r.coins));
+            const leaders = robots.filter((r) => r.coins === top);
+            return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
+          })()}
+        </span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+          Tap a player to center
+        </span>
+      </div>
+    </section>
+  );
   const panelContent = (panel: ArenaPanel) => {
     if (panel === "settings") {
       return (
@@ -1106,21 +1132,17 @@ const BattleArena: React.FC<{
         <div>
           <ProgramPanelContent {...programProps} rail={isDesktop} hideLock={isDesktop} />
           {isDesktop && (
-            <>
-              <p className="mt-4 px-1 text-xs leading-relaxed text-slate-400">
-                Registers fill left to right and every robit executes slot by slot in player order.
-                Empty slots stay. Cards played from the Cards tab each take a register slot.
-              </p>
-              <h3 className="mb-2 mt-5 px-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Players</h3>
-              {playersPanelContent}
-            </>
+            <p className="mt-4 px-1 text-xs leading-relaxed text-slate-400">
+              Registers fill left to right and every robit executes slot by slot in player order.
+              Empty slots stay. Cards played from the Cards tab each take a register slot.
+            </p>
           )}
         </div>
       );
     }
     // Cards. The desktop mock adds place/New badges above the
-    // hand and a players summary below it; mobile keeps the hand
-    // exactly as it was.
+    // hand; players are pinned at the rail top. Mobile keeps the
+    // hand exactly as it was.
     return (
       <div>
         {isDesktop && (
@@ -1134,11 +1156,7 @@ const BattleArena: React.FC<{
         )}
         <CardsPanelContent {...programProps} rail={isDesktop} />
         {isDesktop && programState.cardHandSize > 0 && (
-          <>
-            <p className="mt-3 px-1 text-xs text-slate-400">Any number of cards may be played. Each takes a register slot.</p>
-            <h3 className="mb-2 mt-5 px-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Players</h3>
-            {playersPanelContent}
-          </>
+          <p className="mt-3 px-1 text-xs text-slate-400">Any number of cards may be played. Each takes a register slot.</p>
         )}
       </div>
     );
@@ -1163,8 +1181,8 @@ const BattleArena: React.FC<{
       </span>
     ) : null;
   const onRailTabKeyDown = (event: React.KeyboardEvent) => {
-    const current = activePanel ?? "program";
-    const next = nextArenaPanel(current, event.key);
+    const current = activePanel && activePanel !== "players" ? activePanel : "program";
+    const next = nextArenaPanel(current, event.key, DESKTOP_PANEL_ORDER);
     if (!next) return;
     event.preventDefault();
     togglePanel(next);
@@ -1298,7 +1316,7 @@ const BattleArena: React.FC<{
       )}
       </div>
       {isDesktop && (() => {
-        const selectedPanel = activePanel ?? "program";
+        const selectedPanel = activePanel && activePanel !== "players" ? activePanel : "program";
         return (
           <aside data-testid="desktop-rail" aria-label="Game controls" className="relative flex h-full min-h-0 min-w-[400px] flex-1 flex-col border-l border-slate-700/60 bg-[var(--theme-bg)] text-[var(--theme-ink)]">
             <div className="mx-auto flex h-full min-h-0 w-full max-w-[640px] flex-col px-5">
@@ -1319,6 +1337,7 @@ const BattleArena: React.FC<{
                   Turn {battle.turnCount} · First to {battle.coinsToWin || COINS_TO_WIN} <span aria-hidden="true">●</span>
                 </p>
               </header>
+              {desktopPlayers}
               <div className="mt-3 shrink-0">
                 <ActiveProgramBar {...programProps} rail />
               </div>
@@ -1330,7 +1349,7 @@ const BattleArena: React.FC<{
                 onKeyDown={onRailTabKeyDown}
                 className="mt-4 flex shrink-0 gap-2"
               >
-                {circleButtons.map((button) => {
+                {circleButtons.filter((button) => button.id !== "players").map((button) => {
                   const selected = selectedPanel === button.id;
                   return (
                     <button
@@ -1467,6 +1486,7 @@ const BattleArena: React.FC<{
           initialStep={tutorialStep}
           onStepChange={handleTutorialStepChange}
           hidden={isReplaying || battle.phase === "EXECUTION"}
+          desktopRail={isDesktop}
           battleState={{
             turnCount: battle.turnCount,
             playerCoins: battle.playerRobot.coins,

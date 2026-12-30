@@ -258,8 +258,10 @@ describe("Desktop Tabbed Rail", () => {
       const tablist = screen.getByRole("tablist", { name: "Game panels" });
       const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
       expect(tabs.map((t) => t.getAttribute("data-testid"))).toEqual([
-        "circle-settings", "circle-players", "circle-program", "circle-cards",
+        "circle-settings", "circle-program", "circle-cards",
       ]);
+      expect(screen.queryByTestId("circle-players")).toBeNull();
+      expect(screen.queryByTestId("arena-panel-players")).toBeNull();
       // Program tab selected by default; registers + lock persistent.
       expect(screen.getByTestId("circle-program").getAttribute("aria-selected")).toBe("true");
       expect(screen.getByTestId("arena-panel-program").getAttribute("role")).toBe("tabpanel");

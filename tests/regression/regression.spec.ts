@@ -358,8 +358,10 @@ test.describe("desktop board centering", () => {
       return box ? Math.abs(box.x - before.x) : 0;
     }, { timeout: 10000 }).toBeGreaterThan(40);
     const pannedBox = (await grid.boundingBox())!;
-    await page.getByTestId("circle-players").click();
-    await expect(page.getByTestId("arena-panel-players")).toBeVisible();
+    await expect(page.getByTestId("desktop-players")).toBeVisible();
+    await expect(page.getByTestId("circle-players")).toHaveCount(0);
+    await page.getByTestId("circle-cards").click();
+    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
     await toggle.click();
     await page.waitForTimeout(600);
     const afterToggle = (await grid.boundingBox())!;

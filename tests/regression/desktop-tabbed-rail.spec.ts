@@ -5,7 +5,8 @@ import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
 /**
  * Desktop Tabbed Rail (Figma mock B): at >=1100px the square
  * board is flush left/top/bottom, the right rail holds title,
- * persistent registers, MENU/PLAYERS/PROGRAM/CARDS pill tabs,
+ * players pinned in 1-2 rows at the top, persistent registers,
+ * MENU/PROGRAM/CARDS pill tabs,
  * and LOCK PROGRAM pinned at the bottom (Skip Playback during
  * playback). Below 1100px the mobile layout renders unchanged.
  */
@@ -52,11 +53,27 @@ test.describe("desktop tabbed rail", () => {
     // Pinned at the rail bottom.
     expect(900 - (lockBox.y + lockBox.height)).toBeLessThanOrEqual(24);
 
-    // Every tab: registers + lock stay, board geometry unchanged.
-    for (const id of ["cards", "players", "settings", "program"]) {
+    // Players pinned at rail top, no Players tab.
+    const pinned = page.getByTestId("desktop-players");
+    await expect(pinned).toBeVisible();
+    await expect(page.getByTestId("circle-players")).toHaveCount(0);
+    await expect(page.getByTestId("arena-panel-players")).toHaveCount(0);
+    const pinnedBox = (await pinned.boundingBox())!;
+    expect(pinnedBox.x).toBeGreaterThanOrEqual(railBox.x);
+    expect(pinnedBox.y).toBeLessThan(stripBox.y);
+    const playerChips = pinned.locator('[data-testid^="player-row-"]');
+    await expect(playerChips).toHaveCount(4);
+    const chipBoxes = await playerChips.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+    // Four players: one row.
+    expect(Math.max(...chipBoxes.map((b) => b.y)) - Math.min(...chipBoxes.map((b) => b.y))).toBeLessThanOrEqual(1);
+    await expect(playerChips.first()).toContainText(/place, .* coins\. Center view/);
+
+    // Every tab: pinned players, registers + lock stay, board unchanged.
+    for (const id of ["cards", "settings", "program"]) {
       await page.getByTestId(`circle-${id}`).click();
       await expect(page.getByTestId(`arena-panel-${id}`)).toBeVisible();
       await expect(page.getByTestId(`circle-${id}`)).toHaveAttribute("aria-selected", "true");
+      await expect(pinned).toBeVisible();
       await expect(strip).toBeVisible();
       await expect(lock).toBeVisible();
       const box = (await page.getByTestId("game-grid").boundingBox())!;
@@ -64,14 +81,15 @@ test.describe("desktop tabbed rail", () => {
       expect(Math.abs(box.x - gridBox.x)).toBeLessThanOrEqual(1);
     }
 
-    // Cards tab: hand 3-across with trade-in, players summary below.
+    // Cards tab: hand 3-across with trade-in; players stay pinned above.
     await page.getByTestId("circle-cards").click();
     const cardsPanel = page.getByTestId("arena-panel-cards");
     await expect(cardsPanel.getByTestId("hand-card")).toHaveCount(6);
     await expect(
       cardsPanel.getByRole("button", { name: /Trade in .* card/ }).first(),
     ).toBeVisible();
-    await expect(cardsPanel.getByRole("heading", { name: "Players" })).toBeVisible();
+    await expect(cardsPanel.getByRole("heading", { name: "Players" })).toHaveCount(0);
+    await expect(pinned).toBeVisible();
     const firstCard = (await cardsPanel.getByTestId("hand-card").first().boundingBox())!;
     const fourthCard = (await cardsPanel.getByTestId("hand-card").nth(3).boundingBox())!;
     expect(Math.abs(firstCard.x - fourthCard.x)).toBeLessThanOrEqual(1);
@@ -92,7 +110,7 @@ test.describe("desktop tabbed rail", () => {
     await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
 
     // No critical/serious axe violations in any rail tab.
-    for (const id of ["settings", "players", "program", "cards"]) {
+    for (const id of ["settings", "program", "cards"]) {
       await page.getByTestId(`circle-${id}`).click();
       await expect(page.getByTestId(`arena-panel-${id}`)).toBeVisible();
       const results = await new AxeBuilder({ page })
@@ -130,6 +148,23 @@ test.describe("desktop tabbed rail", () => {
     expect(gridBox.x + gridBox.width).toBeLessThanOrEqual(railBox.x + 2);
   });
 
+  test("many players wrap to exactly two pinned rows", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockApi(page, makeState());
+    await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=9&cardHandSize=3&forceNew=true");
+    await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+    await waitForBoardSettled(page);
+    const pinned = page.getByTestId("desktop-players");
+    const chips = pinned.locator('[data-testid^="player-row-"]');
+    await expect(chips).toHaveCount(10);
+    const boxes = await chips.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }));
+    const rows = [...new Set(boxes.map((b) => Math.round(b.y)))];
+    expect(rows).toHaveLength(2);
+    expect(boxes.every((b) => b.width >= 64)).toBe(true);
+    await expect(page.getByTestId("circle-players")).toHaveCount(0);
+    await expect(page.getByTestId("rail-lock-program")).toBeVisible();
+  });
+
   test("playback replaces pinned lock with Skip Playback in the rail", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(page, makeState());
@@ -163,6 +198,8 @@ test.describe("desktop tabbed rail", () => {
     expect(stripBox.y).toBeLessThanOrEqual(0.5);
     const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
     expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(843.5);
+    await expect(page.getByTestId("desktop-players")).toHaveCount(0);
+    await expect(page.getByTestId("circle-players")).toBeVisible();
     // Circle buttons still open and close sheets.
     await page.getByTestId("circle-program").click();
     await expect(page.getByTestId("arena-panel-program")).toBeVisible();

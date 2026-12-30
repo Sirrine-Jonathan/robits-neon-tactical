@@ -4,6 +4,8 @@ import {
   desktopBoardSize,
   isDesktopRailWidth,
   nextArenaPanel,
+  DESKTOP_PANEL_ORDER,
+  ARENA_PANEL_ORDER,
 } from "../desktopRail";
 
 describe("desktop tabbed rail geometry", () => {
@@ -32,7 +34,11 @@ describe("desktop tabbed rail geometry", () => {
 
 describe("rail tab keyboard order", () => {
   it("arrows move with wraparound, Home/End jump", () => {
-    expect(nextArenaPanel("settings", "ArrowRight")).toBe("players");
+    expect(DESKTOP_PANEL_ORDER).toEqual(["settings", "program", "cards"]);
+    expect(ARENA_PANEL_ORDER).toEqual(["settings", "players", "program", "cards"]);
+    expect(nextArenaPanel("settings", "ArrowRight")).toBe("program");
+    expect(nextArenaPanel("program", "ArrowLeft")).toBe("settings");
+    expect(nextArenaPanel("players", "ArrowRight")).toBe("cards");
     expect(nextArenaPanel("cards", "ArrowRight")).toBe("settings");
     expect(nextArenaPanel("settings", "ArrowLeft")).toBe("cards");
     expect(nextArenaPanel("program", "Home")).toBe("settings");

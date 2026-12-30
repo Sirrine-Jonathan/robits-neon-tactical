@@ -20,9 +20,11 @@ below the desktop breakpoint the arena renders exactly as before.
   unchanged; board fitting now only insets for chrome that actually
   overlaps the board column, so rail chrome never shrinks the board.
 - Rail (right, min 400px, content capped at 640px on ultrawide):
-  ROBITS title + mode, phase subtitle, turn/coins-to-win, the
-  persistent 7 registers (with the greyed previous-turn row), pill
-  tabs MENU / PLAYERS / PROGRAM / CARDS, the selected tab's panel
+  ROBITS title + mode, phase subtitle, turn/coins-to-win, players
+  pinned in one row (up to five) or two rows (six or more) with
+  place/coins/lock and tap-to-center, the persistent 7 registers
+  (with the greyed previous-turn row), pill tabs MENU / PROGRAM /
+  CARDS (no Players tab on desktop), the selected tab's panel
   scrolling internally, and LOCK PROGRAM pinned at the rail bottom
   with a filled-register count. During playback Skip Playback
   replaces the pinned lock button. Registers and lock stay mounted
@@ -34,8 +36,7 @@ below the desktop breakpoint the arena renders exactly as before.
   WAI-ARIA tab semantics: `role=tablist/tab/tabpanel`,
   `aria-selected`, roving tabindex, ArrowLeft/ArrowRight/Home/End.
   The Cards tab adds the mock's place/New header, hand 3-across with
-  TRADE IN, and a players summary below; the Program tab shows the
-  same players summary under the palette.
+  TRADE IN. Players are not duplicated inside Program/Cards.
 - No API, WebMCP, webhook, or `llms.txt` change: layout only, same
   controls and states (themes via the existing CSS variables,
   tutorial targets, portal `/play`, consent suppression in game,

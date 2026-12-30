@@ -2,8 +2,8 @@
  * Desktop "Tabbed Rail" layout (Figma mock B, picked by Jonathan
  * 2026-12-30): at or above the breakpoint the square board sits
  * flush left/top/bottom and a right rail carries the title, the
- * persistent registers, MENU/PLAYERS/PROGRAM/CARDS pill tabs, and
- * the pinned LOCK PROGRAM button. Below the breakpoint the arena
+ * players pinned in 1-2 rows at the top, persistent registers,
+ * MENU/PROGRAM/CARDS pill tabs, and the pinned LOCK PROGRAM button. Below the breakpoint the arena
  * renders exactly the mobile layout (floating registers, circle
  * buttons, lower sheets).
  */
@@ -29,25 +29,36 @@ export function isDesktopRailWidth(viewportWidth: number): boolean {
 
 export type ArenaPanelId = "settings" | "players" | "program" | "cards";
 
-/** Tab order in the rail, matching the mobile circle-button order. */
+/** Mobile circle-button order. */
 export const ARENA_PANEL_ORDER: ArenaPanelId[] = ["settings", "players", "program", "cards"];
+
+/**
+ * Desktop rail tab order: players are pinned above the registers
+ * instead of living behind a tab, so the rail has three tabs.
+ */
+export const DESKTOP_PANEL_ORDER: ArenaPanelId[] = ["settings", "program", "cards"];
 
 /**
  * Next tab for a tablist key press (WAI-ARIA tabs pattern):
  * ArrowRight/ArrowLeft move with wraparound, Home/End jump to the
  * ends. Returns null for keys the tablist does not handle.
  */
-export function nextArenaPanel(current: ArenaPanelId, key: string): ArenaPanelId | null {
-  const index = ARENA_PANEL_ORDER.indexOf(current);
+export function nextArenaPanel(
+  current: ArenaPanelId,
+  key: string,
+  order: ArenaPanelId[] = DESKTOP_PANEL_ORDER,
+): ArenaPanelId | null {
+  const found = order.indexOf(current);
+  const index = found >= 0 ? found : Math.max(0, order.indexOf("program"));
   switch (key) {
     case "ArrowRight":
-      return ARENA_PANEL_ORDER[(index + 1) % ARENA_PANEL_ORDER.length];
+      return order[(index + 1) % order.length];
     case "ArrowLeft":
-      return ARENA_PANEL_ORDER[(index - 1 + ARENA_PANEL_ORDER.length) % ARENA_PANEL_ORDER.length];
+      return order[(index - 1 + order.length) % order.length];
     case "Home":
-      return ARENA_PANEL_ORDER[0];
+      return order[0];
     case "End":
-      return ARENA_PANEL_ORDER[ARENA_PANEL_ORDER.length - 1];
+      return order[order.length - 1];
     default:
       return null;
   }
