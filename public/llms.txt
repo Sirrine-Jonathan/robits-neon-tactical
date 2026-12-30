@@ -104,7 +104,8 @@
   guest arcade for game portals. No account, purchase, consent, or
   changelog chrome; one click into a guest match vs 3 labeled bots;
   analytics suppressed; state is local/in-memory only. Signed-in
-  visitors still play as guests there.
+  visitors still play as guests there, and startup makes no auth,
+  tracking, or ad requests in portal mode.
 - Multiplayer: create a game, copy the invite link from the waiting room,
   share it. Recipients sign in or create an account and land in the waiting
   room; if the game already started and they are not a player they see an

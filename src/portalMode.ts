@@ -11,6 +11,17 @@ export function isPortalMode(pathname: string, search: string): boolean {
   return new URLSearchParams(search).get("portal") === "1";
 }
 
+/** Portal check for startup initializers that run outside React
+ * Router (auth sync, analytics, GTM, ads, WebMCP, service worker).
+ * Portal embeds must not sync an existing login or load tracking
+ * or ad code at all; hiding the UI is not enough. */
+export function isPortalLocation(
+  location: { pathname: string; search: string } | undefined =
+    typeof window !== "undefined" ? window.location : undefined
+): boolean {
+  return !!location && isPortalMode(location.pathname, location.search);
+}
+
 // Storage that never throws. Portal iframes may partition or
 // block third-party localStorage; guest state then falls back
 // to in-memory for the session instead of crashing first play.

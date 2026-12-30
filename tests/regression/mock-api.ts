@@ -42,6 +42,16 @@ export async function mockApi(page: Page, state: MockState) {
     localStorage.setItem("robits_analytics_consent", "denied");
   });
 
+  // Never reach real tracking/ad hosts: dummy GTM/AdSense/PostHog
+  // are configured in the regression build so specs can assert
+  // whether the app even attempts those requests (portal mode
+  // must attempt none); attempts are fulfilled locally.
+  await page.route(
+    /googletagmanager\.com|pagead2\.googlesyndication\.com|posthog\.com/,
+    (route) =>
+      route.fulfill({ status: 200, contentType: "application/javascript", body: "" })
+  );
+
   await page.route("**/.netlify/functions/**", async (route) => {
     const req = route.request();
     const request = new Request(req.url(), {

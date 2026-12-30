@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isPortalMode, safeStorage } from "./portalMode";
+import { isPortalLocation, isPortalMode, safeStorage } from "./portalMode";
+import { pushToDataLayer } from "./utils/gtm";
 
 describe("isPortalMode", () => {
   it("matches /play and /arcade?portal=1 only", () => {
@@ -9,6 +10,31 @@ describe("isPortalMode", () => {
     expect(isPortalMode("/arcade", "?portal=0")).toBe(false);
     expect(isPortalMode("/lobby", "?portal=1")).toBe(false);
     expect(isPortalMode("/", "?portal=1")).toBe(false);
+  });
+});
+
+describe("portal startup guards", () => {
+  afterEach(() => {
+    window.history.replaceState({}, "", "/");
+    delete (window as any).dataLayer;
+  });
+
+  it("isPortalLocation reads the current location", () => {
+    window.history.replaceState({}, "", "/play");
+    expect(isPortalLocation()).toBe(true);
+    window.history.replaceState({}, "", "/arcade?portal=1");
+    expect(isPortalLocation()).toBe(true);
+    window.history.replaceState({}, "", "/arcade");
+    expect(isPortalLocation()).toBe(false);
+  });
+
+  it("pushToDataLayer queues nothing in portal mode", () => {
+    window.history.replaceState({}, "", "/play");
+    pushToDataLayer({ event: "game_started" });
+    expect((window as any).dataLayer).toBeUndefined();
+    window.history.replaceState({}, "", "/arcade");
+    pushToDataLayer({ event: "game_started" });
+    expect((window as any).dataLayer).toEqual([{ event: "game_started" }]);
   });
 });
 

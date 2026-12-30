@@ -83,3 +83,55 @@ test("portal new game asks for confirmation and closes menu", async ({ page }) =
   await expect(page.getByTestId("game-grid")).toBeVisible();
   await expect(page.getByText(/previous turn program/i)).toHaveCount(0);
 });
+
+test("portal iframe makes zero auth, tracking, or ad requests", async ({ page }) => {
+  const state = makeState();
+  const forbidden: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (
+      url.includes("/.netlify/functions/") ||
+      url.includes("googletagmanager.com") ||
+      url.includes("pagead2.googlesyndication.com") ||
+      url.includes("posthog.com")
+    ) {
+      forbidden.push(url);
+    }
+  });
+  await mockApi(page, state);
+  // Worst case: an existing login and granted analytics consent in
+  // storage, with dummy GTM/AdSense/PostHog configured in the
+  // regression build. Portal startup must still sync nothing and
+  // load no tracking or ad code.
+  await page.addInitScript(() => {
+    localStorage.setItem("authToken", "portal-test-token");
+    localStorage.setItem("robits_analytics_consent", "granted");
+    localStorage.removeItem("guest_arcade_state");
+  });
+  await page.route("**/portal-host", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<iframe title="Robits portal embed" src="/play" width="1280" height="800"></iframe>',
+    })
+  );
+  await page.goto("/portal-host");
+  const frame = page.frameLocator("iframe");
+  await expect(frame.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+  await expect(frame.getByTestId("circle-bar")).toBeVisible();
+  // Exercise panels that push analytics/GTM events outside portal mode.
+  await frame.getByTestId("circle-settings").click();
+  await expect(frame.getByTestId("arena-panel-settings")).toBeVisible();
+  await frame.getByTestId("circle-players").click();
+  await expect(frame.getByText("BOT").first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(state.calls).toEqual([]);
+  expect(forbidden).toEqual([]);
+  const frameState = await frame.locator("body").evaluate(() => ({
+    dataLayer: (window as any).dataLayer,
+    trackingScripts: Array.from(document.scripts)
+      .map((s) => s.src)
+      .filter((src) => /googletagmanager|pagead2/.test(src)),
+  }));
+  expect(frameState.dataLayer).toBeUndefined();
+  expect(frameState.trackingScripts).toEqual([]);
+});

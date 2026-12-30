@@ -77,6 +77,8 @@ export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 export type AnalyticsConsent = "granted" | "denied" | "unknown";
 type Props = Record<string, string | number | boolean | null | undefined>;
 
+import { isPortalLocation } from "./portalMode";
+
 const env = (import.meta as any).env ?? {};
 const providerName: string = env.VITE_ANALYTICS_PROVIDER ?? "none";
 const posthogKey: string | undefined = env.VITE_POSTHOG_KEY;
@@ -395,6 +397,8 @@ export function analyticsEventProperties(
 }
 
 export function track(event: AnalyticsEvent, props?: Props): void {
+  // Portal embeds send no analytics, whatever the call site.
+  if (isPortalLocation()) return;
   try {
     const distinctId = anonymousDistinctId();
     if (!distinctId) return;
@@ -604,6 +608,7 @@ export function trackSessionStarted(props?: Props): void {
 
 /** Landing is its own funnel step; other routes are page_viewed. */
 export function trackPageView(pathname: string): void {
+  if (isPortalLocation()) return;
   captureAttribution();
   trackSessionStarted({ route: routeTemplateForPath(pathname) });
   const route = routeTemplateForPath(pathname);
@@ -682,6 +687,7 @@ function localFlags(): Record<string, boolean> {
 let cachedFlags: Record<string, boolean> | null = null;
 
 export function isFlagEnabled(flag: string): boolean {
+  if (isPortalLocation()) return false;
   try {
     const local = localFlags();
     if (flag in local) return !!local[flag];
