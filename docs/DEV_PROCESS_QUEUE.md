@@ -100,9 +100,12 @@ open.
 
 ## Desktop improvement
 
-- Current: desktop gets the fullscreen grid, floating registers,
-  circle buttons, and lower-sheet panels (Dec 24-25 layout).
-- Queue a desktop pass: use the extra width deliberately (board
-  size vs panels, keyboard shortcuts, hover states) without
-  regressing the mobile layout or the whole-board fit tests.
-  Verify with the desktop geometry specs in the regression suite.
+- Current: at >=1100px the desktop Tabbed Rail (flush square
+  board, right rail with registers, pill tabs, pinned lock);
+  below that the Dec 24-25 mobile layout. Implemented on
+  `feature/desktop-improvement` (Figma B, picked 2026-12-30),
+  awaiting Jonathan's manual pass before merge to `dev`; see
+  `docs/DESKTOP_IMPROVEMENT_PLAN.md`.
+- Follow-ups after his pass: keyboard shortcuts beyond tab arrows,
+  hover states, ultrawide rail use. Verify with the desktop
+  geometry specs in the regression suite.

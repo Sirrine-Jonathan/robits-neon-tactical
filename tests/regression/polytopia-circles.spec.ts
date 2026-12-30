@@ -2,15 +2,18 @@ import { test, expect } from "@playwright/test";
 import { mockApi, makeState, waitForBoardSettled } from "./mock-api";
 
 /**
- * Polytopia-style layout: grid layer fullscreen with program
- * registers and four circle buttons floating above it (pan can
- * slide the grid behind either), slots full width at the top
- * (no other text), four circle
- * buttons at the bottom (Settings, Players, Program, Cards) each
- * Settings fullscreen; Players/Program/Cards lower sheets. All four circles stay visible over a panel: the active one is a red X in the same spot and closes it, the others switch.
+ * Arena layout: below 1100px the Polytopia-style mobile layout
+ * (fullscreen grid, program registers floating full width at the
+ * top, four circle buttons at the bottom opening lower sheets,
+ * active circle a red X that closes its sheet). At >=1100px the
+ * desktop Tabbed Rail: square board flush left, right rail with
+ * players pinned at the top, registers, MENU/PROGRAM/CARDS pill
+ * tabs, and the lock
+ * button pinned at the rail bottom. Detailed rail geometry and
+ * keyboard coverage lives in desktop-tabbed-rail.spec.ts.
  */
 test.describe("polytopia circle buttons", () => {
-  test("desktop: slots on top, circles in order, active circle is red X", async ({ page }) => {
+  test("desktop: tabbed rail, tabs in order, selected tab never closes", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockApi(page, makeState());
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=3&cardHandSize=3&forceNew=true");
@@ -20,101 +23,64 @@ test.describe("polytopia circle buttons", () => {
     const order = await page.getByTestId("circle-bar").locator("button").evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-testid"))
     );
-    expect(order).toEqual(["circle-settings", "circle-players", "circle-program", "circle-cards"]);
+    expect(order).toEqual(["circle-settings", "circle-program", "circle-cards"]);
+    await expect(page.getByRole("tablist", { name: "Game panels" })).toBeVisible();
+    await expect(page.getByTestId("desktop-players")).toBeVisible();
+    await expect(page.getByTestId("circle-players")).toHaveCount(0);
 
-    // Top strip is just the slots, full width, no turn text.
+    // Registers live in the rail, same seven slots as mobile.
+    const rail = page.getByTestId("desktop-rail");
     const strip = page.getByTestId("active-program");
     const stripBox = (await strip.boundingBox())!;
-    expect(stripBox.width).toBeGreaterThanOrEqual(1396);
-    // Program strip pins to the top with a 4px inset so the
-    // scaled current register is never clipped at the edge.
-    expect(stripBox.y).toBeLessThanOrEqual(0.5);
-    const slotBox = (await strip.getByTestId("program-registers").locator("> li").first().boundingBox())!;
-    expect(slotBox.y).toBeGreaterThanOrEqual(3);
-    expect(slotBox.y).toBeLessThanOrEqual(8);
-    // Same seven registers as mobile, with side margins.
+    const railBox = (await rail.boundingBox())!;
+    expect(stripBox.x).toBeGreaterThanOrEqual(railBox.x);
     await expect(strip.getByTestId("program-registers").locator("> li")).toHaveCount(7);
-    expect(slotBox.x).toBeGreaterThanOrEqual(15.5);
-    const lastSlotBox = (await strip.getByTestId("program-registers").locator("> li").last().boundingBox())!;
-    expect(1400 - (lastSlotBox.x + lastSlotBox.width)).toBeGreaterThanOrEqual(15.5);
     await expect(page.getByTestId("turn-phase")).toHaveCount(0);
 
-    // Grid layer is fullscreen; the board itself initially fits
-    // between the floating registers and circle buttons.
-    const playBox = (await page.getByTestId("play-area").boundingBox())!;
-    expect(playBox.y).toBeLessThanOrEqual(0.5);
-    expect(playBox.height).toBeGreaterThanOrEqual(899.5);
+    // Board square flush left/top/bottom at viewport height.
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
-    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
-    expect(gridBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
-    expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(barBox.y + 2);
-    // Desktop circles get edge padding off the bottom.
-    expect(barBox.y + barBox.height).toBeGreaterThanOrEqual(899.5);
-    const circleBox = (await page.getByTestId("circle-settings").boundingBox())!;
-    expect(900 - (circleBox.y + circleBox.height)).toBeGreaterThanOrEqual(14);
-    expect(900 - (circleBox.y + circleBox.height)).toBeLessThanOrEqual(18);
-    expect(circleBox.width).toBeLessThanOrEqual(56.5);
+    expect(gridBox.x).toBeLessThanOrEqual(1);
+    expect(gridBox.y).toBeLessThanOrEqual(1);
+    expect(Math.abs(gridBox.width - 900)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gridBox.height - 900)).toBeLessThanOrEqual(2);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-board.png" });
-    // Show whole board: maximum size fully visible between the
-    // floating registers and the padded circle buttons.
+    // Show whole board keeps the flush square.
     await page.getByRole("button", { name: "Show whole board" }).click();
     await page.waitForTimeout(600);
     const wholeBox = (await page.getByTestId("game-grid").boundingBox())!;
-    // Initial fit may already be whole-board on desktop; whole
-    // board must never be smaller than the initial fit.
-    expect(wholeBox.height).toBeGreaterThanOrEqual(gridBox.height - 1);
-    expect(wholeBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 2);
-    expect(wholeBox.y + wholeBox.height).toBeLessThanOrEqual(circleBox.y + 2);
-    await page.screenshot({ path: "test-results/polytopia-v3-desktop-whole-board.png" });
+    expect(Math.abs(wholeBox.width - 900)).toBeLessThanOrEqual(2);
+    expect(wholeBox.y).toBeLessThanOrEqual(1);
 
-    // Program opens as a lower sheet; queue two moves. The four
-    // circles stay put: active Program becomes a red X in the
-    // exact same spot, same distance from the edges.
-    const programCircleBox = (await page.getByTestId("circle-program").boundingBox())!;
-    await page.getByTestId("circle-program").click();
+    // Program tab is selected by default; queue two moves. The
+    // lock button is pinned at the rail bottom, below the panel.
     const panel = page.getByTestId("arena-panel-program");
     await expect(panel).toBeVisible();
-    const panelBox = (await panel.boundingBox())!;
-    expect(panelBox.width).toBeGreaterThanOrEqual(1400);
-    expect(panelBox.height).toBeLessThan(900);
-    expect(panelBox.y).toBeGreaterThan(0);
-    await expect(page.getByTestId("panel-program-slots")).toHaveCount(0);
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "FORWARD", exact: true }).click();
     await page.getByRole("button", { name: "RIGHT", exact: true }).click();
     await expect(strip.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
-    await expect(page.getByTestId("panel-back")).toHaveCount(0);
-    const activeBox = (await page.getByTestId("circle-program").boundingBox())!;
-    expect(Math.abs(activeBox.x - programCircleBox.x)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(activeBox.y - programCircleBox.y)).toBeLessThanOrEqual(0.5);
-    expect(activeBox.width).toBe(programCircleBox.width);
-    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-label", "Close program panel");
-    await expect(page.getByTestId("circle-program").getByTestId("circle-close-icon")).toBeVisible();
-    await expect(page.getByTestId("circle-program")).toHaveClass(/bg-red-600/);
-    for (const id of ["settings", "players", "cards"]) {
-      await expect(page.getByTestId(`circle-${id}`)).toBeVisible();
-    }
-    const lockBox = (await page.getByRole("button", { name: /LOCK PROGRAM|LOCKED/ }).boundingBox())!;
-    expect(lockBox.y + lockBox.height).toBeLessThanOrEqual(programCircleBox.y - 8);
+    const lockBox = (await page.getByTestId("rail-lock-program").boundingBox())!;
+    expect(900 - (lockBox.y + lockBox.height)).toBeLessThanOrEqual(24);
     await page.screenshot({ path: "test-results/polytopia-v3-desktop-program.png" });
-    // Another circle switches directly, then its X closes.
+
+    // Tabs switch directly; clicking the selected tab keeps it open.
     await page.getByTestId("circle-cards").click();
     await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
     await expect(panel).toBeHidden();
     await page.getByTestId("circle-cards").click();
-    await expect(page.getByTestId("arena-panel-cards")).toBeHidden();
+    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
     await page.getByTestId("circle-program").click();
     await expect(panel).toBeVisible();
-    await page.getByTestId("circle-program").click();
-    await expect(panel).toBeHidden();
     await expect(strip.getByRole("button", { name: /Forward, click to remove/ })).toBeVisible();
 
-    for (const id of ["cards", "players", "settings"]) {
+    for (const id of ["cards", "settings"]) {
       await page.getByTestId(`circle-${id}`).click();
       const p = page.getByTestId(`arena-panel-${id}`);
       await expect(p).toBeVisible();
       const box = (await p.boundingBox())!;
-      if (id === "settings") expect(box.height).toBeGreaterThanOrEqual(899.5);
-      else expect(box.height).toBeLessThan(900);
+      // Rail tabpanel: inside the rail, never covering the board.
+      expect(box.x).toBeGreaterThanOrEqual(railBox.x);
+      expect(box.height).toBeLessThan(900);
       if (id === "settings") {
         await p.getByRole("button", { name: /Game Info/ }).click();
         await expect(p.getByText("Special timing")).toBeVisible();
@@ -122,10 +88,10 @@ test.describe("polytopia circle buttons", () => {
         await expect(p.getByText(/Hazard Intel|LIGHTNING|CONVEYOR/i).first()).toBeVisible();
       }
       await page.screenshot({ path: `test-results/polytopia-v3-desktop-${id}.png` });
-      await page.getByTestId(`circle-${id}`).click();
-      await expect(p).toBeHidden();
     }
   });
+
+
 
   test("mobile: whole-board fit, lower panels, active circle is red X, no zoom bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -258,8 +224,8 @@ test.describe("polytopia circle buttons", () => {
     // centering clamps instead of panning it off-screen: the
     // player ends up fully visible between strip and circle bar.
     const lastRow = rows.nth(3);
-    const rowLabel = (await lastRow.getAttribute("aria-label"))!;
-    const playerName = rowLabel.replace(/^Center view on /, "").replace(/, .*$/, "");
+    const rowLabel = (await lastRow.evaluate((el) => el.textContent ?? ""))!;
+    const playerName = rowLabel.replace(/^.*Center view on /, "").replace(/, .*$/, "");
     await lastRow.click();
     await expect(playersPanel).toBeHidden();
     await page.waitForTimeout(600);

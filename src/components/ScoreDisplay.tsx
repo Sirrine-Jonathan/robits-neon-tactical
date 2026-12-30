@@ -29,8 +29,10 @@ interface ScoreDisplayProps {
   linkProfiles?: boolean;
   /** "stacked" puts one full-width card per row (desktop sidebar).
    * "list" is the Players panel: one compact full-width row per
-   * player, tapping a row centers the board on that player. */
-  variant?: "rows" | "stacked" | "list";
+   * player, tapping a row centers the board on that player.
+   * "rail" is the desktop pinned strip: compact player chips in
+   * one row (up to five players) or two rows (six or more). */
+  variant?: "rows" | "stacked" | "list" | "rail";
   onSelectPlayer?: (robot: BattleState["playerRobot"]) => void;
 }
 
@@ -182,6 +184,56 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
   const robots = [battle.playerRobot, ...battle.enemies];
 
+  if (variant === "rail") {
+    const columns = robots.length <= 5 ? Math.max(1, robots.length) : Math.ceil(robots.length / 2);
+    const rankLabel = (coins: number) => {
+      const rank = 1 + robots.filter((r) => r.coins > coins).length;
+      return `${rank}${rank % 100 >= 11 && rank % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][Math.min(rank % 10, 4)] ?? "th"}`;
+    };
+    return (
+      <div
+        data-tutorial-target="players"
+        data-testid="desktop-players"
+        role="group"
+        aria-label="Players"
+        className="grid w-full gap-1"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {robots.map((robot) => {
+          const locked = Boolean(getLockInfo(robot.id));
+          return (
+            <button
+              key={robot.id}
+              type="button"
+              data-testid={`player-row-${robot.id}`}
+              data-tutorial-target={`player-${robot.id}`}
+              onClick={() => onSelectPlayer?.(robot)}
+              title={`Center view on ${robot.name}`}
+              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-md border-b-4 bg-slate-900 px-1.5 py-1 text-left transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${robot.id === activePlayerId ? "animate-pulse" : ""}`}
+              style={{ borderBottomColor: getColorHex(robot.color), ...getActiveStyles(robot.id, robot.color) }}
+            >
+              <UserAvatar username={robot.name} robotShape={robot.robotShape} patternPreset={robot.patternPreset} patternScale={robot.patternScale} patternBg={robot.patternBg} patternFg={robot.patternFg} color={robot.color} sizeClass={robots.length > 5 ? "h-6 w-6 shrink-0" : "h-7 w-7 shrink-0"} />
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-100">
+                  <span className="truncate">{robot.name}</span>
+                  <PlayerTags isHost={robot.role === 'PLAYER_1'} isBot={robot.isBot} name={robot.name} />
+                  {locked ? <Lock size={11} className="shrink-0 text-emerald-400" aria-hidden="true" /> : null}
+                </span>
+                <span className="flex items-center gap-1 text-[11px] font-bold text-slate-300">
+                  <span>{rankLabel(robot.coins)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{robot.coins}/{coinsToWin}</span>
+                  <Coins size={11} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="sr-only">, {rankLabel(robot.coins)} place, {robot.coins} of {coinsToWin} coins{locked ? ", locked in" : ""}. Center view on {robot.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   if (variant === "list") {
     return (
       <div data-tutorial-target="players" data-testid="score-display-list" className="flex w-full flex-col gap-1">
@@ -191,7 +243,6 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             type="button"
             data-testid={`player-row-${robot.id}`}
             data-tutorial-target={`player-${robot.id}`}
-            aria-label={`Center view on ${robot.name}, ${robot.coins} of ${coinsToWin} coins`}
             onClick={() => onSelectPlayer?.(robot)}
             className={`flex h-12 w-full items-center justify-between gap-2 rounded-md border-b-4 bg-slate-900 px-2 text-left transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${robot.id === activePlayerId ? "animate-pulse" : ""}`}
             style={{ borderBottomColor: getColorHex(robot.color), ...getActiveStyles(robot.id, robot.color) }}
@@ -208,6 +259,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
               <span>{robot.coins}/{coinsToWin}</span>
               <Coins size={14} aria-hidden="true" />
             </span>
+            <span className="sr-only">, Center view on {robot.name}, {robot.coins} of {coinsToWin} coins</span>
           </button>
         ))}
       </div>

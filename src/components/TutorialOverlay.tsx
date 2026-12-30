@@ -126,7 +126,9 @@ export const TutorialOverlay: React.FC<{
   onStepChange?: (step: number, queue: TutorialQueueItem[], cardTrashId: string | null) => void;
   /** Hide the tutorial display while a move is playing. */
   hidden?: boolean;
-}> = ({ onClose, battleState, initialStep = 0, onStepChange, hidden = false }) => {
+  /** Desktop rail pins players at the top; no Players tab exists. */
+  desktopRail?: boolean;
+}> = ({ onClose, battleState, initialStep = 0, onStepChange, hidden = false, desktopRail = false }) => {
   const [step, setStep] = React.useState(() =>
     Math.min(Math.max(initialStep, 0), TUTORIAL_STEPS.length - 1)
   );
@@ -136,7 +138,12 @@ export const TutorialOverlay: React.FC<{
   const [actionProgress, setActionProgress] = React.useState(0);
   const nextRef = React.useRef<HTMLButtonElement>(null);
   const skipRef = React.useRef<HTMLButtonElement>(null);
-  const current = TUTORIAL_STEPS[step];
+  const baseStep = TUTORIAL_STEPS[step];
+  const current: TutorialStep = desktopRail && step === 1
+    ? { ...baseStep, body: "Players stay pinned up top.", target: "players", action: undefined, panel: null }
+    : desktopRail && step === 2
+      ? { ...baseStep, panel: null }
+      : baseStep;
   const isLast = step === TUTORIAL_STEPS.length - 1;
   // Never trap the player: if the highlighted element is not on
   // screen (collapsed panel, layout change), Next stays enabled.

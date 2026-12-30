@@ -421,14 +421,22 @@ const GameBoard: React.FC<GameBoardProps> = ({
     // circle buttons float above it. The default/whole-board
     // position fits between those floating items, but panning
     // (limitToBounds off) can slide the grid behind either.
+    // Only chrome that actually overlaps the board column insets
+    // the fit. In the desktop Tabbed Rail the registers, tabs,
+    // and panel live in the right rail beside the board, so they
+    // must not shrink or offset the flush square board; on mobile
+    // they float full-width over it and still inset as before.
+    const overlapsBoard = (rect?: DOMRect) =>
+      !!rect && rect.width > 0 && rect.height > 0 &&
+      rect.right > wrapperRect.left && rect.left < wrapperRect.right;
     const registers = document.querySelector<HTMLElement>('[data-testid="active-program"]');
     const registersRect = registers?.getBoundingClientRect();
     const circleBar = document.querySelector<HTMLElement>('[data-testid="circle-bar"]');
     const circleRect = circleBar?.getBoundingClientRect();
-    const floatingTop = registersRect && registersRect.bottom > wrapperRect.top
-      ? registersRect.bottom - wrapperRect.top : 0;
-    const floatingBottom = circleRect && circleRect.top < wrapperRect.bottom
-      ? wrapperRect.bottom - circleRect.top : 0;
+    const floatingTop = overlapsBoard(registersRect) && registersRect!.bottom > wrapperRect.top
+      ? registersRect!.bottom - wrapperRect.top : 0;
+    const floatingBottom = overlapsBoard(circleRect) && circleRect!.top < wrapperRect.bottom
+      ? wrapperRect.bottom - circleRect!.top : 0;
     let availHeight = Math.max(0, wrapperRect.height - floatingTop - floatingBottom);
     if (panelOpen) {
       // Any lower sheet (Program/Players/Cards), not just Program:
@@ -439,10 +447,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
         document.querySelector<HTMLElement>('[data-testid^="arena-panel-"]');
       const sheetRect = sheet?.getBoundingClientRect();
       if (
-        sheetRect &&
-        sheetRect.height > 0 &&
-        sheetRect.top < wrapperRect.bottom &&
-        sheetRect.bottom > wrapperRect.top
+        overlapsBoard(sheetRect) &&
+        sheetRect!.top < wrapperRect.bottom &&
+        sheetRect!.bottom > wrapperRect.top
       ) {
         availHeight = Math.max(0, sheetRect.top - wrapperRect.top - floatingTop);
       }
@@ -453,8 +460,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const toolbar = document.querySelector<HTMLElement>('[data-testid="board-toolbar"]');
     const toolbarRect = toolbar?.getBoundingClientRect();
     const topInset =
-      toolbarRect && toolbarRect.height > 0 && toolbarRect.bottom > wrapperRect.top
-        ? Math.max(floatingTop, toolbarRect.bottom - wrapperRect.top + margin)
+      overlapsBoard(toolbarRect) && toolbarRect!.bottom > wrapperRect.top
+        ? Math.max(floatingTop, toolbarRect!.bottom - wrapperRect.top + margin)
         : floatingTop;
     const fitHeight = Math.max(0, availHeight - (topInset - floatingTop));
     // "Show whole board" is the maximum size that fits the full
@@ -512,8 +519,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const wrapperRect = wrapper.getBoundingClientRect();
     const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
     const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
-    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
-    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const overlapsIntro = (rect?: DOMRect) =>
+      !!rect && rect.right > wrapperRect.left && rect.left < wrapperRect.right;
+    const topInset = overlapsIntro(registersRect) ? Math.max(0, registersRect!.bottom - wrapperRect.top) : 0;
+    const bottomInset = overlapsIntro(circleRect) ? Math.max(0, wrapperRect.bottom - circleRect!.top) : 0;
     const startScale = Math.min(4, Math.max(fit.scale * 2.4, wrapperRect.width / (grid.offsetWidth * 0.5)));
     const centerX = (grid.offsetLeft ?? 0) + ((battle.playerRobot.position.x + 0.5) / gridSize) * grid.offsetWidth;
     const centerY = (grid.offsetTop ?? 0) + ((battle.playerRobot.position.y + 0.5) / gridSize) * grid.offsetHeight;
@@ -640,8 +649,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const wrapperRect = wrapper.getBoundingClientRect();
     const registersRect = document.querySelector<HTMLElement>('[data-testid="active-program"]')?.getBoundingClientRect();
     const circleRect = document.querySelector<HTMLElement>('[data-testid="circle-bar"]')?.getBoundingClientRect();
-    const topInset = registersRect ? Math.max(0, registersRect.bottom - wrapperRect.top) : 0;
-    const bottomInset = circleRect ? Math.max(0, wrapperRect.bottom - circleRect.top) : 0;
+    const overlaps = (rect?: DOMRect) =>
+      !!rect && rect.right > wrapperRect.left && rect.left < wrapperRect.right;
+    const topInset = overlaps(registersRect) ? Math.max(0, registersRect!.bottom - wrapperRect.top) : 0;
+    const bottomInset = overlaps(circleRect) ? Math.max(0, wrapperRect.bottom - circleRect!.top) : 0;
     const scale = utils.instance?.transformState?.scale ?? utils.state?.scale ?? 1;
     const tileW = grid.offsetWidth / gridSize;
     const tileH = grid.offsetHeight / gridSize;
