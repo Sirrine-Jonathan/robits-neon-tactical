@@ -1,12 +1,58 @@
 # Desktop Improvement: Audit and Options Plan
 
-Status: exploration only. Branch `feature/desktop-improvement`, branched
-off `dev` at 7fb927b (2026-12-26). Nothing here is implemented. The mobile
-experience is superb and is the reference; this plan is about using large
-screens better for ease of use, beauty, and board real estate, without
-touching the phone layout. Every option below needs Jonathan's pick from
-real-size mockups/screenshots before implementation, and each implemented
-step gets his manual check before the next.
+Status: implemented slice on branch `feature/desktop-improvement`,
+awaiting Jonathan's manual check before merge to `dev`. The audit and
+options A-E below are the original exploration (2026-12-26); Jonathan
+then picked from separate Figma mockups (A/B/C, which do not match the
+option letters below) and chose **Figma B, "Tabbed Rail"**
+(2026-12-30). The mobile experience is superb and is the reference;
+below the desktop breakpoint the arena renders exactly as before.
+
+## Implemented: Figma B Tabbed Rail (2026-12-30)
+
+- Breakpoint: viewport width >= 1100px (`DESKTOP_RAIL_MIN_WIDTH` in
+  `src/components/desktopRail.ts`). Below that, the mobile layout
+  (floating registers, circle buttons, lower sheets) is unchanged.
+- Board: square, flush left/top/bottom, sized to the viewport height
+  unless that would squeeze the rail under its 400px minimum, in
+  which case the board shrinks (`desktopBoardSize`). The existing
+  zoom/pan, toolbar, Recenter, and tile keyboard navigation are
+  unchanged; board fitting now only insets for chrome that actually
+  overlaps the board column, so rail chrome never shrinks the board.
+- Rail (right, min 400px, content capped at 640px on ultrawide):
+  ROBITS title + mode, phase subtitle, turn/coins-to-win, the
+  persistent 7 registers (with the greyed previous-turn row), pill
+  tabs MENU / PLAYERS / PROGRAM / CARDS, the selected tab's panel
+  scrolling internally, and LOCK PROGRAM pinned at the rail bottom
+  with a filled-register count. During playback Skip Playback
+  replaces the pinned lock button. Registers and lock stay mounted
+  across tab switches and playback; locking no longer closes the
+  panel on desktop.
+- Tabs reuse the exact mobile panel components (`ProgramPanelContent`,
+  `CardsPanelContent`, `ScoreDisplay`, the Menu accordions) and carry
+  the same badges (place, lock state, New) and aria-labels, with
+  WAI-ARIA tab semantics: `role=tablist/tab/tabpanel`,
+  `aria-selected`, roving tabindex, ArrowLeft/ArrowRight/Home/End.
+  The Cards tab adds the mock's place/New header, hand 3-across with
+  TRADE IN, and a players summary below; the Program tab shows the
+  same players summary under the palette.
+- No API, WebMCP, webhook, or `llms.txt` change: layout only, same
+  controls and states (themes via the existing CSS variables,
+  tutorial targets, portal `/play`, consent suppression in game,
+  reduced motion, screen-reader summaries all preserved).
+- Coverage: `tests/regression/desktop-tabbed-rail.spec.ts` (1440x900
+  flush geometry, persistence across tabs, tab keyboard, cards tab,
+  playback skip in rail, 1280x800 and tall/narrow rail minimum,
+  mobile 390x844 unchanged), unit tests for the geometry/tab-order
+  helpers and the rail render, and the desktop case of
+  `polytopia-circles.spec.ts` updated to the rail.
+
+Remaining manual checks for Jonathan: play a full arcade and a
+multiplayer game at desktop size (mouse and keyboard only), check
+the tutorial at desktop width, a short/wide and an ultrawide window,
+200% browser zoom (falls back to the mobile layout under 1100 CSS
+px), and each theme's rail contrast. Merge to `dev` stays his call;
+production still ships only in a batched release.
 
 ## Goals
 

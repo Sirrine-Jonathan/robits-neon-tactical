@@ -235,3 +235,51 @@ describe("Polytopia circle buttons", () => {
     expect(screen.getByTestId("circle-cards").getAttribute("aria-label")).toBe("Cards");
   });
 });
+
+describe("Desktop Tabbed Rail", () => {
+  it("renders rail tabs with registers and pinned lock, tab keyboard switches panels", () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query.includes("min-width: 1100px"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      onchange: null,
+    })) as any;
+    try {
+      render(
+        <BattleArena onQuit={vi.fn()} battle={mockBattle as any} setBattle={vi.fn()} isMultiplayer={false} />
+      );
+      expect(screen.getByTestId("battle-arena").getAttribute("data-layout")).toBe("desktop-rail");
+      expect(screen.getByTestId("desktop-rail")).toBeTruthy();
+      const tablist = screen.getByRole("tablist", { name: "Game panels" });
+      const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+      expect(tabs.map((t) => t.getAttribute("data-testid"))).toEqual([
+        "circle-settings", "circle-players", "circle-program", "circle-cards",
+      ]);
+      // Program tab selected by default; registers + lock persistent.
+      expect(screen.getByTestId("circle-program").getAttribute("aria-selected")).toBe("true");
+      expect(screen.getByTestId("arena-panel-program").getAttribute("role")).toBe("tabpanel");
+      expect(screen.getByTestId("active-program")).toBeTruthy();
+      expect(screen.getByTestId("rail-lock-program")).toBeTruthy();
+      // ArrowRight from Program selects Cards; registers/lock stay.
+      fireEvent.keyDown(screen.getByTestId("circle-program"), { key: "ArrowRight" });
+      expect(screen.getByTestId("circle-cards").getAttribute("aria-selected")).toBe("true");
+      expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
+      expect(screen.getByTestId("active-program")).toBeTruthy();
+      expect(screen.getByTestId("rail-lock-program")).toBeTruthy();
+      // Clicking the selected tab never closes the rail panel.
+      fireEvent.click(screen.getByTestId("circle-cards"));
+      expect(screen.getByTestId("arena-panel-cards")).toBeTruthy();
+      // Home jumps to Menu with exit still reachable.
+      fireEvent.keyDown(screen.getByTestId("circle-cards"), { key: "Home" });
+      expect(screen.getByTestId("arena-panel-settings")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /EXIT TO MENU/i })).toBeTruthy();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});

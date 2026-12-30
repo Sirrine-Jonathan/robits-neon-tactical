@@ -49,7 +49,8 @@ import PlayerCard from "./PlayerCard";
 import { getLocalPatternStyle, getLocalPresetPattern, getLocalRobotShape } from "../profile/presetStorage";
 import { getBotProfile } from "../game/bots";
 import { Log } from "./Log";
-import { ActiveProgramBar, CardsPanelContent, PlayingCardsFan, ProgramPanelContent, deriveProgramState } from "./ProgramCommands";
+import { ActiveProgramBar, CardsPanelContent, LockProgramButton, PlayingCardsFan, ProgramPanelContent, deriveProgramState } from "./ProgramCommands";
+import { DESKTOP_RAIL_QUERY, desktopRailMatches, nextArenaPanel, type ArenaPanelId } from "./desktopRail";
 import { FieldStatus } from "./FieldStatus";
 import { BattleStatus } from "./BattleStatus";
 import { Accordion } from "./common/Accordion.tsx";
@@ -162,19 +163,36 @@ const BattleArena: React.FC<{
   // closes its panel, the other three switch panels. Panels
   // open only from their circle button and
   // close on lock-in, so playback gets the full board.
-  type ArenaPanel = "settings" | "players" | "program" | "cards";
+  type ArenaPanel = ArenaPanelId;
+  // Desktop Tabbed Rail (Figma mock B): at >=1100px the board is
+  // flush left and a right rail holds registers, pill tabs, and
+  // the pinned lock button. Below that, exactly the mobile
+  // layout: floating registers, circle buttons, lower sheets.
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => desktopRailMatches());
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(DESKTOP_RAIL_QUERY);
+    const sync = () => setIsDesktop(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
   const [activePanel, setActivePanel] = useState<ArenaPanel | null>(() => {
-    if (gameStatus === "completed" || serverBattle?.phase !== "PROGRAMMING") return null;
     // Tutorial board-inspection steps need the board; command
-    // steps need the fullscreen Program panel.
+    // steps need the Program panel/tab.
     if (tutorialStep !== null && tutorialStep !== undefined) {
       const step = TUTORIAL_STEPS[tutorialStep];
-      if (step?.panel !== undefined) return step.panel;
+      if (step?.panel !== undefined && step.panel !== null) return step.panel;
       const target = step?.target ?? "";
-      return target.startsWith("cmd-") || target === "lock-program" ? "program" : null;
+      if (target.startsWith("cmd-") || target === "lock-program") return "program";
+      // On desktop a tab is always selected; the board stays
+      // fully visible beside the rail either way.
+      return desktopRailMatches() ? "program" : null;
     }
-    // Board first: fullscreen panels open only from their
-    // circle button (tutorial command steps excepted above).
+    // Desktop rail always has a selected tab; mobile starts on
+    // the board with panels closed.
+    if (desktopRailMatches()) return "program";
+    if (gameStatus === "completed" || serverBattle?.phase !== "PROGRAMMING") return null;
     return null;
   });
   const circleButtonRefs = React.useRef<Partial<Record<ArenaPanel, HTMLButtonElement | null>>>({});
@@ -226,13 +244,21 @@ const BattleArena: React.FC<{
     };
   }, []);
   React.useEffect(() => {
-    if (!activePanel) return;
+    if (!activePanel || isDesktop) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closePanel();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activePanel, closePanel]);
+  }, [activePanel, closePanel, isDesktop]);
+  // Crossing into desktop width always selects a rail tab;
+  // crossing back keeps that panel open as a sheet.
+  React.useEffect(() => {
+    if (isDesktop && !activePanel) {
+      setClosingPanel(null);
+      setActivePanel("program");
+    }
+  }, [isDesktop, activePanel]);
   // Cards badge is an unseen indicator, not a count: it shows
   // "New" while any card in hand has not been seen, and clears
   // as soon as the Cards panel is viewed.
@@ -539,7 +565,10 @@ const BattleArena: React.FC<{
   const programLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
   const wasProgramLockedRef = React.useRef(programLocked);
   React.useEffect(() => {
-    if (programLocked && !wasProgramLockedRef.current) {
+    if (programLocked && !wasProgramLockedRef.current && !desktopRailMatches()) {
+      // Mobile only: locking closes the sheet so playback gets
+      // the full board. The desktop rail keeps its tab, the
+      // registers, and the pinned lock/skip button throughout.
       setClosingPanel(null); setActivePanel((current) => (current === "program" || current === "cards" ? null : current));
     }
     // No auto-reopen on the next programming phase: the board
@@ -656,7 +685,13 @@ const BattleArena: React.FC<{
     const tutorialStepDef = TUTORIAL_STEPS[step];
     const target = tutorialStepDef?.target ?? "";
     setClosingPanel(null); setPanelInstant(true);
-    setActivePanel(tutorialStepDef?.panel !== undefined ? tutorialStepDef.panel : target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
+    if (desktopRailMatches()) {
+      // Rail targets (tabs, registers, lock) are always mounted;
+      // board steps keep the current tab selected beside the board.
+      setActivePanel((current) => tutorialStepDef?.panel ?? current ?? "program");
+    } else {
+      setActivePanel(tutorialStepDef?.panel !== undefined ? tutorialStepDef.panel : target.startsWith("cmd-") || target === "lock-program" ? "program" : null);
+    }
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tutorial") !== String(step)) {
@@ -847,7 +882,7 @@ const BattleArena: React.FC<{
   const muteToggle = (
     <button
       type="button"
-      aria-label={isMuted ? "Unmute sounds" : "Mute sounds"}
+      aria-label={isMuted ? "Muted, unmute sounds" : "Sound, mute sounds"}
       aria-pressed={isMuted}
       title={isMuted ? "Unmute sounds" : "Mute sounds"}
       onClick={() => { const next = !isMuted; setIsMuted(next); setSoundMuted(next); track("settings_changed", { setting: "sound_muted", enabled: next, surface: "in_game" }); }}
@@ -892,7 +927,15 @@ const BattleArena: React.FC<{
   const togglePanel = (panel: ArenaPanel) => {
     // A tile callout must not float over an opening panel sheet.
     setActiveTile(null);
-    track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: "circle_bar" });
+    track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: isDesktop ? "desktop_rail" : "circle_bar" });
+    if (isDesktop) {
+      // Tabs select, never close: one panel is always in the rail.
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      setClosingPanel(null);
+      setPanelInstant(true);
+      setActivePanel(panel);
+      return;
+    }
     if (activePanel === panel) { closePanel(); return; }
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     setClosingPanel(null);
@@ -1015,8 +1058,132 @@ const BattleArena: React.FC<{
 </div>
   );
 
+  // Shared panel content: the mobile lower sheet and the desktop
+  // rail tabpanel render the exact same components and controls;
+  // only the chrome around them differs.
+  const playersPanelContent = (
+    <div>
+      <ScoreDisplay variant="list" onSelectPlayer={(robot) => { if (!isDesktop) closePanel(); setCenterRequest({ position: robot.position, nonce: Date.now() }); }} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
+      <div className="flex items-center justify-between gap-2 px-2 py-1">
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
+          {(() => {
+            const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
+            const top = Math.max(...robots.map((r) => r.coins));
+            const leaders = robots.filter((r) => r.coins === top);
+            return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
+          })()}
+        </span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+          First to {battle.coinsToWin || COINS_TO_WIN} coins
+        </span>
+      </div>
+    </div>
+  );
+  const panelContent = (panel: ArenaPanel) => {
+    if (panel === "settings") {
+      return (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{turnPhaseText}</span>
+            {autoSkipToggle}
+            {muteToggle}
+          </div>
+          <Accordion title="Game Info" icon={<Info size={14} />} defaultOpen={false}>{gameInfoContent}</Accordion>
+          <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
+            <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
+          </Accordion>
+          <Accordion title="Theme" icon={<Palette size={14} />} defaultOpen={false}><ThemePicker surface="game_menu" compact /></Accordion>
+          <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
+          <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
+          <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
+          <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
+        </div>
+      );
+    }
+    if (panel === "players") return playersPanelContent;
+    if (panel === "program") {
+      return (
+        <div>
+          <ProgramPanelContent {...programProps} rail={isDesktop} hideLock={isDesktop} />
+          {isDesktop && (
+            <>
+              <p className="mt-4 px-1 text-xs leading-relaxed text-slate-400">
+                Registers fill left to right and every robit executes slot by slot in player order.
+                Empty slots stay. Cards played from the Cards tab each take a register slot.
+              </p>
+              <h3 className="mb-2 mt-5 px-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Players</h3>
+              {playersPanelContent}
+            </>
+          )}
+        </div>
+      );
+    }
+    // Cards. The desktop mock adds place/New badges above the
+    // hand and a players summary below it; mobile keeps the hand
+    // exactly as it was.
+    return (
+      <div>
+        {isDesktop && (
+          <div className="mb-3 flex items-center justify-between gap-2 px-1">
+            <span className="flex items-center gap-1.5 text-xs font-black text-amber-400">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400" />
+              {playerRankLabel} place
+            </span>
+            {hasUnseenCards && <span className="text-xs font-black text-amber-400">New cards</span>}
+          </div>
+        )}
+        <CardsPanelContent {...programProps} rail={isDesktop} />
+        {isDesktop && programState.cardHandSize > 0 && (
+          <>
+            <p className="mt-3 px-1 text-xs text-slate-400">Any number of cards may be played. Each takes a register slot.</p>
+            <h3 className="mb-2 mt-5 px-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Players</h3>
+            {playersPanelContent}
+          </>
+        )}
+      </div>
+    );
+  };
+  const panelBadge = (button: (typeof circleButtons)[number]) =>
+    button.badge !== undefined ? (
+      <span
+        aria-hidden="true"
+        data-testid={button.id === "program" ? "program-lock-state" : `${button.id}-count`}
+        {...(button.badgeKind === "position" ? { "data-position-badge": "true" } : {})}
+        {...(button.badgeKind === "new" ? { "data-new-badge": "true" } : {})}
+        {...(button.id === "program" ? { "data-lock-state": programState.isLocked ? "locked" : "unlocked" } : {})}
+        className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
+          button.badgeKind === "position"
+            ? "bg-amber-400 text-slate-950 ring-2 ring-amber-200"
+            : button.id === "cards" ? "bg-amber-400 px-1.5 text-slate-950"
+            : button.id === "program" ? (programState.isLocked ? "bg-fuchsia-500 text-white ring-2 ring-fuchsia-300" : "bg-emerald-400 text-slate-950 ring-2 ring-emerald-200")
+            : "bg-fuchsia-500 text-white"
+        }`}
+      >
+        {button.badge}
+      </span>
+    ) : null;
+  const onRailTabKeyDown = (event: React.KeyboardEvent) => {
+    const current = activePanel ?? "program";
+    const next = nextArenaPanel(current, event.key);
+    if (!next) return;
+    event.preventDefault();
+    togglePanel(next);
+    circleButtonRefs.current[next]?.focus();
+  };
+  const railSubtitle = isSkipping
+    ? "Calculating..."
+    : isReplaying
+      ? "Watch the programs play out."
+      : battle.phase === "WAITING"
+        ? "Waiting for other operators."
+        : gameStatus === "completed" || winningRobot
+          ? "Game completed."
+          : battle.phase === "PROGRAMMING"
+            ? "Program your robit."
+            : "Playback.";
+
   return (
-    <div data-testid="battle-arena" className="relative h-full min-h-0 w-full max-w-full touch-none select-none overflow-hidden overscroll-none bg-[#020617] p-0 font-rajdhani">
+    <div data-testid="battle-arena" data-layout={isDesktop ? "desktop-rail" : "mobile"} className={`relative h-full min-h-0 w-full max-w-full touch-none select-none overflow-hidden overscroll-none p-0 font-rajdhani ${isDesktop ? "flex bg-[var(--theme-bg)] [container-type:size]" : "bg-[#020617]"}`}>
       <div className="sr-only" role="status" aria-live="polite" data-testid="turn-results">
         {(() => {
           const last = history && history.length ? history[history.length - 1] : null;
@@ -1032,8 +1199,8 @@ const BattleArena: React.FC<{
       <div className="sr-only" role="status" aria-live="polite">
         {`Turn ${battle.turnCount}. Phase: ${battle.phase === "WAITING" ? "waiting for other operators" : battle.phase.toLowerCase()}. Your robit is at column ${battle.playerRobot.position.x + 1}, row ${battle.playerRobot.position.y + 1}, facing ${["North", "East", "South", "West"][battle.playerRobot.facing]}, with ${coinLabel(battle.playerRobot.coins)}.`}
       </div>
-      <ActiveProgramBar {...programProps} flushTop />
-      <div className="absolute inset-0 flex min-h-0 w-full flex-col overflow-hidden">
+      {!isDesktop && <ActiveProgramBar {...programProps} flushTop />}
+      <div data-testid="board-column" className={isDesktop ? "relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden w-[min(100cqh,calc(100cqw-400px))]" : "absolute inset-0 flex min-h-0 w-full flex-col overflow-hidden"}>
         <BoardSummary battle={battle} visuallyHidden />
         <div className="sr-only" role="status" aria-live="polite">{botSpeech ? `${botSpeech.name} says: ${botSpeech.text}` : ""}</div>
         <GameBoard
@@ -1054,13 +1221,12 @@ const BattleArena: React.FC<{
           isMultiplayer={isMultiplayer}
           gameName={gameName}
           onReset={handleReset}
-          programPanelOpen={!!renderedPanel && renderedPanel !== "settings"}
+          programPanelOpen={!isDesktop && !!renderedPanel && renderedPanel !== "settings"}
           centerRequest={centerRequest}
           initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
         />
-      </div>
       {challengeTarget && !winningRobot && !isReplaying && (
-        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2" role="status">
+        <div className={`absolute inset-x-2 ${isDesktop ? "bottom-4" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"} z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2`} role="status">
           <span className="font-orbitron font-black text-cyan-300 uppercase tracking-widest text-xs">
             Challenge target: beat {challengeTarget.score} coins
           </span>
@@ -1070,7 +1236,7 @@ const BattleArena: React.FC<{
         </div>
       )}
       {winningRobot && !isReplaying && (isMultiplayer ? !!gameId : tutorialStep === null || tutorialStep === undefined) && (() => { if (isMultiplayer) trackOncePerPageLoad("rematch-offered", "rematch_offered", { mode: "multiplayer", won: winningRobot.id === battle.playerRobot.id, turns: battle.turnCount }); return true; })() && (
-        <div className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-800 bg-slate-900 p-4" role="status">
+        <div className={`absolute inset-x-2 ${isDesktop ? "bottom-4" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"} z-30 flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-800 bg-slate-900 p-4`} role="status">
           <span className="font-orbitron font-black text-fuchsia-400 uppercase tracking-widest">
             {winningRobot.id === battle.playerRobot.id ? "Victory" : `${winningRobot.name} wins`}
           </span>
@@ -1121,16 +1287,111 @@ const BattleArena: React.FC<{
         </div>
       )}
       {lockError && (
-        <div role="alert" aria-live="assertive" className="absolute inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-lg border border-red-500/60 bg-red-950/60 px-4 py-2 text-sm font-bold text-red-200">
+        <div role="alert" aria-live="assertive" className={`absolute inset-x-2 ${isDesktop ? "bottom-4" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"} z-30 rounded-lg border border-red-500/60 bg-red-950/60 px-4 py-2 text-sm font-bold text-red-200`}>
           {lockError} Your queued program was kept.
         </div>
       )}
-      {skipOrAuto && !activePanel && (
+      {!isDesktop && skipOrAuto && !activePanel && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center [&>*]:pointer-events-auto">
           {skipOrAuto}
         </div>
       )}
-      {renderedPanel && (
+      </div>
+      {isDesktop && (() => {
+        const selectedPanel = activePanel ?? "program";
+        return (
+          <aside data-testid="desktop-rail" aria-label="Game controls" className="relative flex h-full min-h-0 min-w-[400px] flex-1 flex-col border-l border-slate-700/60 bg-[var(--theme-bg)] text-[var(--theme-ink)]">
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-[640px] flex-col px-5">
+              <header className="shrink-0 pt-5">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-2xl font-black uppercase tracking-wide">Robits</span>
+                  <span className="text-sm font-black uppercase tracking-widest text-cyan-400">
+                    {gameName || (isMultiplayer ? "Multiplayer" : "Arcade")}
+                  </span>
+                  {isAlwaysSkip && (battle.phase === "PROGRAMMING" || isReplaying) && (
+                    <span className="rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+                      Auto skip enabled
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-slate-400">{railSubtitle}</p>
+                <p className="mt-0.5 text-sm font-black text-amber-400">
+                  Turn {battle.turnCount} · First to {battle.coinsToWin || COINS_TO_WIN} <span aria-hidden="true">●</span>
+                </p>
+              </header>
+              <div className="mt-3 shrink-0">
+                <ActiveProgramBar {...programProps} rail />
+              </div>
+              <div
+                role="tablist"
+                aria-label="Game panels"
+                data-testid="circle-bar"
+                data-tutorial-target="circle-bar"
+                onKeyDown={onRailTabKeyDown}
+                className="mt-4 flex shrink-0 gap-2"
+              >
+                {circleButtons.map((button) => {
+                  const selected = selectedPanel === button.id;
+                  return (
+                    <button
+                      key={button.id}
+                      ref={(el) => { circleButtonRefs.current[button.id] = el; }}
+                      type="button"
+                      role="tab"
+                      id={`arena-tab-${button.id}`}
+                      aria-selected={selected}
+                      aria-controls={button.id === "program" ? "program-commands-sheet" : `arena-panel-${button.id}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => togglePanel(button.id)}
+                      aria-label={button.ariaLabel}
+                      data-tutorial-target={button.tutorialTarget}
+                      data-testid={`circle-${button.id}`}
+                      className={`relative min-w-0 flex-1 rounded-full px-2 py-2.5 text-xs font-black uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
+                        selected
+                          ? "bg-cyan-400 text-slate-950"
+                          : "bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white"
+                      }`}
+                    >
+                      {button.label}{" "}
+                      {panelBadge(button)}
+                    </button>
+                  );
+                })}
+              </div>
+              <section
+                id={selectedPanel === "program" ? "program-commands-sheet" : `arena-panel-${selectedPanel}`}
+                data-testid={`arena-panel-${selectedPanel}`}
+                role="tabpanel"
+                aria-labelledby={`arena-tab-${selectedPanel}`}
+                aria-label={panelTitles[selectedPanel]}
+                tabIndex={0}
+                className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pr-1 [touch-action:pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              >
+                <div data-testid="panel-content">
+                  {panelContent(selectedPanel)}
+                </div>
+              </section>
+              <div className="shrink-0 pb-5 pt-3">
+                {isReplaying && !isSkipping && !isAlwaysSkip ? (
+                  <button
+                    type="button"
+                    data-testid="rail-skip-playback"
+                    onClick={() => { track("playback_skipped", { mode: analyticsMode, turn: battle.turnCount }); setIsSkipping(true); }}
+                    aria-label="Skip playback"
+                    className="flex w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-cyan-400 px-6 py-3 text-slate-950 shadow-lg transition-colors hover:bg-cyan-300 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  >
+                    <span className="text-base font-black uppercase tracking-widest">Skip Playback</span>
+                    <span className="text-[11px] font-bold opacity-80">Jump to the result of turn {battle.turnCount}</span>
+                  </button>
+                ) : (
+                  <LockProgramButton {...programProps} rail />
+                )}
+              </div>
+            </div>
+          </aside>
+        );
+      })()}
+      {!isDesktop && renderedPanel && (
         <section
           id={renderedPanel === "program" ? "program-commands-sheet" : `arena-panel-${renderedPanel}`}
           data-testid={`arena-panel-${renderedPanel}`}
@@ -1150,47 +1411,11 @@ const BattleArena: React.FC<{
           </div>
           )}
           <div data-testid="panel-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [touch-action:pan-y] px-4 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${renderedPanel === "settings" ? "" : "pt-3"}`}>
-          {renderedPanel === "settings" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{turnPhaseText}</span>
-                {autoSkipToggle}
-                {muteToggle}
-              </div>
-              <Accordion title="Game Info" icon={<Info size={14} />} defaultOpen={false}>{gameInfoContent}</Accordion>
-              <Accordion title="Intel" icon={<Zap size={14} />} defaultOpen={false}>
-                <HazardIntelContent turnSequencing={battle.turnSequencing} specialMoves={battle.specialMoves} cardHandSize={battle.cardHandSize} enabledCards={battle.enabledCards} />
-              </Accordion>
-              <Accordion title="Theme" icon={<Palette size={14} />} defaultOpen={false}><ThemePicker surface="game_menu" compact /></Accordion>
-              <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
-              <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
-              <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
-              <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
-            </div>
-          )}
-          {renderedPanel === "players" && (
-            <div>
-              <ScoreDisplay variant="list" onSelectPlayer={(robot) => { closePanel(); setCenterRequest({ position: robot.position, nonce: Date.now() }); }} battle={displayBattle} playerLockStatus={playerLockStatus} activePlayerId={activeReplayId || undefined} programmedMoves={lastProgrammedMoves} currentCommandIndex={currentCommandIndex} completedPlayerIds={completedPlayerIds} executedMoveCounts={executedMoveCounts} />
-              <div className="flex items-center justify-between gap-2 px-2 py-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300" role="status">
-                  {(() => {
-                    const robots = [displayBattle.playerRobot, ...displayBattle.enemies];
-                    const top = Math.max(...robots.map((r) => r.coins));
-                    const leaders = robots.filter((r) => r.coins === top);
-                    return leaders.length === 1 ? `${leaders[0].name} is winning` : "Tie for 1st";
-                  })()}
-                </span>
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                  First to {battle.coinsToWin || COINS_TO_WIN} coins
-                </span>
-              </div>
-            </div>
-          )}
-          {renderedPanel === "program" && <ProgramPanelContent {...programProps} />}
-          {renderedPanel === "cards" && <CardsPanelContent {...programProps} />}
+          {panelContent(renderedPanel)}
           </div>
         </section>
       )}
+      {!isDesktop && (
       <nav
         aria-label="Game panels"
         data-testid="circle-bar"
@@ -1220,28 +1445,12 @@ const BattleArena: React.FC<{
               <span className="text-[8px] font-black uppercase leading-none tracking-wide sm:text-[9px]">
                 {open ? "Close" : button.label}
               </span>{" "}
-              {button.badge !== undefined && (
-                <span
-                  aria-hidden="true"
-                  data-testid={button.id === "program" ? "program-lock-state" : `${button.id}-count`}
-                  {...(button.badgeKind === "position" ? { "data-position-badge": "true" } : {})}
-                  {...(button.badgeKind === "new" ? { "data-new-badge": "true" } : {})}
-                  {...(button.id === "program" ? { "data-lock-state": programState.isLocked ? "locked" : "unlocked" } : {})}
-                  className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${
-                    button.badgeKind === "position"
-                      ? "bg-amber-400 text-slate-950 ring-2 ring-amber-200"
-                      : button.id === "cards" ? "bg-amber-400 px-1.5 text-slate-950"
-                      : button.id === "program" ? (programState.isLocked ? "bg-fuchsia-500 text-white ring-2 ring-fuchsia-300" : "bg-emerald-400 text-slate-950 ring-2 ring-emerald-200")
-                      : "bg-fuchsia-500 text-white"
-                  }`}
-                >
-                  {button.badge}
-                </span>
-              )}
+              {panelBadge(button)}
             </button>
           );
         })}
       </nav>
+      )}
       {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
       <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal

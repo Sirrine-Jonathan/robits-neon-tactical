@@ -114,7 +114,7 @@ export function deriveProgramState(props: any) {
  * Settings panel and the screen-reader readouts.
  */
 export function ActiveProgramBar(props: any) {
-  const { battle, commandQueue, setCommandQueue, onProgramEdit, stripTestId = "active-program", flushTop = false } = props;
+  const { battle, commandQueue, setCommandQueue, onProgramEdit, stripTestId = "active-program", flushTop = false, rail = false } = props;
   const s = deriveProgramState(props);
   return (
     <div
@@ -177,16 +177,17 @@ export function ActiveProgramBar(props: any) {
                 data-tutorial-target="queue-slot"
                 data-playback-state={playbackState}
                 aria-current={playbackState === "current" ? "step" : undefined}
-                aria-label={`${cmdLabel}${playbackState === "current" ? " (playing now)" : playbackState === "played" ? " (already played)" : s.isLocked ? " (locked)" : ", click to remove"}`}
+                aria-label={`${rail ? `${slotIndex + 1} ${cmdLabel}` : cmdLabel}${playbackState === "current" ? " (playing now)" : playbackState === "played" ? " (already played)" : s.isLocked ? " (locked)" : ", click to remove"}`}
                 title={cmdLabel}
                 disabled={s.isLocked}
                 onClick={() =>
                   !s.isLocked && (onProgramEdit?.("remove", 1, cmd.type), setCommandQueue(commandQueue.filter((c: any) => c.id !== cmd.id)))
                 }
                 style={{ borderRadius: "var(--theme-control-radius, 0.375rem)" }}
-                className={`flex h-11 w-full items-center justify-center border-2 shadow-md transition-all sm:h-12 ${playbackState === "current" ? "scale-[1.04] border-amber-300 bg-amber-400/90 text-slate-950 ring-2 ring-amber-200 ring-offset-1 ring-offset-transparent" : playbackState === "played" ? "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-slate-400 opacity-45 grayscale" : "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-[var(--theme-ink)]"} ${s.isLocked ? "cursor-default" : "hover:border-rose-500 active:scale-90"}`}
+                className={`relative flex ${rail ? "h-14" : "h-11 sm:h-12"} w-full items-center justify-center border-2 shadow-md transition-all ${playbackState === "current" ? "scale-[1.04] border-amber-300 bg-amber-400/90 text-slate-950 ring-2 ring-amber-200 ring-offset-1 ring-offset-transparent" : playbackState === "played" ? "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-slate-400 opacity-45 grayscale" : "border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] text-[var(--theme-ink)]"} ${s.isLocked ? "cursor-default" : "hover:border-rose-500 active:scale-90"}`}
               >
-                <CommandIcon type={cmd.type} size={20} />
+                {rail && <span aria-hidden="true" className="absolute left-1 top-0.5 text-[9px] font-black opacity-60">{slotIndex + 1}</span>}
+                <CommandIcon type={cmd.type} size={rail ? 24 : 20} />
               </button>
             </li>
           );
@@ -196,8 +197,10 @@ export function ActiveProgramBar(props: any) {
             <div
               data-testid="empty-register"
               style={{ borderRadius: "var(--theme-control-radius, 0.375rem)" }}
-              className="h-11 w-full border-2 border-dashed border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] shadow-md sm:h-12"
-            />
+              className={`relative ${rail ? "h-14" : "h-11 sm:h-12"} w-full border-2 border-dashed border-[var(--theme-register-border)] bg-[var(--theme-register-bg)] shadow-md`}
+            >
+              {rail && <span aria-hidden="true" className="absolute left-1 top-0.5 text-[9px] font-black text-[var(--theme-ink)] opacity-60">{s.displayQueue.length + i + 1}</span>}
+            </div>
           </li>
         ))}
       </ol>
@@ -211,13 +214,55 @@ export function ActiveProgramBar(props: any) {
   );
 }
 
+
+/**
+ * The LOCK PROGRAM button, shared by the mobile Program sheet
+ * and the desktop rail footer (where it stays pinned across tab
+ * switches and playback). Same derived state, same tutorial
+ * target, same disabled rules in both places; only the chrome
+ * differs. The rail variant carries the filled-register count
+ * from the Tabbed Rail mock as a sublabel.
+ */
+export function LockProgramButton(props: any) {
+  const { executeTurn, rail = false } = props;
+  const s = deriveProgramState(props);
+  if (!rail) {
+    return (
+      <button
+        type="button"
+        data-tutorial-target="lock-program"
+        onClick={executeTurn}
+        disabled={s.lockDisabled}
+        className="min-w-0 flex-1 rounded-md bg-fuchsia-600 px-6 py-2.5 text-xs font-black uppercase tracking-widest text-white transition-colors hover:bg-fuchsia-500 active:scale-[0.98] disabled:opacity-30 disabled:grayscale neon-glow-magenta"
+      >
+        {s.lockLabel}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      data-tutorial-target="lock-program"
+      data-testid="rail-lock-program"
+      onClick={executeTurn}
+      disabled={s.lockDisabled}
+      className="flex w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-cyan-400 px-6 py-3 text-slate-950 shadow-lg transition-colors hover:bg-cyan-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+    >
+      <span className="text-base font-black uppercase tracking-widest">{s.lockLabel}</span>
+      <span className="text-[11px] font-bold opacity-80">
+        {s.displayQueue.length} of {s.maxCommands} registers filled
+      </span>
+    </button>
+  );
+}
+
 /**
  * Program panel content: command palette, clear and lock. The
  * registers themselves live in the top strip, so this panel is
  * only the controls that fill them.
  */
 export function ProgramPanelContent(props: any) {
-  const { battle, commandQueue, setCommandQueue, addToQueue, executeTurn, playerLockStatus, isMultiplayer, onProgramEdit, setCardTrashId } = props;
+  const { battle, commandQueue, setCommandQueue, addToQueue, playerLockStatus, isMultiplayer, onProgramEdit, setCardTrashId, hideLock = false, rail = false } = props;
   const s = deriveProgramState(props);
   const paletteDisabled = (extra = false) =>
     s.isLocked || extra || commandQueue.length >= s.maxCommands || battle.phase !== "PROGRAMMING";
@@ -252,15 +297,15 @@ export function ProgramPanelContent(props: any) {
           })}
         </div>
       )}
-      <div data-testid="move-commands" className="grid grid-cols-4 gap-1.5">
+      <div data-testid="move-commands" className={`grid grid-cols-4 ${rail ? "gap-2.5" : "gap-1.5"}`}>
         <button
           type="button"
           disabled={paletteDisabled()}
           data-tutorial-target="cmd-left"
           onClick={(e) => addToQueue(CommandType.TURN_LEFT, e.detail)}
-          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
+          className={`flex flex-col items-center gap-1 rounded bg-slate-800 font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${rail ? "p-4 text-[11px] uppercase tracking-widest" : "p-2 text-[9px]"}`}
         >
-          <RotateCcw size={18} aria-hidden="true" />
+          <RotateCcw size={rail ? 26 : 18} aria-hidden="true" />
           LEFT
         </button>
         <button
@@ -268,9 +313,9 @@ export function ProgramPanelContent(props: any) {
           disabled={paletteDisabled()}
           data-tutorial-target="cmd-move"
           onClick={(e) => addToQueue(CommandType.MOVE_FORWARD, e.detail)}
-          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
+          className={`flex flex-col items-center gap-1 rounded bg-slate-800 font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${rail ? "p-4 text-[11px] uppercase tracking-widest" : "p-2 text-[9px]"}`}
         >
-          <ArrowUp size={18} aria-hidden="true" />
+          <ArrowUp size={rail ? 26 : 18} aria-hidden="true" />
           FORWARD
         </button>
         <button
@@ -278,9 +323,9 @@ export function ProgramPanelContent(props: any) {
           disabled={paletteDisabled()}
           data-tutorial-target="cmd-right"
           onClick={(e) => addToQueue(CommandType.TURN_RIGHT, e.detail)}
-          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
+          className={`flex flex-col items-center gap-1 rounded bg-slate-800 font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${rail ? "p-4 text-[11px] uppercase tracking-widest" : "p-2 text-[9px]"}`}
         >
-          <RotateCw size={18} aria-hidden="true" />
+          <RotateCw size={rail ? 26 : 18} aria-hidden="true" />
           RIGHT
         </button>
         <button
@@ -288,13 +333,13 @@ export function ProgramPanelContent(props: any) {
           disabled={paletteDisabled()}
           data-tutorial-target="cmd-stay"
           onClick={(e) => addToQueue(CommandType.STAY, e.detail)}
-          className="flex flex-col items-center gap-1 rounded bg-slate-800 p-2 text-[9px] font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30"
+          className={`flex flex-col items-center gap-1 rounded bg-slate-800 font-bold text-slate-300 transition-all hover:bg-slate-700 active:bg-cyan-900/40 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${rail ? "p-4 text-[11px] uppercase tracking-widest" : "p-2 text-[9px]"}`}
         >
-          <Circle size={18} aria-hidden="true" />
+          <Circle size={rail ? 26 : 18} aria-hidden="true" />
           STAY
         </button>
       </div>
-      <div className="mt-2 flex items-center gap-2">
+      <div className={`${rail ? "mt-3" : "mt-2"} flex items-center gap-2`}>
         {s.isLocked ? (
           <span
             role="status"
@@ -313,15 +358,7 @@ export function ProgramPanelContent(props: any) {
             Clear Buffer
           </button>
         )}
-        <button
-          type="button"
-          data-tutorial-target="lock-program"
-          onClick={executeTurn}
-          disabled={s.lockDisabled}
-          className="min-w-0 flex-1 rounded-md bg-fuchsia-600 px-6 py-2.5 text-xs font-black uppercase tracking-widest text-white transition-colors hover:bg-fuchsia-500 active:scale-[0.98] disabled:opacity-30 disabled:grayscale neon-glow-magenta"
-        >
-          {s.lockLabel}
-        </button>
+        {!hideLock && <LockProgramButton {...props} />}
       </div>
     </div>
   );
@@ -332,7 +369,7 @@ export function ProgramPanelContent(props: any) {
  * Opened from the Cards circle button at the bottom.
  */
 export function CardsPanelContent(props: any) {
-  const { battle, commandQueue, addCardToQueue, setCardTrashId } = props;
+  const { battle, commandQueue, addCardToQueue, setCardTrashId, rail = false } = props;
   const s = deriveProgramState(props);
   if (s.cardHandSize === 0) {
     return (
@@ -347,13 +384,13 @@ export function CardsPanelContent(props: any) {
       {s.hand.length === 0 ? (
         <p className="px-1 pb-1 text-xs text-slate-400">No cards in hand. A fresh hand is dealt after this turn.</p>
       ) : (
-        <ul className={`mx-auto grid grid-cols-3 gap-2 sm:gap-3 ${s.hand.length > 3 ? "max-w-md" : "max-w-xl"}`}>
+        <ul className={`mx-auto grid grid-cols-3 gap-2 sm:gap-3 ${rail ? "w-full max-w-none" : s.hand.length > 3 ? "max-w-md" : "max-w-xl"}`}>
           {s.hand.map((card: any) => {
             const opt = CARD_OPTIONS.find((o) => o.id === card.type)!;
             const isQueued = s.queuedCards.some((c: any) => c.cardId === card.id);
             const isTrash = s.trashMarked === card.id;
             return (
-              <li key={card.id} data-testid="hand-card" style={{ borderRadius: "calc(var(--theme-control-radius, 0.375rem) * 2)", boxShadow: "var(--theme-panel-shadow, 0 10px 25px rgba(0,0,0,0.35))" }} className={`relative aspect-[5/7] w-full overflow-hidden border-2 ${isQueued ? "border-amber-300 bg-amber-100 text-slate-950" : isTrash ? "border-rose-400 bg-rose-100 text-slate-950" : "border-amber-500/70 bg-slate-50 text-slate-950"}`}>
+              <li key={card.id} data-testid="hand-card" style={{ borderRadius: "calc(var(--theme-control-radius, 0.375rem) * 2)", boxShadow: "var(--theme-panel-shadow, 0 10px 25px rgba(0,0,0,0.35))" }} className={`relative ${rail ? "aspect-[5/4]" : "aspect-[5/7]"} w-full overflow-hidden border-2 ${isQueued ? "border-amber-300 bg-amber-100 text-slate-950" : isTrash ? "border-rose-400 bg-rose-100 text-slate-950" : "border-amber-500/70 bg-slate-50 text-slate-950"}`}>
                 <div className="flex h-full flex-col items-center justify-between gap-1 p-2 pt-4">
                   <button
                     type="button"

@@ -309,25 +309,26 @@ test.describe("lock program and grid stability", () => {
 test.describe("desktop board centering", () => {
   test.use({ viewport: { width: 1400, height: 900 } });
 
-  test("board owns the space between program strip and circle bar; panels overlay without resizing it", async ({ page }) => {
+  test("board flush left beside the tabbed rail; tab switches and pan preserve it", async ({ page }) => {
     const state = makeState();
     await mockApi(page, state);
     await page.goto("/arcade?test=true&gridSize=12&coinsToWin=10&botCount=1");
     const grid = page.getByTestId("game-grid");
     await expect(grid).toBeVisible({ timeout: 15000 });
     const toggle = page.getByTestId("circle-program");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveAttribute("aria-selected", "true");
     await page.waitForTimeout(3200); // intro zoom settles
 
     const openBox = (await grid.boundingBox())!;
-    // No sidebar: the board is centered in the full width.
-    expect(Math.abs(openBox.x + openBox.width / 2 - 700)).toBeLessThan(30);
-    expect(openBox.height).toBeGreaterThan(500);
-    // Whole board fits between the top strip and the circle bar.
-    const stripBox = (await page.getByTestId("active-program").boundingBox())!;
-    const barBox = (await page.getByTestId("circle-bar").boundingBox())!;
-    expect(openBox.y).toBeGreaterThanOrEqual(stripBox.y + stripBox.height - 1);
-    expect(openBox.y + openBox.height).toBeLessThanOrEqual(barBox.y + 1);
+    // Square board flush left/top/bottom at viewport height,
+    // rail to its right with registers and tabs.
+    expect(openBox.x).toBeLessThanOrEqual(1);
+    expect(openBox.y).toBeLessThanOrEqual(1);
+    expect(Math.abs(openBox.width - 900)).toBeLessThanOrEqual(2);
+    expect(Math.abs(openBox.height - 900)).toBeLessThanOrEqual(2);
+    const railBox = (await page.getByTestId("desktop-rail").boundingBox())!;
+    expect(railBox.x).toBeGreaterThanOrEqual(openBox.x + openBox.width - 1);
+    expect(railBox.width).toBeGreaterThanOrEqual(400);
     // Warp pairs use a colored border distinction, no corner label.
     await expect(page.getByTestId("warp-pair-label")).toHaveCount(0);
     const warpBorder = page.getByTestId("warp-pair-border").first();
@@ -335,19 +336,18 @@ test.describe("desktop board centering", () => {
       await expect(warpBorder).toHaveAttribute("data-warp-border-style", /solid|dashed|dotted|double/);
     }
 
-    // Opening then closing via the active red X circle
-    // resizes nothing.
+    // Switching tabs resizes nothing; the board never moves.
+    await page.getByTestId("circle-cards").click();
+    await expect(page.getByTestId("arena-panel-cards")).toBeVisible();
     await toggle.click();
     await expect(page.getByTestId("arena-panel-program")).toBeVisible();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(400);
     const closedBox = (await grid.boundingBox())!;
     expect(Math.abs(closedBox.width - openBox.width)).toBeLessThan(2);
-    expect(Math.abs(closedBox.height - openBox.height)).toBeLessThan(2);
+    expect(Math.abs(closedBox.x - openBox.x)).toBeLessThan(2);
 
-    // Pan the board away, then open/close the panel: the
-    // user's repositioning is preserved, not recentered.
+    // Pan the board away, then switch tabs: the user's
+    // repositioning is preserved, not recentered.
     const before = (await grid.boundingBox())!;
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
     await page.mouse.down();
@@ -358,23 +358,20 @@ test.describe("desktop board centering", () => {
       return box ? Math.abs(box.x - before.x) : 0;
     }, { timeout: 10000 }).toBeGreaterThan(40);
     const pannedBox = (await grid.boundingBox())!;
+    await page.getByTestId("circle-players").click();
+    await expect(page.getByTestId("arena-panel-players")).toBeVisible();
     await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(600);
     const afterToggle = (await grid.boundingBox())!;
     expect(Math.abs(afterToggle.x - pannedBox.x)).toBeLessThan(4);
     expect(Math.abs(afterToggle.width - pannedBox.width)).toBeLessThan(4);
 
-    // Show whole board fits the whole board between strip and bar.
+    // Show whole board returns to the flush square.
     await page.getByRole("button", { name: "Show whole board" }).click();
     await expect.poll(async () => {
       const box = await grid.boundingBox();
       if (!box) return 999;
-      return Math.max(0, stripBox.y + stripBox.height - box.y) +
-        Math.max(0, box.y + box.height - barBox.y) +
-        Math.max(0, box.width - 1400);
+      return Math.abs(box.x) + Math.abs(box.y) + Math.abs(box.width - 900);
     }, { timeout: 10000 }).toBeLessThan(6);
   });
 });
@@ -390,10 +387,26 @@ test.describe("desktop whole board fits at maximum size", () => {
         const grid = page.getByTestId("game-grid");
         await expect(grid).toBeVisible({ timeout: 15000 });
         await page.getByRole("button", { name: "Show whole board" }).click();
+        if (vp.width >= 1100) {
+          // Tabbed Rail: flush square sized to viewport height
+          // (rail keeps at least 400px), whole board visible.
+          const expected = Math.min(vp.height, vp.width - 400);
+          await expect.poll(async () => {
+            const box = await grid.boundingBox();
+            if (!box) return 999;
+            return Math.abs(box.x) + Math.abs(box.y) +
+              Math.abs(box.width - expected) + Math.abs(box.height - expected);
+          }, { timeout: 20000 }).toBeLessThanOrEqual(4);
+          const railBox = (await page.getByTestId("desktop-rail").boundingBox())!;
+          expect(railBox.width).toBeGreaterThanOrEqual(399);
+          const lastTile = (await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox())!;
+          expect(lastTile.x + lastTile.width).toBeLessThanOrEqual(railBox.x + 1);
+          expect(lastTile.y + lastTile.height).toBeLessThanOrEqual(vp.height + 1);
+          return;
+        }
+        // Below the rail breakpoint: whole board between the
+        // floating program strip and the circle bar.
         const bar = page.getByTestId("circle-bar");
-        // Poll for the settled whole-board fit (top below the
-        // strip AND bottom above the bar); sampling mid-zoom
-        // catches the board overshooting the strip.
         await expect.poll(async () => {
           const tile = await page.getByTestId(`tile-${gridSize - 1}-${gridSize - 1}`).boundingBox();
           const barBox = await bar.boundingBox();
@@ -413,8 +426,6 @@ test.describe("desktop whole board fits at maximum size", () => {
         expect(lastTile!.y + lastTile!.height).toBeLessThanOrEqual(barBox!.y + 1);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.y).toBeGreaterThanOrEqual(stripBox!.y + stripBox!.height - 1);
-        // Maximum space: board nearly fills the height between
-        // the program strip and the circle bar, or the width.
         const availH = barBox!.y - (stripBox!.y + stripBox!.height);
         expect(Math.max(box!.height / availH, box!.width / vp.width)).toBeGreaterThan(0.8);
       });
@@ -682,9 +693,11 @@ test.describe("blind playability", () => {
     // Lock in by keyboard and hear confirmation state.
     await page.getByRole("button", { name: "LOCK PROGRAM" }).focus();
     await page.keyboard.press("Enter");
-    // Locking closes the Program panel; its circle button remains.
-    await expect(page.getByTestId("arena-panel-program")).toBeHidden({ timeout: 15000 });
-    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-expanded", "false");
+    // Locking keeps the desktop rail tab selected and the
+    // pinned lock button shows the locked state.
+    await expect(page.getByTestId("rail-lock-program")).toContainText("LOCKED", { timeout: 15000 });
+    await expect(page.getByTestId("arena-panel-program")).toBeVisible();
+    await expect(page.getByTestId("circle-program")).toHaveAttribute("aria-selected", "true");
     expect(state.calls).toContain("submit-moves");
   });
 });

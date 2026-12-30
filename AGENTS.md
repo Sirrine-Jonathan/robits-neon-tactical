@@ -2,6 +2,8 @@
 
 Welcome to the Robits project. To maintain system integrity and ensure a smooth deployment pipeline, all agents and contributors must adhere to the following workflow.
 
+**Read [`docs/DEV_PROCESS.md`](./docs/DEV_PROCESS.md) first and follow it.** It is the single source of truth for branch naming, the feature -> `dev` -> batched `main` release workflow (releases only on Jonathan's explicit call), PR/commit conventions, local testing (no GitHub Actions), docs/API/webhook/WebMCP/`llms.txt` currency, manual testing on the exact surface, accessibility, changelog management, release tagging, Netlify credit batching, and the stage/Stripe gate caution. This file is the agent-facing summary; where they disagree, `docs/DEV_PROCESS.md` wins and this summary should be fixed in the same PR. Open process items live in `docs/DEV_PROCESS_QUEUE.md`.
+
 ## 1. Preparation: Starting a New Task
 
 Before initiating any implementation, ensure your environment is synchronized and clean.
