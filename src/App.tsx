@@ -5,6 +5,8 @@ import {
   Routes,
   Route,
   Navigate,
+  Outlet,
+  useLocation,
 } from "react-router-dom";
 import { Toaster } from "sonner";
 
@@ -31,13 +33,11 @@ import ProfilePage from "./components/ProfilePage";
 import UnlockPage from "./components/UnlockPage";
 import { isAccountLocked } from "./services/accountUnlock";
 import { useRolloutFeature } from "./services/rollout";
-import { Navigate, Outlet } from "react-router-dom";
 import BotProfilePage from "./components/BotProfilePage";
 import ChallengePage from "./components/ChallengePage";
 import ProtectedAdminRoute from "./components/Admin/ProtectedAdminRoute";
 import { AnalyticsConsentBanner } from "./components/AnalyticsConsent";
 import { trackPageView } from "./analytics";
-import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
 import ChangelogGate from "./components/ChangelogGate";
 import { isPortalMode } from "./portalMode";
