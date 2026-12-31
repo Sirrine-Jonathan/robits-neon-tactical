@@ -390,7 +390,7 @@ export function CardsPanelContent(props: any) {
             const isQueued = s.queuedCards.some((c: any) => c.cardId === card.id);
             const isTrash = s.trashMarked === card.id;
             return (
-              <li key={card.id} data-testid="hand-card" style={{ borderRadius: "calc(var(--theme-control-radius, 0.375rem) * 2)", boxShadow: "var(--theme-panel-shadow, 0 10px 25px rgba(0,0,0,0.35))" }} className={`relative ${rail ? "aspect-[5/4]" : "aspect-[5/7]"} w-full overflow-hidden border-2 ${isQueued ? "border-amber-300 bg-amber-100 text-slate-950" : isTrash ? "border-rose-400 bg-rose-100 text-slate-950" : "border-amber-500/70 bg-slate-50 text-slate-950"}`}>
+              <li key={card.id} data-testid="hand-card" style={{ borderRadius: "calc(var(--theme-control-radius, 0.375rem) * 2)", boxShadow: "var(--theme-panel-shadow, 0 10px 25px rgba(0,0,0,0.35))" }} className={`relative ${rail ? "aspect-[5/4]" : "aspect-[5/7]"} w-full overflow-hidden border-2 ${isQueued ? "border-amber-300 bg-amber-100 text-slate-950" : isTrash ? "border-rose-400 bg-rose-100 text-slate-950" : "border-amber-500/70 bg-[#f8fafc] text-[#0f172a]"}`}>
                 <div className="flex h-full flex-col items-center justify-between gap-1 p-2 pt-4">
                   <button
                     type="button"
@@ -400,12 +400,12 @@ export function CardsPanelContent(props: any) {
                     title={isQueued ? `${opt.label} queued` : `Play ${opt.label} card`}
                     disabled={s.isLocked || isQueued || isTrash || commandQueue.length >= s.maxCommands || battle.phase !== "PROGRAMMING"}
                     onClick={() => addCardToQueue?.(card)}
-                    className="flex min-h-11 flex-1 w-full flex-col items-center justify-center gap-1 rounded-lg text-amber-700 transition hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex min-h-11 flex-1 w-full flex-col items-center justify-center gap-1 rounded-lg text-[#92400e] transition hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <CardIcon type={card.type} size={36} />
-                    <span className="text-center text-[10px] font-black uppercase leading-tight tracking-wide text-slate-900 sm:text-xs">
+                    <span className="text-center text-[10px] font-black uppercase leading-tight tracking-wide text-[#0f172a] sm:text-xs">
                       {opt.label}
-                      {isQueued ? <span className="block text-[9px] text-amber-700">Queued</span> : null}
+                      {isQueued ? <span className="block text-[9px] text-[#92400e]">Queued</span> : null}
                     </span>
                   </button>
                   <button
@@ -416,7 +416,7 @@ export function CardsPanelContent(props: any) {
                     title={isTrash ? `Unmark ${opt.label} from trade in` : `Trade in ${opt.label} card`}
                     disabled={s.isLocked || isQueued || (!!s.trashMarked && !isTrash) || battle.phase !== "PROGRAMMING"}
                     onClick={() => setCardTrashId?.(isTrash ? null : card.id)}
-                    className="flex h-8 w-full shrink-0 items-center justify-center gap-1 rounded-md border border-rose-500/60 bg-white/70 px-1 text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="flex h-8 w-full shrink-0 items-center justify-center gap-1 rounded-md border border-rose-500/60 bg-white/70 px-1 text-[#9f1239] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <ArrowLeftRight size={14} aria-hidden="true" /> <span className="text-[9px] font-black uppercase tracking-widest sm:text-[10px]">{isTrash ? "Unmark" : "Trade in"}</span>
                   </button>

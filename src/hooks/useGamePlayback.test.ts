@@ -95,6 +95,32 @@ describe("useGamePlayback final replay and lightning", () => {
     expect(onCoinCollect).toHaveBeenCalledWith({ x: 0, y: 0 });
   });
 
+  it("ignores a concurrent second playback (double lock cannot replay twice)", async () => {
+    const onCoinCollect = vi.fn();
+    const onReplayComplete = vi.fn();
+    const { result } = renderHook(() => useGamePlayback({
+      currentViewTurn: -1,
+      onCoinCollect,
+      onHazardEncounter: vi.fn(),
+      onReplayComplete,
+      isTest: true,
+    }));
+    const coinSnap = { ...snapshot(1), reason: "Collect coin", commandType: "COIN" };
+    let current = battle(0);
+    const setBattle = (next: any) => {
+      current = typeof next === "function" ? next(current) : next;
+    };
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = result.current.playTurnExecution([coinSnap], battle(1), setBattle);
+      second = result.current.playTurnExecution([coinSnap], battle(1), setBattle);
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); await Promise.all([first, second]); });
+    expect(onCoinCollect).toHaveBeenCalledOnce();
+    expect(onReplayComplete).toHaveBeenCalledOnce();
+  });
+
   it("still auto-skips a non-final turn", async () => {
     localStorage.setItem("always_skip_playback", "true");
     const onReplayComplete = vi.fn();

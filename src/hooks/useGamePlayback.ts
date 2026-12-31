@@ -35,6 +35,10 @@ export const useGamePlayback = (options: PlaybackOptions) => {
     setBattle: (battle: any) => void,
     playbackOptions: { forceReplay?: boolean } = {}
   ) => {
+    // Re-entrancy guard: a second concurrent call (double lock,
+    // duplicate effect) must not run a second interleaved loop
+    // replaying every sound, animation, and state update twice.
+    if (isReplayingRef.current) return;
     isReplayingRef.current = true;
     setIsReplaying(true);
 
