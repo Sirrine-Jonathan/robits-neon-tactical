@@ -83,7 +83,9 @@
   next magnet may pull; a diagonal pull is also blocked when walls
   seal both sides of the corner. Each robot can be pulled at most
   once per turn, so adjacent magnets never chain-pull, and a blocked
-  pull does not use up the one pull. Shields do not block magnet
+  pull does not use up the one pull. Landing on a magnet, or starting
+  the turn on one, makes that specific magnet unable to pull that
+  robot back for the rest of the turn, though another magnet still can. Shields do not block magnet
   pulls. A pull collects a coin and can land on a mine, bullet, or
   lightning (shock skips the next command), but does not trigger
   co-located conveyor, oil, warp, or rotator effects. The final

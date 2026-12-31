@@ -244,7 +244,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     );
     if (pullMagnets.length) {
       parts.push(
-        `in the pull zone of ${pullMagnets.map((h) => `the magnet at column ${h.pos.x + 1}, row ${h.pos.y + 1}`).join(" and ")}; after each command it can pull a robit here onto the magnet tile, at most once per robit per turn`
+        `in the pull zone of ${pullMagnets.map((h) => `the magnet at column ${h.pos.x + 1}, row ${h.pos.y + 1}`).join(" and ")}; after each command it can pull a robit here onto the magnet tile, at most once per robit per turn, unless the robit landed on or started the turn on that magnet`
       );
     }
     if (parts.length === 1) parts.push("empty");

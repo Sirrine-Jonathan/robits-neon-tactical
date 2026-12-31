@@ -185,7 +185,10 @@ const AboutPage: React.FC = () => {
                 sealed by walls on both sides of a diagonal corner.
                 A blocked pull does not use up a robit&apos;s pull, each
                 robit can be pulled at most once per turn, and magnets
-                never chain-pull. Select a magnet to see its 8-tile
+                never chain-pull. Landing on a magnet, or starting the
+                turn on one, makes that magnet unable to pull you back
+                for the rest of the turn, though another magnet still
+                can. Select a magnet to see its 8-tile
                 pull zone; shields do not block pulls. Mine, bullet,
                 and lightning landings resolve after the magnet sweep.
                 The final moves always replay before a winner is
