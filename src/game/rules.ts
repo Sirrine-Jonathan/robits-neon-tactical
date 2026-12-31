@@ -339,12 +339,21 @@ export function resolveInstantHazards(
   }
 }
 
+/** Key for one robot's immunity to one specific magnet tile. */
+export const magnetImmunityKey = (robotId: string, pos: Position) =>
+  `${robotId}:${pos.x},${pos.y}`;
+
 /**
  * Resolves Magnet hazards immediately after a command. A robot
  * that has already been pulled this turn (tracked in
  * `pulledRobotIds`, owned by executeTurn) is never pulled again
  * until the next turn; a pull blocked by an occupied or walled
- * magnet tile does not consume that robot's one pull.
+ * magnet tile does not consume that robot's one pull. A robot
+ * that landed on, or started the turn on, a magnet tile (tracked
+ * in `immuneMagnetKeys`) is immune to that specific magnet for
+ * the rest of the turn, so it can move away without being dragged
+ * back; another magnet may still pull it, and the immune magnet
+ * does not consume its one pull.
  */
 export function resolveMagnets(
   gameState: {
@@ -361,7 +370,8 @@ export function resolveMagnets(
   phase: ExecutionPhase = "AFTER_ROBOT_COMMAND",
   pulledRobotIds?: Set<string>,
   blockedNotifiedRobotIds?: Set<string>,
-  immuneNotifiedRobotIds?: Set<string>
+  immuneNotifiedKeys?: Set<string>,
+  immuneMagnetKeys?: Set<string>
 ) {
   const { walls, hazards, allRobots, coins, turnCount } = gameState;
   // Deterministic sweep order, documented for players: magnets
@@ -383,10 +393,29 @@ export function resolveMagnets(
       if (pulledRobotIds?.has(robot.id)) {
         // Explain the once-per-turn immunity once, instead of a
         // second adjacent magnet silently doing nothing.
-        if (immuneNotifiedRobotIds && !immuneNotifiedRobotIds.has(robot.id)) {
-          immuneNotifiedRobotIds.add(robot.id);
+        const notifiedKey = `pulled:${robot.id}`;
+        if (immuneNotifiedKeys && !immuneNotifiedKeys.has(notifiedKey)) {
+          immuneNotifiedKeys.add(notifiedKey);
           onSnapshot(
             `Magnet pull blocked: ${robot.name} was already pulled this turn, so the ${magnetLabel} cannot pull again until next turn`,
+            robot.id,
+            "MAGNET",
+            phase
+          );
+        }
+        return;
+      }
+      const immunityKey = magnetImmunityKey(robot.id, magnet.pos);
+      if (immuneMagnetKeys?.has(immunityKey)) {
+        // Landed on / started on this magnet: it cannot drag the
+        // robot back this turn. Narrate once per robot and magnet;
+        // the sweep continues, so another magnet may still pull
+        // and this does not consume the robot's one pull.
+        const notifiedKey = `landed:${immunityKey}`;
+        if (immuneNotifiedKeys && !immuneNotifiedKeys.has(notifiedKey)) {
+          immuneNotifiedKeys.add(notifiedKey);
+          onSnapshot(
+            `Magnet pull blocked: ${robot.name} landed on or started the turn on the ${magnetLabel}, so that magnet cannot pull ${robot.name} again this turn`,
             robot.id,
             "MAGNET",
             phase
@@ -644,6 +673,25 @@ export function executeTurn(
     robot.pendingMoveDrain = 0;
   }
 
+  // Landing on a magnet tile, or starting the turn on one, makes
+  // that specific magnet unable to pull the robot back for the
+  // rest of the turn. Snapshots record every observable position
+  // during execution (each move step, oil slide, warp, conveyor
+  // ride, and magnet pull), so recording landings there covers
+  // every way a robot can arrive on a magnet; the seed call below
+  // covers starting the turn on one before any snapshot exists.
+  const magnetImmuneKeys = new Set<string>();
+  const recordMagnetLandings = () => {
+    for (const robot of allRobots) {
+      for (const hazard of currentHazards) {
+        if (hazard.type === "MAGNET" && isSamePos(hazard.pos, robot.position)) {
+          magnetImmuneKeys.add(magnetImmunityKey(robot.id, hazard.pos));
+        }
+      }
+    }
+  };
+  recordMagnetLandings();
+
   const pushSnapshot = (
     reason: string,
     activeId?: string,
@@ -652,6 +700,7 @@ export function executeTurn(
     phase?: ExecutionPhase,
     effect?: SpecialEffect
   ) => {
+    recordMagnetLandings();
     snapshots.push({
       reason,
       phase: phase || (reason === "INITIAL" ? undefined : "ROBOT_COMMANDS"),
@@ -774,7 +823,7 @@ export function executeTurn(
 
   const magnetPulledRobotIds = new Set<string>();
   const magnetBlockedNotifiedRobotIds = new Set<string>();
-  const magnetImmuneNotifiedRobotIds = new Set<string>();
+  const magnetImmuneNotifiedKeys = new Set<string>();
   const resolveRobotMagnets = (commandIndex: number) =>
     resolveMagnets(
       {
@@ -799,7 +848,8 @@ export function executeTurn(
       "AFTER_ROBOT_COMMAND",
       magnetPulledRobotIds,
       magnetBlockedNotifiedRobotIds,
-      magnetImmuneNotifiedRobotIds
+      magnetImmuneNotifiedKeys,
+      magnetImmuneKeys
     );
 
   // Occupying a coin collects it, as the help text promises. This
@@ -1033,6 +1083,8 @@ export function executeTurn(
   //   order, then slot 2, and so on. Magnets act immediately after
   //   each command, but each robit can be pulled at most once per
   //   turn, so a pull never sticks it in place for the whole turn.
+  //   Landing on, or starting the turn on, a magnet also makes
+  //   that magnet unable to pull the robit back this turn.
   // - Shield: up from when it resolves until end of turn, blocks
   //   exactly one hit (bullet, laser, blast, or mine), then drops.
   // - Shoot: temporal bullet. It enters the next tile immediately,

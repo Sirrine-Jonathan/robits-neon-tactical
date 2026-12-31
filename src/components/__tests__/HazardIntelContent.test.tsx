@@ -27,6 +27,9 @@ describe("HazardIntelContent", () => {
 
     expect(screen.getByText(/After each command:/)).toBeTruthy();
     expect(screen.getByText(/at most once per turn/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Landing on this tile, or starting the turn on it/i)
+    ).toBeTruthy();
   });
 
   it("shows the oil slick with black fill and white outline in every theme", () => {

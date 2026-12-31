@@ -203,4 +203,156 @@ describe("TurnOrchestrator - Hazards", () => {
     expect(pulls[0]?.activePlayerId).toBe("p1");
     expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });
   });
+
+  it("starting the turn on a magnet makes that magnet unable to pull it back", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        position: { x: 2, y: 2 },
+        facing: Direction.NORTH,
+      },
+      hazards: [{ type: "MAGNET", pos: { x: 2, y: 2 } }],
+    };
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      {
+        p1: [
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "m2", type: CommandType.MOVE_FORWARD },
+        ],
+      },
+      true
+    );
+    expect(
+      snapshots.filter((snapshot) => snapshot.effect?.kind === "MAGNET")
+    ).toHaveLength(0);
+    expect(
+      snapshots.filter((snapshot) =>
+        snapshot.reason.includes("landed on or started the turn on")
+      )
+    ).toHaveLength(1);
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 0 });
+  });
+
+  it("landing on a magnet makes that magnet unable to pull it back", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        position: { x: 2, y: 4 },
+        facing: Direction.NORTH,
+      },
+      hazards: [
+        { type: "CONVEYOR", pos: { x: 2, y: 4 }, dir: Direction.NORTH },
+        { type: "MAGNET", pos: { x: 2, y: 2 } },
+      ],
+    };
+    // Stay rides the belt to (2,3) after the register, forward
+    // lands on the magnet, and the next forward leaves to (2,1)
+    // without that magnet dragging the robit back.
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      {
+        p1: [
+          { id: "s1", type: CommandType.STAY },
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "m2", type: CommandType.MOVE_FORWARD },
+        ],
+      },
+      true
+    );
+    expect(
+      snapshots.filter((snapshot) => snapshot.effect?.kind === "MAGNET")
+    ).toHaveLength(0);
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 1 });
+  });
+
+  it("a warp landing on a magnet grants immunity to that magnet", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        position: { x: 1, y: 1 },
+        facing: Direction.EAST,
+      },
+      hazards: [
+        { type: "WARP", pos: { x: 2, y: 1 }, targetPos: { x: 5, y: 5 } },
+        { type: "WARP", pos: { x: 5, y: 5 }, targetPos: { x: 2, y: 1 } },
+        { type: "MAGNET", pos: { x: 5, y: 5 } },
+      ],
+    };
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      {
+        p1: [
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "m2", type: CommandType.MOVE_FORWARD },
+        ],
+      },
+      true
+    );
+    expect(
+      snapshots.filter((snapshot) => snapshot.effect?.kind === "MAGNET")
+    ).toHaveLength(0);
+    expect(finalState.playerRobot.position).toEqual({ x: 6, y: 5 });
+  });
+
+  it("sliding across a magnet tile on oil still counts as landing on it", () => {
+    const battleWithMagnet = {
+      ...mockBattle,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        position: { x: 1, y: 2 },
+        facing: Direction.EAST,
+      },
+      hazards: [
+        { type: "MAGNET", pos: { x: 2, y: 2 } },
+        { type: "SLICK", pos: { x: 2, y: 2 } },
+      ],
+    };
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnet as any,
+      {
+        p1: [
+          { id: "m1", type: CommandType.MOVE_FORWARD },
+          { id: "s1", type: CommandType.STAY },
+        ],
+      },
+      true
+    );
+    expect(
+      snapshots.filter((snapshot) => snapshot.effect?.kind === "MAGNET")
+    ).toHaveLength(0);
+    expect(finalState.playerRobot.position).toEqual({ x: 3, y: 2 });
+  });
+
+  it("immunity is per magnet: another magnet can still pull", () => {
+    const battleWithMagnets = {
+      ...mockBattle,
+      playerRobot: {
+        ...mockBattle.playerRobot,
+        position: { x: 2, y: 0 },
+        facing: Direction.SOUTH,
+      },
+      hazards: [
+        { type: "MAGNET", pos: { x: 2, y: 0 } },
+        { type: "MAGNET", pos: { x: 2, y: 2 } },
+      ],
+    };
+    // Moving south to (2,1) is adjacent to both magnets. The
+    // starting magnet is immune for this robit, so the sweep
+    // continues to the second magnet, which pulls it to (2,2).
+    const { finalState, snapshots } = executeTurn(
+      battleWithMagnets as any,
+      { p1: [{ id: "m1", type: CommandType.MOVE_FORWARD }] },
+      true
+    );
+    const pulls = snapshots.filter(
+      (snapshot) => snapshot.effect?.kind === "MAGNET"
+    );
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0]?.effect).toMatchObject({ to: { x: 2, y: 2 } });
+    expect(finalState.playerRobot.position).toEqual({ x: 2, y: 2 });
+  });
 });

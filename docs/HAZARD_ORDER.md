@@ -141,7 +141,12 @@ that just moved.
 - **Range:** a magnet pulls any robot on one of its 8 adjacent tiles
   (diagonals included) onto the magnet tile. A robot already on the magnet
   tile is not pulled by that magnet, but a neighboring magnet can pull it
-  off.
+  off. Landing on a magnet tile at any point during the turn (by moving,
+  sliding, warping, riding a conveyor, or being pulled onto it), or
+  starting the turn on it, makes that specific magnet unable to pull
+  that robot back for the rest of the turn; another magnet still can,
+  and the immune magnet does not consume the robot's one pull. The
+  immunity is narrated once per robot and magnet.
 - **Sweep order:** magnets act in a fixed order: topmost row first, then
   leftmost column. For each magnet, robots are scanned in player order.
   The order magnets happen to sit in the hazards array does not matter.
@@ -212,6 +217,7 @@ doing nothing.
 | Shock, then magnet pulls robot off | Skip flag stays; next command is skipped | Order rule |
 | Magnet shared adjacent tile | Topmost, then leftmost magnet wins; blocked winner lets the next magnet pull | Test |
 | Adjacent magnets | Never chain-pull; one pull per robot per turn; later magnets narrate the immunity once | Test |
+| Landing on / starting on a magnet | That magnet cannot pull the robot back for the rest of the turn; another magnet still can; narrated once per robot and magnet | Test |
 | Magnet diagonal sealed corner | Both orthogonal side tiles walled blocks the pull without consuming it; one wall does not | Test |
 | Magnet pull onto lightning | Shock applies and skips the next command | Test |
 | Several robots, one magnet | Player order gets the tile; others blocked without consuming their pull, narrated once per robot per turn | Test |
