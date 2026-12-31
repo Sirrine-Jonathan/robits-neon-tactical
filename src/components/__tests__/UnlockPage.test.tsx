@@ -51,11 +51,11 @@ describe("UnlockPage", () => {
     };
   });
 
-  it("locked account sees one-time $1.99 copy, arcade free, redeem form", async () => {
+  it("locked account sees one-time $2.99 copy, arcade free, redeem form", async () => {
     renderPage();
-    expect(await screen.findByRole("heading", { name: /unlock multiplayer for \$1\.99, one time/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /unlock multiplayer for \$2\.99, one time/i })).toBeTruthy();
     expect(screen.getByText(/not a subscription/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /unlock for \$1\.99 one time/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /unlock for \$2\.99 one time/i })).toBeTruthy();
     expect(screen.getByLabelText(/invite code/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /arcade mode and the tutorial are free/i })).toBeTruthy();
   });

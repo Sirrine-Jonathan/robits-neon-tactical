@@ -32,7 +32,7 @@ anonymized robot at each turn deadline, like any absent player.
 
 ## Unlock and refunds
 
-Deleting does not transfer the one-time $1.99 unlock to a new
+Deleting does not transfer the one-time $2.99 unlock to a new
 account and does not refund it automatically. Stripe retains its
 own payment records for tax/accounting; a refund, if granted,
 revokes the unlock as usual.

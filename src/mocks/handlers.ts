@@ -699,7 +699,7 @@ export function createHandlers(state: MockApiState) {
         schemaAvailable: true,
         unlocked: !state.unlockGateEnabled || state.accountUnlocked,
         source: state.accountUnlocked ? "grandfathered" : null,
-        priceLabel: "$1.99",
+        priceLabel: "$2.99",
         checkoutConfigured: state.unlockCheckoutConfigured,
         testMode: true,
         isAdmin: state.isAdminUser,

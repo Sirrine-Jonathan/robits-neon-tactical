@@ -114,7 +114,7 @@
 - Account unlock: arcade mode and the tutorial are free. When the unlock
   gate is enabled, a newly created account (including WebMCP/API-created
   accounts) starts locked: multiplayer, friends, and profile customization
-  return 403 code "account_locked" until unlocked by the one-time $1.99
+  return 403 code "account_locked" until unlocked by the one-time $2.99
   Stripe Checkout (not a subscription) or a single-use admin-issued invite code
   (ROBIT-XXXX-XXXX-XXXX, auto-applied from /register?invite=... links).
   Pre-gate accounts are grandfathered; refunds/disputes revoke paid unlocks.
@@ -334,4 +334,4 @@ X-Robits-Timestamp (older than 5 minutes) to prevent replay.
 
 ## Rollout stages
 
-Stage 0 arcade beta, stage 1 invited multiplayer, stage 2 paid $1.99 unlock, stage 3 public promotion. Netlify env sets the stage ceiling and kill switches; PostHog flags only narrow after consent. Production stays stage 0 until explicitly promoted. See docs/ROLLOUT.md.
+Stage 0 arcade beta, stage 1 invited multiplayer, stage 2 paid $2.99 unlock, stage 3 public promotion. Netlify env sets the stage ceiling and kill switches; PostHog flags only narrow after consent. Production is stage 1 free beta with the unlock gate off until explicitly promoted. See docs/ROLLOUT.md.

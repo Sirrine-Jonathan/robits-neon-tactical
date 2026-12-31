@@ -59,7 +59,7 @@ export const TermsPage: React.FC = () => (
       {
         heading: "1. The service",
         body: [
-          "Arcade mode and the tutorial are free. Where the account-unlock gate is enabled, multiplayer games, friends and play-again games, and profile customization require an unlocked account. Where paid unlock is offered, an account can be unlocked with a one-time $1.99 purchase (not a subscription). An account can also be unlocked with a free, single-use friend or invite code issued by the operator. Accounts that existed before the unlock gate, including beta accounts, are grandfathered and remain unlocked. No user may sell or distribute unlock codes.",
+          "Arcade mode and the tutorial are free. Where the account-unlock gate is enabled, multiplayer games, friends and play-again games, and profile customization require an unlocked account. Where paid unlock is offered, an account can be unlocked with a one-time $2.99 purchase (not a subscription). An account can also be unlocked with a free, single-use friend or invite code issued by the operator. Accounts that existed before the unlock gate, including beta accounts, are grandfathered and remain unlocked. No user may sell or distribute unlock codes.",
         ],
       },
       {
@@ -97,7 +97,7 @@ export const TermsPage: React.FC = () => (
         body: [
           <>
             Where paid unlock is offered, the unlock is digital, one-time, per account, and
-            non-transferable, for $1.99 USD. Payment is processed through Stripe hosted checkout by
+            non-transferable, for $2.99 USD. Payment is processed through Stripe hosted checkout by
             Sirrine Games LLC, doing business as Robits; the charge appears on your statement with the
             descriptor ROBITS, and the operator does not receive your full card number. Utah sales tax
             may apply where required by law; any tax charged will be shown at checkout before you pay. Refunds follow the <Link className="text-cyan-300 underline underline-offset-4" to="/refunds">Refund Policy</Link>.
@@ -234,7 +234,7 @@ export const PrivacyPage: React.FC = () => (
 export const RefundsPage: React.FC = () => (
   <LegalPage
     title="Refund Policy"
-    intro="Where paid unlock is offered, the Robits account unlock is a $1.99 one-time digital purchase from Sirrine Games LLC, doing business as Robits, not a subscription. This policy applies to paid unlock purchases. There is no recurring charge to cancel. Arcade mode and the tutorial are free. Charges appear on your statement with the descriptor ROBITS."
+    intro="Where paid unlock is offered, the Robits account unlock is a $2.99 one-time digital purchase from Sirrine Games LLC, doing business as Robits, not a subscription. This policy applies to paid unlock purchases. There is no recurring charge to cancel. Arcade mode and the tutorial are free. Charges appear on your statement with the descriptor ROBITS."
     sections={[
       {
         heading: "If the unlock does not work",

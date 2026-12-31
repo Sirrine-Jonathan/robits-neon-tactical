@@ -10,13 +10,17 @@ import {
   startUnlockCheckout,
   type UnlockStatus,
 } from "../services/accountUnlock";
-import { INVITE_ONLY_UNLOCK_COPY, UNLOCK_COPY } from "../accountUnlock";
+import {
+  INVITE_ONLY_UNLOCK_COPY,
+  UNLOCK_COPY,
+  shouldShowPaidUnlockCopy,
+} from "../accountUnlock";
 import { track } from "../analytics";
 import { useRolloutFeature } from "../services/rollout";
 import { safeUnlockReturnPath } from "../utils/returnTo";
 
 /**
- * Unlock screen: one-time $1.99 Stripe Checkout (not a subscription)
+ * Unlock screen: one-time $2.99 Stripe Checkout (not a subscription)
  * or redeeming a single-use invite code issued by the Robits admin.
  * Issuing free codes is admin-only (Admin Dashboard), never here.
  * Arcade mode and the tutorial stay free either way.
@@ -141,6 +145,13 @@ const UnlockPage: React.FC = () => {
 
 
   const unlocked = status?.unlocked;
+  // Price copy only when BOTH the gate and the paid-unlock stage
+  // are open (same rule as Register/Profile/GameManager): stage 2
+  // with the gate off must not advertise a price checkout rejects.
+  const showPaidUnlockCopy = shouldShowPaidUnlockCopy({
+    gateEnabled: !!status?.gateEnabled,
+    paidUnlockOpen,
+  });
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 font-rajdhani p-4 md:p-8 flex flex-col items-center">
@@ -149,9 +160,9 @@ const UnlockPage: React.FC = () => {
         <section className="rounded-2xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-6 space-y-4" aria-labelledby="unlock-heading">
           <h1 id="unlock-heading" className="text-3xl font-orbitron font-black text-fuchsia-300 uppercase tracking-wide flex items-center gap-3">
             {unlocked ? <Unlock aria-hidden="true" /> : <Lock aria-hidden="true" />}
-            {unlocked ? "Account unlocked" : paidUnlockOpen ? UNLOCK_COPY.headline : INVITE_ONLY_UNLOCK_COPY.headline}
+            {unlocked ? "Account unlocked" : showPaidUnlockCopy ? UNLOCK_COPY.headline : INVITE_ONLY_UNLOCK_COPY.headline}
           </h1>
-          <p className="text-slate-200">{paidUnlockOpen ? UNLOCK_COPY.body : INVITE_ONLY_UNLOCK_COPY.body}</p>
+          <p className="text-slate-200">{showPaidUnlockCopy ? UNLOCK_COPY.body : INVITE_ONLY_UNLOCK_COPY.body}</p>
           {status?.testMode && (
             <p className="text-amber-300 text-sm font-bold uppercase tracking-widest">
               Test mode: use a Stripe test card, no real charge.
@@ -181,10 +192,10 @@ const UnlockPage: React.FC = () => {
             <>
               <button
                 onClick={onCheckout}
-                disabled={busy || !status.checkoutConfigured || !paidUnlockOpen}
+                disabled={busy || !status.checkoutConfigured || !showPaidUnlockCopy}
                 className="w-full bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-slate-950 font-orbitron font-black py-4 px-8 rounded-sm"
               >
-                {!paidUnlockOpen
+                {!showPaidUnlockCopy
                   ? "PAID UNLOCK NOT OPEN YET"
                   : status.checkoutConfigured
                   ? `UNLOCK FOR ${status.priceLabel} ONE TIME`
