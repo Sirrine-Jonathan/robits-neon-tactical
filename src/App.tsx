@@ -40,6 +40,7 @@ import { trackPageView } from "./analytics";
 import { useLocation } from "react-router-dom";
 import AdminDashboard from "./components/Admin/AdminDashboard";
 import ChangelogGate from "./components/ChangelogGate";
+import { isPortalMode } from "./portalMode";
 
 // Multiplayer routes require the one-time unlock when the gate is on;
 // arcade/tutorial stay free and /unlock explains + sells the unlock.
@@ -51,22 +52,26 @@ const UnlockedRoute: React.FC = () => {
 
 // Consent-gated page views; route templates only, never raw ids.
 const AnalyticsPageViews: React.FC = () => {
-  const { pathname } = useLocation();
-  useEffect(() => { trackPageView(pathname); }, [pathname]);
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    // Portal embeds suppress analytics; the portal measures.
+    if (!isPortalMode(pathname, search)) trackPageView(pathname);
+  }, [pathname, search]);
   return null;
 };
 
 // --- Root Router Component ---
 const AppRoutesContent: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const portalMode = isPortalMode(pathname, search);
   // Game views are exactly 100dvh with no footer: the board and
   // program controls get every pixel. Legal/support links live
   // on non-game pages. Game views skip the root safe-area padding:
   // the program strip and circle bar apply only their own edge
   // inset, so slots pin to the top and circles to the bottom with
   // no doubled band in the fullscreen PWA.
-  const isGameView = pathname === "/arcade" || pathname.startsWith("/game/");
+  const isGameView = pathname === "/arcade" || pathname === "/play" || pathname.startsWith("/game/");
 
   return (
     <div
@@ -80,7 +85,7 @@ const AppRoutesContent: React.FC = () => {
         Skip to main content
       </a>
       <main id="main-content" className="flex min-h-0 flex-col flex-grow">
-      {isLoading ? (
+      {isLoading && !portalMode ? (
         <div className="flex-1 min-h-0 flex items-center justify-center bg-gradient-to-b from-slate-900 to-black text-white font-rajdhani uppercase tracking-widest animate-pulse">
           Initializing Neural Link...
         </div>
@@ -100,6 +105,7 @@ const AppRoutesContent: React.FC = () => {
           <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/arcade" element={<GameArena />} />
+          <Route path="/play" element={<GameArena />} />
           <Route path="/tutorial" element={<Navigate to="/arcade?tutorial=0&forceNew=true" replace />} />
           <Route path="/bots/:name" element={<BotProfilePage />} />
           <Route path="/challenge/:challengeId" element={<ChallengePage />} />
@@ -134,6 +140,20 @@ const AppRoutesContent: React.FC = () => {
   );
 };
 
+// Changelog and analytics-consent chrome never render in a
+// portal embed: they would cover first play and portal rules
+// forbid the extra prompts.
+const PortalChromeGate: React.FC = () => {
+  const { pathname, search } = useLocation();
+  if (isPortalMode(pathname, search)) return null;
+  return (
+    <>
+      <ChangelogGate />
+      <AnalyticsConsentBanner />
+    </>
+  );
+};
+
 // Main App Entry
 export default function RootApp() {
   useEffect(() => { registerWebMCP(); }, []);
@@ -144,8 +164,7 @@ export default function RootApp() {
       <Router>
         <AnalyticsPageViews />
         <AppRoutesContent />
-        <ChangelogGate />
-        <AnalyticsConsentBanner />
+        <PortalChromeGate />
       </Router>
     </AuthProvider>
   );

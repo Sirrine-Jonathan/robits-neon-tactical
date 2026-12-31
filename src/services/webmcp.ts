@@ -7,6 +7,7 @@
  * Passwords and tokens are never returned to the agent.
  */
 import { registerUser, loginUser, logoutUser, getAuthToken } from "./authService";
+import { isPortalLocation } from "../portalMode";
 
 const API = "/.netlify/functions";
 
@@ -22,6 +23,7 @@ export function rateLimitOk(tool: string, limit = 30, windowMs = 60_000): boolea
 }
 
 async function call(path: string, init: RequestInit = {}): Promise<any> {
+  if (isPortalLocation()) throw new Error("WebMCP account tools are disabled in portal guest mode.");
   const token = getAuthToken();
   const res = await fetch(`${API}/${path}`, {
     ...init,
@@ -252,7 +254,8 @@ export const WEBMCP_TOOLS = [
 
 let registered = false;
 export function registerWebMCP(): void {
-  if (registered || typeof navigator === "undefined") return;
+  // Portal embeds expose no account tools.
+  if (registered || typeof navigator === "undefined" || isPortalLocation()) return;
   registered = true;
   // Page bridge for the Robits Chrome extension (extension/ in repo):
   // same tools, same execute path, existing session. No passwords

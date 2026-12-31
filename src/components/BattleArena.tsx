@@ -70,7 +70,8 @@ import { buildRoundEvents, selectBotSpeaker, personalityForBot, botSpeechDuratio
 import { generateBotLine, isBotSpeechEnabled } from "../services/botSpeechModel";
 import { TUTORIAL_BOT_PROGRAMS } from "../game/tutorial";
 import { TutorialOverlay, TUTORIAL_STEPS, parseTutorialStep, type TutorialQueueItem } from "./TutorialOverlay";
-import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track, trackOncePerPageLoad } from "../analytics";
+import { bucketSeconds, hazardOutcomeProps, programCompositionProps, track as analyticsTrack, trackOncePerPageLoad } from "../analytics";
+import { safeStorage } from "../portalMode";
 import { battleForViewer, executionLogForViewer } from "../game/mineVisibility";
 import { SOUND_SETTINGS_EVENT, setSoundMuted, soundMuted } from "../game/sounds";
 
@@ -124,6 +125,8 @@ const BattleArena: React.FC<{
   challengeReshared?: boolean;
   /** Multiplayer final turn finished replaying; safe to declare winner. */
   onFinalReplayComplete?: () => void;
+  /** Portal embed: no feedback/challenge/survey/ad chrome, no analytics. */
+  portalMode?: boolean;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -148,7 +151,11 @@ const BattleArena: React.FC<{
   challengeTarget,
   challengeReshared,
   onFinalReplayComplete,
+  portalMode = false,
 }) => {
+  const track = (...args: Parameters<typeof analyticsTrack>) => {
+    if (!portalMode) analyticsTrack(...args);
+  };
   const { token, logout, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -269,7 +276,7 @@ const BattleArena: React.FC<{
   const seenCardsStorageKey = `robits_seen_cards:${gameId || "arcade"}:${serverBattle?.playerRobot?.id || "player"}`;
   const [seenCardIds, setSeenCardIds] = useState<string[]>(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem(seenCardsStorageKey) || "[]");
+      const parsed = JSON.parse(safeStorage.getItem(seenCardsStorageKey) || "[]");
       return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
     } catch { return []; }
   });
@@ -280,14 +287,14 @@ const BattleArena: React.FC<{
     if (!handIds.length) return;
     setSeenCardIds((seen) => {
       const next = [...new Set([...seen, ...handIds])].slice(-100);
-      try { localStorage.setItem(seenCardsStorageKey, JSON.stringify(next)); } catch { /* best-effort */ }
+      try { safeStorage.setItem(seenCardsStorageKey, JSON.stringify(next)); } catch { /* best-effort */ }
       return next;
     });
   }, [activePanel, seenCardsStorageKey]);
   const [activeTile, setActiveTile] = useState<Position | null>(null);
   const [centerRequest, setCenterRequest] = useState<{ position: Position; nonce: number } | null>(null);
   const [isAlwaysSkip, setIsAlwaysSkip] = useState(() => {
-    const stored = localStorage.getItem("always_skip_playback");
+    const stored = safeStorage.getItem("always_skip_playback");
     if (stored !== null) return stored === "true";
     // Respect prefers-reduced-motion: skip playback animation by default.
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -415,7 +422,7 @@ const BattleArena: React.FC<{
     },
     onCoinLoss: (pos) => triggerCoinAnimation(pos, "loss"),
     onHazardEncounter: (type, activeId) => {
-      pushToDataLayer({
+      if (!portalMode) pushToDataLayer({
         event: "hazard_encountered",
         hazard_type: type,
         robot_id: activeId,
@@ -425,7 +432,7 @@ const BattleArena: React.FC<{
     },
     onReplayComplete: (finalState) => {
       const adsEnabled = import.meta.env.VITE_ADS_ENABLED === "true";
-      const shouldShowAd = adsEnabled && !user?.isPremiumUser && finalState.turnCount - lastAdTurnRef.current >= 3;
+      const shouldShowAd = !portalMode && adsEnabled && !user?.isPremiumUser && finalState.turnCount - lastAdTurnRef.current >= 3;
       if (shouldShowAd) {
         setShowAd(true);
         lastAdTurnRef.current = finalState.turnCount;
@@ -603,6 +610,7 @@ const BattleArena: React.FC<{
     if (lockError) { setClosingPanel(null); setPanelInstant(false); setActivePanel("program"); }
   }, [lockError]);
   const [rematchBusy, setRematchBusy] = useState(false);
+  const [confirmNewGame, setConfirmNewGame] = useState(false);
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
   // and when the turn advances (stale key simply never restores).
@@ -613,7 +621,7 @@ const BattleArena: React.FC<{
     draftRestoredFor.current = draftKey;
     if (lockedMoves && lockedMoves.length > 0) return;
     try {
-      const raw = localStorage.getItem(draftKey);
+      const raw = safeStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         const specials = normalizeSpecialMoves(battle.specialMoves);
@@ -647,8 +655,8 @@ const BattleArena: React.FC<{
     if (!draftKey) return;
     try {
       if (commandQueue.length > 0 || cardTrashId) {
-        localStorage.setItem(draftKey, JSON.stringify({ queue: commandQueue, cardTrashId }));
-      } else localStorage.removeItem(draftKey);
+        safeStorage.setItem(draftKey, JSON.stringify({ queue: commandQueue, cardTrashId }));
+      } else safeStorage.removeItem(draftKey);
     } catch { /* storage full/blocked: draft is best-effort */ }
   }, [draftKey, commandQueue, cardTrashId]);
   const [localExecutionHistory, setLocalExecutionHistory] = useState<any[]>([]);
@@ -857,6 +865,22 @@ const BattleArena: React.FC<{
     return <div className="h-full min-h-0 flex items-center justify-center bg-[#020617] text-cyan-400 font-orbitron font-black uppercase tracking-widest animate-pulse">Establishing Tactical Link...</div>;
   }
 
+  const handlePortalNewGame = () => {
+    setConfirmNewGame(false);
+    setClosingPanel(null);
+    setPanelInstant(true);
+    setActivePanel(null);
+    setActiveTile(null);
+    setCenterRequest(null);
+    setBotSpeech(null);
+    setCoinEffects([]);
+    setCommandQueue([]);
+    setCardTrashId(null);
+    setLastProgrammedMoves({});
+    setLocalExecutionHistory([]);
+    onQuit();
+  };
+
   const handleReset = () => {
     setCommandQueue([]);
     setBattle(serverBattle);
@@ -881,7 +905,7 @@ const BattleArena: React.FC<{
         aria-label="Auto-skip playback"
         className="sr-only peer"
         checked={isAlwaysSkip}
-        onChange={(e) => { setIsAlwaysSkip(e.target.checked); localStorage.setItem("always_skip_playback", String(e.target.checked)); track("settings_changed", { setting: "auto_skip_playback", enabled: e.target.checked, surface: "in_game" }); }}
+        onChange={(e) => { setIsAlwaysSkip(e.target.checked); safeStorage.setItem("always_skip_playback", String(e.target.checked)); track("settings_changed", { setting: "auto_skip_playback", enabled: e.target.checked, surface: "in_game" }); }}
       />
       <span className="text-[9px] font-bold text-slate-400 uppercase">Auto-Skip</span>
       <span className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-slate-800 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:bg-cyan-600 peer-checked:after:translate-x-full peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400" />
@@ -935,6 +959,7 @@ const BattleArena: React.FC<{
   const togglePanel = (panel: ArenaPanel) => {
     // A tile callout must not float over an opening panel sheet.
     setActiveTile(null);
+    setConfirmNewGame(false);
     track("sidebar_section_toggled", { section: panel, open: activePanel !== panel, surface: isDesktop ? "desktop_rail" : "circle_bar" });
     if (isDesktop) {
       // Tabs select, never close: one panel is always in the rail.
@@ -1121,8 +1146,18 @@ const BattleArena: React.FC<{
           <Accordion title="Theme" icon={<Palette size={14} />} defaultOpen={false}><ThemePicker surface="game_menu" compact /></Accordion>
           <Accordion title="Field Status" icon={<User size={14} />} defaultOpen={false}><FieldStatus battle={battle} /></Accordion>
           <Accordion title="Log" icon={<Logs size={14} />} defaultOpen={false}><Log battle={battle} executionLog={executionLog} history={history?.length ? history : localExecutionHistory} /></Accordion>
-          <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />
-          <button onClick={onQuit} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> EXIT TO MENU</button>
+          {!portalMode && <FeedbackButton variant="sidebar" gameId={gameId || "arcade"} />}
+          {portalMode && confirmNewGame ? (
+            <div role="alertdialog" aria-label="Start a new game?" className="space-y-2 rounded border border-red-500/50 bg-red-950/40 p-3">
+              <p className="text-sm font-bold text-slate-100">Start a new game? This match will be abandoned.</p>
+              <div className="flex gap-2">
+                <button onClick={handlePortalNewGame} className="btn-danger flex-1 rounded px-3 py-2.5 text-sm font-bold">Yes, new game</button>
+                <button onClick={() => setConfirmNewGame(false)} className="flex-1 rounded bg-slate-800 px-3 py-2.5 text-sm font-bold text-slate-100 hover:bg-slate-700">Keep playing</button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => portalMode ? setConfirmNewGame(true) : onQuit()} className="btn-danger flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-bold"><LogOut size={14} aria-hidden="true" /> {portalMode ? "NEW GAME" : "EXIT TO MENU"}</button>
+          )}
         </div>
       );
     }
@@ -1241,7 +1276,8 @@ const BattleArena: React.FC<{
           onReset={handleReset}
           programPanelOpen={!isDesktop && !!renderedPanel && renderedPanel !== "settings"}
           centerRequest={centerRequest}
-          initialWholeBoard={tutorialStep !== null && tutorialStep !== undefined}
+          initialWholeBoard={portalMode || (tutorialStep !== null && tutorialStep !== undefined)}
+          portalMode={portalMode}
         />
       {challengeTarget && !winningRobot && !isReplaying && (
         <div className={`absolute inset-x-2 ${isDesktop ? "bottom-4" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"} z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2`} role="status">
@@ -1291,17 +1327,22 @@ const BattleArena: React.FC<{
             {rematchBusy ? "Opening play-again lobby..." : "Play again"}
           </button>
           )}
-          <ChallengeButton
+          {!portalMode && <ChallengeButton
             kind={isMultiplayer ? "multiplayer" : "arcade"}
             battle={isMultiplayer ? undefined : battle}
             gameId={isMultiplayer ? (numericGameId ?? gameId) : undefined}
             reshared={!!challengeReshared}
-          />
-          <span className="text-slate-400 text-xs">
+          />}
+          {!isMultiplayer && onReset && (
+            <button onClick={onReset} className="bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black py-2 px-5 rounded-md text-xs uppercase tracking-widest">
+              Play again
+            </button>
+          )}
+          {!portalMode && <span className="text-slate-400 text-xs">
             {isMultiplayer
               ? "Play again invites everyone from this game. Challenge someone sends a link with this result."
               : "Challenge someone sends a link with this board and your score to beat."}
-          </span>
+          </span>}
         </div>
       )}
       {lockError && (
@@ -1470,8 +1511,8 @@ const BattleArena: React.FC<{
         })}
       </nav>
       )}
-      {showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
-      <PostGameSurveyModal isOpen={showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
+      {!portalMode && showAd && <AdOverlay onClose={handleCloseAd} isPremium={user?.isPremiumUser} />}
+      <PostGameSurveyModal isOpen={!portalMode && showSurvey} onClose={() => setShowSurvey(false)} surveyId="post_first_game" />
       <Modal
         isOpen={showGameInfo}
         onClose={() => setShowGameInfo(false)}

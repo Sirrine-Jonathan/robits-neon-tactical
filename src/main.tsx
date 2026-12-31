@@ -6,10 +6,12 @@ import App from './App'; // This imports the RootApp component from App.tsx
 import { initTheme } from './theme';
 import { initHazardAnimations } from './hazardAnimations';
 import { initPwaInstallCapture } from './pwa';
+import { isPortalLocation } from './portalMode';
 
 // Capture beforeinstallprompt/appinstalled before first render so
 // the homepage install card knows the real install state.
-initPwaInstallCapture();
+// Portal embeds: no install capture, no service worker.
+if (!isPortalLocation()) initPwaInstallCapture();
 initTheme();
 initHazardAnimations();
 
@@ -37,7 +39,7 @@ if (import.meta.env.MODE === 'development') {
 }
 
 // Register service worker
-if ('serviceWorker' in navigator) {
+if (!isPortalLocation() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
       .then(registration => {

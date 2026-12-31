@@ -33,8 +33,9 @@ import {
   analyticsConfigured,
   arcadeCompletion,
   getAnalyticsConsent,
-  track,
+  track as analyticsTrack,
 } from '../analytics';
+import { isPortalMode, safeStorage } from '../portalMode';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -70,19 +71,24 @@ const GameArena: React.FC = () => {
 
   // The tutorial query param carries the step index; its presence
   // (any step) means this is the deterministic tutorial game.
-  const tutorialStep = parseTutorialStep(location.search);
+  const portalMode = isPortalMode(location.pathname, location.search);
+  // Portal embeds suppress analytics entirely.
+  const track = (...args: Parameters<typeof analyticsTrack>) => {
+    if (!portalMode) analyticsTrack(...args);
+  };
+  const tutorialStep = portalMode ? null : parseTutorialStep(location.search);
   const isTutorial = tutorialStep !== null;
   const [showTutorial, setShowTutorial] = useState(isTutorial);
   // Arcade challenge mode: /arcade?challenge=<id> plays the cloned
   // setup handed over by the challenge landing page, against the
   // challenger's target score. Progress saves under its own key so
   // it never overwrites the regular arcade campaign.
-  const challengeId = new URLSearchParams(location.search).get("challenge");
+  const challengeId = portalMode ? null : new URLSearchParams(location.search).get("challenge");
   const [challengeBattle] = useState<StoredChallengeBattle | null>(() =>
     challengeId ? loadChallengeBattle(challengeId) : null
   );
   const isChallenge = !!challengeId && !!challengeBattle;
-  const pendingChallenge = new URLSearchParams(location.search).get("pendingChallenge") === "1";
+  const pendingChallenge = !portalMode && new URLSearchParams(location.search).get("pendingChallenge") === "1";
   // A challenge arcade URL without the accepted clone (new device,
   // cleared storage) goes back to the landing page to accept first.
   useEffect(() => {
@@ -91,14 +97,14 @@ const GameArena: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challengeId]);
-  const storageKey = isTutorial ? 'tutorial_arcade_state' : isChallenge ? `challenge_arcade_state_${challengeId}` : isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
+  const storageKey = isTutorial ? 'tutorial_arcade_state' : isChallenge ? `challenge_arcade_state_${challengeId}` : !portalMode && isAuthenticated && user?.userId ? `arcade_state_${user.userId}` : 'guest_arcade_state';
 
   // Signed-in arcade reads robot appearance from the database:
   // refresh the auth copy (and its localStorage cache) on entry
   // so a change made on another device shows here, not a stale
   // device copy. Signed-out arcade uses the device copy.
   useEffect(() => {
-    if (!isAuthenticated || !token) return;
+    if (portalMode || !isAuthenticated || !token) return;
     let cancelled = false;
     syncUserWithBackend(token)
       .then((data) => { if (!cancelled && data?.user) setUser(data.user); })
@@ -116,8 +122,8 @@ const GameArena: React.FC = () => {
     if (isTutorial) {
       // Deterministic tutorial board: 6x6, one bot, 3 coins to
       // win, fixed hazards/coins. See src/game/tutorial.ts.
-      const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
-      const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+      const playerName = !portalMode && isAuthenticated && user?.username ? user.username : "GUEST_OP";
+      const playerId = !portalMode && isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
       return createTutorialBattleForStep(tutorialStep ?? 0, playerName, playerId);
     }
     const isTest = queryParams.get("test") === "true";
@@ -161,12 +167,13 @@ const GameArena: React.FC = () => {
         patternBg: BOT_PROFILES[i % BOT_PROFILES.length].patternBg,
         patternFg: BOT_PROFILES[i % BOT_PROFILES.length].patternFg,
         patternScale: BOT_PROFILES[i % BOT_PROFILES.length].patternScale,
+        isBot: true,
         botPersonality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
         cardHand: dealHand(cardHandSize, Math.random, enabledCards),
     }));
 
-    const playerName = isAuthenticated && user?.username ? user.username : "GUEST_OP";
-    const playerId = isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
+    const playerName = !portalMode && isAuthenticated && user?.username ? user.username : "GUEST_OP";
+    const playerId = !portalMode && isAuthenticated && user?.userId ? `player-${user.userId}` : "guest-player";
 
     return {
         gridSize: currentGridSize,
@@ -205,7 +212,7 @@ const GameArena: React.FC = () => {
     if (isChallenge && challengeBattle) {
       const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
       setLocalBattle(fresh);
-      localStorage.setItem(storageKey, JSON.stringify(fresh));
+      safeStorage.setItem(storageKey, JSON.stringify(fresh));
       track("challenge_match_started", { kind: "arcade", source: challengeBattle.source, target_score: challengeBattle.targetScore, replay: true });
       return;
     }
@@ -213,7 +220,7 @@ const GameArena: React.FC = () => {
     const newState = createNewState(botCount);
     setLocalBattle(newState);
     // The tutorial is stateless: never saved, never restored.
-    if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(newState));
+    if (!isTutorial) safeStorage.setItem(storageKey, JSON.stringify(newState));
     if (queryParams.get("forceNew") === "true") {
       const params = new URLSearchParams(location.search);
       params.delete("forceNew");
@@ -223,7 +230,7 @@ const GameArena: React.FC = () => {
       );
     }
     if (!isTutorial) track("arcade_started", { bot_count: botCount, authenticated: isAuthenticated, grid_size: newState.gridSize, coins_to_win: newState.coinsToWin, specials_count: normalizeSpecialMoves(newState.specialMoves).length, specials: normalizeSpecialMoves(newState.specialMoves).map((m) => String(m).toLowerCase()).join("+") || "none", hazards_count: newState.hazards.length });
-    pushToDataLayer({
+    if (!portalMode) pushToDataLayer({
       event: "game_started",
       game_mode: "arcade",
       gameId: isAuthenticated && user?.userId ? `arcade-${user.userId}` : "guest-session"
@@ -238,7 +245,7 @@ const GameArena: React.FC = () => {
     // resolving creates a guest battle (guest robot id/name and
     // guest storage key) for a signed-in player, then re-inits
     // under the account key when auth lands.
-    if (authLoading) return;
+    if (authLoading && !portalMode) return;
 
     // Stateless tutorial: entering /arcade?tutorial=N (including
     // right after finishing, at any step) always derives the
@@ -249,7 +256,7 @@ const GameArena: React.FC = () => {
     if (isTutorial) {
       if (tutorialEntryRef.current !== location.search) {
         tutorialEntryRef.current = location.search;
-        localStorage.removeItem('tutorial_arcade_state');
+        safeStorage.removeItem('tutorial_arcade_state');
         setShowTutorial(true);
         setLocalBattle(createNewState());
       }
@@ -274,7 +281,7 @@ const GameArena: React.FC = () => {
           return;
         }
       }
-      const saved = localStorage.getItem(storageKey);
+      const saved = safeStorage.getItem(storageKey);
       if (saved && !forceNew) {
         try {
           const parsed = JSON.parse(saved);
@@ -285,10 +292,11 @@ const GameArena: React.FC = () => {
             parsed.playerRobot.cardHand = refillHand(parsed.playerRobot.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards);
             parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, cardHand: refillHand(e.cardHand, parsed.cardHandSize, Math.random, parsed.enabledCards) }));
           }
+          parsed.enemies = (parsed.enemies || []).map((e: any) => ({ ...e, isBot: true }));
           setLocalBattle(parsed);
           return;
         } catch {
-          localStorage.removeItem(storageKey);
+          safeStorage.removeItem(storageKey);
         }
       }
 
@@ -303,12 +311,12 @@ const GameArena: React.FC = () => {
         }
         if (!cancelled) {
           setLocalBattle(fresh);
-          localStorage.setItem(storageKey, JSON.stringify(fresh));
+          safeStorage.setItem(storageKey, JSON.stringify(fresh));
         }
         return;
       }
 
-      if (!forceNew && isAuthenticated && token) {
+      if (!portalMode && !forceNew && isAuthenticated && token) {
         try {
           const response = await fetch(`${API_BASE_URL}/get-game-state/arcade`, {
             headers: { Authorization: "Bearer " + token },
@@ -321,7 +329,7 @@ const GameArena: React.FC = () => {
               data.gameState.cardHandSize = normalizeCardHandSize(data.gameState.cardHandSize);
                             if (!cancelled) {
                 setLocalBattle(data.gameState);
-                localStorage.setItem(storageKey, JSON.stringify(data.gameState));
+                safeStorage.setItem(storageKey, JSON.stringify(data.gameState));
               }
               return;
             }
@@ -351,7 +359,7 @@ const GameArena: React.FC = () => {
   // arcade-only wrapper, from a deduped effect. The board
   // fingerprint dedupes playback snapshots and re-renders in
   // memory, and (once actually sent) across reloads of a restored
-  // finished game via localStorage. Tutorial and scenario games
+  // finished game via safeStorage. Tutorial and scenario games
   // never count. If consent is granted after completion, the
   // consent-change tick re-runs the effect so the finish still
   // reports; the persisted dedupe is only written when track()
@@ -373,7 +381,7 @@ const GameArena: React.FC = () => {
     if (arcadeCompletedKeyRef.current === completion.dedupeKey) return;
     const dedupeStorageKey = `${storageKey}_completed_reported`;
     try {
-      if (localStorage.getItem(dedupeStorageKey) === completion.dedupeKey) {
+      if (safeStorage.getItem(dedupeStorageKey) === completion.dedupeKey) {
         arcadeCompletedKeyRef.current = completion.dedupeKey;
         return;
       }
@@ -403,16 +411,17 @@ const GameArena: React.FC = () => {
     arcadeCompletedKeyRef.current = completion.dedupeKey;
     if (analyticsConfigured() && getAnalyticsConsent() === "granted") {
       try {
-        localStorage.setItem(dedupeStorageKey, completion.dedupeKey);
+        safeStorage.setItem(dedupeStorageKey, completion.dedupeKey);
       } catch {}
     }
   }, [localBattle, isTutorial, !!scenario, storageKey, isAuthenticated, consentTick]);
 
-  const handleQuit = () => { track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", turn: localBattle?.turnCount || 0, player_coins: localBattle?.playerRobot?.coins || 0, authenticated: isAuthenticated }); navigate("/"); };
+  const handleQuit = () => { track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", turn: localBattle?.turnCount || 0, player_coins: localBattle?.playerRobot?.coins || 0, authenticated: isAuthenticated }); if (portalMode) { initNewGame(); return; } navigate("/"); };
 
   const handleTerminate = () => {
     track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", terminated: true, turn: localBattle?.turnCount || 0, authenticated: isAuthenticated });
-    localStorage.removeItem(storageKey);
+    safeStorage.removeItem(storageKey);
+    if (portalMode) { initNewGame(); return; }
     navigate("/");
   };
 
@@ -439,6 +448,7 @@ const GameArena: React.FC = () => {
               if (next) setLocalBattle(next);
             }}
             isMultiplayer={false}
+            portalMode={portalMode}
             onReset={() => {}}
           />
         </ErrorBoundary>
@@ -451,7 +461,7 @@ const GameArena: React.FC = () => {
       <div className="h-full min-h-0 overflow-y-auto flex items-center justify-center bg-[#020617] text-white p-4">
         <div className="bg-red-900/20 border border-red-500 text-red-200 p-4 rounded-md text-center">
           <p>Error: {error}</p>
-          <button onClick={() => navigate("/")} className="mt-4 bg-slate-800 px-4 py-2 rounded">Return to Menu</button>
+          <button onClick={() => portalMode ? initNewGame() : navigate("/")} className="mt-4 bg-slate-800 px-4 py-2 rounded">{portalMode ? "Play again" : "Return to Menu"}</button>
         </div>
       </div>
     );
@@ -470,10 +480,11 @@ const GameArena: React.FC = () => {
           const next = typeof val === "function" ? val(localBattle) : val;
           if (next) {
             setLocalBattle(next);
-            if (!isTutorial) localStorage.setItem(storageKey, JSON.stringify(next));
+            if (!isTutorial) safeStorage.setItem(storageKey, JSON.stringify(next));
           }
         }}
         isMultiplayer={false}
+            portalMode={portalMode}
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
         onTutorialClose={() => {

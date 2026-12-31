@@ -2,6 +2,7 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode, useMemo } from 'react';
 import { getAuthToken, removeAuthToken, setAuthToken as setTokenInStorage, syncUserWithBackend, logoutUser } from '../services/authService';
 import { syncLocalAppearanceFromDb } from '../profile/presetStorage';
+import { isPortalLocation } from '../portalMode';
 
 interface User {
   userId: string;
@@ -52,7 +53,8 @@ function syncAppearanceCache(userData: User | null) {
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<User | null>(null);
   const [token, setTokenState] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true); // Initially loading
+  // Portal embeds play as guests: never sync an existing login.
+  const [isLoading, setIsLoading] = useState(() => !isPortalLocation());
 
   // Function to set user state and token
   const login = (token: string, userData: User) => {
@@ -78,6 +80,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Effect to check for existing token on app load
   useEffect(() => {
+    if (isPortalLocation()) { setIsLoading(false); return; }
     const initAuth = async () => {
       const storedToken = getAuthToken();
       if (storedToken) {
