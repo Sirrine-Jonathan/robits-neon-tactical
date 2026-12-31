@@ -16,7 +16,7 @@ stage, override a kill switch, or open paid checkout early.
 |---|---|---|
 | 0 | Arcade beta | Arcade + tutorial |
 | 1 | Invited multiplayer | Admin invite codes, friends, multiplayer matches |
-| 2 | Paid unlock | $1.99 one-time Stripe unlock for the public |
+| 2 | Paid unlock | $2.99 one-time Stripe unlock for the public |
 | 3 | Public promotion | Promotion / multiplayer push |
 
 Arcade and tutorial stay free at every stage.
@@ -29,8 +29,8 @@ context. Server values apply to functions on the next deploy as well.
 
 | Context | `ROLLOUT_STAGE` | `VITE_ROLLOUT_STAGE` | Purpose |
 |---|---:|---:|---|
-| production | 1 | 1 | Free beta: invited multiplayer (stage 1 release, 2026-12-18); paid unlock and promotion stay locked |
-| branch-deploy (`dev`) | 1 | 1 | Test invited multiplayer |
+| production | 1 | 1 | Free beta (stage 1 release, 2026-12-18); unlock gate OFF, so accounts are free/grandfathered, paid unlock and promotion stay locked |
+| branch-deploy (`dev`) | 2 | 2 | Test paid unlock with Stripe test mode (gate on) |
 | deploy-preview | 2 | 2 | Test paid unlock with Stripe test mode |
 | dev (local) | 3 | 3 | Full local matrix |
 
@@ -82,7 +82,7 @@ Test on dev/preview before promoting production:
    invite redeem, and paid checkout are blocked with beta copy.
 2. Stage 1: admin invite redeem works; unlocked tester can use lobby,
    friends, create/join/invite/rematch; paid checkout stays blocked.
-3. Stage 2: locked account sees $1.99 one-time checkout; Stripe test
+3. Stage 2: locked account sees $2.99 one-time checkout; Stripe test
    payment unlocks via webhook; invite redeem still works.
 4. Stage 3: promotion copy/flags open; multiplayer and paid unlock
    remain open.

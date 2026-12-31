@@ -20,7 +20,7 @@ Note: legal drafts are not lawyer-reviewed. Get attorney review before public pr
 - [ ] Admin-only free unlock links; audit log of issued/redeemed codes
 
 ## Payments
-- [ ] Stripe live product/price $1.99 one-time, live restricted key (Checkout Sessions Write) in Netlify production only
+- [ ] Stripe live $2.99 one-time price (replace the live $1.99 price id in Netlify production), live restricted key (Checkout Sessions Write) in Netlify production only; branch/preview price ids updated to the $2.99 test price
 - [ ] Live webhook endpoint + secret, events: checkout completed, refund, dispute; test refund revokes, dispute revokes
 - [ ] ACCOUNT_UNLOCK_ENABLED production only after migration + grandfather check (existing accounts unlocked)
 - [ ] Receipts, statement descriptor, support email in Stripe settings
@@ -36,7 +36,7 @@ Note: legal drafts are not lawyer-reviewed. Get attorney review before public pr
 
 ## Product
 - [ ] Accessibility: keyboard full turn, screen reader, axe zero critical/serious, reduced motion
-- [ ] Landing page: screenshots/video, clear free arcade vs $1.99 unlock, no subscription confusion
+- [ ] Landing page: screenshots/video, clear free arcade vs $2.99 unlock, no subscription confusion
 - [ ] SEO/social cards (OG image), llms.txt current, developers page current
 - [ ] Analytics decision: PostHog on/off; if on, privacy policy updated, funnel events defined
 - [ ] Onboarding tutorial completion measured; first-match success path tested with new users

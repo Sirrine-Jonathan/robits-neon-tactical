@@ -1,11 +1,11 @@
-# Account unlock ($1.99 one-time, Stripe)
+# Account unlock ($2.99 one-time, Stripe)
 
 Arcade mode and the tutorial are free for everyone. When the gate is
 enabled, a newly created account can log in and play arcade, but
 multiplayer, friends, and profile customization stay locked until the
 account is unlocked by:
 
-- a one-time **$1.99** Stripe hosted Checkout payment (not a
+- a one-time **$2.99** Stripe hosted Checkout payment (not a
   subscription), confirmed by webhook, or
 - a unique, single-use invite code issued by the Robits admin
   (Enirrisky) from the Admin Dashboard. Only the admin can give away
@@ -53,9 +53,18 @@ no ads or free-account claims.
 - Stripe is called over its REST API (`utils/stripeUnlock.ts`); no SDK
   dependency and no secret in the repo. Test-mode product
   "Robits Account Unlock (one-time)" exists
-  (`prod_VphVCByCtDXVjm`, price `price_1Uo26AApiliKVL0onOcs0RRb`,
-  $1.99); that test price is the fallback only when a test-mode key
-  (`sk_test_` or restricted `rk_test_`) is configured. Live mode must set its own price id.
+  (`prod_VphVCByCtDXVjm`, price `price_1UsWjkApiliKVL0o5jWHyq5w`,
+  $2.99, tax_behavior exclusive; created 2026-12-30, replacing the
+  $1.99 test price `price_1Uo26AApiliKVL0onOcs0RRb`); that test price
+  is the fallback only when a test-mode key (`sk_test_` or restricted
+  `rk_test_`) is configured AND `STRIPE_UNLOCK_PRICE_ID` is unset for
+  the context. Branch-deploy/deploy-preview currently set the old
+  $1.99 test price id explicitly, so those Netlify values must be
+  updated to the $2.99 test price (or removed to use the fallback)
+  before dev checkout works again: checkout now fails closed when
+  the session subtotal does not match the advertised price. Live
+  mode must set its own price id; the live $1.99 price must be
+  replaced with a live $2.99 price before any production flip.
 
 ## Configuration (Netlify env, server-side only)
 
@@ -65,7 +74,7 @@ no ads or free-account claims.
 | `VITE_ACCOUNT_UNLOCK_ENABLED` | `true` turns the client gate on (build-time) |
 | `STRIPE_SECRET_KEY` | test key on preview (restricted `rk_test_...` with Checkout Sessions Write is enough), live key in production later |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook endpoint below |
-| `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $1.99 one-time price (required live) |
+| `STRIPE_UNLOCK_PRICE_ID` | `price_...` for the $2.99 one-time price (required live) |
 | `STRIPE_AUTOMATIC_TAX_ENABLED` | optional; set `true` only after Stripe Tax dashboard setup is verified (head office, product tax code, price `tax_behavior`, active registration where collecting). Unset/false sends no `automatic_tax` and collects no tax |
 | `APP_URL` | optional Checkout return-origin override; leave unset on Netlify. The return origin is derived from the request Host when it is a Robits host (`robits.fun`, `dev--robits.netlify.app`, `deploy-preview-*--robits.netlify.app`), so previews return to themselves and a stale `APP_URL` is ignored there. Netlify does not expose `DEPLOY_PRIME_URL` to functions at runtime. |
 

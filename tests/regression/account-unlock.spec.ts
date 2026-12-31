@@ -14,11 +14,11 @@ test("locked account: lobby routes to unlock, invite code unlocks", async ({ pag
   await page.goto("/lobby");
   await expect(page).toHaveURL(/\/unlock$/);
   await expect(
-    page.getByRole("heading", { name: /unlock multiplayer for \$1\.99, one time/i })
+    page.getByRole("heading", { name: /unlock multiplayer for \$2\.99, one time/i })
   ).toBeVisible();
   await expect(page.getByText(/not a subscription/i)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /unlock for \$1\.99 one time/i })
+    page.getByRole("button", { name: /unlock for \$2\.99 one time/i })
   ).toBeVisible();
 
   await page.getByLabel(/invite code/i).fill("ROBIT-ABCD-EFGH-JKMN");

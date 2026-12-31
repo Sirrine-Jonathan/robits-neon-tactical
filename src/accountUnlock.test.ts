@@ -47,9 +47,9 @@ describe("entitlement resolution", () => {
     expect(resolveEntitlement({ gateEnabled: true, schemaAvailable: true, accountUnlocked: true }).unlocked).toBe(true);
     expect(resolveEntitlement({ gateEnabled: true, schemaAvailable: true, accountUnlocked: null }).unlocked).toBe(false);
   });
-  it("copy is one-time $1.99, arcade free, no subscription", () => {
-    expect(ACCOUNT_UNLOCK_PRICE_LABEL).toBe("$1.99");
-    expect(UNLOCK_COPY.body).toContain("one-time $1.99");
+  it("copy is one-time $2.99, arcade free, no subscription", () => {
+    expect(ACCOUNT_UNLOCK_PRICE_LABEL).toBe("$2.99");
+    expect(UNLOCK_COPY.body).toContain("one-time $2.99");
     expect(UNLOCK_COPY.body).toContain("not a subscription");
     expect(UNLOCK_COPY.body.toLowerCase()).toContain("arcade");
     expect(UNLOCK_COPY.body.toLowerCase()).not.toContain("free account");
@@ -304,7 +304,7 @@ describe("stripe webhook + checkout", () => {
       expect(form.get("cancel_url")).toBe("https://preview.example/unlock?checkout=cancelled");
       expect(form.get("automatic_tax[enabled]")).toBeNull();
       idempotencyKeys.push(init.headers["Idempotency-Key"]);
-      return { ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" }) };
+      return { ok: true, json: async () => ({ id: "cs_1", url: "https://checkout.stripe.test/cs_1", amount_subtotal: 299, currency: "usd" }) };
     });
     try {
       expect(resolveUnlockOrigin()).toBe("https://preview.example");
@@ -341,7 +341,7 @@ describe("stripe webhook + checkout", () => {
     let form: URLSearchParams | null = null;
     const fetchImpl = vi.fn(async (_url: string, init: any) => {
       form = new URLSearchParams(init.body);
-      return { ok: true, json: async () => ({ id: "cs_next", url: "https://checkout.stripe.test/cs_next" }) };
+      return { ok: true, json: async () => ({ id: "cs_next", url: "https://checkout.stripe.test/cs_next", amount_subtotal: 299, currency: "usd" }) };
     });
     await createUnlockCheckoutSession({
       config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },
@@ -360,7 +360,7 @@ describe("stripe webhook + checkout", () => {
     let form: URLSearchParams | null = null;
     const fetchImpl = vi.fn(async (_url: string, init: any) => {
       form = new URLSearchParams(init.body);
-      return { ok: true, json: async () => ({ id: "cs_tax", url: "https://checkout.stripe.test/cs_tax" }) };
+      return { ok: true, json: async () => ({ id: "cs_tax", url: "https://checkout.stripe.test/cs_tax", amount_subtotal: 299, amount_total: 320, currency: "usd" }) };
     });
     await createUnlockCheckoutSession({
       config: { secretKey: "sk_live_x", webhookSecret: null, priceId: "price_live", testMode: false, automaticTax: true },
@@ -473,6 +473,27 @@ describe("stripe webhook + checkout", () => {
       .resolves.toEqual({ firstDelivery: true, affected: 0 });
   });
 
+  it("refuses checkout when the env price id does not match the advertised $2.99", async () => {
+    // A stale old-price id left in a deploy context after the
+    // price raise must fail closed, never charge the old amount
+    // under $2.99 copy (or the reverse after a future change).
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        id: "cs_stale",
+        url: "https://checkout.stripe.test/cs_stale",
+        amount_subtotal: 199,
+        currency: "usd",
+      }),
+    }));
+    await expect(createUnlockCheckoutSession({
+      config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_stale", testMode: true },
+      userId: "u1",
+      origin: "https://dev--robits.netlify.app",
+      fetchImpl: fetchImpl as any,
+    })).rejects.toThrow(/not configured/i);
+  });
+
   it("checkout return origin follows the Robits deploy host, ignoring stale APP_URL", () => {
     const stale = { APP_URL: "https://deploy-preview-1--robits.netlify.app" } as any;
     // Preview/branch/production hosts win over a stale APP_URL.
@@ -503,7 +524,7 @@ describe("stripe webhook + checkout", () => {
       let successUrl = "";
       const fetchImpl = vi.fn(async (_url: string, init: any) => {
         successUrl = new URLSearchParams(init.body).get("success_url") || "";
-        return { ok: true, json: async () => ({ id: "cs_2", url: "https://checkout.stripe.test/cs_2" }) };
+        return { ok: true, json: async () => ({ id: "cs_2", url: "https://checkout.stripe.test/cs_2", amount_subtotal: 299, currency: "usd" }) };
       });
       await createUnlockCheckoutSession({
         config: { secretKey: "sk_test_x", webhookSecret: null, priceId: "price_test", testMode: true },

@@ -9,7 +9,7 @@
  *
  * Stage 0: arcade + tutorial only.
  * Stage 1: invited multiplayer (admin invite codes, friends, matches).
- * Stage 2: paid $1.99 unlock opens to the public.
+ * Stage 2: paid $2.99 unlock opens to the public.
  * Stage 3: promotion / multiplayer push.
  *
  * PostHog flag narrowing is opt-in and OFF by default

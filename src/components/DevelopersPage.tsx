@@ -128,7 +128,7 @@ GET|POST /api/account-unlock  (session only; status/checkout/redeem/issue-invite
           created account (including WebMCP/API-created accounts) starts locked: multiplayer,
           friends, and profile customization return 403 with
           <code> code: "account_locked"</code> until the account is unlocked by the one-time
-          $1.99 Stripe Checkout (not a subscription) or a single-use admin-issued invite code.
+          $2.99 Stripe Checkout (not a subscription) or a single-use admin-issued invite code.
           Accounts that predate the gate are grandfathered. A refund or dispute revokes a
           paid unlock. API tokens cannot check out or redeem invite codes, and issuing
           codes is admin-only; use a

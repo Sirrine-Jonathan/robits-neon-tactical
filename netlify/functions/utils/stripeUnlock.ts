@@ -1,6 +1,10 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { validAnalyticsDistinctId } from "./serverAnalytics";
 import { safeUnlockReturnPath } from "../../../src/utils/returnTo";
+import {
+  ACCOUNT_UNLOCK_PRICE_CENTS,
+  ACCOUNT_UNLOCK_PRICE_LABEL,
+} from "../../../src/accountUnlock";
 
 /**
  * Stripe hosted Checkout + webhook handling for the one-time account
@@ -15,7 +19,7 @@ import { safeUnlockReturnPath } from "../../../src/utils/returnTo";
  *   STRIPE_SECRET_KEY        sk_test_... on preview, sk_live_... later
  *   STRIPE_WEBHOOK_SECRET    whsec_... for the webhook endpoint
  *   STRIPE_UNLOCK_PRICE_ID   price_... for "Robits Account Unlock
- *                            (one-time)" ($1.99). In test mode only, the
+ *                            (one-time)" ($2.99). In test mode only, the
  *                            known test price below is the fallback.
  *   ACCOUNT_UNLOCK_ENABLED   "true" turns the gate on (after migration)
  *   STRIPE_AUTOMATIC_TAX_ENABLED  "true" sends automatic_tax[enabled]
@@ -26,7 +30,7 @@ import { safeUnlockReturnPath } from "../../../src/utils/returnTo";
  *                            enabling it before that can error Checkout.
  */
 
-export const STRIPE_TEST_UNLOCK_PRICE_ID = "price_1Uo26AApiliKVL0onOcs0RRb";
+export const STRIPE_TEST_UNLOCK_PRICE_ID = "price_1UsWjkApiliKVL0o5jWHyq5w";
 
 export interface StripeConfig {
   secretKey: string | null;
@@ -258,6 +262,20 @@ export async function createUnlockCheckoutSession(opts: {
   const data: any = await response.json().catch(() => ({}));
   if (!response.ok || !data.url) {
     throw new Error(data?.error?.message || `Stripe checkout failed (${response.status}).`);
+  }
+  // Fail closed on price drift: the advertised label and the price
+  // id in env are configured separately, so a stale old-price id
+  // (or a future price change without a copy update) must never
+  // reach a player. amount_subtotal is pre-tax, so exclusive-tax
+  // checkout still matches. The unpaid session simply expires.
+  if (data.amount_subtotal !== ACCOUNT_UNLOCK_PRICE_CENTS || data.currency !== "usd") {
+    console.error(
+      `Stripe unlock price mismatch: session ${data.id} subtotal ` +
+        `${data.amount_subtotal} ${data.currency}, expected ` +
+        `${ACCOUNT_UNLOCK_PRICE_CENTS} usd (${ACCOUNT_UNLOCK_PRICE_LABEL}). ` +
+        `Check STRIPE_UNLOCK_PRICE_ID for this deploy context.`
+    );
+    throw new Error("Checkout is not configured yet. Arcade mode and the tutorial remain free.");
   }
   return { url: data.url, sessionId: data.id };
 }

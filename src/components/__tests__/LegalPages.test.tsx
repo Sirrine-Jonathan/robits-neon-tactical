@@ -23,7 +23,7 @@ describe("LegalPages", () => {
     expect(screen.getByText(/descriptor ROBITS/i)).toBeTruthy();
     expect(screen.getByText(/Utah sales tax/i)).toBeTruthy();
     expect(screen.getByText(/grandfathered/i)).toBeTruthy();
-    expect(screen.getByText(/one-time \$1\.99 purchase \(not a subscription\)/i)).toBeTruthy();
+    expect(screen.getByText(/one-time \$2\.99 purchase \(not a subscription\)/i)).toBeTruthy();
     expect(screen.getByText(/at least 13 years old/i)).toBeTruthy();
     expect(screen.getAllByRole("link", { name: SUPPORT_EMAIL }).length).toBeGreaterThan(0);
     expect(SUPPORT_EMAIL).toBe("sirrineprogramming@gmail.com");
@@ -42,11 +42,11 @@ describe("LegalPages", () => {
     expect(screen.getByText(/no autocapture and no session replay/i)).toBeTruthy();
   });
 
-  it("refunds cover $1.99 unlock, broken unlocks, and revocation", () => {
+  it("refunds cover $2.99 unlock, broken unlocks, and revocation", () => {
     renderPage(<RefundsPage />);
     expect(screen.getByRole("heading", { level: 1, name: /refund policy/i })).toBeTruthy();
     expect(screen.getByText(/Effective date: December 21, 2026/i)).toBeTruthy();
-    expect(screen.getByText(/\$1\.99 one-time digital purchase/i)).toBeTruthy();
+    expect(screen.getByText(/\$2\.99 one-time digital purchase/i)).toBeTruthy();
     expect(screen.queryByText(/within 30 days/i)).toBeNull();
     expect(screen.getByText(/unlock is revoked when the refund is issued/i)).toBeTruthy();
   });

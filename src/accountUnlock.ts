@@ -4,7 +4,7 @@
  * Robits arcade and the tutorial stay free for everyone, signed in or
  * not. When the unlock gate is enabled, a newly created account starts
  * locked: multiplayer, friends, and profile customization require the
- * one-time $1.99 unlock (Stripe Checkout) or a single-use invite
+ * one-time $2.99 unlock (Stripe Checkout) or a single-use invite
  * code issued by the Robits admin. Accounts that existed before the gate are grandfathered.
  *
  * The gate is env-controlled on both sides so production stays exactly
@@ -14,8 +14,8 @@
  *   client: VITE_ACCOUNT_UNLOCK_ENABLED=true
  */
 
-export const ACCOUNT_UNLOCK_PRICE_CENTS = 199;
-export const ACCOUNT_UNLOCK_PRICE_LABEL = "$1.99";
+export const ACCOUNT_UNLOCK_PRICE_CENTS = 299;
+export const ACCOUNT_UNLOCK_PRICE_LABEL = "$2.99";
 /** Only this account may issue free invite codes. */
 export const ROBITS_ADMIN_USERNAME = "Enirrisky";
 /** Default/maximum codes per admin-issued batch. Admin may issue more batches. */
@@ -58,7 +58,7 @@ export const INVITE_ONLY_UNLOCK_COPY = {
 } as const;
 
 /**
- * The $1.99 price may only be advertised when BOTH the account gate
+ * The $2.99 price may only be advertised when BOTH the account gate
  * and the paid-unlock rollout stage are open. Gate-on alone (stage 1,
  * Stripe/unlock off in production) must never show a price players
  * cannot pay yet.

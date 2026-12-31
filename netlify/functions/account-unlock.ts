@@ -20,7 +20,7 @@ import {
 import { rolloutResponseIfDisabled, serverRolloutSnapshot } from "./utils/rollout";
 
 /**
- * Account unlock (one-time $1.99, not a subscription).
+ * Account unlock (one-time $2.99, not a subscription).
  * GET                      -> entitlement status + invite-code summary
  * POST {action:"checkout"} -> { url } Stripe hosted Checkout redirect
  * POST {action:"redeem", code} -> redeem a single-use invite code
