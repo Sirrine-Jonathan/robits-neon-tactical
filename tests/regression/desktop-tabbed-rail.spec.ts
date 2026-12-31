@@ -30,8 +30,8 @@ test.describe("desktop tabbed rail", () => {
     expect(railBox.height).toBeGreaterThanOrEqual(899.5);
 
     // Board square flush left/top/bottom, sized to viewport height.
+    await expect.poll(async () => (await page.getByTestId("game-grid").boundingBox())!.x, { timeout: 15000 }).toBeLessThanOrEqual(1);
     const gridBox = (await page.getByTestId("game-grid").boundingBox())!;
-    expect(gridBox.x).toBeLessThanOrEqual(1);
     expect(gridBox.y).toBeLessThanOrEqual(1);
     expect(Math.abs(gridBox.width - 900)).toBeLessThanOrEqual(2);
     expect(Math.abs(gridBox.height - 900)).toBeLessThanOrEqual(2);
@@ -52,6 +52,16 @@ test.describe("desktop tabbed rail", () => {
     const lockBox = (await lock.boundingBox())!;
     // Pinned at the rail bottom.
     expect(900 - (lockBox.y + lockBox.height)).toBeLessThanOrEqual(24);
+
+    // Zoom controls live in the sidebar, not floating on the board.
+    const boardControls = page.getByTestId("rail-board-controls");
+    await expect(boardControls).toBeVisible();
+    const controlsBox = (await boardControls.boundingBox())!;
+    expect(controlsBox.x).toBeGreaterThanOrEqual(railBox.x);
+    await expect(page.getByTestId("board-toolbar")).toHaveCount(0);
+    await boardControls.getByRole("button", { name: "Zoom in" }).click();
+    await boardControls.getByRole("button", { name: "Show whole board" }).click();
+    await expect(page.getByTestId("game-grid")).toBeVisible();
 
     // Players pinned at rail top, no Players tab.
     const pinned = page.getByTestId("desktop-players");
@@ -183,6 +193,31 @@ test.describe("desktop tabbed rail", () => {
     // After playback the pinned lock returns for the next turn.
     await expect(page.getByTestId("rail-lock-program")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("active-program")).toBeVisible();
+  });
+
+  test("refresh during playback restarts playback with last locked program", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockApi(page, makeState());
+    await page.goto(GAME_URL);
+    await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+    await waitForBoardSettled(page);
+    await page.getByRole("button", { name: "FORWARD", exact: true }).click();
+    // Double lock click must be idempotent: one execution only.
+    // Synchronous double click on the lock element itself (a
+    // physical dblclick's second click would land on Skip).
+    await page.getByTestId("rail-lock-program").evaluate((el) => {
+      (el as HTMLButtonElement).click();
+      (el as HTMLButtonElement).click();
+    });
+    await expect(page.getByTestId("rail-skip-playback")).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    await expect(page.getByTestId("game-grid")).toBeVisible({ timeout: 15000 });
+    // Playback restarted, locked program still in registers.
+    await expect(page.getByTestId("active-program")).toContainText(/Forward/);
+    const skip = page.getByTestId("rail-skip-playback");
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await expect(page.getByTestId("rail-lock-program")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("desktop-rail")).toContainText("Turn 2");
   });
 
   test("below the breakpoint the mobile layout renders with no rail", async ({ page }) => {

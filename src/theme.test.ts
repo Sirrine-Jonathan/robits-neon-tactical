@@ -141,6 +141,30 @@ describe("theme contrast (WCAG AA)", () => {
     }
   });
 
+  it("light-theme overrides actually target Verdant Light descendants", () => {
+    // Regression: selector lists once read
+    // `:root[data-theme="verdant-light"], :root[data-theme="daylight"] .text-white`
+    // so Verdant Light got none of the descendant overrides.
+    expect(css).not.toMatch(/:root\[data-theme="verdant-light"\],\s*\n/);
+    expect(css).toContain(':root[data-theme="verdant-light"] .text-white');
+  });
+
+  it("contrast overrides cover slate-800 panels and white button labels", () => {
+    expect(css).toContain(".text-slate-500, .text-slate-600, .text-slate-700");
+    expect(css).toContain(".bg-fuchsia-500, .bg-fuchsia-600).text-white");
+    expect(css).toContain(':root[data-theme="verdant-light"] :is(.text-cyan-400, .text-cyan-500)');
+  });
+
+  it("muted text meets AA on slate-800 panels in light themes", () => {
+    for (const theme of ["daylight", "blueprint", "solar", "verdant-light"]) {
+      const block = css.match(new RegExp(`:root\\[data-theme="${theme}"\\] \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
+      const vars = Object.fromEntries(
+        [...block.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]])
+      );
+      expect(ratio(vars["--theme-muted-text"], vars["--color-slate-800"]), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("no text utility uses an opacity modifier (alpha text evades palette contrast checks)", () => {
     const offenders: string[] = [];
     const walk = (dir: string) => {

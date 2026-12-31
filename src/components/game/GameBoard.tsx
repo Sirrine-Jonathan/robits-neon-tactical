@@ -40,6 +40,16 @@ interface GameBoardProps {
   offscreenRecenterDelayMs?: number;
   /** Portal embed: no exit-to-menu (there is no menu). */
   portalMode?: boolean;
+  /** Desktop rail owns the zoom controls; hide the floating toolbar. */
+  controlsInRail?: boolean;
+  onBoardControlsReady?: (controls: BoardControls | null) => void;
+}
+
+export interface BoardControls {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  showWholeBoard: () => void;
+  centerOnPlayer: () => void;
 }
 
 export const BOARD_OFFSCREEN_RECENTER_DELAY_MS = 5 * 1000;
@@ -358,6 +368,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
   initialWholeBoard = false,
   offscreenRecenterDelayMs = BOARD_OFFSCREEN_RECENTER_DELAY_MS,
   portalMode = false,
+  controlsInRail = false,
+  onBoardControlsReady,
 }) => {
   const gridSize = battle.gridSize || GRID_SIZE;
   // Desktop board toolbar: orientation + drag offset. It starts in
@@ -704,6 +716,41 @@ const GameBoard: React.FC<GameBoardProps> = ({
     setToolbarOffset({ x: drag.baseX + e.clientX - drag.startX, y: drag.baseY + e.clientY - drag.startY });
   };
   const onToolbarDragEnd = () => { toolbarDragRef.current = null; };
+  const boardControls = React.useMemo<BoardControls>(() => ({
+    zoomIn: () => { trackOncePerPageLoad("zoom-in", "board_zoomed", { action: "in", surface: controlsInRail ? "desktop_rail" : "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomIn(); },
+    zoomOut: () => { trackOncePerPageLoad("zoom-out", "board_zoomed", { action: "out", surface: controlsInRail ? "desktop_rail" : "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomOut(); },
+    showWholeBoard: () => {
+      trackOncePerPageLoad("board-whole", "board_centered", { action: "whole_board", surface: controlsInRail ? "desktop_rail" : "toolbar" });
+      showWholeBoardRef.current = true;
+      boardViewRef.current = "fit";
+      applyWholeBoard(programPanelOpen, 300, "fit");
+    },
+    centerOnPlayer: () => {
+      trackOncePerPageLoad("board-center-me", "board_centered", { action: "center_me", surface: controlsInRail ? "desktop_rail" : "toolbar" });
+      leaveWholeBoard();
+      const pos = battle.playerRobot.position;
+      const tile = document.querySelector<HTMLElement>(`[data-testid="tile-${pos.x}-${pos.y}"]`);
+      const currentScale = zoomUtilsRef.current?.instance?.transformState?.scale ?? zoomUtilsRef.current?.state?.scale;
+      if (tile) zoomUtilsRef.current?.zoomToElement(tile, currentScale, 300);
+      else zoomUtilsRef.current?.centerView(currentScale, 300);
+    },
+  }), [applyWholeBoard, battle.playerRobot.position, controlsInRail, leaveWholeBoard, programPanelOpen]);
+  // Register a stable wrapper: boardControls identity changes as
+  // the player moves, and re-registering (null -> controls) on
+  // every change rerendered the arena and could stall the intro
+  // zoom. The wrapper always calls the latest actions.
+  const boardControlsRef = React.useRef(boardControls);
+  boardControlsRef.current = boardControls;
+  const stableBoardControls = React.useMemo<BoardControls>(() => ({
+    zoomIn: () => boardControlsRef.current.zoomIn(),
+    zoomOut: () => boardControlsRef.current.zoomOut(),
+    showWholeBoard: () => boardControlsRef.current.showWholeBoard(),
+    centerOnPlayer: () => boardControlsRef.current.centerOnPlayer(),
+  }), []);
+  React.useEffect(() => {
+    onBoardControlsReady?.(controlsInRail ? stableBoardControls : null);
+    return () => onBoardControlsReady?.(null);
+  }, [stableBoardControls, controlsInRail, onBoardControlsReady]);
   const currentCoinsToWin = battle.coinsToWin || COINS_TO_WIN;
   const winningRobot = [battle.playerRobot, ...battle.enemies].find(
     (r) => r.coins >= currentCoinsToWin
@@ -777,7 +824,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
           Recenter board
         </button>
       )}
-      <div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className={`absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden ${initialWholeBoard ? "" : "lg:block"}`} style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
+      {!controlsInRail && (<div data-testid="board-toolbar" data-orientation={toolbarVertical ? "vertical" : "horizontal"} className={`absolute left-1/2 top-[calc(3.25rem+env(safe-area-inset-top))] z-[45] hidden ${initialWholeBoard ? "" : "lg:block"}`} style={{ transform: `translate(calc(-50% + ${toolbarOffset.x}px), ${toolbarOffset.y}px)` }}>
               <div className={`flex gap-2 bg-slate-900/80 p-1 rounded-md border border-slate-700/50 backdrop-blur-sm ${toolbarVertical ? "lg:flex-col" : ""}`}>
                 {toolbarVertical && (
                   <>
@@ -807,26 +854,21 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
                 <button
-                  onClick={() => { trackOncePerPageLoad("zoom-in", "board_zoomed", { action: "in", surface: "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomIn(); }}
+                  onClick={boardControls.zoomIn}
                   aria-label="Zoom in"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomIn size={16} />
                 </button>
                 <button
-                  onClick={() => { trackOncePerPageLoad("zoom-out", "board_zoomed", { action: "out", surface: "toolbar" }); leaveWholeBoard(); zoomUtilsRef.current?.zoomOut(); }}
+                  onClick={boardControls.zoomOut}
                   aria-label="Zoom out"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
                 >
                   <ZoomOut size={16} />
                 </button>
                 <button
-                  onClick={() => {
-                    trackOncePerPageLoad("board-whole", "board_centered", { action: "whole_board", surface: "toolbar" });
-                    showWholeBoardRef.current = true;
-                    boardViewRef.current = "fit";
-                    applyWholeBoard(programPanelOpen, 300, "fit");
-                  }}
+                  onClick={boardControls.showWholeBoard}
                   aria-label="Show whole board"
                   title="Show whole board"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
@@ -834,21 +876,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   <Maximize size={16} />
                 </button>
                 <button
-                  onClick={() => {
-                    trackOncePerPageLoad("board-center-me", "board_centered", { action: "center_me", surface: "toolbar" });
-                    leaveWholeBoard();
-                    // Center my robit, keeping the current zoom
-                    // (the Maximize button above shows the whole board).
-                    const pos = battle.playerRobot.position;
-                    const tile = document.querySelector<HTMLElement>(
-                      `[data-testid="tile-${pos.x}-${pos.y}"]`
-                    );
-                    const currentScale =
-                      zoomUtilsRef.current?.instance?.transformState?.scale ??
-                      zoomUtilsRef.current?.state?.scale;
-                    if (tile) zoomUtilsRef.current?.zoomToElement(tile, currentScale, 300);
-                    else zoomUtilsRef.current?.centerView(currentScale, 300);
-                  }}
+                  onClick={boardControls.centerOnPlayer}
                   aria-label="Center on my player"
                   title="Center on my player"
                   className="p-2 hover:bg-slate-700 rounded text-cyan-400"
@@ -898,7 +926,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                   </>
                 )}
               </div>
-      </div>
+      </div>)}
       {isGameOver && winningRobot && (
         <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-50 rounded-lg backdrop-blur-sm p-6 text-center transition:all duration-300">
           <h2 className="text-4xl font-orbitron font-black text-white mb-4 px-4 py-2 uppercase tracking-widest">

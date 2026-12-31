@@ -40,6 +40,10 @@ import {
   Lock,
   LockOpen,
   Palette,
+  ZoomIn,
+  ZoomOut,
+  Maximize,
+  LocateFixed,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -61,8 +65,9 @@ import { executeTurn as simExecuteTurn } from "../game/rules";
 import { normalizeSpecialMoves, commandLimitFor, specialMovesLabel } from "../game/specials";
 import { cardHandLabel, cleanHand, isCardCommand, normalizeCardHandSize } from "../game/cards";
 import { useGamePlayback } from "../hooks/useGamePlayback";
+import { parsePendingPlayback, pendingPlaybackAction, serializePendingPlayback } from "../game/pendingPlayback";
 import { pushToDataLayer } from "../utils/gtm";
-import GameBoard from "./game/GameBoard";
+import GameBoard, { type BoardControls } from "./game/GameBoard";
 import PostGameSurveyModal from "./PostGameSurveyModal.tsx";
 import FeedbackButton from "./FeedbackButton.tsx";
 import Modal from "./common/Modal";
@@ -127,6 +132,8 @@ const BattleArena: React.FC<{
   onFinalReplayComplete?: () => void;
   /** Portal embed: no feedback/challenge/survey/ad chrome, no analytics. */
   portalMode?: boolean;
+  /** Local arcade: persist locked program + playback for refresh recovery. */
+  playbackStorageKey?: string;
 }> = ({
   onQuit,
   battle: serverBattle,
@@ -152,6 +159,7 @@ const BattleArena: React.FC<{
   challengeReshared,
   onFinalReplayComplete,
   portalMode = false,
+  playbackStorageKey,
 }) => {
   const track = (...args: Parameters<typeof analyticsTrack>) => {
     if (!portalMode) analyticsTrack(...args);
@@ -316,6 +324,18 @@ const BattleArena: React.FC<{
   const lastAdTurnRef = React.useRef<number>(0);
   const [showSurvey, setShowSurvey] = useState(false);
   const [isPending, startTransitionHook] = React.useTransition();
+  // Synchronous execution guard: arcade bot planning is async and
+  // the phase stays PROGRAMMING until playback, so without this a
+  // double click/tap on Lock ran two concurrent executions --
+  // every sound and animation twice, interleaved state.
+  const executingRef = React.useRef(false);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const boardControlsRef = React.useRef<BoardControls | null>(null);
+  const [boardControlsReady, setBoardControlsReady] = useState(false);
+  const handleBoardControlsReady = React.useCallback((controls: BoardControls | null) => {
+    boardControlsRef.current = controls;
+    setBoardControlsReady(!!controls);
+  }, []);
 
   const [battle, setBattle] = useState<BattleState>(serverBattle);
   // Arcade rules run locally, so the authoritative battle (every
@@ -456,6 +476,56 @@ const BattleArena: React.FC<{
 
   // Shortest rotation logic
   const [robotVisualDegrees, setRobotVisualDegrees] = useState<Record<string, number>>({});
+  // Refresh during playback: restore the last locked program and
+  // restart playback from the beginning instead of resetting to a
+  // half-executed snapshot with no program. The pending record is
+  // only flipped to completed after playback finishes, so a
+  // second refresh during the restored replay restarts it again.
+  const playbackRestoredRef = React.useRef(false);
+  React.useEffect(() => {
+    if (playbackRestoredRef.current || isMultiplayer || !playbackStorageKey) return;
+    playbackRestoredRef.current = true;
+    const record = parsePendingPlayback(safeStorage.getItem(playbackStorageKey));
+    const action = pendingPlaybackAction(record, serverBattle.turnCount, serverBattle.phase);
+    if (!record || action === "ignore") {
+      if (record) safeStorage.removeItem(playbackStorageKey);
+      return;
+    }
+    setLastProgrammedMoves(record.lastProgrammedMoves);
+    if (action === "restore-moves") return;
+    const first = record.executionLog[0];
+    const base: BattleState = {
+      ...record.finalState,
+      turnCount: record.turnCount,
+      phase: "EXECUTION",
+      ...(first ? {
+        playerRobot: { ...record.finalState.playerRobot, ...first.robots?.find((r: any) => r.id === record.finalState.playerRobot.id) },
+        enemies: (record.finalState.enemies || []).map((e: any) => ({ ...e, ...first.robots?.find((r: any) => r.id === e.id) })),
+        coins: first.coins ?? record.finalState.coins,
+        hazards: first.hazards ?? record.finalState.hazards,
+        walls: first.walls ?? record.finalState.walls,
+        bullets: first.bullets ?? record.finalState.bullets,
+        mines: first.mines ?? record.finalState.mines,
+      } : {}),
+    };
+    authoritativeBattleRef.current = record.finalState;
+    executingRef.current = true;
+    setIsExecuting(true);
+    setBattle(base);
+    void (async () => {
+      try {
+        await playTurnExecution(record.executionLog, record.finalState, setBattle);
+        safeStorage.setItem(playbackStorageKey, serializePendingPlayback({ ...record, status: "completed" }));
+        setServerBattle(record.finalState);
+      } finally {
+        executingRef.current = false;
+        setIsExecuting(false);
+      }
+    })();
+    // Mount-only restore; serverBattle is the loaded snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateVisualDegrees = (robotId: string, newFacing: number) => {
     setRobotVisualDegrees((prev) => {
       const currentDeg = prev[robotId] || 0;
@@ -573,7 +643,7 @@ const BattleArena: React.FC<{
   // Locking closes the Program/Cards panels so playback gets the
   // full board (the locked program stays visible in the top
   // strip); the next programming phase reopens Program.
-  const programLocked = isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
+  const programLocked = isExecuting || isPending || !!lockedMoves?.length || battle.phase !== "PROGRAMMING";
   const wasProgramLockedRef = React.useRef(programLocked);
   React.useEffect(() => {
     if (programLocked && !wasProgramLockedRef.current && !desktopRailMatches()) {
@@ -614,7 +684,7 @@ const BattleArena: React.FC<{
   // Draft autosave: programmed-but-not-locked moves survive reload /
   // tab close. Keyed by game + turn; cleared on lock-in (queue reset)
   // and when the turn advances (stale key simply never restores).
-  const draftKey = gameId ? `robits-draft-${gameId}-${battle.turnCount}` : null;
+  const draftKey = gameId ? `robits-draft-${gameId}-${battle.turnCount}` : playbackStorageKey ? `${playbackStorageKey}-draft-${battle.turnCount}` : null;
   const draftRestoredFor = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!draftKey || draftRestoredFor.current === draftKey) return;
@@ -718,7 +788,11 @@ const BattleArena: React.FC<{
   }, []);
 
   const executeTurn = async () => {
+    if (executingRef.current) return;
     if (battle.phase !== "PROGRAMMING" || battle.turn !== Team.PLAYER) return;
+    executingRef.current = true;
+    setIsExecuting(true);
+    try {
     const slotLimit = commandLimitFor(battle.playerRobot, PLAYER_MAX_COMMANDS);
     const completedMoves = fillCommandQueue(commandQueue, slotLimit);
     const programProps = programCompositionProps(commandQueue, {
@@ -849,10 +923,36 @@ const BattleArena: React.FC<{
       bot_count: battle.enemies.length, authenticated: isAuthenticated,
       ...hazardOutcomeProps(snapshots),
     });
+    if (playbackStorageKey) {
+      safeStorage.setItem(playbackStorageKey, serializePendingPlayback({
+        version: 1,
+        status: "pending",
+        turnCount: battle.turnCount,
+        finalTurnCount: displayFinalState.turnCount,
+        executionLog: liveSnapshots,
+        finalState: displayFinalState,
+        lastProgrammedMoves: progMoves,
+      }));
+    }
     track("playback_started", { mode: analyticsMode, turn: battle.turnCount, auto_skip: isAlwaysSkip });
     await playTurnExecution(liveSnapshots, displayFinalState, setBattle);
+    if (playbackStorageKey) {
+      safeStorage.setItem(playbackStorageKey, serializePendingPlayback({
+        version: 1,
+        status: "completed",
+        turnCount: battle.turnCount,
+        finalTurnCount: displayFinalState.turnCount,
+        executionLog: liveSnapshots,
+        finalState: displayFinalState,
+        lastProgrammedMoves: progMoves,
+      }));
+    }
     track("playback_completed", { mode: analyticsMode, turn: battle.turnCount, skipped: isSkipping });
     setServerBattle(displayFinalState);
+    } finally {
+      executingRef.current = false;
+      setIsExecuting(false);
+    }
   };
 
   const winningRobot = battle ? [battle.playerRobot, ...battle.enemies].find((r) => r.coins >= (battle.coinsToWin || COINS_TO_WIN)) : null;
@@ -924,13 +1024,9 @@ const BattleArena: React.FC<{
       <span className="text-[9px] font-bold text-slate-400 uppercase">{isMuted ? "Muted" : "Sound"}</span>
     </button>
   );
-  const skipOrAuto = isAlwaysSkip ? (
-    (battle.phase === "PROGRAMMING" || isReplaying) && (
-      <span className="shrink-0 rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
-        Auto skip enabled
-      </span>
-    )
-  ) : isReplaying && !isSkipping ? (
+  // Skip is offered during any replay, auto-skip included: the
+  // final turn replays despite auto-skip, and it must be skippable.
+  const skipOrAuto = isReplaying && !isSkipping ? (
     <button
       type="button"
       onClick={() => { track("playback_skipped", { mode: analyticsMode, turn: battle.turnCount }); setIsSkipping(true); }}
@@ -939,6 +1035,10 @@ const BattleArena: React.FC<{
     >
       Skip
     </button>
+  ) : isAlwaysSkip && battle.phase === "PROGRAMMING" ? (
+    <span className="rounded bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300" role="status">
+      Auto skip enabled
+    </span>
   ) : null;
 
   const programProps = {
@@ -947,7 +1047,7 @@ const BattleArena: React.FC<{
     cardTrashId, setCardTrashId, addCardToQueue,
     lastProgrammedMoves: lastProgrammedMoves[battle.playerRobot.id],
     playback: { isReplaying, activeReplayId, currentCommandIndex, executedMoveCounts },
-    isMultiplayer, isPending,
+    isMultiplayer, isPending: isPending || isExecuting,
     onProgramEdit: (action: string, count: number) => {
       if (action === "clear") programEditsRef.current.clears += 1;
       if (action === "remove") programEditsRef.current.removes += count;
@@ -1278,6 +1378,8 @@ const BattleArena: React.FC<{
           centerRequest={centerRequest}
           initialWholeBoard={portalMode || (tutorialStep !== null && tutorialStep !== undefined)}
           portalMode={portalMode}
+          controlsInRail={isDesktop}
+          onBoardControlsReady={handleBoardControlsReady}
         />
       {challengeTarget && !winningRobot && !isReplaying && (
         <div className={`absolute inset-x-2 ${isDesktop ? "bottom-4" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"} z-30 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-slate-900 px-4 py-2`} role="status">
@@ -1378,6 +1480,27 @@ const BattleArena: React.FC<{
                   Turn {battle.turnCount} · First to {battle.coinsToWin || COINS_TO_WIN} <span aria-hidden="true">●</span>
                 </p>
               </header>
+              <div data-testid="rail-board-controls" className="mt-3 flex shrink-0 items-center gap-2" role="group" aria-label="Board view controls">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Board</span>
+                {([
+                  ["Zoom in", ZoomIn, () => boardControlsRef.current?.zoomIn()],
+                  ["Zoom out", ZoomOut, () => boardControlsRef.current?.zoomOut()],
+                  ["Show whole board", Maximize, () => boardControlsRef.current?.showWholeBoard()],
+                  ["Center on my player", LocateFixed, () => boardControlsRef.current?.centerOnPlayer()],
+                ] as const).map(([label, Icon, action]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    disabled={!boardControlsReady}
+                    onClick={action}
+                    className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-800 text-cyan-400 transition-colors hover:bg-slate-700 hover:text-cyan-300 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
               {desktopPlayers}
               <div className="mt-3 shrink-0">
                 <ActiveProgramBar {...programProps} rail />
@@ -1432,7 +1555,7 @@ const BattleArena: React.FC<{
                 </div>
               </section>
               <div className="shrink-0 pb-5 pt-3">
-                {isReplaying && !isSkipping && !isAlwaysSkip ? (
+                {isReplaying && !isSkipping ? (
                   <button
                     type="button"
                     data-testid="rail-skip-playback"

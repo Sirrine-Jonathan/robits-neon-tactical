@@ -404,7 +404,7 @@ body.game-page-locked {
     --color-yellow-200: #fde68a; --color-yellow-300: #92400e; --color-yellow-400: #92400e; --color-yellow-500: #92400e; --color-yellow-600: #92400e; --color-yellow-900: #fef3c7; --color-yellow-950: #fffbeb;
     --color-red-200: #fecaca; --color-red-300: #991b1b; --color-red-400: #b91c1c; --color-red-500: #b91c1c; --color-red-600: #b91c1c; --color-red-700: #991b1b; --color-red-800: #fee2e2; --color-red-900: #fef2f2; --color-red-950: #fff5f5;
     --color-rose-300: #9f1239; --color-rose-400: #be123c; --color-rose-500: #be123c; --color-rose-600: #be123c; --color-rose-900: #fff1f2;
-    --color-emerald-300: #047857; --color-emerald-400: #047857; --color-emerald-500: #047857; --color-emerald-600: #047857; --color-emerald-900: #ecfdf5;
+    --color-emerald-300: #047857; --color-emerald-400: #047857; --color-emerald-500: #047857; --color-emerald-600: #065f46; --color-emerald-900: #ecfdf5;
     --color-amber-300: #92400e; --color-amber-400: #92400e; --color-amber-500: #92400e; --color-amber-700: #92400e;
     --color-orange-300: #c2410c; --color-orange-400: #c2410c; --color-orange-500: #c2410c; --color-orange-600: #9a3412;
     --color-purple-300: #7e22ce; --color-purple-400: #9333ea; --color-purple-500: #9333ea;
@@ -420,7 +420,7 @@ body.game-page-locked {
     --theme-register-border: #1d4ed8;
     --theme-tile-border: #b3a075;
     --theme-ink: #1c2b4a;
-    --theme-muted-text: #5b6a86;
+    --theme-muted-text: #465876;
     --theme-focus: #1d4ed8;
     --theme-glow-primary: rgba(29, 78, 216, 0.3);
     --theme-glow-primary-soft: rgba(29, 78, 216, 0.12);
@@ -432,7 +432,7 @@ body.game-page-locked {
     /* HOST/BOT player tags: primary vs accent, contrast-checked per theme. */
     --tag-host-fg: #1e40af; --tag-host-bg: #e6ebf7; --tag-host-border: #1d4ed8;
     --tag-bot-fg: #9a3412; --tag-bot-bg: #fdf0e2; --tag-bot-border: #c2410c;
-    --color-slate-50: #121f38; --color-slate-100: #1c2b4a; --color-slate-200: #2a3a5c; --color-slate-300: #3d4f73; --color-slate-400: #5b6a86; --color-slate-500: #5b6a86; --color-slate-600: #a99a78; --color-slate-700: #c9bfa4; --color-slate-800: #e7dec6; --color-slate-900: #fffdf4; --color-slate-950: #f4efe2;
+    --color-slate-50: #121f38; --color-slate-100: #1c2b4a; --color-slate-200: #2a3a5c; --color-slate-300: #3d4f73; --color-slate-400: #465876; --color-slate-500: #465876; --color-slate-600: #a99a78; --color-slate-700: #c9bfa4; --color-slate-800: #e7dec6; --color-slate-900: #fffdf4; --color-slate-950: #f4efe2;
     --color-cyan-100: #dbeafe; --color-cyan-200: #bfdbfe; --color-cyan-300: #1e40af; --color-cyan-400: #1d4ed8; --color-cyan-500: #1d4ed8; --color-cyan-600: #1e40af; --color-cyan-700: #1e3a8a; --color-cyan-800: #e0e7ff; --color-cyan-900: #e6ebf7; --color-cyan-950: #eef1f8;
     --color-fuchsia-100: #ffedd5; --color-fuchsia-200: #fed7aa; --color-fuchsia-300: #9a3412; --color-fuchsia-400: #c2410c; --color-fuchsia-500: #c2410c; --color-fuchsia-600: #9a3412; --color-fuchsia-700: #7c2d12; --color-fuchsia-800: #ffedd5; --color-fuchsia-900: #fdf0e2; --color-fuchsia-950: #fff7ed;
     --color-yellow-200: #fde68a; --color-yellow-300: #92400e; --color-yellow-400: #92400e; --color-yellow-500: #92400e; --color-yellow-600: #92400e; --color-yellow-900: #fef3c7; --color-yellow-950: #fffbeb;
@@ -444,7 +444,7 @@ body.game-page-locked {
     --color-purple-300: #6b21a8; --color-purple-400: #7e22ce; --color-purple-500: #7e22ce;
     --color-indigo-400: #3730a3; --color-indigo-500: #4338ca;
     --color-green-400: #166534; --color-green-500: #166534; --color-green-900: #f0fdf4;
-    --color-gray-300: #5b6a86;
+    --color-gray-300: #465876;
 }
 
 :root[data-theme="solar"] {
@@ -474,7 +474,7 @@ body.game-page-locked {
     --color-rose-300: #9f1239; --color-rose-400: #be123c; --color-rose-500: #be123c; --color-rose-600: #9f1239; --color-rose-900: #fff1f2;
     --color-emerald-300: #44573c; --color-emerald-400: #5f7355; --color-emerald-500: #5f7355; --color-emerald-600: #44573c; --color-emerald-900: #eef2e9;
     --color-amber-300: #8a5a10; --color-amber-400: #7c4d0e; --color-amber-500: #8a5a10; --color-amber-700: #6f470c;
-    --color-orange-300: #a03e20; --color-orange-400: #a03e20; --color-orange-500: #a03e20; --color-orange-600: #a03e20;
+    --color-orange-300: #8f351b; --color-orange-400: #8f351b; --color-orange-500: #8f351b; --color-orange-600: #8f351b;
     --color-purple-300: #6b21a8; --color-purple-400: #7e22ce; --color-purple-500: #7e22ce;
     --color-indigo-400: #3730a3; --color-indigo-500: #4338ca;
     --color-green-400: #5f7355; --color-green-500: #5f7355; --color-green-900: #eef2e9;
@@ -569,27 +569,27 @@ body.game-page-locked {
 /* Light themes: headings written as text-white sit on light panels, so they
    take the ink color; labels on colored buttons and dark overlays stay white. */
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .text-white,
 :root[data-theme="daylight"] .text-white,
 :root[data-theme="blueprint"] .text-white,
 :root[data-theme="solar"] .text-white {
     color: var(--theme-ink);
 }
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
 :root[data-theme="daylight"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
 :root[data-theme="blueprint"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
 :root[data-theme="solar"] :is(.bg-cyan-500, .bg-cyan-600, .bg-fuchsia-500, .bg-fuchsia-600, .bg-red-500, .bg-red-600, .bg-rose-500, .bg-emerald-600).text-white,
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .bg-black\/50 > .text-white,
 :root[data-theme="daylight"] .bg-black\/50 > .text-white,
 :root[data-theme="blueprint"] .bg-black\/50 > .text-white,
 :root[data-theme="solar"] .bg-black\/50 > .text-white {
     color: #ffffff;
 }
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .hover\:bg-cyan-600:hover.text-white,
 :root[data-theme="daylight"] .hover\:bg-cyan-600:hover.text-white,
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .hover\:bg-emerald-600:hover.text-white,
 :root[data-theme="daylight"] .hover\:bg-emerald-600:hover.text-white,
 :root[data-theme="blueprint"] .hover\:bg-cyan-600:hover.text-white,
 :root[data-theme="blueprint"] .hover\:bg-emerald-600:hover.text-white,
@@ -598,7 +598,7 @@ body.game-page-locked {
     color: #ffffff;
 }
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .hover\:text-white:hover,
 :root[data-theme="daylight"] .hover\:text-white:hover,
 :root[data-theme="blueprint"] .hover\:text-white:hover,
 :root[data-theme="solar"] .hover\:text-white:hover {
@@ -608,7 +608,7 @@ body.game-page-locked {
 /* Loading screens fade panel color to black in dark themes; to the app
    background in light themes. */
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] .to-black,
 :root[data-theme="daylight"] .to-black,
 :root[data-theme="blueprint"] .to-black,
 :root[data-theme="solar"] .to-black {
@@ -617,7 +617,7 @@ body.game-page-locked {
 
 /* Speech bubble is a white card in every theme; its text follows ink. */
 
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] [data-testid="bot-speech-bubble"],
 :root[data-theme="daylight"] [data-testid="bot-speech-bubble"],
 :root[data-theme="blueprint"] [data-testid="bot-speech-bubble"],
 :root[data-theme="solar"] [data-testid="bot-speech-bubble"] {
@@ -657,31 +657,31 @@ body.game-page-locked {
    600 accent shades as text fall below AA on dark panels, map to
    the 400 shade. Token values for failing 300-500 text shades were
    darkened in the palette blocks above. */
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.text-slate-700),
 :root[data-theme="daylight"] :is(.text-slate-700),
 :root[data-theme="blueprint"] :is(.text-slate-700),
 :root[data-theme="solar"] :is(.text-slate-700) {
     color: var(--theme-muted-text);
 }
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.text-cyan-100, .text-cyan-200),
 :root[data-theme="daylight"] :is(.text-cyan-100, .text-cyan-200),
 :root[data-theme="blueprint"] :is(.text-cyan-100, .text-cyan-200),
 :root[data-theme="solar"] :is(.text-cyan-100, .text-cyan-200) {
     color: var(--color-cyan-700);
 }
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.text-fuchsia-100, .text-fuchsia-200),
 :root[data-theme="daylight"] :is(.text-fuchsia-100, .text-fuchsia-200),
 :root[data-theme="blueprint"] :is(.text-fuchsia-100, .text-fuchsia-200),
 :root[data-theme="solar"] :is(.text-fuchsia-100, .text-fuchsia-200) {
     color: var(--color-fuchsia-700);
 }
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.text-red-200, .text-rose-300),
 :root[data-theme="daylight"] :is(.text-red-200, .text-rose-300),
 :root[data-theme="blueprint"] :is(.text-red-200, .text-rose-300),
 :root[data-theme="solar"] :is(.text-red-200, .text-rose-300) {
     color: var(--color-red-700);
 }
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.text-yellow-200, .text-amber-300),
 :root[data-theme="daylight"] :is(.text-yellow-200, .text-amber-300),
 :root[data-theme="blueprint"] :is(.text-yellow-200, .text-amber-300),
 :root[data-theme="solar"] :is(.text-yellow-200, .text-amber-300) {
@@ -698,7 +698,7 @@ body.game-page-locked {
 :root[data-theme="forge"] .text-emerald-600,
 :root[data-theme="void"] .text-emerald-600 { color: var(--color-emerald-400); }
 /* White labels stay white on every saturated button background. */
-:root[data-theme="verdant-light"],
+:root[data-theme="verdant-light"] :is(.bg-cyan-400, .bg-fuchsia-400, .bg-emerald-500, .bg-rose-400, .bg-red-400, .bg-orange-500, .bg-purple-500, .bg-indigo-500).text-white,
 :root[data-theme="daylight"] :is(.bg-cyan-400, .bg-fuchsia-400, .bg-emerald-500, .bg-rose-400, .bg-red-400, .bg-orange-500, .bg-purple-500, .bg-indigo-500).text-white,
 :root[data-theme="blueprint"] :is(.bg-cyan-400, .bg-fuchsia-400, .bg-emerald-500, .bg-rose-400, .bg-red-400, .bg-orange-500, .bg-purple-500, .bg-indigo-500).text-white,
 :root[data-theme="solar"] :is(.bg-cyan-400, .bg-fuchsia-400, .bg-emerald-500, .bg-rose-400, .bg-red-400, .bg-orange-500, .bg-purple-500, .bg-indigo-500).text-white {
@@ -719,3 +719,68 @@ body.game-page-locked {
 @media (prefers-reduced-motion: reduce) {
   .special-preview-bullet, .special-preview-laser, .special-preview-shield, .special-preview-mine, .special-preview-blast { animation: none; }
 }
+
+/* ---------- Contrast audit 2026-12-31 (all eight themes) ----------
+   Audit found: Verdant Light was missing from every light-theme
+   override list above (bare :root selector, fixed in place);
+   slate-500/600/700 and 500-700 accent text fall below AA on
+   slate-800 panels in dark themes; cyan/fuchsia/emerald/orange/
+   purple/red 400-500 text falls below AA on slate-800 in light
+   themes; white labels on fuchsia/cyan/red/rose 500-600 buttons
+   fall below AA in dark themes. Map text utilities to the
+   nearest AA shade; darken saturated button backgrounds under
+   white labels to the 700 shade. */
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-slate-500, .text-slate-600, .text-slate-700) { color: var(--color-slate-400, #94a3b8); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.placeholder\:text-slate-600, .placeholder\:text-slate-700, .placeholder\:text-slate-800)::placeholder { color: var(--color-slate-400, #94a3b8); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-cyan-600, .text-cyan-700) { color: var(--color-cyan-400, #22d3ee); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-fuchsia-500, .text-fuchsia-600, .text-fuchsia-700) { color: var(--color-fuchsia-400, #e879f9); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-red-500, .text-red-600, .text-red-700, .text-red-900) { color: var(--color-red-400, #f87171); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-rose-500, .text-rose-600, .text-rose-700) { color: var(--color-rose-400, #fb7185); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-emerald-600) { color: var(--color-emerald-400, #34d399); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-amber-700) { color: var(--color-amber-400, #fbbf24); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-orange-600) { color: var(--color-orange-400, #fb923c); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-purple-500) { color: var(--color-purple-400, #c084fc); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.text-indigo-500) { color: var(--color-indigo-400, #818cf8); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:text-red-500:hover, .hover\:text-rose-500:hover) { color: var(--color-red-400, #f87171); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.bg-fuchsia-500, .bg-fuchsia-600).text-white { background-color: var(--color-fuchsia-700, #a21caf); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.bg-cyan-600).text-white { background-color: var(--color-cyan-700, #0e7490); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.bg-red-500).text-white { background-color: var(--color-red-700, #b91c1c); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.bg-rose-500).text-white { background-color: var(--color-rose-700, #be123c); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:bg-fuchsia-500:hover, .hover\:bg-fuchsia-400:hover).text-white { background-color: var(--color-fuchsia-700, #a21caf); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:bg-cyan-600:hover, .hover\:bg-cyan-500:hover).text-white { background-color: var(--color-cyan-700, #0e7490); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:bg-red-500:hover).text-white { background-color: var(--color-red-700, #b91c1c); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:bg-rose-500:hover).text-white { background-color: var(--color-rose-700, #be123c); }
+:root:not([data-theme="daylight"]):not([data-theme="blueprint"]):not([data-theme="solar"]):not([data-theme="verdant-light"]) :is(.hover\:bg-emerald-600:hover).text-white { background-color: var(--color-emerald-700, #047857); }
+
+:root[data-theme="daylight"] :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700),
+:root[data-theme="blueprint"] :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700),
+:root[data-theme="solar"] :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700),
+:root[data-theme="verdant-light"] :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700) { color: var(--theme-muted-text); }
+:root[data-theme="daylight"] :is(.placeholder\:text-slate-600, .placeholder\:text-slate-700, .placeholder\:text-slate-800)::placeholder,
+:root[data-theme="blueprint"] :is(.placeholder\:text-slate-600, .placeholder\:text-slate-700, .placeholder\:text-slate-800)::placeholder,
+:root[data-theme="solar"] :is(.placeholder\:text-slate-600, .placeholder\:text-slate-700, .placeholder\:text-slate-800)::placeholder,
+:root[data-theme="verdant-light"] :is(.placeholder\:text-slate-600, .placeholder\:text-slate-700, .placeholder\:text-slate-800)::placeholder { color: var(--theme-muted-text); }
+:root[data-theme="daylight"] :is(.text-cyan-400, .text-cyan-500),
+:root[data-theme="blueprint"] :is(.text-cyan-400, .text-cyan-500),
+:root[data-theme="solar"] :is(.text-cyan-400, .text-cyan-500),
+:root[data-theme="verdant-light"] :is(.text-cyan-400, .text-cyan-500) { color: var(--color-cyan-700); }
+:root[data-theme="daylight"] :is(.text-fuchsia-400, .text-fuchsia-500),
+:root[data-theme="blueprint"] :is(.text-fuchsia-400, .text-fuchsia-500),
+:root[data-theme="solar"] :is(.text-fuchsia-400, .text-fuchsia-500),
+:root[data-theme="verdant-light"] :is(.text-fuchsia-400, .text-fuchsia-500) { color: var(--color-fuchsia-700); }
+:root[data-theme="daylight"] :is(.text-emerald-300, .text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500),
+:root[data-theme="blueprint"] :is(.text-emerald-300, .text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500),
+:root[data-theme="solar"] :is(.text-emerald-300, .text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500),
+:root[data-theme="verdant-light"] :is(.text-emerald-300, .text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500) { color: var(--color-emerald-600); }
+:root[data-theme="daylight"] :is(.text-orange-300, .text-orange-400, .text-orange-500),
+:root[data-theme="blueprint"] :is(.text-orange-300, .text-orange-400, .text-orange-500),
+:root[data-theme="solar"] :is(.text-orange-300, .text-orange-400, .text-orange-500),
+:root[data-theme="verdant-light"] :is(.text-orange-300, .text-orange-400, .text-orange-500) { color: var(--color-orange-600); }
+:root[data-theme="daylight"] :is(.text-purple-400, .text-purple-500),
+:root[data-theme="blueprint"] :is(.text-purple-400, .text-purple-500),
+:root[data-theme="solar"] :is(.text-purple-400, .text-purple-500),
+:root[data-theme="verdant-light"] :is(.text-purple-400, .text-purple-500) { color: var(--color-purple-700, #6b21a8); }
+:root[data-theme="daylight"] :is(.text-red-400, .text-red-500),
+:root[data-theme="blueprint"] :is(.text-red-400, .text-red-500),
+:root[data-theme="solar"] :is(.text-red-400, .text-red-500),
+:root[data-theme="verdant-light"] :is(.text-red-400, .text-red-500) { color: var(--color-red-700); }

@@ -208,6 +208,7 @@ const GameArena: React.FC = () => {
   };
 
   const initNewGame = () => {
+    safeStorage.removeItem(`${storageKey}_pending_playback`);
     // Play again inside a challenge replays the cloned setup.
     if (isChallenge && challengeBattle) {
       const fresh = JSON.parse(JSON.stringify(challengeBattle.battle)) as BattleState;
@@ -421,6 +422,7 @@ const GameArena: React.FC = () => {
   const handleTerminate = () => {
     track("arcade_exited", { mode: isTutorial ? "tutorial" : "arcade", terminated: true, turn: localBattle?.turnCount || 0, authenticated: isAuthenticated });
     safeStorage.removeItem(storageKey);
+    safeStorage.removeItem(`${storageKey}_pending_playback`);
     if (portalMode) { initNewGame(); return; }
     navigate("/");
   };
@@ -485,6 +487,7 @@ const GameArena: React.FC = () => {
         }}
         isMultiplayer={false}
             portalMode={portalMode}
+        playbackStorageKey={!isTutorial && !portalMode ? `${storageKey}_pending_playback` : undefined}
         onReset={initNewGame}
         tutorialStep={showTutorial ? tutorialStep : null}
         onTutorialClose={() => {
