@@ -42,8 +42,11 @@ export default defineConfig({
     // Dummy analytics provider/key so the consent banner can render
     // in its spec: nothing is sent before consent, mockApi seeds
     // consent=denied by default, and the key is not a real project.
+    // Dummy GTM/AdSense ids likewise, so the portal spec can prove
+    // /play loads neither even when both are configured; mockApi
+    // intercepts those hosts so no spec reaches Google/PostHog.
     command:
-      "VITE_ROLLOUT_STAGE=3 VITE_ANALYTICS_PROVIDER=posthog VITE_POSTHOG_KEY=e2e-dummy-key npm run build && npx vite preview --port 4173 --strictPort",
+      "VITE_ROLLOUT_STAGE=3 VITE_ANALYTICS_PROVIDER=posthog VITE_POSTHOG_KEY=e2e-dummy-key VITE_GTM_ID=GTM-E2EDUMMY VITE_ADS_ENABLED=true VITE_ADS_PUBLISHER_ID=0000000000000000 npm run build && npx vite preview --port 4173 --strictPort",
     url: "http://localhost:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 300000,

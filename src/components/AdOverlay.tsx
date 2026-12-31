@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X, ExternalLink, ShieldCheck, Zap } from "lucide-react";
 import { pushToDataLayer } from "../utils/gtm";
+import { isPortalLocation } from "../portalMode";
 
 interface AdOverlayProps {
   onClose: () => void;
@@ -10,7 +11,7 @@ interface AdOverlayProps {
 const AdOverlay: React.FC<AdOverlayProps> = ({ onClose, isPremium }) => {
   const [countdown, setCountdown] = useState(5);
   const [canClose, setCanClose] = useState(false);
-  const adsEnabled = import.meta.env.VITE_ADS_ENABLED === 'true';
+  const adsEnabled = !isPortalLocation() && import.meta.env.VITE_ADS_ENABLED === 'true';
   const publisherId = import.meta.env.VITE_ADS_PUBLISHER_ID || '1113625656789279';
   const adSlot = import.meta.env.VITE_ADS_AD_SLOT || 'YOUR_AD_SLOT';
 

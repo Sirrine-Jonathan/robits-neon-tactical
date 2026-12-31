@@ -4,6 +4,7 @@ import { Position, RobotState, Hazard, TurnSequencingMode } from "../../types";
 import { isSamePos, getColorHex } from "../../game/utils";
 import { BrickWall, ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import ProfileLink from "../ProfileLink";
+import PlayerTags from "../PlayerTags";
 import UserAvatar from "../UserAvatar";
 import HazardIcon from "../HazardIcon";
 import CoinIcon from "../CoinIcon";
@@ -42,6 +43,8 @@ interface BoardTileProps {
   bulletDirection?: number;
   /** Conveyor movement phase: every belt tile scrolls. */
   conveyorMoving?: boolean;
+  /** Portal embed: no profile links out of the game. */
+  portalMode?: boolean;
 }
 
 export const BoardTile: React.FC<BoardTileProps> = ({
@@ -70,6 +73,7 @@ export const BoardTile: React.FC<BoardTileProps> = ({
   overlayRobotIds,
   bulletDirection,
   conveyorMoving = false,
+  portalMode = false,
 }) => {
   const { x, y } = pos;
   const [calloutPage, setCalloutPage] = React.useState(0);
@@ -240,6 +244,15 @@ export const BoardTile: React.FC<BoardTileProps> = ({
         </div>
       )}
 
+      {enemyRobot?.isBot && (
+        <span
+          data-testid={`bot-nameplate-${enemyRobot.id}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-0 z-30 flex max-w-[180%] -translate-x-1/2 -translate-y-[55%] items-center gap-0.5 whitespace-nowrap rounded-full border border-fuchsia-300/70 bg-slate-950/90 px-1 py-px text-[8px] font-black uppercase leading-none tracking-wide text-slate-100 shadow"
+        >
+          {`${enemyRobot.name} BOT`}
+        </span>
+      )}
       {(() => {
         const warp = hazardsOnTile.find((h) => h.type === "WARP");
         const pair = warp ? getWarpPairInfo(allHazards ?? hazardsOnTile, warp) : null;
@@ -339,7 +352,12 @@ export const BoardTile: React.FC<BoardTileProps> = ({
                 <div className="flex flex-col items-center gap-1">
                   <div className="flex items-center gap-2">
                     <UserAvatar username={person.name} avatarUrl={person.avatarUrl} patternPreset={person.patternPreset} robotShape={person.robotShape} patternScale={person.patternScale} patternBg={person.patternBg} patternFg={person.patternFg} color={person.color} sizeClass="h-7 w-7" />
-                    <span onClick={(e) => e.stopPropagation()}><ProfileLink username={person.name} className="font-black uppercase" /></span>
+                    {portalMode ? (
+                      <span className="font-black uppercase">{person.name}</span>
+                    ) : (
+                      <span onClick={(e) => e.stopPropagation()}><ProfileLink username={person.name} className="font-black uppercase" /></span>
+                    )}
+                    <PlayerTags isBot={person.isBot} name={person.name} />
                   </div>
                   <span className="flex items-center gap-1 font-bold text-yellow-300">
                     <Coins size={12} aria-hidden="true" /> {person.coins} coin{person.coins === 1 ? "" : "s"}

@@ -11,6 +11,8 @@
          Granting consent takes effect on the next page load. -->
     <script>(function(w,d,s,l,i){
     try{
+      // Portal embeds (/play, /arcade?portal=1) load no tracking.
+      if(w.location.pathname==='/play'||(w.location.pathname==='/arcade'&&new URLSearchParams(w.location.search).get('portal')==='1'))return;
       if(!i||i.indexOf('%')===0)return;
       if(w.localStorage.getItem('robits_analytics_consent')!=='granted')return;
       if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true)return;
@@ -129,7 +131,11 @@
     
     <!-- Google AdSense - Conditionally loaded via environment variable -->
     <script>
-      if ("%VITE_ADS_ENABLED%" === "true") {
+      // Portal embeds load no ad code either.
+      var __robitsPortal = window.location.pathname === "/play" ||
+        (window.location.pathname === "/arcade" &&
+          new URLSearchParams(window.location.search).get("portal") === "1");
+      if (!__robitsPortal && "%VITE_ADS_ENABLED%" === "true") {
         const script = document.createElement('script');
         script.async = true;
         script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-${"%VITE_ADS_PUBLISHER_ID%"}`;

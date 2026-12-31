@@ -8,6 +8,7 @@ import {
 } from "../rollout";
 import { useEffect, useState } from "react";
 import { track } from "../analytics";
+import { isPortalLocation } from "../portalMode";
 
 const env = (import.meta as any).env ?? {};
 export const clientRolloutConfig = rolloutConfigFromEnv(env);
@@ -36,6 +37,8 @@ let flagPromise: Promise<void> | null = null;
  */
 export function posthogFlagState(feature: RolloutFeature): FlagState {
   if (feature === "arcade") return "enabled";
+  // Portal embeds make no tracking/flag requests; stage decides.
+  if (isPortalLocation()) return "unknown";
   if (!clientRolloutConfig.posthogNarrowing) return "unknown";
   const flag = ROLLOUT_POSTHOG_FLAGS[feature];
   if (env.VITE_ANALYTICS_PROVIDER !== "posthog" || !env.VITE_POSTHOG_KEY || !consentGranted()) {

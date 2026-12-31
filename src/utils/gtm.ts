@@ -1,4 +1,5 @@
 // src/utils/gtm.ts
+import { isPortalLocation } from "../portalMode";
 
 interface GTMEvent {
   event: string;
@@ -6,6 +7,8 @@ interface GTMEvent {
 }
 
 export const pushToDataLayer = (event: GTMEvent) => {
+  // Portal embeds load no GTM and queue no dataLayer events.
+  if (isPortalLocation()) return;
   if (typeof window !== 'undefined') {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push(event);
