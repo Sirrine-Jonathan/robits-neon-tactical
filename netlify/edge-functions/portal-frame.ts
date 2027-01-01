@@ -26,26 +26,37 @@ export const PORTAL_FRAME_ANCESTORS = [
   "https://*.armorgames.com",
 ].join(" ");
 
+// Replace only the frame-ancestors directive, preserving every
+// other directive in an upstream CSP. Appends the directive when
+// the upstream policy has none.
+function withPortalFrameAncestors(csp: string): string {
+  const directives = csp
+    .split(";")
+    .map((directive) => directive.trim())
+    .filter((directive) => directive !== "" && !/^frame-ancestors(\s|$)/i.test(directive));
+  directives.push(`frame-ancestors ${PORTAL_FRAME_ANCESTORS}`);
+  return directives.join("; ");
+}
+
 export default async (
   _request: Request,
-  context: { next: () => Promise<Response> }
+  context: { next: () => Promise<Response> },
 ): Promise<Response> => {
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.delete("x-frame-options");
-  const csp = headers.get("content-security-policy-report-only");
-  if (csp) {
-    headers.set(
-      "content-security-policy-report-only",
-      csp.replace(
-        "frame-ancestors 'none'",
-        `frame-ancestors ${PORTAL_FRAME_ANCESTORS}`
-      )
-    );
+  const reportOnly = headers.get("content-security-policy-report-only");
+  if (reportOnly) {
+    headers.set("content-security-policy-report-only", withPortalFrameAncestors(reportOnly));
   }
+  // Patch an enforced upstream CSP in place so its other
+  // directives (default-src, script-src, object-src, ...) stay
+  // enforced on /play; only set a frame-ancestors-only policy
+  // when upstream sent no enforced CSP at all.
+  const enforced = headers.get("content-security-policy");
   headers.set(
     "content-security-policy",
-    `frame-ancestors ${PORTAL_FRAME_ANCESTORS}`
+    enforced ? withPortalFrameAncestors(enforced) : `frame-ancestors ${PORTAL_FRAME_ANCESTORS}`,
   );
   return new Response(response.body, {
     status: response.status,
